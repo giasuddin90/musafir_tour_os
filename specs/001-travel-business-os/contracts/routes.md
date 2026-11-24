@@ -5,10 +5,10 @@ Server-rendered pages. Every route states its access rule (Constitution VI): **P
 `visible_to(user)` (own/team/branch/company per role). An object outside the user's scope returns **404**.
 All forms use CSRF; all list pages are paginated (25 per page) and support `?q=` search where noted.
 
-Every route below except `/auth/sign-in/`, `/s/*`, `/webhooks/*` and `/healthz` requires a signed-in user.
+Every route below except `/auth/sign-in/`, `/s/*`, `/webhooks/*`, `/healthz` and `/robots.txt` requires a signed-in user.
 There is no second factor and no self-service password reset.
 
-## Auth — `apps/users`
+## Auth — `users`
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
@@ -17,12 +17,12 @@ There is no second factor and no self-service password reset.
 | GET/POST | `/me/` | own name, mobile | signed-in |
 | GET/POST | `/me/password/` | change own password (current password required) | signed-in |
 
-## Settings — `apps/company`, `apps/users`
+## Settings — `company`, `users`
 
 | Method | Path | Purpose | Perm |
 |---|---|---|---|
 | GET/POST | `/settings/company/` | profile, logo, licences | `company.change_companyprofile` |
-| GET/POST | `/settings/preferences/` | VAT on/off + rate, SLAs, reminder windows | `company.change_companysettings` |
+| GET/POST | `/settings/preferences/` | VAT on/off + rate, SLAs, alert windows | `company.change_companysettings` |
 | GET, GET/POST | `/settings/branches/`, `/settings/branches/new/`, `/settings/branches/<id>/` | branches + working hours | `company.*_branch` |
 | GET, GET/POST | `/settings/templates/`, `/settings/templates/<id>/` | English message templates | `company.*_messagetemplate` |
 | GET, GET/POST | `/settings/users/`, `/settings/users/new/`, `/settings/users/<id>/` | staff, role, branch, reports-to, deactivate (blocked while owning open work) | `users.*_user` |
@@ -30,30 +30,30 @@ There is no second factor and no self-service password reset.
 | GET, GET/POST | `/settings/roles/`, `/settings/roles/<id>/` | module actions + data level per module, discount limit | `users.change_role` |
 | GET, GET/POST | `/settings/assignment-rules/…` | lead assignment rules | `crm.*_assignmentrule` |
 | GET, GET/POST | `/settings/loss-reasons/…` | | `crm.*_lossreason` |
-| GET, GET/POST | `/settings/channels/…` | WhatsApp / Messenger accounts (tokens write-only) | `messaging.*_channelaccount` |
+| GET, GET/POST | `/settings/channels/…` | WhatsApp / Messenger accounts (secrets stay in env; page shows only the env prefix) | `messaging.*_channelaccount` |
 | GET | `/settings/audit/` | audit trail, filter by user/object/action/date | `audit.view_auditentry`; company scope |
 
-## CRM — `apps/crm`
+## CRM — `crm`
 
 | Method | Path | Purpose | Perm / Scope |
 |---|---|---|---|
 | GET | `/leads/` | list view, filters: stage, score, source, service, owner, branch, overdue; `?q=` | `crm.view_lead` / Scope |
 | GET | `/leads/board/` | Kanban by stage (drag uses [ajax.md](ajax.md) `lead-move`) | `crm.view_lead` / Scope |
 | GET/POST | `/leads/new/` | quick manual entry (phone, walk-in, other sources) with duplicate check | `crm.add_lead` |
-| GET | `/leads/<uuid>/` | lead detail: requirement, timeline, follow-ups, quotations, customer balance | `crm.view_lead` / Scope |
+| GET | `/leads/<uuid>/` | lead detail: requirement, timeline, follow-ups, invoices, customer balance; "Create invoice" button | `crm.view_lead` / Scope |
 | GET/POST | `/leads/<uuid>/edit/` | requirement details, score | `crm.change_lead` / Scope |
 | POST | `/leads/<uuid>/assign/` | manual (re)assign | `crm.assign_lead` / Scope |
 | POST | `/leads/<uuid>/lose/` | mark lost with reason | `crm.change_lead` / Scope |
 | POST | `/leads/<uuid>/reopen/` | reopen won/lost | `crm.reopen_lead` (Sales Manager+) |
 | GET/POST | `/follow-ups/` , `/follow-ups/new/`, `/follow-ups/<id>/done/` | my / team follow-ups, overdue first | `crm.*_followup` / Scope |
 
-## Customers — `apps/customers`
+## Customers — `customers`
 
 | Method | Path | Purpose | Perm / Scope |
 |---|---|---|---|
-| GET | `/customers/` | list + search by name/phone/email/passport (hash match) | `customers.view_customer` / Scope |
+| GET | `/customers/` | list + search by name/phone/email/passport (exact match) | `customers.view_customer` / Scope |
 | GET/POST | `/customers/new/` | create with duplicate check; optional opening balance (FR-026a) | `customers.add_customer` |
-| GET | `/customers/<uuid>/` | 360° profile: details, travellers, bookings (invoice lines by service), ledger + balance, documents, timeline, consent | `customers.view_customer` / Scope |
+| GET | `/customers/<uuid>/` | 360° profile: details, travellers, bookings (invoice lines by service with line status), ledger + balance, customer credit, documents, timeline, consent; "Create invoice" button | `customers.view_customer` / Scope |
 | GET/POST | `/customers/<uuid>/edit/`, `/customers/<uuid>/travellers/…` | | `customers.change_customer` / Scope |
 | GET/POST | `/customers/<uuid>/documents/upload/` | upload (PDF/JPEG/PNG, ≤ 10 MB) | `customers.add_customerdocument` / Scope |
 | GET | `/customers/<uuid>/documents/<doc-uuid>/` | return the file (private storage; no audit entry) | `customers.view_identity_documents` / Scope |
@@ -61,44 +61,63 @@ There is no second factor and no self-service password reset.
 | GET | `/customers/<uuid>/ledger/` | full ledger (paginated) | `customers.view_customer` / Scope |
 | GET | `/customers/duplicates/`, POST `/customers/duplicates/<id>/merge/` , `/not-duplicate/` | resolve flags | `customers.merge_customer` |
 
-## Messaging — `apps/messaging`
+## Messaging — `messaging`
 
 | Method | Path | Purpose | Perm / Scope |
 |---|---|---|---|
 | POST | `/customers/<uuid>/messages/` | reply on original channel (free-form inside 24 h, template outside) or log call/note | `messaging.add_interaction` / Scope |
 
-## Sales — `apps/sales`, `apps/inventory`, `apps/vendors`
+## Sales — `sales`
+
+There are no quotation, POS or inventory routes.
 
 | Method | Path | Purpose | Perm / Scope |
 |---|---|---|---|
-| GET | `/quotations/` | list | `sales.view_quotation` / Scope |
-| GET/POST | `/quotations/new/?lead=<uuid>` | builder: options + lines (per-service line forms) | `sales.add_quotation` |
-| GET/POST | `/quotations/<uuid>/` , `/edit/` | detail / edit draft | `sales.*_quotation` / Scope |
-| POST | `/quotations/<uuid>/send/` | number + share link via WhatsApp/email; lead → QUOTATION_SENT | `sales.send_quotation` / Scope |
-| POST | `/quotations/<uuid>/accept/` | record accepted option | `sales.change_quotation` / Scope |
-| POST | `/quotations/<uuid>/convert/` | create draft invoice from accepted option (refused if expired) | `sales.add_invoice` / Scope |
-| POST | `/quotations/<uuid>/reissue/` | supersede and copy | `sales.add_quotation` / Scope |
-| GET | `/invoices/` | list: status, overdue, service, owner, branch | `sales.view_invoice` / Scope |
-| GET/POST | `/invoices/new/`, `/invoices/<uuid>/edit/` | draft only | `sales.add_invoice` / `change_invoice` |
-| GET | `/invoices/<uuid>/` | detail: lines, instalments, payments, ledger effect (cost/profit only with `view_cost_price`) | `sales.view_invoice` / Scope |
-| POST | `/invoices/<uuid>/issue/` | number, inventory, VAT snapshot, journal | `sales.issue_invoice` / Scope |
-| GET | `/invoices/<uuid>/print/` | service-specific print layout | `sales.view_invoice` / Scope |
+| GET, GET/POST | `/settings/services/`, `/settings/services/new/`, `/settings/services/<id>/` | service list (type, default price, default vendor) | `sales.*_serviceitem` |
+| GET | `/invoices/` | list; filters: status, overdue, service type, owner, branch, date, "vendor cost missing"; `?q=` (number, customer, PNR, ticket no.) | `sales.view_invoice` / Scope |
+| GET/POST | `/invoices/new/?customer=<uuid>` or `?lead=<uuid>` | the single invoice screen (research R19); POST `action` = `draft` \| `send` \| `pay` | `sales.add_invoice` |
+| GET/POST | `/invoices/<uuid>/edit/` | edit a **draft** only (confirmed → 404) | `sales.change_invoice` / Scope |
+| POST | `/invoices/<uuid>/delete/` | delete a **draft** only (soft delete) | `sales.delete_invoice` / Scope |
+| POST | `/invoices/<uuid>/confirm/` | confirm a draft (`action` = `send` \| `pay` \| none) | `sales.add_invoice` / Scope |
+| GET | `/invoices/<uuid>/` | detail: status badge, balance, payments, each line as a card with service status, history and actions; cost/profit only with `sales.view_cost_price` | `sales.view_invoice` / Scope |
+| GET | `/invoices/<uuid>/print/` | one print layout; no vendor/cost/profit | `sales.view_invoice` / Scope |
 | POST | `/invoices/<uuid>/share/` | WhatsApp / SMS / email signed link | `sales.view_invoice` / Scope |
-| GET/POST | `/invoices/<uuid>/credit-note/` | cancel/adjust (approval) | `sales.approve_creditnote` |
-| GET/POST | `/payments/new/?customer=<uuid>` | record manual payment + allocate to invoices/instalments/opening balance | `sales.add_payment` |
-| GET | `/payments/`, `/payments/<uuid>/` , `/receipts/<uuid>/print/` | | `sales.view_payment` / Scope |
-| GET | `/pos/` | counter screen (uses [ajax.md](ajax.md) `inventory-search`, `customer-search`) | `sales.use_pos` |
-| POST | `/pos/checkout/` | create + issue invoice + record payment in one transaction | `sales.use_pos` |
-| GET | `/inventory/` | available items (cost hidden without `view_cost_price`) | `inventory.view_inventoryitem` / Scope |
-| GET/POST | `/vendors/`, `/vendors/new/`, `/vendors/<id>/` | minimal directory | `vendors.*_vendor` |
-| GET/POST | `/vendors/purchases/new/` | purchase → inventory + journal | `vendors.add_vendorpurchase` |
+| POST | `/invoices/<uuid>/cancel/` | cancel (no money settled) with reason and optional vendor cancellation charges per line | `sales.cancel_invoice` / Scope |
+| GET/POST | `/invoices/<uuid>/lines/<line-id>/vendor-cost/` | fill in or correct vendor, cost, reference, due date | `sales.view_cost_price` + (`sales.change_invoiceline` or `vendors.change_vendor`) / Scope |
+| GET/POST | `/invoices/<uuid>/lines/<line-id>/reissue/` | reissue form (modal): new details, vendor cost, customer charge, reason | `sales.reissue_invoiceline` / Scope |
+| GET/POST | `/invoices/<uuid>/lines/<line-id>/refund/` | request refund (modal): reason, vendor refund amount, refund charge, live preview | `sales.request_refund` / Scope |
+| GET/POST | `/invoices/<uuid>/refund/` | request refund for all lines at once | `sales.request_refund` / Scope |
+| GET | `/refunds/?status=REQUESTED` | refunds waiting for approval; vendor refunds pending | `sales.view_linerefund` / Scope |
+| POST | `/refunds/<uuid>/approve/`, `/refunds/<uuid>/reject/` | approve (posts everything) / reject with reason | `sales.approve_refund` |
+| GET/POST | `/refunds/<uuid>/pay-out/` | pay customer refund (method, account, reference) → refund note | `sales.add_customerrefundpayout` / Scope |
+| GET/POST | `/payments/new/?customer=<uuid>&invoice=<uuid>` | record payment; allocate to invoices / opening balance; use customer credit | `sales.add_payment` |
+| GET | `/payments/`, `/payments/<uuid>/`, `/receipts/<uuid>/print/`, `/refund-notes/<uuid>/print/` | | `sales.view_payment` / Scope |
+| GET/POST | `/customers/<uuid>/credit/pay-out/` | pay out general customer credit | `sales.add_customerrefundpayout` / Scope |
 
-## Public signed links — `apps/sales`
+## Vendors — `vendors`
+
+| Method | Path | Purpose | Perm / Scope |
+|---|---|---|---|
+| GET | `/vendors/` | directory with balance owed and pending refunds per vendor; `?q=`, type filter | `vendors.view_vendor` |
+| GET/POST | `/vendors/new/`, `/vendors/<uuid>/edit/` | create/edit; optional opening balance on create (FR-032a) | `vendors.add_vendor` / `change_vendor` |
+| GET | `/vendors/<uuid>/` | vendor page: balance owed, dues list, pending vendor refunds, ledger (paginated, running balance, each entry linked to its invoice line or payment) | `vendors.view_vendor` + `sales.view_cost_price` |
+| GET/POST | `/vendors/<uuid>/payments/new/` | record vendor payment; optional allocation to lines | `vendors.add_vendorpayment` |
+| GET/POST | `/vendors/refunds/<refund-uuid>/settle/` | mark vendor refund RECEIVED (method, account, reference) or ADJUSTED | `vendors.settle_vendor_refund` |
+| GET | `/vendors/dues/` | all vendors: unpaid costs oldest due first + pending vendor refunds | `vendors.view_vendor` + `sales.view_cost_price` |
+
+## Public signed links — `sales`
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
-| GET | `/s/q/<signed-token>/`, `/s/i/<signed-token>/`, `/s/r/<signed-token>/` | read-only quotation / invoice / receipt for the customer | valid `TimestampSigner` token (30 days); no cost, owner or internal notes; `noindex`; `Cache-Control: private, no-store` |
+| GET | `/s/i/<signed-token>/`, `/s/r/<signed-token>/`, `/s/n/<signed-token>/` | read-only invoice / receipt / refund note for the customer | valid `TimestampSigner` token (30 days); no vendor, cost, owner or internal notes; `noindex`; `Cache-Control: private, no-store` |
 
 ## Webhooks and health
 
 See [webhooks.md](webhooks.md). `GET /healthz` → `200 {"db": "ok", "redis": "ok"}` (no auth, no data).
+
+## Search engines (Constitution IX)
+
+Release 1 has no public marketing pages. `GET /robots.txt` (`core/views.py`, no auth) returns `Disallow: /`;
+every response (pages, share links, document downloads) carries `X-Robots-Tag: noindex` from core middleware
+and `base.html` renders `<meta name="robots" content="noindex">`. No `sitemap.xml` or `llms.txt` until the
+first public page; `docs/SEO.md` records this.

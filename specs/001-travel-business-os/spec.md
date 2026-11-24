@@ -21,17 +21,17 @@ and paper files. The platform must let management answer three questions at any 
 3. What is happening in the business right now, and what should we do next?
 
 Every customer, booking, taka and task is traceable through the business cycle:
-**Lead → Customer & Requirement → Quotation & Follow-up → Booking & Payment → Documents & Operations →
+**Lead → Customer & Requirement → Price Offer & Follow-up → Invoice & Payment → Documents & Operations →
 Vendor & Service Delivery → Support & Feedback → (repeat sale)**.
 
 The platform covers eight service lines, each with its own workflow on top of shared CRM, sales and accounts:
 
 | Service line | Workflow stages | Key vendors |
 |---|---|---|
-| Air Ticketing | Search → Quote → Hold/PNR → Issue → Reissue/Refund | Airlines, GDS, consolidators |
+| Air Ticketing | Search → Price offer → Hold/PNR → Issue → Reissue/Refund | Airlines, GDS, consolidators |
 | Visa Processing | Inquiry → Checklist → Documents → Verification → Submission → Approved/Rejected → Delivery | Embassies, VFS, visa partners |
-| Tour Packages | Enquiry → Itinerary → Quotation → Booking → Pre-departure → Trip → Feedback | Tour operators, transport, guides |
-| Hotel Booking | Request → Availability → Quote → Confirm → Voucher | Hotels, bed banks |
+| Tour Packages | Enquiry → Itinerary → Price offer → Booking → Pre-departure → Trip → Feedback | Tour operators, transport, guides |
+| Hotel Booking | Request → Availability → Price offer → Confirm → Voucher | Hotels, bed banks |
 | Hajj & Umrah | Registration → Package → Documents → Visa → Flight & Hotel → Departure → Return | Ministry agents, Saudi partners |
 | Medical Tourism | Enquiry → Hospital selection → Appointment → Medical visa → Travel → Follow-up | Hospitals, attendant services |
 | Study Abroad | Counselling → University shortlist → Application → Offer → Student visa → Departure | Universities, agents |
@@ -42,11 +42,11 @@ The platform covers eight service lines, each with its own workflow on top of sh
 | Role | Primary access |
 |---|---|
 | Management / Owner | Everything, company-wide dashboards, AI insights |
-| Sales Manager | Team leads, quotations, targets, reports |
-| Sales Executive | Own leads, customers, quotations, invoices |
+| Sales Manager | Team leads, invoices, refunds and reissues, targets, reports |
+| Sales Executive | Own leads, customers, invoices |
 | Operations Officer | Assigned visa, ticket, tour, hotel and Umrah cases |
 | Accounts Officer | Ledgers, payments, refunds, bank, reports |
-| Vendor Manager | Vendors, purchases, inventory, payables |
+| Vendor Manager | Vendors, vendor ledgers, vendor payments and refunds, dues |
 | HR Officer | Employees, attendance, leave, payroll |
 | Customer Support | Customer queries, service status, complaints |
 | Investor (simple read-only portal) | Own investment and profit statements only |
@@ -58,8 +58,8 @@ Sales Manager sees the team's leads, and Management sees the whole company.
 
 ### Session 2026-11-23
 
-- Q: Which user stories make up the first release? → A: P1 only (Stories 1–4); P2 and P3 follow in later
-  increments.
+- Q: Which user stories make up the first release? → A: P1 only; P2 and P3 follow in later increments. (P1 is
+  Stories 1–5 after the 2026-11-24 sales redesign.)
 - Q: How are vendor costs paid in USD or SAR recorded? → A: BDT only; staff convert before entering, and no
   foreign amounts or exchange rates are stored.
 - Q: Is the optional investor portal in scope? → A: Yes, as a simple feature: a read-only view of the
@@ -84,11 +84,32 @@ Sales Manager sees the team's leads, and Management sees the whole company.
 - Q: Must uploaded documents be encrypted and every view of them audited? → A: No — keep it simple. Uploads are
   stored as normal private files (not publicly reachable) and shown only to authorised roles; viewing a
   document is not written to the audit trail.
+- Q: Must passport and NID numbers be encrypted in the database? → A: No. They are stored as normal fields,
+  protected by role permissions (hidden from roles not allowed to see them) and kept out of logs.
+
+### Session 2026-11-24
+
+- Q: Are quotations needed? → A: No. Staff create invoices directly; price offers are shared by message or call.
+- Q: Is a counter (POS) screen needed? → A: No. The single invoice screen covers counter sales ("Save and
+  receive payment").
+- Q: Is inventory (block seats, allotments, pre-bought packages) needed? → A: No. Musafir is a service
+  business; vendor services carry their vendor and vendor cost on the invoice line, which goes to the vendor
+  ledger.
+- Q: How are customers paid in and paid back? → A: They pay when the invoice is created or later after it is
+  sent. Ticket refunds and reissues are handled from the invoice line: refunds track money coming back from
+  the vendor and money going back to the customer; reissues add the vendor's extra cost to the vendor ledger
+  and the customer's extra charge to the same invoice.
+- Q: Is the vendor ledger part of the first release? → A: Yes (new Story 5), because vendor costs are entered on
+  every vendor invoice line from day one.
+- Q: Are automatic customer reminders (payment due, missing documents, travel date, visa status) needed? → A:
+  No. They are removed from scope in every release; staff remind customers themselves. Staff alerts (overdue
+  invoices, follow-ups, passport expiry, vendor dues) and birthday/anniversary greetings stay.
 
 ## User Scenarios & Testing *(mandatory)*
 
 Stories are ordered by business priority. P1 stories together form the minimum viable platform (a salesperson
-can capture a lead, build a customer profile, quote, invoice and collect money under proper access control).
+can capture a lead, build a customer profile, invoice services, collect money, handle refunds and reissues, and
+see what is owed to each vendor, all under proper access control).
 Each story can be built, tested and demonstrated on its own once the P1 foundation (Story 1) exists.
 
 ### User Story 1 - Set up the company and control who sees what (Priority: P1)
@@ -126,7 +147,7 @@ confirm every change appears in the audit trail.
 ### User Story 2 - Capture every lead and work it to a result (Priority: P1)
 
 Leads from WhatsApp and Facebook Messenger are created automatically; leads from phone calls, walk-in visits
-and any other source are entered by staff. Each lead lands in one pipeline (New → Contacted → Requirement Collected → Qualified → Quotation Sent →
+and any other source are entered by staff. Each lead lands in one pipeline (New → Contacted → Requirement Collected → Qualified → Offer Sent →
 Follow-up/Negotiation → Won or Lost with reason), is assigned to a salesperson, scored HOT/WARM/COLD, and
 followed up on schedule until it is won or lost.
 
@@ -179,49 +200,116 @@ and that a passport nearing expiry raises an alert.
    the daily check runs, **Then** the customer's owner receives an expiry alert.
 4. **Given** a customer has exchanged WhatsApp messages, emails and calls, **When** staff open the timeline,
    **Then** all interactions appear in date order with channel and author.
-5. **Given** a customer has opted in to messaging and has an invoice due in 3 days, **When** the reminder
-   schedule runs, **Then** a payment reminder is sent by SMS or WhatsApp using the approved template.
-6. **Given** a Customer Support user opens a profile, **When** the document vault is shown, **Then** identity
+5. **Given** a Customer Support user opens a profile, **When** the document vault is shown, **Then** identity
    documents are visible only if the role is authorised to view them.
 
 ---
 
-### User Story 4 - Quote, invoice and collect payment (Priority: P1)
+### User Story 4 - Sell services on one simple invoice, including refunds and reissues (Priority: P1)
 
-A salesperson builds a branded quotation with one or more options and a validity date, converts the accepted
-option to a service-specific invoice in one click, and records full or partial payments received by cash,
-bank, bKash, Nagad or card. A counter (POS) screen lets staff sell any service quickly,
-including from available inventory such as group seats or hotel allotments.
+Musafir sells services, not stock, so there are no quotations, no counter (POS) screen and no inventory.
+Staff create **one invoice per customer booking** and add a line for each service sold (air ticket, visa,
+hotel, tour package, Hajj/Umrah, medical, study abroad, or any other service). Each line holds the service
+details (for example PNR, ticket number and route for a ticket), the traveller, and the selling price.
 
-**Why this priority**: This is where revenue is created; without it the platform cannot replace current
-invoicing.
+- **Direct services** (Musafir's own work, such as a visa processing fee or consultancy) have no vendor: the
+  whole line is Musafir's income.
+- **Vendor services** (an air ticket bought from a consolidator, a hotel, an Umrah package from a Saudi agent)
+  also carry the **vendor and the vendor cost** on the same line. Saving the line adds that cost to the
+  vendor's ledger as money Musafir owes, and shows the profit on the line to authorised roles.
 
-**Independent Test**: Create a quotation with two options, convert option B to an invoice, take a partial cash
-payment and then record the balance as a bKash payment with its transaction ID; confirm the invoice moves to
-Paid, the customer balance updates and both payments show their method and reference.
+The customer can pay **straight away** (staff record the payment on the same screen while creating the
+invoice) or **later**, after the invoice is sent to them by WhatsApp or email. Each invoice shows a clear
+status (Draft, Unpaid, Partially Paid, Paid, Overdue, Cancelled, Refunded).
+
+After the sale, two things often happen to a service, and both are handled **from the invoice line** without
+creating a new document:
+
+- **Refund**: the ticket (or other service) is cancelled. Staff enter what the vendor will return (vendor
+  cost minus the vendor's penalty) and what the customer gets back (what they paid minus the refund
+  charges). The vendor refund is added to the vendor ledger and tracked until the money is received or
+  adjusted against the vendor balance. The customer refund is paid out or kept as customer credit.
+- **Reissue**: the ticket date or route changes. Staff enter the vendor's reissue cost (fare difference and
+  penalty), which is added to the vendor ledger, and the customer's reissue charge (fare difference,
+  penalty and Musafir's service charge), which is added to the same invoice and increases what the customer
+  owes. The old and new ticket details are both kept.
+
+**Why this priority**: This is where revenue, vendor dues and profit are created; without it the platform
+cannot replace current invoicing.
+
+**Independent Test**: Create an invoice with one vendor ticket line (vendor cost ৳72,000, price ৳80,000) and
+one direct visa-fee line (৳3,000); record ৳50,000 cash on the same screen; send the invoice; record the
+balance later by bKash; reissue the ticket with a vendor cost of ৳5,000 and customer charge of ৳6,500; then
+refund it. Confirm the invoice status, customer balance, vendor ledger and line profit are correct after
+every step.
 
 **Acceptance Scenarios**:
 
-1. **Given** a quotation with options A and B valid until a set date, **When** the customer accepts option B,
-   **Then** one click creates an invoice with option B's items, prices, markup and service charge.
-2. **Given** a quotation whose validity date has passed, **When** a salesperson tries to convert it, **Then** the
-   system warns that it has expired and requires the prices to be confirmed or the quotation re-issued.
-3. **Given** a visa invoice and a ticket invoice, **When** each is printed, **Then** each uses its own
-   service-specific format and the company's branding.
-4. **Given** an invoice of ৳80,000 with two instalment due dates, **When** the first due date passes unpaid,
-   **Then** the invoice is flagged overdue and the owner and customer receive reminders.
-5. **Given** a customer has paid ৳20,000 by bKash, **When** staff record the payment with the bKash transaction
-   ID against the invoice, **Then** the invoice balance reduces by ৳20,000 and a receipt is issued to the
-   customer.
-6. **Given** VAT is switched on at 15% in company settings, **When** a ৳10,000 invoice is issued, **Then** the
-   invoice shows a separate VAT line of ৳1,500; **and given** VAT is switched off, the same invoice shows no
+1. **Given** a customer has booked a ticket and a visa, **When** staff create one invoice with a vendor ticket
+   line (vendor: ABC Consolidator, cost ৳72,000, price ৳80,000) and a direct visa-fee line (৳3,000), **Then**
+   the invoice total is ৳83,000, ABC Consolidator's ledger shows ৳72,000 owed for that ticket, and authorised
+   roles see line profit ৳8,000 and ৳3,000.
+2. **Given** a customer pays at the counter, **When** staff choose "Save and receive payment" and record
+   ৳83,000 in cash, **Then** the invoice is confirmed, status shows Paid, and a receipt is issued — in one step.
+3. **Given** a customer will pay later, **When** staff choose "Save and send", **Then** the invoice is confirmed
+   with status Unpaid and sent to the customer by WhatsApp or email.
+4. **Given** an Unpaid invoice of ৳83,000, **When** staff record ৳20,000 by bKash with the transaction ID,
+   **Then** status changes to Partially Paid, the balance shows ৳63,000, and a receipt is issued.
+5. **Given** an invoice with a due date of yesterday and a balance above zero, **When** anyone opens it or the
+   invoice list, **Then** it shows Overdue and the owner is notified (no reminder is sent to the customer).
+6. **Given** a Paid invoice with a ticket line, **When** staff record a reissue with vendor reissue cost ৳5,000
+   and customer charge ৳6,500 and the new travel date, **Then** the vendor ledger shows ৳5,000 more owed, the
+   invoice total rises by ৳6,500, status returns to Partially Paid, and the line shows both the old and the new
+   ticket details.
+7. **Given** a customer fully paid a ৳80,000 ticket (vendor cost ৳72,000), **When** an authorised user approves
+   a refund where the vendor returns ৳65,000 (penalty ৳7,000) and Musafir keeps a ৳10,000 refund charge,
+   **Then** the customer is owed ৳70,000 (paid out or kept as credit), the vendor ledger shows ৳65,000 refund
+   due from the vendor, the line status shows Refunded, and the line profit shows ৳3,000 (৳10,000 charge −
+   ৳7,000 vendor penalty).
+8. **Given** a vendor refund of ৳65,000 is pending, **When** the vendor pays it by bank (or the vendor manager
+   adjusts it against what Musafir owes that vendor), **Then** the vendor refund shows as received and the
+   vendor balance updates.
+9. **Given** VAT is switched on at 15% in company settings, **When** a ৳10,000 invoice is confirmed, **Then**
+   the invoice shows a separate VAT line of ৳1,500; **and given** VAT is switched off, the same invoice shows no
    VAT line.
-7. **Given** a group-ticket inventory holds 10 seats, **When** 2 seats are sold on the POS, **Then** available
-   inventory shows 8 seats.
+10. **Given** an invoice has a visa line and a ticket line, **When** it is printed or shared, **Then** one clear
+    layout with the company's branding shows each line with the details that matter for its service (PNR and
+    route for the ticket, country and visa type for the visa) and never shows vendor cost or profit.
 
 ---
 
-### User Story 5 - Run every service case to completion (Priority: P2)
+### User Story 5 - Know what we owe every vendor (Priority: P1)
+
+The vendor manager keeps a directory of vendors by type. Every vendor cost, reissue cost and vendor refund
+from sales lands automatically in that vendor's ledger. The vendor manager records payments made to vendors
+(cash, bank transfer, bKash, Nagad, card) and vendor refunds received, enters opening balances for vendors
+with old dues, and sees at a glance how much is owed to each vendor and what is due soon.
+
+**Why this priority**: Vendor services are most of Musafir's sales; if vendor dues are not tracked from day
+one, profit and payables are wrong from the start.
+
+**Independent Test**: Add a consolidator with an opening balance of ৳100,000 owed; sell two tickets from it on
+invoices (costs ৳72,000 and ৳40,000); pay the vendor ৳150,000; refund one ticket with ৳35,000 coming back from
+the vendor. Confirm the vendor ledger lists each entry linked to its invoice or payment and the balance is
+৳27,000 owed.
+
+**Acceptance Scenarios**:
+
+1. **Given** a vendor line is saved on an invoice, **When** the vendor manager opens that vendor's ledger,
+   **Then** the cost appears with the invoice number, customer, service and date, linked to the invoice.
+2. **Given** Musafir owes a vendor ৳212,000, **When** the vendor manager records a ৳150,000 bank payment with its
+   reference, **Then** the balance owed becomes ৳62,000 and the payment appears in the ledger.
+3. **Given** a vendor with an old due of ৳100,000 is added, **When** the opening balance is entered with its
+   as-of date, **Then** it is the first line of the vendor ledger and counts in the balance owed.
+4. **Given** vendor costs have due dates, **When** a vendor payment is due within 3 days, **Then** the vendor
+   manager and accounts are alerted, and the vendor dues list shows it at the top.
+5. **Given** an invoice with vendor lines is cancelled before the service was bought, **When** the cancellation
+   is confirmed, **Then** the vendor costs are reversed in the vendor ledger (or replaced by the vendor's
+   cancellation charge if one is entered).
+
+---
+
+### User Story 6 - Run every service case to completion (Priority: P2)
 
 Every confirmed booking creates an operations case that follows the stages of its service line. The
 country- and service-specific document checklist loads automatically, the case cannot advance while mandatory
@@ -253,26 +341,27 @@ task with a due date appears in the officer's "my tasks", and that the appointme
 
 ---
 
-### User Story 6 - Keep the books automatically (Priority: P2)
+### User Story 7 - Keep the books automatically (Priority: P2)
 
-Sales, purchases, refunds, payments and expenses post automatically to a double-entry ledger. Accounts staff
-manage client ledgers, refunds, cash, bank and mobile wallets, expenses and fixed assets, reconcile bank
+Sales, vendor costs, reissues, refunds, payments and expenses post automatically to a double-entry ledger.
+Accounts staff manage client ledgers, cash, bank and mobile wallets, expenses and fixed assets, reconcile bank
 statements, and produce the income statement, balance sheet and cash flow without re-entering data.
 
 **Why this priority**: "Control money" is a core objective; management needs true profit per booking. It
-depends on sales (P1) and vendor purchases (Story 7) generating transactions.
+depends on sales and vendor dues (Stories 4–5) generating transactions.
 
-**Independent Test**: Record a sale, a vendor purchase, a customer payment, an expense and a refund; confirm
-balanced journal entries are created for each, the trial balance is in balance, and the profit and loss
-statement reflects them.
+**Independent Test**: Record a sale with a vendor cost, a customer payment, a vendor payment, a reissue, a
+refund and an expense; confirm balanced journal entries are created for each, the trial balance is in balance,
+and the profit and loss statement reflects them.
 
 **Acceptance Scenarios**:
 
-1. **Given** an invoice is issued, **When** it is saved, **Then** a balanced journal entry is posted to
-   receivables and the relevant service revenue account without manual entry.
-2. **Given** a customer requests a refund on a cancelled ticket, **When** the refund is approved by an
-   authorised user, **Then** the vendor refund is tracked separately and the customer payout is recorded and
-   posted to accounts.
+1. **Given** an invoice is confirmed, **When** it is saved, **Then** a balanced journal entry is posted to
+   receivables, the relevant service revenue account and (for vendor lines) the vendor payable, without
+   manual entry.
+2. **Given** refunds were processed from invoices in sales, **When** accounts open the refund report, **Then**
+   refunds are listed by service, vendor, period and reason, with vendor refunds still pending shown
+   separately.
 3. **Given** a bank statement is imported, **When** reconciliation runs, **Then** matching system transactions
    are paired and unmatched lines are listed for review.
 4. **Given** a customer requests a statement, **When** accounts staff share it, **Then** the client ledger
@@ -282,32 +371,6 @@ statement reflects them.
    branch.
 6. **Given** a fixed asset with a depreciation method and useful life, **When** a period closes, **Then**
    depreciation is posted for that period.
-
----
-
-### User Story 7 - Manage vendors, purchases and payables (Priority: P2)
-
-Vendor managers keep a directory of every supplier by type, record block seats, hotel allotments and
-pre-purchased packages as purchases that become sellable inventory, track what Musafir owes each vendor with
-due dates and ageing, and compare vendor cost, commission and service issues.
-
-**Why this priority**: Vendor cost is half of the profit equation and payables must not be missed. It feeds
-inventory for sales and entries for accounts.
-
-**Independent Test**: Add an airline consolidator, record a purchase of 20 group seats on credit, sell 5 of
-them, and confirm inventory shows 15, the vendor ledger shows the debt, and the payable appears in ageing with
-its due date.
-
-**Acceptance Scenarios**:
-
-1. **Given** a vendor manager records a purchase of 20 group seats, **When** the purchase is saved, **Then** 20
-   seats become available inventory with the vendor, cost and quantity.
-2. **Given** a vendor payable is due in 3 days, **When** the reminder schedule runs, **Then** the vendor manager
-   and accounts are alerted.
-3. **Given** several vendors supply the same route, **When** a manager opens vendor performance, **Then** cost,
-   commission earned and logged service issues are compared side by side.
-4. **Given** a booking used a vendor service, **When** the vendor ledger is opened, **Then** the related debit or
-   credit is linked to that booking.
 
 ---
 
@@ -334,6 +397,8 @@ underlying records.
    same figures and filters are produced.
 4. **Given** a Sales Manager opens the employee performance report, **When** it runs, **Then** it shows only
    their team's leads, conversions, sales and target achievement.
+5. **Given** several vendors supply the same route, **When** a manager opens the vendor performance report,
+   **Then** cost, refund and reissue charges and logged service issues are compared side by side.
 
 ---
 
@@ -420,7 +485,7 @@ a complaint message is handed to a human with the conversation attached.
 
 Management asks business questions in English (for example "What are total sales this month?" or "Which
 customer's payment is overdue?") and gets answers from live data. The AI raises proactive alerts (falling
-conversion, rising refunds, overdue receivables, low-margin services, idle inventory) and suggests next-best
+conversion, rising refunds, overdue receivables, low-margin services, pending vendor refunds) and suggests next-best
 actions (follow-ups, upsell such as travel insurance with a visa, priority leads) to each salesperson.
 
 **Why this priority**: Highest-leverage insight, but only meaningful once the other modules hold reliable data.
@@ -449,21 +514,32 @@ suggested follow-up for a HOT lead with no recent contact.
   automatically when identifiers conflict.
 - **Existing customer messages again**: a WhatsApp message from a known customer's number links to that
   customer and opens a new lead only if no open lead exists for the same service.
-- **Last unit sold twice**: two counters try to sell the last group seat at the same moment — only one sale
-  succeeds; the other is told the inventory is no longer available.
-- **Expired quotation accepted**: conversion is blocked until prices are reconfirmed or the quotation is
-  re-issued.
 - **Same payment recorded twice**: when a payment is entered with a transaction reference already recorded for
   the same method, the system warns of a possible duplicate before saving.
 - **Overpayment**: any amount above the invoice balance is kept as customer credit and shown on the ledger.
-- **Issued invoice needs to change**: issued invoices are never deleted; they are cancelled or adjusted through
-  a credit note so the ledger stays complete.
+- **Confirmed invoice needs to change**: confirmed invoices are never deleted or silently edited; changes go
+  through reissue, refund or cancellation, each recorded with date, user and reason, so the ledgers stay
+  complete. Drafts can be edited or deleted freely.
 - **Refund mismatch**: when the vendor refunds less than the amount refunded to the customer, the difference is
-  recorded as a loss against that booking.
+  recorded as a loss against that invoice line.
+- **Reissue after full payment**: the invoice returns to Partially Paid with only the reissue charge due.
+- **Refund before full payment**: the customer refund is based only on what they paid for that line; if the
+  refund charge is more than they paid, the customer still owes the difference and the invoice stays open
+  for it.
+- **Customer refunded before the vendor pays back**: allowed; the vendor refund stays pending on the vendor
+  ledger and in the vendor dues list until it is received.
+- **Vendor keeps the refund as credit**: the vendor refund is marked as adjusted against the vendor balance
+  instead of money received.
+- **Several reissues, then a refund**: each change is recorded in order; the refund uses the line's latest total
+  (original price plus all reissue charges).
+- **Vendor cost not known at sale time**: the line can be confirmed without it and shows "vendor cost missing"
+  until entered; entering it later adds it to the vendor ledger, and every change is audited.
+- **Direct service refunded**: only the customer side is refunded; nothing touches a vendor ledger.
+- **Customer credit**: money kept as customer credit (overpayment or refund) can be used as payment on any later
+  invoice of that customer.
 - **Closed accounting period**: entries cannot be posted into a closed period; corrections go into the open
   period with a reference to the original.
-- **Ticketing time limit passes**: a held booking whose time limit passes without issue is flagged expired, and
-  any reserved inventory is released.
+- **Ticketing time limit passes**: a held booking whose time limit passes without issue is flagged expired.
 - **Passport expiring before travel**: a booking whose travel date is within the warning window of passport
   expiry is flagged before the case can be submitted.
 - **Visa rejected**: a rejected case closes with a rejection reason and triggers the refund policy for that
@@ -474,7 +550,7 @@ suggested follow-up for a HOT lead with no recent contact.
   deactivated; history keeps the original owner.
 - **AI uncertain or sensitive topic**: when the knowledge base has no answer, or the topic is payment,
   complaint, medical or legal, the AI hands over instead of guessing.
-- **Customer withdraws consent**: all automated SMS, WhatsApp and email reminders stop immediately for that
+- **Customer withdraws consent**: all automated SMS, WhatsApp and email greetings stop immediately for that
   customer; transactional receipts they request are still allowed.
 - **Biometric device offline**: attendance captured while a device is offline is accepted when it reconnects
   and is placed on the correct days.
@@ -503,18 +579,19 @@ suggested follow-up for a HOT lead with no recent contact.
   down (temporary lock after 10 failures in 15 minutes).
 - **FR-005**: System MUST record every create, edit, delete, approval and sign-in in an audit trail with user,
   time, record, and old and new values; audit entries MUST NOT be editable or deletable by any user.
-- **FR-006**: System MUST store vendor credentials and passport/NID numbers encrypted. Uploaded documents are
-  stored as normal (unencrypted) files in private storage that is never publicly reachable, and are shown only
-  to roles authorised to view them; viewing a document is not audited.
+- **FR-006**: System MUST store vendor credentials encrypted (P2). Passport/NID numbers and uploaded documents
+  are not encrypted: numbers are normal fields and documents are normal files in private storage that is never
+  publicly reachable. Both are shown only to roles authorised to view identity data, and viewing them is not
+  audited.
 - **FR-007**: System MUST soft-delete business records (leads, customers, bookings, invoices, payments,
   vendors, employees) so they can be restored, and MUST never remove issued invoices or posted payments.
-- **FR-008**: System MUST record customer consent for marketing and reminder messages and MUST NOT send
+- **FR-008**: System MUST record customer consent for marketing and greeting messages and MUST NOT send
   automated messages to customers without it.
 
 #### Company settings (CS)
 
 - **FR-009**: Owners MUST be able to maintain the company profile and branches — logo, addresses, trade licence,
-  IATA/ATAB details — which appear on invoices, quotations and vouchers. [CS-06]
+  IATA/ATAB details — which appear on invoices, receipts and vouchers. [CS-06]
 - **FR-010**: Authorised users MUST be able to connect dedicated visa mailboxes so that incoming embassy and
   partner emails are logged and linked to the matching visa case; unmatched emails go to a review queue.
   [CS-01]
@@ -524,8 +601,8 @@ suggested follow-up for a HOT lead with no recent contact.
   example Schengen tourist visa, Umrah, student visa) with each item marked mandatory or optional. [CS-04]
 - **FR-013**: Authorised users MUST be able to maintain a knowledge base of visa rules, package details, FAQs,
   policies and fees, which is the only source the AI agent uses to answer customers. [CS-05]
-- **FR-014**: Authorised users MUST be able to maintain invoice, quotation, voucher, SMS, WhatsApp and email
-  templates in English. [CS-07]
+- **FR-014**: Authorised users MUST be able to maintain invoice, receipt, refund note, voucher, SMS, WhatsApp
+  and email templates in English. [CS-07]
 - **FR-014a**: Owners MUST be able to switch VAT on or off in company settings and set the VAT rate; a change
   applies only to invoices issued after it, never to invoices already issued.
 
@@ -537,7 +614,8 @@ suggested follow-up for a HOT lead with no recent contact.
 - **FR-015a**: Lead channels MUST be pluggable: adding a new automatic channel later (for example website forms,
   Instagram or email) MUST NOT require changes to the lead pipeline, assignment, scoring or timeline.
 - **FR-016**: System MUST show leads in a board (Kanban) view and a list view across the stages New, Contacted,
-  Requirement Collected, Qualified, Quotation Sent, Follow-up/Negotiation, Won and Lost. [CRM-02]
+  Requirement Collected, Qualified, Offer Sent (price shared by message or call; set by hand),
+  Follow-up/Negotiation, Won (set automatically when an invoice for the lead is confirmed) and Lost. [CRM-02]
 - **FR-017**: System MUST require a loss reason from a configurable list before a lead can be marked Lost.
   [CRM-02]
 - **FR-018**: System MUST match new leads and customers against existing records by phone number, email and
@@ -568,8 +646,9 @@ suggested follow-up for a HOT lead with no recent contact.
   customer ledger and can be collected like any invoice due.
 - **FR-027**: System MUST store passports, photos, bank statements, NIDs and visas in a secure document vault per
   customer and traveller, and MUST alert the owner when a passport enters the expiry warning window. [CU-04]
-- **FR-028**: System MUST send automatic SMS or WhatsApp reminders for payments due, missing documents, travel
-  dates, visa status changes and birthdays/anniversaries, using the approved templates. [CU-06]
+- **FR-028**: System MUST send automatic SMS or WhatsApp birthday and anniversary greetings to consenting
+  customers, using the approved templates. Automatic customer reminders for payments due, missing documents,
+  travel dates and visa status changes are out of scope. [CU-06]
 - **FR-029**: System MUST use purchase history to support repeat offers and loyalty, including listing
   customers due for a repeat service (for example last year's Umrah travellers). [CU-07]
 
@@ -577,45 +656,83 @@ suggested follow-up for a HOT lead with no recent contact.
 
 - **FR-030**: System MUST keep a vendor directory by type: airline, consolidator, hotel, transport, visa partner,
   hospital, university, Saudi Umrah agent and tour operator. [VN-01]
-- **FR-031**: Vendor managers MUST be able to record block/group seats, hotel allotments and pre-purchased
-  packages as vendor purchases that create sellable inventory. [VN-02]
-- **FR-032**: System MUST keep a full debit/credit ledger per vendor, with each entry linked to its booking or
-  purchase. [VN-03]
+- **FR-031**: *(Removed 2026-11-24.)* There are no vendor purchases, block seats, allotments or inventory;
+  vendor costs are entered per invoice line (FR-037). [VN-02 out of scope]
+- **FR-032**: System MUST keep a full ledger per vendor that is filled automatically from sales — vendor cost on
+  each invoice line, reissue costs, cancellation charges and vendor refunds — plus vendor payments and vendor
+  refunds received; every entry MUST link to its invoice line or payment. [VN-03]
 - **FR-032a**: Authorised users MUST be able to enter an opening balance (amount owed to or by the vendor, with an
   as-of date and note) when adding a vendor with an old due; it appears as the first line of the vendor
-  ledger and in payables ageing.
-- **FR-033**: System MUST show vendor payables with due dates and ageing, and send payment reminders before they
-  fall due. [VN-04]
-- **FR-034**: System MUST compare vendors by cost, track commission earned from each, and keep a service-issue
-  log per vendor. [VN-05]
+  ledger and counts in the vendor balance.
+- **FR-032b**: Vendor managers MUST be able to record payments made to a vendor (cash, bank transfer, bKash,
+  Nagad or card, with amount, date, paying account and reference); a payment reduces the amount owed to that
+  vendor. A payment MAY be linked to specific invoice lines or left as a general payment against the balance.
+- **FR-033**: System MUST show the balance owed to each vendor and a vendor dues list (with due dates where
+  entered, oldest first), and alert the vendor manager and accounts before a vendor payment falls due. [VN-04]
+- **FR-034**: Vendor performance (cost comparison, refund and reissue charges, service-issue log) is delivered
+  with reports in a later release (Story 8). [VN-05]
 
 #### Sales and invoicing (SL)
 
-- **FR-035**: System MUST list available inventory (group tickets, hotel rooms, packages) with vendor, cost and
-  remaining quantity. [SL-01]
-- **FR-036**: System MUST provide a counter (POS) screen where staff can sell any service, apply discounts
-  within their permitted limit, and take payment in one flow. [SL-02]
-- **FR-037**: Salespeople MUST be able to create branded quotations with multiple options and a validity date,
-  send them to the customer, and convert the accepted option to an invoice in one action. [SL-03]
-- **FR-038**: System MUST produce separate invoice formats for ticket, visa, tour, hotel, Hajj/Umrah, medical and
-  study services, each showing markup and service charge as configured. [SL-04]
-- **FR-038a**: When VAT is switched on, the system MUST calculate VAT on each new invoice at the configured rate
-  and show it as a separate line; when VAT is off, invoices MUST show no VAT line and no VAT amount.
-- **FR-039**: System MUST support partial payments, instalment schedules and due dates on invoices, and raise
-  overdue alerts automatically. [SL-05]
-- **FR-040**: System MUST reduce inventory automatically when inventory items are sold and restore it when a sale
-  is cancelled, and MUST never sell more units than are available. [SL-06]
+- **FR-035**: Owners MUST be able to keep a simple **service list** (for example "Air ticket", "Saudi Umrah visa
+  processing", "Hotel booking") with service type, an optional default selling price and an optional default
+  vendor, so staff can add a line to an invoice in one or two clicks. Prices remain editable on each line.
+- **FR-036**: There is **no quotation and no counter (POS) screen**. A salesperson MUST be able to create an
+  invoice directly from a lead or a customer profile on a single screen, applying discounts within their
+  role's permitted limit (larger discounts need a manager's approval). [SL-02, SL-03 replaced]
+- **FR-037**: Each invoice line MUST hold: service type, description, service details relevant to its type
+  (for example PNR, ticket number, airline and route for tickets; country and visa type for visas; hotel and
+  dates for hotels), traveller(s), travel date where relevant, quantity, selling price and discount. A line
+  MAY name a **vendor and vendor cost** (vendor service) or none (direct service). The vendor cost MAY be
+  entered later; until it is, the line shows "vendor cost missing". Profit per line (selling price − vendor
+  cost ± reissue and refund amounts) is shown only to roles allowed to see cost and profit. [SL-01, SL-04]
+- **FR-038**: System MUST print and share every invoice in **one clear layout** with company branding, showing
+  each line with the details for its service type and never showing vendor, vendor cost or profit. [SL-04]
+- **FR-038a**: When VAT is switched on, the system MUST calculate VAT on each new invoice (and on reissue
+  charges added to it) at the configured rate and show it as a separate line; refunds reverse the VAT on the
+  refunded amount; when VAT is off, invoices MUST show no VAT line and no VAT amount.
+- **FR-039**: An invoice MUST have one of these statuses, set automatically: **Draft** (being prepared, no
+  number, editable, not counted), **Unpaid** (confirmed, nothing paid), **Partially Paid**, **Paid**,
+  **Overdue** (shown when the due date has passed and a balance remains), **Cancelled** (confirmed invoice
+  cancelled before any money is kept) and **Refunded** (every line refunded and the customer's money settled).
+  Invoices MUST support a due date, partial payments and an optional instalment schedule, and raise overdue
+  alerts automatically. [SL-05]
+- **FR-039a**: Staff MUST be able to finish an invoice with **Save as draft**, **Save and send** (confirm and send
+  by WhatsApp or email; customer pays later) or **Save and receive payment** (confirm and record a payment on the
+  same screen). Confirming an invoice assigns its number, adds vendor costs to vendor ledgers and moves the
+  linked lead to Won.
+- **FR-040**: Each invoice line MUST have its own service status — **Confirmed**, **Reissued**, **Refund
+  pending**, **Refunded** or **Cancelled** — shown on the invoice and in the customer's service history. [SL-06
+  replaced]
+- **FR-040a**: **Reissue** — authorised staff MUST be able to reissue a line (for example change a ticket's date
+  or route) by entering the new details, the vendor's reissue cost and the customer's reissue charge. The
+  vendor cost is added to the vendor ledger, the customer charge is added to the same invoice (raising the
+  balance due and resetting the status to Partially Paid or Unpaid as needed), and the old and new details are
+  both kept in the line's history. A line can be reissued more than once.
+- **FR-040b**: **Refund** — authorised staff MUST be able to start a refund on a line (or a whole invoice) by
+  entering the amount the vendor will return and the refund charge Musafir keeps; the system works out the
+  customer refund (amount paid for that line − refund charge). A refund needs approval by a user with refund
+  approval rights. On approval: the vendor refund is recorded in the vendor ledger as **pending** until it is
+  received (as money, or as an adjustment against the vendor balance); the customer refund is **paid out**
+  (cash, bank, bKash, Nagad or card, with reference) or **kept as customer credit** for future invoices; the
+  line becomes Refunded. Direct services refund only the customer side. [AC-03]
+- **FR-040c**: **Cancellation** — a confirmed invoice with no payment MAY be cancelled with a reason; vendor costs
+  on its lines are reversed in the vendor ledgers, unless a vendor cancellation charge is entered, which stays
+  owed. Confirmed invoices are never deleted or edited after confirmation except through reissue, refund or
+  cancellation, each recorded with date, user and reason.
 - **FR-041**: Staff MUST be able to record payments received by cash, bank transfer, bKash, Nagad or card, each
   with amount, date, method, receiving account and a reference (transaction ID, cheque or slip number where
-  applicable); every payment MUST be posted to accounts automatically. The system does not take payments
-  online. [SL-07]
-- **FR-042**: System MUST issue a receipt for every payment, shareable by WhatsApp, SMS or email.
+  applicable); a payment MAY cover several invoices of the same customer or use customer credit; every payment
+  MUST be posted to accounts automatically. The system does not take payments online. [SL-07]
+- **FR-042**: System MUST issue a receipt for every payment and a refund note for every customer refund,
+  shareable by WhatsApp, SMS or email.
 - **FR-043**: Corporate customers MUST be able to have travel requests recorded with an approval step, and all
-  bookings for the month MUST be combined into one monthly bill. [Corporate Travel service line]
+  bookings for the month MUST be combined into one monthly bill. [Corporate Travel service line — later
+  release]
 
 #### Operations (OP)
 
-- **FR-044**: System MUST create an operations case for every confirmed booking, using the stage list of its
+- **FR-044**: System MUST create an operations case for every confirmed invoice line, using the stage list of its
   service line (see Overview). [OP-01]
 - **FR-045**: System MUST attach the matching document checklist to each case automatically and MUST block a case
   from moving past the documents stage while any mandatory item is missing. [OP-02]
@@ -629,14 +746,14 @@ suggested follow-up for a HOT lead with no recent contact.
 #### Accounts and finance (AC)
 
 - **FR-049**: System MUST provide a standard chart of accounts and post balanced double-entry journal entries
-  automatically from sales, purchases, payments, refunds, expenses, payroll, depreciation, investments and
-  loans. [AC-01]
+  automatically from sales, vendor costs, reissues, refunds, customer and vendor payments, expenses, payroll,
+  depreciation, investments and loans. [AC-01]
 - **FR-050**: Accounts users MUST be able to post manual journal entries, which MUST balance before they can be
   saved.
 - **FR-051**: System MUST keep a receivables ledger per customer and produce statements that can be shared by
   WhatsApp or email. [AC-02]
-- **FR-052**: System MUST handle refunds as request → approval → vendor refund tracking → customer payout, and
-  report refunds by service, vendor, period and reason. [AC-03, AC-04]
+- **FR-052**: System MUST report refunds by service, vendor, period and reason, including vendor refunds still
+  pending. Refund processing itself happens in sales (FR-040b). [AC-04]
 - **FR-053**: Accounts users MUST be able to import or enter bank statement lines and match them with system
   transactions, with unmatched items listed. [AC-05]
 - **FR-054**: System MUST keep a daily cash book, petty cash, bank accounts and mobile wallet balances. [AC-06]
@@ -645,8 +762,8 @@ suggested follow-up for a HOT lead with no recent contact.
 - **FR-057**: System MUST produce the income statement, profit and loss, balance sheet and cash flow statement
   for any period, for the company and per branch. [AC-09]
 - **FR-058**: Accounts users MUST be able to close a period, after which no entries can be posted into it.
-- **FR-059**: System MUST show true profit per booking (selling price minus vendor cost, refunds and directly
-  linked expenses) to authorised roles.
+- **FR-059**: System MUST show true profit per booking (selling price minus vendor cost, plus reissue and refund
+  charges kept, minus directly linked expenses) to authorised roles.
 
 #### Investment and loans (IL)
 
@@ -699,13 +816,13 @@ suggested follow-up for a HOT lead with no recent contact.
 - **FR-076**: The management assistant MUST answer business questions in English from live data,
   state the period and filters it used, and never reveal data beyond the asking user's permissions. [AI-04]
 - **FR-077**: System MUST raise proactive alerts for falling conversion, rising refunds, overdue receivables,
-  low-margin services and idle inventory, each with the figures behind it. [AI-05]
+  low-margin services and pending vendor refunds, each with the figures behind it. [AI-05]
 - **FR-078**: System MUST suggest next-best actions to each salesperson: due follow-ups, upsell opportunities
   (for example travel insurance with a visa) and priority leads. [AI-06]
 
 #### Language, money and usability (cross-cutting)
 
-- **FR-079**: The interface, printed documents, message templates, reminders and AI replies MUST be in English
+- **FR-079**: The interface, printed documents, message templates, greetings and AI replies MUST be in English
   only; no language switch is provided.
 - **FR-080**: All money MUST be recorded and shown in Bangladeshi Taka (for example ৳1,500) with exact
   two-decimal precision. Vendor costs paid in foreign currency (for example USD to airlines or SAR to Saudi
@@ -732,23 +849,27 @@ suggested follow-up for a HOT lead with no recent contact.
   and author.
 - **Follow-up / Task**: a dated action assigned to a user, linked to a lead, customer or case, with status and
   escalation.
-- **Quotation**: priced options for a customer with validity date; converts to an Invoice.
-- **Invoice**: a service-specific bill with line items, markup, service charge, instalments, due dates and
-  status.
+- **Service List Item**: a service Musafir sells, with type and optional default price and default vendor.
+- **Invoice**: one bill per customer booking with a status, due date, optional instalments, VAT when on, and one
+  or more lines.
+- **Invoice Line**: one service sold — type, details, traveller, price, discount, optional vendor and vendor
+  cost, service status, and its history of reissues and refunds.
+- **Reissue**: a change to a line with new details, vendor reissue cost and customer reissue charge.
+- **Refund**: a cancellation of a line with vendor refund (pending/received/adjusted), refund charge, customer
+  refund (paid out or kept as credit) and approval.
 - **Payment / Receipt**: money received from a customer by a given method, applied to one or more invoices.
+- **Vendor Payment**: money paid to a vendor, reducing the balance owed.
 - **Booking / Service Case**: a confirmed service for one or more travellers, following its service line's
   stages, with checklist, tasks, deadlines and linked emails.
 - **Checklist Template**: country- and service-specific list of required documents, each mandatory or optional.
 - **Knowledge Base Article**: a visa rule, package detail, FAQ, policy or fee used by staff and the AI agent.
-- **Message Template**: an English template for invoices, quotations, vouchers, SMS, WhatsApp or email.
-- **Vendor**: a supplier of a given type with contacts, stored credentials, ledger, commission terms and issue
-  log.
-- **Vendor Purchase / Inventory Item**: seats, rooms or packages bought from a vendor with cost, quantity and
-  remaining quantity.
+- **Message Template**: an English template for invoices, receipts, refund notes, vouchers, SMS, WhatsApp or
+  email.
+- **Vendor**: a supplier of a given type with contacts, opening balance and ledger (later: stored credentials
+  and issue log).
 - **Corporate Travel Request**: a corporate customer's request with approver and status, rolled into a monthly
   bill.
 - **Account / Journal Entry**: chart-of-accounts entries and balanced debit/credit postings by period and branch.
-- **Refund**: a request with approval, vendor refund status and customer payout, linked to its booking.
 - **Cash, Bank and Wallet Account**: where money is held, with daily balances and reconciliation status.
 - **Expense / Fixed Asset**: operating costs by category and branch; assets with depreciation schedule.
 - **Investor / Investment / Profit Distribution**: investors, capital and share terms, and period payouts.
@@ -769,18 +890,21 @@ suggested follow-up for a HOT lead with no recent contact.
 - **SC-003**: Every lost lead (100%) has a recorded loss reason.
 - **SC-004**: Any authorised employee can find a customer and see their full profile, bookings, balance and
   timeline in under 10 seconds.
-- **SC-005**: A counter sale (select service, apply discount, take payment, print receipt) takes under 3 minutes.
-- **SC-006**: Converting an accepted quotation to an invoice takes under 1 minute.
+- **SC-005**: Creating an invoice with two service lines and recording payment on the same screen takes under
+  3 minutes.
+- **SC-006**: Recording a reissue or starting a refund on an invoice line takes under 2 minutes.
 - **SC-007**: Common screens load in under 2 seconds and reports covering one year of data complete in under 10
   seconds.
 - **SC-008**: The service is available 99.5% of the time each month, with daily backups and a restore tested at
   least once per quarter.
-- **SC-009**: 100% of sales, purchases, payments, refunds and expenses produce balanced accounting entries
+- **SC-009**: 100% of sales, vendor costs, reissues, refunds, payments and expenses produce balanced accounting
+  entries
   without manual double entry; the trial balance is always in balance.
 - **SC-010**: Monthly financial statements are available within 3 working days of month end.
 - **SC-011**: No service case advances past the documents stage with a mandatory document missing (0
   occurrences in audit).
-- **SC-012**: No inventory item is sold beyond its available quantity (0 oversell incidents).
+- **SC-012**: 100% of vendor costs, reissue costs and vendor refunds entered on invoices appear in the right
+  vendor's ledger, and each vendor's balance always equals the sum of its ledger entries.
 - **SC-013**: The AI agent answers at least 70% of routine customer questions without human handover, and its
   answers match the knowledge base in at least 95% of sampled conversations.
 - **SC-014**: Median first response to a new customer message is under 5 minutes, at any hour.
@@ -794,8 +918,8 @@ suggested follow-up for a HOT lead with no recent contact.
 ## Assumptions
 
 - **Scope of this specification**: the specification covers the whole platform as described in the PRD,
-  ordered by priority. The first release contains the P1 stories only (Stories 1–4: company setup and access,
-  CRM, customers, quotation/invoicing/payments). P2 and P3 stories follow in later increments and may be split
+  ordered by priority. The first release contains the P1 stories only (Stories 1–5: company setup and access,
+  CRM, customers, invoicing with refunds and reissues, and vendor ledgers). P2 and P3 stories follow in later increments and may be split
   into their own specifications during planning.
 - **Single company, many branches**: one company (Musafir Tours) with multiple branches; books are kept once
   for the company with every transaction tagged to a branch, so branch-level statements are views, not
@@ -805,6 +929,8 @@ suggested follow-up for a HOT lead with no recent contact.
 - **No customer self-service portal**: customers interact through messaging channels and shared documents; only the simple read-only investor portal gives external people sign-in access.
 - **Phone calls are logged manually**: no telephony integration is listed in the PRD, so call leads and call
   notes are entered by staff.
+- **Service business, no stock**: Musafir buys each vendor service for a specific booking; there are no
+  quotations, no counter (POS) screen, no block seats, allotments or inventory.
 - **Payments are recorded manually**: customers pay by cash, bank, bKash, Nagad or card outside the system, and
   staff record each payment with its reference; no payment gateway is connected.
 - **Sign-in**: email and password only. The super admin is the owner's account (Management role with full
@@ -825,7 +951,8 @@ suggested follow-up for a HOT lead with no recent contact.
 - **Dependencies**: WhatsApp Business account, Facebook/Instagram business pages, an SMS gateway, email
   mailboxes, and biometric attendance devices with export capability are
   provided by Musafir Tours.
-- **Out of scope**: two-factor sign-in and self-service password reset, live GDS/consolidator ticket search
+- **Out of scope**: quotations, a counter (POS) screen, inventory and vendor purchases, two-factor sign-in and
+  self-service password reset, live GDS/consolidator ticket search
   and issue (later phase), a customer mobile app,
   public online booking/checkout on the website, online payment links or any payment gateway,
   foreign-currency accounting, any investor portal feature beyond read-only viewing of the investor's own

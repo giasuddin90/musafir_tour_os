@@ -8,7 +8,7 @@ not implementation instructions.
 
 - Docker and docker-compose
 - A copy of `.env.example` saved as `.env` (development defaults: console SMS/email/WhatsApp providers,
-  `DEBUG=True`, generated `SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `LOOKUP_HASH_KEY`)
+  `DEBUG=True`, generated `SECRET_KEY`; channel secrets such as `WA_MAIN_ACCESS_TOKEN` only for live tests)
 - For live channel testing only: a Meta developer app with a WhatsApp test number and a test Facebook Page,
   plus a public HTTPS tunnel to `/webhooks/…`
 
@@ -32,8 +32,9 @@ docker compose exec web python manage.py seed_release1 --demo
 
 `seed_release1` loads the nine roles with their module scopes, the chart of accounts, loss reasons, default
 English message templates, and with `--demo` two branches (DHK, CTG), one user per role, a sales team of three
-executives under one manager, one airline consolidator and a 20-seat DAC–JED group-ticket purchase. Demo
-passwords are written to `.env.demo` (not committed).
+executives under one manager, a vendor manager and an accounts officer, a service list (air ticket, visa
+processing fee, hotel, Umrah package, tour package), vendors **ABC Consolidator** and **Al-Safa Travels**, and
+customer **Rahman Family** with two travellers. Demo passwords are written to `.env.demo` (not committed).
 
 Open `http://localhost:8000/` and sign in.
 
@@ -43,11 +44,17 @@ Open `http://localhost:8000/` and sign in.
 docker compose exec web pytest --cov --cov-report=term-missing
 ```
 
+The suite runs against PostgreSQL above and must also pass on SQLite (Constitution VIII):
+
+```bash
+docker compose exec -e DATABASE_URL=sqlite:////tmp/musafir-test.sqlite3 web pytest
+```
+
 ```bash
 docker compose exec web sh -c "black --check . && flake8 && mypy . && python manage.py makemigrations --check --dry-run"
 ```
 
-Expected: tests green, overall coverage ≥ 80%, `apps/sales`, `apps/ledger`, `apps/inventory` at 100% branch
+Expected: tests green, overall coverage ≥ 80%, `sales`, `vendors`, `ledger` at 100% branch
 coverage, no missing migrations.
 
 ## Validation scenarios
@@ -58,12 +65,12 @@ Each scenario lists the spec acceptance scenario it proves. Run them as the name
 
 | # | Steps | Expected | Spec |
 |---|---|---|---|
-| 1.1 | Sign in as **sales.exec1** | Only Leads, Follow-ups, Customers, Quotations, Invoices, Payments, POS in the menu; lead list shows only own leads | US1-1 |
+| 1.1 | Sign in as **sales.exec1** | Only Leads, Follow-ups, Customers, Invoices, Payments, Refunds in the menu (no Vendors); lead list shows only own leads | US1-1 |
 | 1.2 | Sign in as **sales.manager** → Leads | Leads of exec1–3 visible, none from CTG team | US1-2 |
 | 1.3 | As **owner** (super admin) reset **sales.exec1**'s password; sign in as exec1 with old, then new password | Old password refused, new one works; audit shows PASSWORD_RESET with no password; there is no "forgot password" link on the sign-in page | US1-3, FR-004 |
 | 1.3b | Enter a wrong password 10 times for one email | 11th attempt locked for 15 minutes, even with the right password | FR-004 |
 | 1.3c | As exec1 open `/settings/users/<id>/reset-password/` | 403 / not in menu — only the super admin can reset | FR-004 |
-| 1.4 | As exec1 open an issued invoice | No cost or profit shown anywhere (page, print, share link) | US1-4 |
+| 1.4 | As exec1 open a confirmed invoice | No cost or profit shown anywhere (page, print, share link) | US1-4 |
 | 1.5 | Edit a customer phone, then as **owner** open Settings → Audit | Entry with user, time, old and new phone | US1-5 |
 | 1.6 | Print any invoice | Logo, branch address, trade licence, IATA/ATAB on the document | US1-6 |
 | 1.7 | In a DB shell try to update an audit row | Refused by the database | FR-005 |
@@ -89,32 +96,54 @@ Each scenario lists the spec acceptance scenario it proves. Run them as the name
 
 | # | Steps | Expected | Spec |
 |---|---|---|---|
-| 3.1 | Create a FAMILY customer with two travellers; upload a passport (PDF) | File saved under `MEDIA_ROOT/documents/`; not reachable by a public URL; opens only via the app for authorised roles | FR-006, US3 |
-| 3.2 | Issue a VISA, an AIR_TICKET and a HAJJ_UMRAH invoice to that customer; open profile | All three in service history with status | US3-1 |
+| 3.1 | Create a FAMILY customer with two travellers; upload a passport (PDF) | File saved under `media/documents/`; not reachable by a public URL; opens only via the app for authorised roles | FR-006, US3 |
+| 3.2 | Confirm invoices with a VISA, an AIR_TICKET and a HAJJ_UMRAH line for that customer; open profile | All three in service history with line status | US3-1 |
 | 3.3 | Invoice ৳50,000, record ৳30,000 | Balance due ৳20,000 on profile | US3-2 |
 | 3.4 | Set a passport expiry to 5 months from today; run `passport_expiry_alerts` | Owner alerted | US3-3 |
 | 3.5 | Reply on WhatsApp, log a call and a note | All on one timeline in time order with channel and author | US3-4 |
-| 3.6 | Customer with WhatsApp consent and instalment due in 3 days; run payment reminders | Template message sent (console provider shows it); without consent → `SKIPPED_NO_CONSENT` | US3-5, FR-008 |
+| 3.6 | Customer with WhatsApp consent and a birthday today; run `send_occasion_greetings` | Template message sent (console provider shows it); without consent → `SKIPPED_NO_CONSENT`; no payment-due or travel-date reminders exist | FR-028, FR-008 |
 | 3.7 | As **support** open the profile | Documents tab hidden / document URL 404 unless role has `view_identity_documents` | US3-6 |
 | 3.8 | Create a customer with an old due of ৳12,000 (opening balance) and record ৳12,000 against it | First ledger line is the opening balance; then settled | FR-026a |
 | 3.9 | Search by passport number | Customer found; passport not shown in results | ajax.md |
 
-### Story 4 — Quote, invoice and collect
+### Story 4 — Simple invoices, refunds and reissues
+
+Use demo customer **Rahman Family** and vendor **ABC Consolidator**. Amounts are the spec's worked example (see
+[data-model.md](data-model.md#worked-example-spec-us4--us5-used-as-fixed-test-data)).
 
 | # | Steps | Expected | Spec |
 |---|---|---|---|
-| 4.1 | Quotation with options A and B; send; accept B; convert | Draft invoice with B's lines, markup, service charge; lead → Quotation Sent then Won on issue | US4-1 |
-| 4.2 | Convert a quotation whose validity date has passed | Refused: "Quotation expired — re-issue or confirm prices" | US4-2 |
-| 4.3 | Print a VISA and an AIR_TICKET invoice | Different service layouts, company branding | US4-3 |
-| 4.4 | ৳80,000 invoice with two instalments; pass the first due date; run `flag_overdue_invoices` | Invoice overdue; owner and customer reminded | US4-4 |
-| 4.5 | Record ৳20,000 bKash with transaction ID | Balance down ৳20,000; receipt issued and shareable; same ID again → duplicate warning | US4-5, edge case |
-| 4.6 | VAT on at 15% → issue ৳10,000 invoice; VAT off → issue another | First shows VAT line ৳1,500 (total ৳11,500); second has no VAT line; first unchanged after toggling | US4-6, FR-014a |
-| 4.7 | POS: sell 2 of the 20 DAC–JED seats | Available shows 18 (demo purchase 20) | US4-7 |
-| 4.8 | Two browser sessions sell the last seat simultaneously (automated by the concurrency test) | Exactly one succeeds; the other gets "no longer available" | SC-012 |
-| 4.9 | Pay ৳5,000 more than the balance | Extra kept as customer credit on the ledger | Edge case |
-| 4.10 | Cancel an issued invoice via credit note | Invoice cancelled, seats restored, reversing journal entry; invoice not deletable | Edge case |
-| 4.11 | After 4.1–4.10, check ledger trial balance (`python manage.py ledger_check`) | Total debits = total credits; every invoice/payment has a journal entry | SC-009 |
-| 4.12 | Discount above the executive's limit | Refused unless user has `apply_discount_over_limit` | FR-036 |
+| 4.1 | As **sales.exec1** open the customer → "Create invoice"; add "Air ticket" (vendor ABC, cost ৳72,000, price ৳80,000, PNR/route/date) and "Visa processing fee" (direct, ৳3,000) | Live totals show ৳83,000. exec1 can pick the vendor but sees no cost or profit fields, so the ticket line is saved as "vendor cost missing" for the vendor manager to complete; a user with `view_cost_price` sees and enters the cost and sees profit ৳8,000 + ৳3,000 | US4-1, FR-037 |
+| 4.2 | As **sales.manager** repeat 4.1 and click **Save and receive payment**, ৳83,000 cash | One step: invoice confirmed `INV-DHK-2026-…`, status Paid, receipt `RCP-…` issued; ABC ledger +৳72,000; lead (if any) → Won | US4-2, FR-039a |
+| 4.3 | Create another invoice and click **Save and send** | Status Unpaid; WhatsApp/email with signed link sent (console provider shows it) | US4-3 |
+| 4.4 | On the Unpaid ৳83,000 invoice record ৳20,000 bKash with transaction ID; then the same ID again | Partially Paid, balance ৳63,000, receipt issued; second entry warns "possible duplicate" | US4-4, edge case |
+| 4.5 | Set due date to yesterday; run `notify_overdue_invoices` | Overdue badge on list and detail; owner notified; nothing sent to the customer | US4-5 |
+| 4.6 | On the Paid invoice from 4.2 click **Reissue** on the ticket: new date, vendor cost ৳5,000, customer charge ৳6,500 | Preview then save: total ৳89,500, balance ৳6,500, status Partially Paid, line status Reissued with old + new details in history; ABC owed ৳77,000 | US4-6, FR-040a |
+| 4.7 | New invoice: ticket ৳80,000 (cost ৳72,000) fully paid. **Refund**: vendor returns ৳65,000, refund charge ৳10,000 → submit as exec1; approve as **accounts** | Preview shows customer refund ৳70,000, profit ৳3,000; after approval line Refunded, invoice Refunded, customer credit ৳70,000, ABC shows ৳65,000 pending refund | US4-7, FR-040b |
+| 4.8 | exec1 tries to approve own refund | Refused (needs `approve_refund`; requester ≠ approver) | FR-040b |
+| 4.9 | Pay out the ৳70,000 by bKash | Refund note `RFN-…` issued and shareable; customer credit ৳0 | FR-040b, FR-042 |
+| 4.10 | Alternative to 4.9: keep as credit, then on a new ৳30,000 invoice pay with **customer credit** | New invoice Paid; credit left ৳40,000 | Edge case |
+| 4.11 | Refund a line where the customer paid only ৳5,000 and the refund charge is ৳10,000 | Customer refund ৳0; invoice stays open with ৳5,000 due | Edge case |
+| 4.12 | Refund a direct visa-fee line | Customer side only; no vendor ledger entry | Edge case |
+| 4.13 | Cancel an Unpaid invoice with a vendor line, entering a ৳1,000 vendor cancellation charge | Status Cancelled; vendor cost reversed except ৳1,000 still owed; confirmed invoice cannot be edited or deleted | US5-5, FR-040c |
+| 4.14 | VAT on at 15% → confirm a ৳10,000 invoice; reissue it with a ৳2,000 charge; VAT off → confirm another | First: VAT ৳1,500, then reissue adds ৳2,000 + ৳300 VAT; second invoice has no VAT line; first unchanged after toggling | US4-9, FR-038a |
+| 4.15 | Print an invoice with a visa line and a ticket line; open its share link | One layout; ticket shows PNR/route, visa shows country/type; no vendor, cost or profit anywhere | US4-10, FR-038 |
+| 4.16 | Discount above exec1's role limit | Refused unless approved by a user with `approve_discount` | FR-036 |
+| 4.17 | Search for these features: `/quotations/`, `/pos/`, `/inventory/` | 404 — they do not exist | Clarifications 2026-11-24 |
+
+### Story 5 — Vendor dues
+
+| # | Steps | Expected | Spec |
+|---|---|---|---|
+| 5.1 | As **vendor.manager** create vendor **XYZ Air** with opening balance ৳100,000 (Musafir owes) | First ledger line = opening balance; balance owed ৳100,000 | US5-3, FR-032a |
+| 5.2 | Confirm two ticket invoices with XYZ costs ৳72,000 and ৳40,000 | Ledger lists both, each linked to its invoice line; owed ৳212,000 | US5-1 |
+| 5.3 | Record vendor payment ৳150,000 by bank with reference | `VPY-…`; owed ৳62,000 | US5-2, FR-032b |
+| 5.4 | Refund the ৳40,000 ticket with vendor refund ৳35,000 | Pending vendor refund ৳35,000; net owed ৳27,000 | US5 independent test |
+| 5.5 | Settle the vendor refund as **Adjusted against balance** (and on another refund, as **Received** by bank) | Pending cleared; balance updates; received money shows in the bank account | US4-8 |
+| 5.6 | Confirm a vendor line with no cost | Line and invoice list show "vendor cost missing"; vendor manager adds it later → posted to ledger and audited | Edge case, FR-037 |
+| 5.7 | Set a vendor cost due date 2 days ahead; run `alert_vendor_dues` | Vendor manager and accounts alerted; `/vendors/dues/` shows it first | US5-4, FR-033 |
+| 5.8 | As exec1 open `/vendors/<uuid>/` | 404/403 — vendor ledger needs `view_cost_price` | FR-003 |
+| 5.9 | After 4.x and 5.x run `python manage.py ledger_check` | Trial balance 0; every vendor's balance = sum of its ledger lines; every customer's balance = sum of its ledger lines | SC-009, SC-012 |
 
 ### Cross-cutting
 
@@ -124,4 +153,8 @@ Each scenario lists the spec acceptance scenario it proves. Run them as the name
 | X.2 | Open every Release-1 page at 375 px width | No horizontal scroll; all actions reachable by keyboard |
 | X.3 | `python manage.py check --deploy` with production env | No warnings |
 | X.4 | Grep logs after the run for demo passport/NID numbers | No matches |
-| X.5 | Main screens with demo data (lead list, profile, invoice) | Load under 2 s |
+| X.5 | Main screens with demo data (lead list, profile, invoice, vendor page) | Load under 2 s |
+| X.6 | Time a counter sale (4.2) and a reissue (4.6) with a trained user | Under 3 min and under 2 min (SC-005, SC-006) |
+| X.7 | `curl -I` any page, a share link and a document download; open `/robots.txt` | Every response has `X-Robots-Tag: noindex`; `robots.txt` is `Disallow: /`; no sitemap or `llms.txt` in Release 1 (see `docs/SEO.md`) |
+| X.8 | Search `templates/` and `static/` for `style="`, `onclick`, inline `<script>` (other than `json_script` / JSON-LD), `!important`, `#` selectors and hex colours outside `tokens.css` | No matches (Constitution III) |
+| X.9 | Turn JavaScript off; create a lead, move its stage, create and confirm an invoice with a payment | Everything works through plain forms (Constitution III) |

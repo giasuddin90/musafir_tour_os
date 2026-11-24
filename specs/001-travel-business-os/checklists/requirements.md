@@ -47,7 +47,19 @@
 - Change (2026-11-23): English only — interface, documents, templates, reminders and AI replies (FR-079,
   FR-014, FR-021, FR-072, FR-076, Stories 11–12, Assumptions). Still 16/16 passing.
 - Change (2026-11-23): uploaded documents are plain private files (no encryption) and document views are not
-  audited (FR-006). Passport/NID number fields remain encrypted. Still 16/16 passing.
+  audited (FR-006). Still 16/16 passing.
+- Change (2026-11-23): passport/NID numbers are no longer encrypted; normal indexed fields protected by role
+  permissions (FR-006). Channel secrets moved to env vars. Still 16/16 passing.
+- Change (2026-11-24): sales redesigned — no quotations, no POS, no inventory. One invoice per booking with
+  direct and vendor lines, statuses, pay-now or pay-later, line-level reissue and refund (vendor and customer
+  sides). Vendor ledger moved into Release 1 as new Story 5; operations and accounts renumbered to Stories 6–7;
+  old vendor/inventory story removed. Re-validated: 16/16 passing.
+- Plan regenerated (2026-11-24): plan.md, research.md (R14–R19 new), data-model.md, contracts/ and
+  quickstart.md now match the sales redesign.
+- Change (2026-11-24): automatic customer reminders (payment due, missing documents, travel date, visa status)
+  removed from scope — new clarification, FR-028 now covers birthday/anniversary greetings only, Story 3
+  scenario 5 removed (old 6 → 5), Story 4 scenario 5 notifies the owner only, FR-008/FR-079 and the consent
+  edge case reworded. Plan, research, data model, contracts, quickstart and tasks updated. Still 16/16 passing.
 - Named external channels (WhatsApp, Messenger, bKash, Nagad, Excel/PDF exports) come from the client's PRD as
   business requirements; they are not technology choices.
 - PRD requirement IDs (CS, CRM, CU, VN, SL, OP, AC, IL, HR, RP, AI) are kept next to each FR for traceability.

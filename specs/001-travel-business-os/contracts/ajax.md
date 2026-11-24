@@ -1,7 +1,9 @@
 # Contract: JSON Endpoints for Vanilla JS (Release 1)
 
-Plain Django views returning `JsonResponse` (no DRF — Constitution III/VII). All require a signed-in session, the listed permission, and send/accept the CSRF token (`X-CSRFToken` header)
-for non-GET requests. Objects are fetched through `visible_to(user)`.
+Plain Django views returning `JsonResponse` (no DRF — Constitution III/VII). All require a signed-in session,
+the listed permission, and send/accept the CSRF token (`X-CSRFToken` header) for non-GET requests. Objects are
+fetched through `visible_to(user)`. Every page also works without JS (full form POST); these endpoints only make
+it faster.
 
 Common error shape (HTTP 400/403/404/409):
 
@@ -9,66 +11,93 @@ Common error shape (HTTP 400/403/404/409):
 { "ok": false, "error": { "code": "LOSS_REASON_REQUIRED", "message": "Select a loss reason." } }
 ```
 
-`message` is plain English. JS modules must show loading, empty and error states.
+`message` is plain English. JS modules must show loading, empty and error states. Money is sent and returned as
+decimal strings (`"80000.00"`). Fields marked † are omitted unless the user has `sales.view_cost_price`.
 
 ---
 
-## `lead-move` — POST `/leads/<uuid>/move/`
+## CRM
 
-Perm `crm.change_lead`. Used by the Kanban drag and the keyboard "Move to stage" menu.
-
-Request: `{ "to_stage": "LOST", "loss_reason_id": 3, "loss_note": "Too expensive" }`
-(`loss_reason_id` required only for `LOST`; `WON`/`LOST` → reopen requires `crm.reopen_lead`).
-
-200: `{ "ok": true, "lead": { "id": "<uuid>", "stage": "LOST", "stage_label": "Lost", "closed_at": "…" } }`
-
+### `lead-move` — POST `/leads/<uuid>/move/`
+Perm `crm.change_lead`. Kanban drag and keyboard "Move to stage" menu.
+Request `{ "to_stage": "LOST", "loss_reason_id": 3, "loss_note": "Too expensive" }` (`loss_reason_id` only for
+LOST; reopening WON/LOST needs `crm.reopen_lead`).
+200 `{ "ok": true, "lead": { "id": "<uuid>", "stage": "LOST", "stage_label": "Lost", "closed_at": "…" } }`.
 Errors: `LOSS_REASON_REQUIRED` (400), `INVALID_TRANSITION` (409), `REOPEN_NOT_ALLOWED` (403).
 
-## `lead-score` — POST `/leads/<uuid>/score/`
+### `lead-score` — POST `/leads/<uuid>/score/`
+Perm `crm.change_lead`. `{ "score": "HOT" | "WARM" | "COLD" | null }` → `{ "ok": true, "score": "HOT" }`.
 
-Perm `crm.change_lead`. Request `{ "score": "HOT" | "WARM" | "COLD" | null }` → 200 `{ "ok": true, "score": "HOT" }`.
+## Customers
 
-## `customer-search` — GET `/api/customers/search/?q=<text>`
+### `customer-search` — GET `/api/customers/search/?q=<text>`
+Perm `customers.view_customer`. `q` ≥ 2 chars; matches name, phone (normalised), email, passport (exact).
+Max 10. `{ "ok": true, "results": [ { "id": "<uuid>", "name": "…", "phone": "+8801…", "type": "FAMILY",
+"balance_due": "20000.00", "credit": "0.00", "url": "/customers/<uuid>/" } ] }`. Passport numbers never returned.
 
-Perm `customers.view_customer`. `q` ≥ 2 chars; matches name (contains), phone (normalised), email, passport
-number (exact, via keyed hash). Max 10 results.
+### `duplicate-check` — GET `/api/customers/duplicate-check/?phone=&email=&passport=`
+Perm `customers.add_customer` or `crm.add_lead`.
+`{ "ok": true, "matches": [ { "id": "<uuid>", "name": "…", "matched_on": ["PHONE"] } ], "conflict": false }`.
 
-200: `{ "ok": true, "results": [ { "id": "<uuid>", "name": "…", "phone": "+8801…", "type": "FAMILY", "balance_due": "20000.00", "url": "/customers/<uuid>/" } ] }`
+### `customer-travellers` — GET `/api/customers/<uuid>/travellers/`
+Perm `sales.add_invoice`. `{ "ok": true, "results": [ { "id": 41, "name": "…", "passport_expiry": "2027-05-01",
+"passport_warning": false } ] }` — used by the invoice line traveller picker.
 
-Passport numbers are never returned.
+## Invoice screen (`static/js/modules/invoice.js`)
 
-## `duplicate-check` — GET `/api/customers/duplicate-check/?phone=&email=&passport=`
+### `service-search` — GET `/api/services/search/?q=umrah`
+Perm `sales.add_invoice`. Active service-list items, max 10:
+`{ "ok": true, "results": [ { "id": 7, "name": "Umrah package", "service_type": "HAJJ_UMRAH",
+"default_price": "185000.00", "default_vendor": { "id": "<uuid>", "name": "Al-Safa Travels" } † } ] }`.
 
-Perm `customers.add_customer` or `crm.add_lead`. 200:
-`{ "ok": true, "matches": [ { "id": "<uuid>", "name": "…", "matched_on": ["PHONE"] } ], "conflict": false }`
+### `vendor-search` — GET `/api/vendors/search/?q=abc&type=CONSOLIDATOR`
+Perm `sales.view_cost_price`. Active vendors, max 10: `{ "ok": true, "results": [ { "id": "<uuid>", "name": "ABC
+Consolidator", "type": "CONSOLIDATOR" } ] }`.
 
-## `inventory-search` — GET `/api/inventory/search/?service=AIR_TICKET&q=JED`
+### `invoice-price` — POST `/api/invoices/price/`
+Perm `sales.add_invoice`. Prices an unsaved invoice (no writes). Applies discount limit and the current VAT
+setting.
 
-Perm `inventory.view_inventoryitem`. Only items with `quantity_available > 0` and not expired.
+Request:
+```json
+{ "customer_id": "<uuid>",
+  "lines": [
+    { "service_type": "AIR_TICKET", "quantity": 1, "unit_price": "80000.00", "discount": "0.00",
+      "vendor_id": "<uuid>", "vendor_cost": "72000.00" },
+    { "service_type": "VISA", "quantity": 1, "unit_price": "3000.00", "discount": "0.00" } ] }
+```
+200:
+```json
+{ "ok": true, "subtotal": "83000.00", "discount_total": "0.00", "vat_applies": false, "vat_rate": null,
+  "vat_amount": "0.00", "total": "83000.00", "customer_credit_available": "0.00",
+  "lines": [ { "line_total": "80000.00", "profit": "8000.00" † }, { "line_total": "3000.00", "profit": "3000.00" † } ],
+  "warnings": [ { "line": 0, "code": "PASSPORT_EXPIRES_SOON" } ] }
+```
+Errors: `DISCOUNT_OVER_LIMIT` (403, needs `sales.approve_discount`), `VALIDATION_ERROR` (400 with per-field list).
 
-200: `{ "ok": true, "results": [ { "id": 12, "title": "DAC–JED 12 Mar SV805", "available": 8, "suggested_price": "85000.00", "unit_cost": "72000.00" } ] }`
+### `reissue-preview` — POST `/api/invoices/<uuid>/lines/<line-id>/reissue-preview/`
+Perm `sales.reissue_invoiceline`. `{ "vendor_cost": "5000.00", "customer_charge": "6500.00" }` →
+`{ "ok": true, "invoice_total_after": "89500.00", "balance_due_after": "6500.00", "status_after":
+"PARTIALLY_PAID", "line_profit_after": "9500.00" †, "vendor_balance_after": "77000.00" † }`.
 
-`unit_cost` is omitted unless the user has `view_cost_price`.
+### `refund-preview` — POST `/api/invoices/<uuid>/lines/<line-id>/refund-preview/`
+Perm `sales.request_refund`. `{ "vendor_refund_amount": "65000.00", "refund_charge": "10000.00" }` →
+`{ "ok": true, "line_current_total": "80000.00", "paid_for_line": "80000.00", "revenue_reversed": "70000.00",
+"customer_refund": "70000.00", "customer_still_owes": "0.00", "vendor_penalty": "7000.00" †,
+"line_profit_after": "3000.00" †, "status_after": "REFUNDED" }`.
+Errors: `REFUND_CHARGE_TOO_HIGH` (400), `VENDOR_REFUND_TOO_HIGH` (400), `REFUND_ALREADY_OPEN` (409).
 
-## `pos-quote` — POST `/api/pos/quote/`
+## Payments
 
-Perm `sales.use_pos`. Prices a cart without saving (applies discount limit and VAT setting).
+### `payment-duplicate-check` — GET `/api/payments/duplicate-check/?method=BKASH&reference=8N7…`
+Perm `sales.add_payment` or `vendors.add_vendorpayment`. `{ "ok": true, "duplicate": true, "payment": {
+"number": "RCP-DHK-2026-00031", "amount": "20000.00", "date": "2026-11-20" } }` — checks customer and vendor
+payments.
 
-Request: `{ "customer_id": "<uuid>", "lines": [ { "inventory_item_id": 12, "quantity": 2, "unit_price": "85000.00", "discount": "0.00" } ] }`
+## Notifications
 
-200: `{ "ok": true, "subtotal": "170000.00", "discount": "0.00", "vat_rate": "15.00", "vat_amount": "25500.00", "total": "195500.00", "warnings": [] }`
-
-Errors: `DISCOUNT_OVER_LIMIT` (403), `INSUFFICIENT_INVENTORY` (409, includes `available`).
-
-Final sale is the form POST `/pos/checkout/` (see [routes.md](routes.md)); `INSUFFICIENT_INVENTORY` is
-re-checked under row lock there.
-
-## `payment-duplicate-check` — GET `/api/payments/duplicate-check/?method=BKASH&reference=8N7…`
-
-Perm `sales.add_payment`. 200 `{ "ok": true, "duplicate": true, "payment": { "number": "PAY-DHK-2026-00031", "amount": "20000.00", "received_on": "2026-11-20" } }`.
-
-## `notifications` — GET `/api/notifications/?unread=1`
-
-Perm: signed-in. Overdue follow-ups, reassigned leads, passport-expiry alerts for the user.
-`{ "ok": true, "count": 3, "items": [ { "kind": "FOLLOW_UP_OVERDUE", "text": "…", "url": "…", "at": "…" } ] }`;
+### `notifications` — GET `/api/notifications/?unread=1`
+Perm: signed-in. Overdue follow-ups, reassigned leads, passport-expiry alerts, refunds waiting for approval,
+vendor dues in 3 days, vendor cost missing on own invoices.
+`{ "ok": true, "count": 3, "items": [ { "kind": "REFUND_AWAITING_APPROVAL", "text": "…", "url": "…", "at": "…" } ] }`;
 POST `/api/notifications/<id>/read/`.

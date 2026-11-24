@@ -4,7 +4,7 @@ Constitution II: each kind of outside service has **one abstract interface** and
 called **only from service functions**. Concrete classes are chosen by settings/env, so tests and development
 use console/fake providers and never call real services.
 
-Location: `apps/messaging/providers/`.
+Location: `messaging/providers/`.
 
 ## InboundChannel
 
@@ -47,7 +47,7 @@ class SmsProvider(ABC):
 
 Implementations: `ConsoleSmsProvider` (dev/test, logs a masked number), one HTTP adapter for the gateway
 Musafir contracts (selected by `SMS_PROVIDER` env; credentials from env). Used only as the
-reminder fallback.
+fallback for automated WhatsApp messages.
 
 ## Email
 
@@ -56,9 +56,9 @@ Django's email backend (`EMAIL_BACKEND` env: SMTP in production, console in deve
 
 ## Sending rules (`messaging.services.send_to_customer`)
 
-1. No `Consent(GRANTED)` for the channel and the message is promotional/reminder → record
+1. No `Consent(GRANTED)` for the channel and the message is promotional/greeting → record
    `OutboundMessage(SKIPPED_NO_CONSENT)`; stop. (Receipts the customer asked for are allowed.)
-2. Choose channel: WhatsApp → SMS fallback (reminders never use Messenger outside 24 h).
+2. Choose channel: WhatsApp → SMS fallback (automated messages never use Messenger outside 24 h).
 3. Inside 24-hour window → free-form text allowed; outside → `send_template` with the `MessageTemplate`'s
    `whatsapp_template_name`; if no approved template → `SKIPPED_OUTSIDE_WINDOW`, then SMS fallback.
 4. Send through Celery task `send_outbound_message`; retry `retryable` errors up to 5 times with exponential

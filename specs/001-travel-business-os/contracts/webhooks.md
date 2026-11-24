@@ -11,7 +11,8 @@ no business work: they verify, store, enqueue and return.
 | GET, POST | `/webhooks/whatsapp/<channel_account_id>/` | WhatsApp Cloud API |
 | GET, POST | `/webhooks/messenger/<channel_account_id>/` | Messenger Platform |
 
-`channel_account_id` selects the `ChannelAccount` (and its encrypted verify token / app secret), so several
+`channel_account_id` selects the `ChannelAccount`, whose verify token and app secret are read from env
+vars named by its `env_prefix`, so several
 numbers or pages can be connected.
 
 ## Verification handshake — GET
