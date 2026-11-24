@@ -92,6 +92,16 @@ Each scenario lists the spec acceptance scenario it proves. Run them as the name
 | 2.9 | Schedule a follow-up for now + 1 min; let it pass | Shown overdue, alert in notifications | US2-6 |
 | 2.10 | Set a lead's score to HOT | Shown on board and list; filter by HOT works | US2-7 |
 | 2.11 | Send "STOP" from the same WhatsApp number | Consent withdrawn; no lead created | Edge case |
+| 2.12 | As **exec1** (owner from 2.1) open **Inbox** | The 2.1 conversation is at the top, unread 1, channel WhatsApp, lead stage New; sidebar badge shows the unread total | US2-8, FR-019b |
+| 2.13 | Keep the conversation open; `simulate_inbound whatsapp --from +8801711000001 --text "We are 2 adults"` then `--image passport.jpg` | Both appear in order within 5–15 s without reloading; the image is viewable; nothing added to the document vault yet | US2-8, SC-019 |
+| 2.14 | Type "Assalamu alaikum, here are the packages" and send | Customer gets it (console provider log); message shows exec1's name, status Queued → Sent; `simulate_inbound … --status delivered` then `--status read` → ticks move to Delivered, Read; lead `first_response_at` set | US2-9, FR-019c |
+| 2.15 | Send a PDF from the reply box | Sent as a document; shown in the conversation and on the customer timeline | FR-019c |
+| 2.16 | Freeze time 25 h after the customer's last message; open the conversation and try free text | Reply box says the window closed; free text refused `REPLY_WINDOW_CLOSED`; approved WhatsApp templates offered and one sends; repeat on a Messenger conversation → explanation, no template | US2-10, FR-019d |
+| 2.17 | Sign in as **exec2**, **sales manager** and **owner**; open Inbox | exec2 sees none of exec1's chats (detail URL 404); manager sees the team's; owner sees all; filters channel/unread/mine/stage and search by phone and message text work | US2-11, FR-019e |
+| 2.18 | Reassign the 2.1 lead from exec1 to exec2 | exec2 now sees the conversation with full history; exec1 does not | US2-12 |
+| 2.19 | On the PDF from the customer, choose "Save to documents" → type Bank statement | Document in the customer's vault linked to the message; a second save is refused (needs US3) | US2-13, FR-019g |
+| 2.20 | Add an internal note in the conversation; try to edit or delete any message | Note marked Internal and not sent to the customer; no edit/delete option and no route for it | FR-019h |
+| 2.21 | Edge cases: send the 2.13 message again (same id); send one with `--sent-at` 2 min earlier; `--status failed` on a reply; `simulate_inbound messenger --echo`; a new Messenger contact with a MANUAL rule | Stored once; shown in sender-time order; reply shows Failed with the reason, sender alerted, Retry works; echo shown as "Sent outside the system"; new contact unassigned and visible only to manager/support, who can Take it (second Take → "already assigned") | Spec edge cases |
 
 ### Story 3 — Customer 360
 
@@ -180,8 +190,9 @@ so the figures below are the only ones in the month. Amounts are the spec's Stor
 | X.2 | Open every Release-1 page at 375 px width | No horizontal scroll; all actions reachable by keyboard |
 | X.3 | `python manage.py check --deploy` with production env | No warnings |
 | X.4 | Grep logs after the run for demo passport/NID numbers | No matches |
-| X.5 | Main screens with demo data (lead list, profile, invoice, vendor page, expense list, profit & loss for a year) | Load under 2 s (a one-year P&L under 10 s, SC-007) |
+| X.5 | Main screens with demo data (lead list, inbox, conversation, profile, invoice, vendor page, expense list, profit & loss for a year) | Load under 2 s (a one-year P&L under 10 s, SC-007) |
 | X.6 | Time a counter sale (4.2) and a reissue (4.6) with a trained user | Under 3 min and under 2 min (SC-005, SC-006) |
+| X.10 | Time opening a conversation from the inbox and sending a reply; with the inbox open for 10 min check request logs | Under 30 s of user time (SC-020); polls every 15 s / 5 s, paused while the tab is hidden; each poll under 200 ms |
 | X.7 | `curl -I` any page, a share link and a document download; open `/robots.txt` | Every response has `X-Robots-Tag: noindex`; `robots.txt` is `Disallow: /`; no sitemap or `llms.txt` in Release 1 (see `docs/SEO.md`) |
 | X.8 | Search `templates/` and `static/` for `style="`, `onclick`, inline `<script>` (other than `json_script` / JSON-LD), `!important`, `#` selectors and hex colours outside `tokens.css` | No matches (Constitution III) |
 | X.9 | Turn JavaScript off; create a lead, move its stage, create and confirm an invoice with a payment | Everything works through plain forms (Constitution III) |

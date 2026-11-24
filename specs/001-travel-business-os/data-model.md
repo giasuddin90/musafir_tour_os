@@ -22,7 +22,8 @@ Conventions (Constitution V and VIII). The schema MUST run unchanged on SQLite a
   justified in [plan.md](plan.md) Complexity Tracking.
 - **`on_delete`** (unless a field says otherwise): `CASCADE` for child rows that mean nothing without their
   parent (invoice → lines, instalments; payment → allocations; role → module scopes;
-  lead → stage changes; user → staff profile, notifications); `PROTECT` for every link to a business or money
+  lead → stage changes; user → staff profile, notifications; interaction → message attachments; conversation →
+  read markers); `PROTECT` for every link to a business or money
   record (customer, traveller, vendor, invoice, invoice line, payment, refund, money account, expense category,
   expense, branch, user, role, service item, message template) and for every FK on an audit row; `SET_NULL` (with
   `null=True`) only for optional links to non-money records (e.g. `Lead.customer`, `FollowUp.lead`). Business
@@ -185,7 +186,7 @@ Unique (`key`, `channel`). English only.
 | address, city, country | | |
 | date_of_birth, anniversary | date, null | for greetings (individuals) |
 | corporate_contact_person, corporate_billing_email | str, blank | corporate only |
-| owner | FK User | data level |
+| owner | FK User, null, `PROTECT` | data level; null = *unassigned* contact created from an inbound message when no assignment rule gives an owner (research R25); set when a user takes or assigns it |
 | branch | FK Branch | |
 | merged_into | FK self, null, `PROTECT` | set when merged |
 | notes | text | |
@@ -248,9 +249,9 @@ appear on the profit & loss.
 | stage | see state machine | indexed |
 | score | HOT, WARM, COLD, blank (= not scored) | |
 | score_source | MANUAL (AI later) | |
-| owner | FK User | |
+| owner | FK User, null, `PROTECT` | null = *unassigned* (research R25) — allowed only for automatic sources: `CheckConstraint` `crm_lead_owner_or_auto_source` (owner not null or source in WHATSAPP, MESSENGER) |
 | branch | FK Branch | |
-| assigned_at, first_response_at | datetime | SLA timer |
+| assigned_at, first_response_at | datetime, null | SLA timer starts at `assigned_at`; unassigned leads have no timer and notify pick-up users instead |
 | loss_reason | FK LossReason, null | required when stage = LOST |
 | loss_note | text | |
 | closed_at | datetime, null | |
@@ -316,25 +317,76 @@ all), env_prefix (e.g. `WA_MAIN` → secrets read from env `WA_MAIN_ACCESS_TOKEN
 `WA_MAIN_VERIFY_TOKEN`; secrets are never stored in the database — Constitution VI), is_active.
 
 ### InboundEvent
-channel_account, provider_message_id (**unique** → idempotent retries), raw_payload (JSON, identity data not
-logged), received_at, processed_at, status (PENDING, PROCESSED, FAILED), error.
+channel_account, kind (MESSAGE, STATUS, ECHO, EDIT, DELETE), provider_event_id (**unique** → idempotent
+retries; the provider message id for messages and echoes, `<message id>:<status>` for status callbacks),
+raw_payload (JSON, identity data not logged), received_at, processed_at, status (PENDING, PROCESSED, FAILED),
+error.
 
-### Interaction (SD)
+### Conversation (UUID) — FR-019a, FR-019b, research R25
+One ongoing chat between one contact and one channel account. Never deleted (messages are business history).
+
+| Field | Type | Rules |
+|---|---|---|
+| channel_account | FK ChannelAccount, `PROTECT` | `related_name="conversations"` |
+| contact_external_id | str | WhatsApp `wa_id` or Messenger PSID; `UniqueConstraint(channel_account, contact_external_id)` named `messaging_conversation_one_per_contact` |
+| contact_name | str, blank | profile name from the channel (*snapshot*: name at first contact; the customer's name is the source of truth once linked) |
+| customer | FK Customer, null, `PROTECT` | set by `ingest_inbound_message` (always set once processed; null only while the first event is pending) |
+| branch | FK Branch, `PROTECT` | from the channel account, else the customer's branch; used by the BRANCH data level |
+
+*Derived* (queryset annotations, `Conversation.objects.with_inbox_fields(user)`):
+- `owner` = owner of the customer's open lead on this channel (latest), else `customer.owner`; null = unassigned.
+- `last_message_at`, `last_message_preview` = newest `Interaction` on the conversation (`Subquery` + `OuterRef`,
+  backed by the index `messaging_interaction_conv_time`).
+- `last_inbound_at` = newest INBOUND interaction; `reply_window_ends_at = last_inbound_at + 24 h`;
+  `window_open = now < reply_window_ends_at`.
+- `unread_count` (for the requesting user) = INBOUND interactions with `occurred_at >`
+  that user's `ConversationRead.last_read_at` (all inbound when no row).
+- `visible_to(user)`: `own` → derived owner = user; `team` → owner in reporting tree; `branch` →
+  `branch = user.branch`; `company` → all; plus unassigned conversations when the user has
+  `messaging.view_unassigned_conversation`.
+
+### ConversationRead — FR-019f
+conversation (FK, `CASCADE`, `related_name="reads"`), user (FK User, `CASCADE`), last_read_at (datetime).
+`UniqueConstraint(conversation, user)` named `messaging_conversationread_once_per_user`. Updated (with
+`update_or_create`) when the user opens the conversation or a poll returns new messages while it is open.
+
+### Interaction (SD — calls and notes only; channel messages are never deleted)
 | Field | Type | Rules |
 |---|---|---|
 | customer | FK Customer, null | |
 | lead | FK Lead, null | |
+| conversation | FK Conversation, null, `PROTECT`, `related_name="messages"` | set for every WhatsApp/Messenger message and for internal notes written inside a conversation (FR-019a, FR-019h) |
 | channel | WHATSAPP, MESSENGER, SMS, EMAIL, CALL, NOTE, SYSTEM | |
-| direction | INBOUND, OUTBOUND, INTERNAL | |
-| author | FK User, null | null = customer or system |
+| direction | INBOUND, OUTBOUND, INTERNAL | INTERNAL = never sent (notes) |
+| message_type | TEXT, IMAGE, DOCUMENT, AUDIO, VIDEO, TEMPLATE, STICKER, LOCATION, CONTACT, REACTION, UNSUPPORTED, blank | blank for calls/notes; non-displayable types store a label in `body` ("Location shared") |
+| author | FK User, null | null = customer, system, or a reply sent outside the system (Messenger echo, labelled) |
 | body | text | |
-| documents | M2M customers.CustomerDocument (`related_name="interactions"`) | attachments; replaces a JSON list of refs (Constitution VIII) |
-| provider_message_id | str, blank | indexed (status callbacks) |
-| delivery_status | QUEUED, SENT, DELIVERED, READ, FAILED, blank | |
-| occurred_at | datetime, indexed | timeline order |
+| documents | M2M customers.CustomerDocument (`related_name="interactions"`) | vault documents shared in an outbound message (invoice, receipt, refund note) |
+| provider_message_id | str, blank | indexed (status callbacks); `UniqueConstraint(conversation, provider_message_id, condition: provider_message_id ≠ "")` named `messaging_interaction_once_per_message` |
+| delivery_status | QUEUED, SENT, DELIVERED, READ, FAILED, blank | outbound only; moves forward only (READ never goes back to DELIVERED) |
+| occurred_at | datetime, indexed | the time the **sender** sent it (provider timestamp), not arrival time — timeline and conversation order |
+| edited_at, deleted_by_customer_at | datetime, null | set when the channel reports a customer edit/unsend; the received body is kept (FR-019h) |
+
+Indexes: `messaging_interaction_conv_time` on (`conversation`, `occurred_at`) — conversation pages, last
+message and unread count. Rule: the service layer refuses `edit`/`delete` on rows with a `conversation` and
+channel WHATSAPP/MESSENGER; no route offers it.
+
+### MessageAttachment — FR-019g
+| Field | Type | Rules |
+|---|---|---|
+| interaction | FK Interaction, `CASCADE`, `related_name="attachments"` | |
+| kind | IMAGE, DOCUMENT, AUDIO, VIDEO | |
+| provider_media_id | str, blank | inbound media id used by `fetch_media` |
+| file | FileField, blank | private, under `media/messages/<yyyy>/<mm>/<uuid>`; never publicly reachable; served by a scoped view |
+| original_name, mime_type | str, blank | |
+| size_bytes | positive int, null | ≤ 16 MB (WhatsApp media limit); larger inbound media stored as a "file too large" label |
+| download_status | PENDING, DONE, FAILED | inbound media is downloaded by `download_message_media` (retried) |
+| saved_document | FK customers.CustomerDocument, null, `PROTECT`, `related_name="source_attachments"` | set by "Save to documents"; one attachment saves at most once |
 
 ### OutboundMessage
-customer, template (FK MessageTemplate, null for free-form replies), channel, rendered_body,
+customer, interaction (OneToOne Interaction, null, `PROTECT`, `related_name="outbound"` — the conversation
+message this send delivers; null for automated messages not shown in a conversation), template (FK
+MessageTemplate, null for free-form replies), channel, rendered_body,
 context_object (generic FK: invoice, follow-up …; `content_type` `PROTECT`), status (QUEUED, SENT, FAILED, SKIPPED_NO_CONSENT,
 SKIPPED_OUTSIDE_WINDOW), attempts, last_error, sent_at, fallback_of (FK self, SMS fallback for a failed
 WhatsApp), scheduled_for (datetime, null — the occasion an automated message belongs to, e.g. the birthday

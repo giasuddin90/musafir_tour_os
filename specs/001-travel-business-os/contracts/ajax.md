@@ -107,10 +107,54 @@ name, PNR or ticket number, max 10: `{ "ok": true, "results": [ { "id": 812, "la
 Visa processing fee · Rahman Family", "invoice_url": "/invoices/<uuid>/" } ] }` — used to link a booking-related
 expense to its line.
 
+## Conversations inbox (`static/js/modules/inbox.js`, research R25)
+
+Polling only (no WebSockets). The module polls `inbox-poll` every 15 s on every page (sidebar badge) and on
+`/inbox/` (list), and `conversation-poll` every 5 s while a conversation is open; it pauses while the tab is
+hidden and backs off to 60 s after an error. Out-of-scope conversation ids return 404.
+
+### `inbox-poll` — GET `/api/inbox/?since=<iso-datetime>&channel=&unread=&mine=&unassigned=&stage=&q=`
+Perm `messaging.view_conversation`. Conversations whose last activity is after `since` (all of page 1 when
+omitted), max 25, newest first, plus the user's unread total:
+`{ "ok": true, "now": "2026-11-24T15:04:05+06:00", "unread_total": 7, "conversations": [ { "id": "<uuid>",
+"channel": "WHATSAPP", "contact_name": "Rahim Uddin", "contact_phone": "+8801711000001", "last_message":
+"Umrah package for 2 in March", "last_message_at": "…", "unread": 3, "owner": { "id": 12, "name": "…" } | null,
+"lead_stage": "NEW", "window_open": true, "url": "/inbox/<uuid>/" } ] }`. Passport/NID never returned.
+
+### `conversation-poll` — GET `/api/inbox/<uuid>/messages/?after=<interaction-id>&status_since=<iso>`
+Perm `messaging.view_conversation` / Scope. New messages after `after` (oldest first, max 50), status changes
+of outbound messages since `status_since`, the reply window, and who else is here; marks returned inbound
+messages read for this user:
+`{ "ok": true, "now": "…", "messages": [ { "id": 9012, "direction": "INBOUND" | "OUTBOUND" | "INTERNAL",
+"type": "TEXT", "body": "…", "author": "Customer" | "<staff name>" | "Sent outside the system", "at": "…",
+"status": "READ" | null, "error": null, "edited": false, "deleted_by_customer": false, "attachments": [ {
+"id": 77, "kind": "IMAGE", "name": "passport.jpg", "url": "/inbox/<uuid>/attachments/77/", "saved": false } ]
+} ], "statuses": [ { "id": 9008, "status": "DELIVERED", "error": null } ], "window": { "open": true,
+"ends_at": "…" }, "presence": [ { "name": "…", "typing": false } ] }`.
+
+### `conversation-reply` — POST `/api/inbox/<uuid>/reply/` (JSON or multipart)
+Perm `messaging.add_interaction` / Scope. `{ "text": "…" }` or multipart `file` (+ optional `text` as caption)
+or `{ "template_key": "DOCUMENT_READY", "params": ["…"] }`.
+201 `{ "ok": true, "message": { …same shape as above, "status": "QUEUED" } }`.
+Errors: `EMPTY_REPLY` (400), `FILE_INVALID` (400), `REPLY_WINDOW_CLOSED` (409), `TEMPLATE_UNSUPPORTED` (409),
+`CONSENT_WITHDRAWN` (409).
+
+### `conversation-retry` — POST `/api/inbox/<uuid>/messages/<id>/retry/`
+Perm `messaging.add_interaction` / Scope. 200 `{ "ok": true, "message": { …, "status": "QUEUED" } }`; errors
+`NOT_FAILED` (409), `REPLY_WINDOW_CLOSED` (409).
+
+### `conversation-presence` — POST `/api/inbox/<uuid>/presence/`
+Perm `messaging.view_conversation` / Scope. `{ "typing": true }` → `{ "ok": true }`; sent every 10 s while the
+conversation is open and on typing start/stop; stored for 30 s in the cache only.
+
+### `conversation-take` — POST `/api/inbox/<uuid>/take/`
+Perm `messaging.view_unassigned_conversation`. 200 `{ "ok": true, "owner": { "id": 12, "name": "…" } }`; error
+`ALREADY_ASSIGNED` (409) with the current owner's name.
+
 ## Notifications
 
 ### `notifications` — GET `/api/notifications/?unread=1`
-Perm: signed-in. Overdue follow-ups, reassigned leads, passport-expiry alerts, refunds waiting for approval,
+Perm: signed-in. New conversation messages (one per unread conversation), failed replies, overdue follow-ups, reassigned leads, passport-expiry alerts, refunds waiting for approval,
 vendor dues in 3 days, vendor cost missing on own invoices.
 `{ "ok": true, "count": 3, "items": [ { "kind": "REFUND_AWAITING_APPROVAL", "text": "…", "url": "…", "at": "…" } ] }`;
 POST `/api/notifications/<id>/read/`.

@@ -66,7 +66,19 @@ There is no second factor and no self-service password reset.
 
 | Method | Path | Purpose | Perm / Scope |
 |---|---|---|---|
-| POST | `/customers/<uuid>/messages/` | reply on original channel (free-form inside 24 h, template outside) or log call/note | `messaging.add_interaction` / Scope |
+| POST | `/customers/<uuid>/messages/` | reply on original channel (free-form inside 24 h, template outside) or log call/note; replies go through the same `reply_in_conversation()` as the inbox | `messaging.add_interaction` / Scope |
+| GET | `/inbox/` | Conversations inbox (FR-019b): list with contact, channel, last message, time, unread count, owner, lead stage; newest activity first; filters `channel`, `unread`, `mine`, `unassigned`, `stage`; `?q=` name/phone/message text; live updates via [ajax.md](ajax.md) `inbox-poll` | `messaging.view_conversation` / Scope (+ unassigned with `messaging.view_unassigned_conversation`) |
+| GET | `/inbox/<uuid>/` | one conversation (FR-019c): full history (oldest at top, "Load earlier" pages of 50), lead and customer summary (stage, score, owner, balance; cost never shown), reply box with window countdown, templates when closed, internal notes, attachments; opening it marks it read | `messaging.view_conversation` / Scope |
+| POST | `/inbox/<uuid>/reply/` | send text, file (multipart) or template (`template_key` + params) — works without JS; JS uses `conversation-reply` | `messaging.add_interaction` / Scope |
+| POST | `/inbox/<uuid>/note/` | add an internal note (never sent) | `messaging.add_interaction` / Scope |
+| POST | `/inbox/<uuid>/take/` | take an unassigned conversation (assigns its lead and customer to me) | `messaging.view_unassigned_conversation` |
+| POST | `/inbox/<uuid>/assign/` | assign the conversation's lead to a user (manager) | `crm.assign_lead` / Scope |
+| POST | `/inbox/<uuid>/messages/<id>/retry/` | retry a FAILED reply | `messaging.add_interaction` / Scope |
+| GET | `/inbox/<uuid>/attachments/<id>/` | return a chat file (private storage; `Content-Disposition` by type) | `messaging.view_conversation` / Scope |
+| POST | `/inbox/<uuid>/attachments/<id>/save/` | "Save to documents": choose document type and traveller → vault document | `customers.add_customerdocument` / Scope |
+
+There is no route to edit or delete a WhatsApp/Messenger message (FR-019h). The sidebar shows "Inbox" with the
+user's unread total (from `inbox-poll`).
 
 ## Sales — `sales`
 

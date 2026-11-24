@@ -110,6 +110,10 @@ Sales Manager sees the team's leads, and Management sees the whole company.
   vendor balances are worked out directly from invoices, payments, refunds and opening balances.
 - Q: When does this simple accounting arrive? → A: In the first release, as new P1 Story 6 ("Track expenses and
   see the profit"). Operations becomes Story 7 (P2); the old double-entry accounts story is removed.
+- Q: What happens to the WhatsApp and Messenger chats behind a lead? → A: The whole conversation is synced into
+  the system — every message the customer sends and every reply sent from the system, with attachments and
+  delivery status — and staff read and reply to it from a **Conversations inbox** in the dashboard (as well as
+  from the lead and customer timeline). This is part of the first release (Story 2, FR-019a–FR-019h).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -158,11 +162,22 @@ and any other source are entered by staff. Each lead lands in one pipeline (New 
 Follow-up/Negotiation → Won or Lost with reason), is assigned to a salesperson, scored HOT/WARM/COLD, and
 followed up on schedule until it is won or lost.
 
+The WhatsApp or Messenger chat behind a lead is not left on someone's phone: the **whole conversation is
+synced into the system** — every customer message (text, photos, documents, voice notes) and every reply sent
+from the system, with who sent it and whether it was delivered and read. Staff work these chats from a
+**Conversations inbox** in the dashboard: they see all their conversations in one list with unread counts,
+open one to see the full history next to the lead and customer details, and **reply from the dashboard**; the
+reply reaches the customer on the same WhatsApp or Messenger thread. The same conversation also appears on the
+lead and customer timeline.
+
 **Why this priority**: Growing sales by never losing a lead is the first business objective in the PRD.
 
 **Independent Test**: Send a WhatsApp message to the business number and enter one walk-in lead manually;
 confirm both appear in the pipeline with source tags, are assigned by the configured rule, can be moved through every
 stage on the board, and cannot be marked Lost without a reason; confirm an overdue follow-up raises an alert.
+Then open the Conversations inbox, confirm the WhatsApp chat is there unread with the original message, reply
+from the dashboard, confirm the reply arrives on the customer's WhatsApp and shows as delivered and read, send a
+photo back from the customer's phone and confirm it appears in the same conversation; repeat with Messenger.
 
 **Acceptance Scenarios**:
 
@@ -181,6 +196,26 @@ stage on the board, and cannot be marked Lost without a reason; confirm an overd
    **Then** it shows as overdue on the salesperson's list and they receive an alert.
 7. **Given** a salesperson judges a lead to be urgent, **When** they set its score to HOT, **Then** the score
    is visible on the board and list views and leads can be filtered by score.
+8. **Given** a lead was created from a WhatsApp message, **When** the customer sends three more messages and a
+   passport photo, **Then** all of them appear, in order, in that lead's conversation in the Conversations inbox
+   and on the lead timeline within 1 minute, without refreshing the page, and the conversation shows as unread
+   for its owner.
+9. **Given** a salesperson opens an unread WhatsApp conversation in the inbox, **When** they type a reply and
+   send it, **Then** the customer receives it on the same WhatsApp chat, the reply is saved in the conversation
+   with the salesperson's name and time, and its status moves from Sent to Delivered to Read as the customer's
+   phone reports it.
+10. **Given** a customer's last message on WhatsApp was more than 24 hours ago, **When** staff open the
+    conversation, **Then** the reply box says the free-reply window has closed and offers only approved
+    WhatsApp templates; once the customer replies, free text is allowed again.
+11. **Given** a Sales Executive is signed in, **When** they open the Conversations inbox, **Then** they see only
+    conversations of the leads and customers they own (managers see their team's, Management sees all), and can
+    filter by channel, unread, assigned to me and lead stage, and search by name, phone or message text.
+12. **Given** a lead is reassigned to another salesperson, **When** the new owner opens the inbox, **Then** the
+    conversation with its full history is in their list and the previous owner no longer sees it (unless their
+    data level covers it).
+13. **Given** a customer sends a PDF bank statement in the chat, **When** staff choose "Save to documents" on it,
+    **Then** the file is stored in that customer's document vault with a document type, linked back to the
+    message.
 
 ---
 
@@ -538,6 +573,27 @@ suggested follow-up for a HOT lead with no recent contact.
   automatically when identifiers conflict.
 - **Existing customer messages again**: a WhatsApp message from a known customer's number links to that
   customer and opens a new lead only if no open lead exists for the same service.
+- **One chat, many leads**: a customer has one ongoing conversation per channel; messages keep flowing into it
+  after a lead is won or lost, and a new lead opened from the same chat shares that conversation instead of
+  starting an empty one.
+- **Same person on WhatsApp and Messenger**: the two conversations stay separate (one per channel) but both
+  appear on the same customer timeline once the customer is matched or linked by staff.
+- **Message arrives twice**: if the channel delivers the same message more than once, it is stored only once.
+- **Messages arrive out of order**: the conversation is always shown in the time the customer sent each
+  message, not the time it was received.
+- **Reply fails to deliver**: the reply stays in the conversation marked "Failed" with the reason, the sender is
+  alerted, and they can retry it; it is never silently dropped.
+- **Reply window closed**: outside the channel's free-reply window (24 hours after the customer's last message),
+  WhatsApp replies can only use approved templates; on Messenger the reply box explains the window is closed
+  and suggests calling or sending a WhatsApp template instead.
+- **Unsupported message type**: stickers, reactions, locations or message types the system cannot show are
+  stored with a short label (for example "Location shared") so the history is still complete.
+- **Message typed on the phone instead of the dashboard**: replies must be sent from the dashboard to be
+  recorded; anything sent outside it may not appear in the conversation (see Assumptions).
+- **Customer deletes or edits a message**: the system keeps what it received and marks it "Deleted by
+  customer" or "Edited" when the channel reports it.
+- **Two staff reply at once**: both replies are sent and saved with their author; the inbox shows when another
+  user is already viewing or typing in the same conversation to avoid this.
 - **Same payment recorded twice**: when a payment is entered with a transaction reference already recorded for
   the same method, the system warns of a possible duplicate before saving.
 - **Overpayment**: any amount above the invoice balance is kept as customer credit and shown on the ledger.
@@ -657,6 +713,41 @@ suggested follow-up for a HOT lead with no recent contact.
   passport number, link exact matches, and flag conflicting matches for staff to resolve. [CRM-03]
 - **FR-019**: System MUST show all WhatsApp, Messenger, SMS, email and call notes for a lead or customer on one
   timeline, and allow staff to reply on the original channel from that timeline. [CRM-04]
+- **FR-019a**: **Conversation sync** — for WhatsApp and Facebook Messenger the system MUST store the full
+  conversation with each contact: every incoming message (text, images, documents, voice notes, video, and a
+  label for any type it cannot show) and every reply sent from the system, each with channel, direction,
+  sender (customer or staff user), time sent, and delivery status. Incoming messages MUST be stored within 1
+  minute of arrival, each message only once, in the order the customer sent them. The conversation MUST be
+  linked to its lead(s) and customer and kept for as long as the customer record.
+- **FR-019b**: **Conversations inbox** — the dashboard MUST have a Conversations inbox listing conversations
+  with contact name and number, channel, last message, time, unread count, owner and linked lead stage,
+  newest activity first. Users MUST be able to filter by channel, unread, assigned to me, unassigned and lead
+  stage, and search by name, phone number or message text. New messages MUST appear in the inbox and in an
+  open conversation without the user refreshing the page.
+- **FR-019c**: **Reply from the dashboard** — opening a conversation MUST show its full history beside the
+  lead and customer summary (stage, score, owner, balance), and let the user reply with text, an image or a
+  file (for example a PDF invoice or receipt), or an approved message template. The reply MUST be sent on the
+  same WhatsApp or Messenger thread, saved with the sending user and time, and show its status (Sent,
+  Delivered, Read, Failed). A failed reply MUST show the reason and offer a retry.
+- **FR-019d**: **Reply window** — the system MUST show when each conversation's free-reply window (24 hours
+  after the customer's last message, as set by the channel) closes. Outside it, WhatsApp replies MUST be limited
+  to approved templates; Messenger replies MUST follow that channel's rules, and the reply box MUST explain
+  when free text cannot be sent.
+- **FR-019e**: **Ownership and visibility** — a conversation is owned by the owner of its open lead (or the
+  customer's owner when no lead is open) and moves with the lead when it is reassigned. Conversation visibility
+  MUST follow the data-level rule (FR-002): own, team, branch or company. Conversations from unknown contacts
+  that are not yet assigned MUST be visible to users with the "unassigned conversations" permission (by
+  default Sales Managers and Customer Support) so someone can pick them up.
+- **FR-019f**: **Notifications and read state** — the owner MUST be notified of a new incoming message; read
+  state MUST be tracked per user, so a conversation is unread for a user until they open it; the inbox MUST
+  show the total unread count in the main menu.
+- **FR-019g**: **Attachments** — images and files received in a conversation MUST be viewable in the system and
+  stored as private files (FR-006); an authorised user MUST be able to save any of them into the customer's
+  document vault with a document type in one step.
+- **FR-019h**: **Internal notes and history integrity** — users MUST be able to add internal notes inside a
+  conversation that are never sent to the customer and are clearly marked as internal. Stored messages MUST NOT
+  be editable or deletable by staff; if the customer deletes or edits a message and the channel reports it, the
+  message is marked accordingly but the received copy is kept.
 - **FR-020**: In the first release, salespeople MUST be able to set each lead's score to HOT, WARM or COLD by
   hand, with the score shown on board and list views and usable as a filter. Automatic scoring from travel
   date, budget, responsiveness and AI intent analysis is delivered with the AI stories (Stories 11–12), and the
@@ -934,6 +1025,13 @@ loss statement.
   owner.
 - **Interaction**: one message, call, email, note or AI exchange on a customer or lead timeline, with channel
   and author.
+- **Channel Account**: a connected business messaging account (the WhatsApp business number, the Facebook page
+  for Messenger) that messages are received on and sent from.
+- **Conversation**: the ongoing chat between one contact and one channel account, linked to a customer and its
+  leads, with owner, unread state per user and the time the free-reply window closes.
+- **Message**: one item in a conversation — direction (in/out), type (text, image, document, voice, video,
+  template, other), content or file, sender, time sent and delivery status; an internal note is a message that
+  is never sent. Every message also shows on the timeline as an Interaction.
 - **Follow-up / Task**: a dated action assigned to a user, linked to a lead, customer or case, with status and
   escalation.
 - **Service List Item**: a service Musafir sells, with type and optional default price and default vendor.
@@ -1008,6 +1106,14 @@ loss statement.
   within three months of launch (confirmed by management review).
 - **SC-018**: A trained accounts officer records an expense, including a receipt photo, in under 1 minute on a
   phone.
+- **SC-019**: 100% of WhatsApp and Messenger messages received on connected accounts appear in the right
+  conversation within 1 minute, with none missing or duplicated (verified by sampled comparison with the
+  channel's own history).
+- **SC-020**: Staff can open a conversation from the inbox and send a reply in under 30 seconds, and 99% of
+  replies sent inside the reply window are delivered to the customer within 1 minute.
+- **SC-021**: Within one month of launch, at least 90% of replies to WhatsApp and Messenger leads are sent from
+  the dashboard rather than from personal phones (measured by management review against the channels'
+  history).
 
 ## Assumptions
 
@@ -1023,6 +1129,11 @@ loss statement.
 - **Data levels**: "team" is defined by the HR reporting line; a branch data level is added between team and
   company because the PRD reports by branch.
 - **No customer self-service portal**: customers interact through messaging channels and shared documents; only the simple read-only investor portal gives external people sign-in access.
+- **Messaging accounts are connected to the system**: the business WhatsApp number is connected through the
+  official WhatsApp Business Platform and the Facebook page through Messenger's official business connection,
+  so the system receives every incoming message and sends replies on them. Messages typed directly on a phone
+  app outside the dashboard are not guaranteed to be synced, so staff are expected to reply from the dashboard.
+  Older chats from before the connection are not imported (consistent with the fresh start).
 - **Phone calls are logged manually**: no telephony integration is listed in the PRD, so call leads and call
   notes are entered by staff.
 - **Service business, no stock**: Musafir buys each vendor service for a specific booking; there are no

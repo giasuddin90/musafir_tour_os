@@ -16,7 +16,11 @@ vendors, accounts, HR and AI. Per the clarifications, **Release 1 delivers the P
    immutable audit trail, VAT on/off setting, English message templates.
 2. **Lead capture and pipeline** (Story 2): WhatsApp and Messenger leads created automatically through
    pluggable channels, manual entry for everything else, Kanban + list pipeline (… → Offer Sent → … → Won/Lost),
-   manual HOT/WARM/COLD score, rule-based/round-robin assignment with no-response reassignment, follow-ups.
+   manual HOT/WARM/COLD score, rule-based/round-robin assignment with no-response reassignment, follow-ups,
+   and a **Conversations inbox**: every WhatsApp/Messenger message (text, media, delivery status) synced into
+   the database, live-updating list with unread counts and filters, reply from the dashboard (text, file or
+   approved template) within the 24-hour window, internal notes, "Save to documents" (FR-019a–FR-019h,
+   research R25).
 3. **Customer 360** (Story 3): individual/family/corporate customers, travellers, private document vault with
    passport-expiry alerts, unified timeline, consent-aware birthday/anniversary greetings, opening balances, ledger balance,
    and a repeat-service list (customers who travelled with a service in a chosen month last year, FR-029).
@@ -36,7 +40,8 @@ vendors, accounts, HR and AI. Per the clarifications, **Release 1 delivers the P
 Technical approach: one Django 5.2 project (package `core/`), one top-level app per domain, server-rendered
 Bootstrap 5.3 templates with modular CSS and vanilla ES modules, a schema that runs on SQLite and PostgreSQL 16,
 and Celery + Redis for scheduled staff alerts, greetings, SLA reassignment and
-outbound messaging. There is **no journal**: every money figure is derived from the rows staff create. The
+outbound messaging. The Conversations inbox updates by short polling of small JSON endpoints (no WebSockets,
+research R25). There is **no journal**: every money figure is derived from the rows staff create. The
 customer ledger and the vendor ledger are date-ordered views of their source rows (invoices, reissues,
 refunds, cancellations, payments, opening balances), and the profit & loss is grouped sums of invoice lines,
 reissues, refunds and expenses, so nothing can drift and nothing needs posting (SC-009, SC-012; research
@@ -68,18 +73,20 @@ production; staff use modern desktop and mobile browsers (375 px and up).
 
 **Performance Goals**: common screens < 2 s (SC-007); customer search to full profile < 10 s (SC-004);
 invoice with two lines + payment < 3 min of user time (SC-005), reissue/refund < 2 min (SC-006); live invoice
-totals recalculated < 300 ms per change; inbound WhatsApp/Messenger message to lead < 1 min (SC-001);
-webhook acknowledged < 1 s.
+totals recalculated < 300 ms per change; inbound WhatsApp/Messenger message to lead and conversation < 1 min
+(SC-001, SC-019); open conversation to reply sent < 30 s of user time and reply delivered < 1 min inside the
+window (SC-020); inbox poll responses < 200 ms; webhook acknowledged < 1 s.
 
 **Constraints**: Asia/Dhaka time zone; BDT only (no foreign currency); no online payments or gateway; no
 quotations, POS or inventory; English only (strings still wrapped for translation per Constitution III, but
 no Bangla catalogue ships); email + password sign-in only, resets by super admin; identity data never logged;
-Meta 24-hour messaging window (template messages outside it); 99.5% monthly availability with daily backups
+Meta 24-hour messaging window (template messages outside it, for automated messages and staff replies);
+WhatsApp messages typed on a phone outside the system cannot be synced; 99.5% monthly availability with daily backups
 (SC-008).
 
 **Scale/Scope**: ~50 staff users across up to 5 branches; ~3,000 leads and ~1,500 invoices (~3,000 lines) per
-month; ~200 vendors; ~500 expenses per month; ~50,000 customers and ~150,000 documents after five years.
-Release 1 ≈ 52 screens across
+month; ~200 vendors; ~500 expenses per month; ~60,000 WhatsApp/Messenger messages per month; ~50,000 customers and ~150,000 documents after five years.
+Release 1 ≈ 54 screens across
 10 apps (9 domain apps + `core`).
 
 ## Constitution Check
@@ -93,8 +100,8 @@ Release 1 ≈ 52 screens across
 | III. Server-rendered Bootstrap, modular CSS, vanilla JS | Every page extends `base.html`; partials in `templates/includes/`; `{% static %}`/`{% url %}`; tokens in `tokens.css`, CSS split `tokens`/`base`/`components`/`layout`/`pages/*`; no inline styles, ID selectors or `!important`; JS = `main.js` + `modules/` + `utils/`, enhancement only, no inline scripts or handlers; `fetch()` via `utils/api.js` with CSRF and loading/empty/error states; 375 px; keyboard; `{% translate %}`; pinned vendor assets | PASS | PASS — no layout templates: auth, print and share pages extend `base.html` and override its `shell` block; invoice screen is a Django formset enhanced by `modules/invoice.js` (live totals via [contracts/ajax.md](contracts/ajax.md)) and works without JS; the Kanban has a plain "Move to stage" form behind the drag-and-drop; `main.js` loads modules from `data-module` attributes; no DRF |
 | IV. Test-first | pytest-django + factory_boy; coverage ≥80%, 100% branch on money/booking/payment; providers mocked | PASS | PASS — every quickstart scenario maps to a test; `sales`, `vendors`, `finance` at 100% branch; worked examples from the spec used as fixed test cases |
 | V. Data integrity & money | `TimeStampedModel` base; soft delete for business records; UUID PKs for externally visible records; `Decimal` 12,2; paginated lists | PASS | PASS — see [data-model.md](data-model.md); confirmed invoices are immutable except through reissue/refund/cancel records; gapless numbers per branch |
-| VI. Security | env secrets + `.env.example`; every view states access rule and scopes lookups; forms + CSRF; upload validation; identity data restricted and never logged; `check --deploy` | PASS | PASS — data-level scoping in `visible_to(user)`; cost/profit hidden without `view_cost_price`; refund approval needs `approve_refund`; channel secrets in env; Meta webhooks verify `X-Hub-Signature-256` |
-| VII. Simplicity & DRY | YAGNI; new dependencies justified; prefer built-ins; black/flake8/mypy, type hints, docstrings | PASS with justifications | PASS — quotation, POS and inventory removed; reissue/refund are records on the line instead of extra documents; no double-entry journal — balances and profit are derived from source rows; Celery/Redis, audit trigger and `phonenumbers` recorded in Complexity Tracking |
+| VI. Security | env secrets + `.env.example`; every view states access rule and scopes lookups; forms + CSRF; upload validation; identity data restricted and never logged; `check --deploy` | PASS | PASS — data-level scoping in `visible_to(user)`; cost/profit hidden without `view_cost_price`; refund approval needs `approve_refund`; channel secrets in env; Meta webhooks verify `X-Hub-Signature-256`; conversations scoped by `visible_to(user)` with unassigned ones behind `view_unassigned_conversation`; chat media private and served by a scoped view |
+| VII. Simplicity & DRY | YAGNI; new dependencies justified; prefer built-ins; black/flake8/mypy, type hints, docstrings | PASS with justifications | PASS — quotation, POS and inventory removed; reissue/refund are records on the line instead of extra documents; no double-entry journal — balances and profit are derived from source rows; Celery/Redis, audit trigger and `phonenumbers` recorded in Complexity Tracking; live inbox by polling, not WebSockets (R25) |
 | VIII. Relational database design | 3NF (copies only as commented snapshots); real FKs; deliberate `on_delete` + `related_name`; DB constraints; right types; blank text instead of null; indexes only where queried; `atomic()` + `select_for_update()`/`F()`; separate, reversible data migrations; runs on SQLite and PostgreSQL | PASS | PASS — invoice and line totals, statuses, overdue flags and unallocated amounts are derived by queryset annotations, not stored; snapshots (VAT rate, posted VAT and refund amounts, prices) are commented; PNR and ticket number are indexed columns, not JSON; (`service_type`, `travel_date`) is indexed for the FR-029 repeat list (research R24); attachments are an M2M; conventions and constraints in [data-model.md](data-model.md); every money event is one atomic service call; no stored balances or P&L snapshots |
 | IX. SEO & AEO | Public pages server-rendered with `SEO` metadata, JSON-LD, sitemap, `robots.txt`, `llms.txt`; private pages `noindex` and out of the sitemap; `docs/SEO.md` current | PASS | PASS — Release 1 has **no public marketing pages**: every page is staff-only or a private signed link. All responses send `X-Robots-Tag: noindex` (core middleware, media included), `base.html` renders `noindex`, `robots.txt` disallows everything, no sitemap or `llms.txt` yet; `docs/SEO.md` records this. The `pages` app with `pages/seo.py` arrives with the first public page |
 
@@ -112,7 +119,7 @@ specs/001-travel-business-os/
 ├── quickstart.md        # Phase 1 run + validation guide
 ├── contracts/
 │   ├── routes.md        # Page URLs, access rule and data level per route
-│   ├── ajax.md          # JSON endpoints used by vanilla JS (Kanban, invoice screen, search)
+│   ├── ajax.md          # JSON endpoints used by vanilla JS (Kanban, invoice screen, search, inbox polling)
 │   ├── webhooks.md      # Inbound WhatsApp / Messenger webhooks
 │   ├── providers.md     # Outbound provider interfaces (WhatsApp, Messenger, SMS, email)
 │   └── services.md      # Cross-app service functions (the only way apps talk to each other)
@@ -151,7 +158,8 @@ audit/                   # AuditEntry (append-only), record() service, AuditedMo
 customers/               # Customer, Traveller, CustomerDocument (private files), Consent, DuplicateFlag,
                          # CustomerOpeningBalance
 crm/                     # Lead, LeadStageChange, FollowUp, AssignmentRule, LossReason
-messaging/               # ChannelAccount, InboundEvent, Interaction (timeline), OutboundMessage,
+messaging/               # ChannelAccount, InboundEvent, Conversation, ConversationRead, Interaction (timeline +
+│                        # conversation messages), MessageAttachment, OutboundMessage; Conversations inbox
 └── providers/           # base.py interfaces + whatsapp_cloud.py, messenger.py, sms.py, email.py, console.py
 vendors/                 # Vendor, VendorOpeningBalance, VendorPayment (+ allocations), vendor ledger and dues
                          # views (derived from source rows), vendor refund settlement
@@ -176,15 +184,17 @@ templates/
 
 static/
 ├── css/                 # tokens.css (:root variables, Bootstrap --bs-* overrides), base.css, components.css,
-│   └── pages/           # layout.css, then only when needed: pages/kanban.css, pages/invoice.css, pages/print.css
+│   └── pages/           # layout.css, then only when needed: pages/kanban.css, pages/invoice.css, pages/print.css,
+│                        # pages/inbox.css
 ├── js/
 │   ├── main.js          # entry (<script type="module">); loads modules named in data-module attributes
-│   ├── modules/         # kanban.js, invoice.js, line-actions.js, search.js, timeline.js, notifications.js
+│   ├── modules/         # kanban.js, invoice.js, line-actions.js, search.js, timeline.js, notifications.js,
+│   │                    # inbox.js (polling, reply box, presence)
 │   └── utils/           # api.js (fetchJSON with CSRF, loading/empty/error states), dom.js
 ├── img/
 └── vendor/              # bootstrap-5.3.8, bootstrap-icons-1.13.1
 
-media/                   # MEDIA_ROOT, git-ignored; documents/ (private customer files)
+media/                   # MEDIA_ROOT, git-ignored; documents/ (private customer files), messages/ (chat media)
 docs/                    # SEO.md (Principle IX), operations.md
 requirements/{base,development,production}.txt
 .env  .env.example
@@ -205,6 +215,7 @@ package; the only shared test file is the root `conftest.py`.
 | FR-009, FR-014, FR-014a (company profile, templates, VAT) | Yes | |
 | FR-010–FR-013 (visa mail, credentials, checklists, knowledge base) | No | P2 (operations) / P3 (AI) |
 | FR-015–FR-023 (CRM) | Yes | Auto channels: WhatsApp + Messenger only |
+| FR-019a–FR-019h (conversation sync, inbox, reply from dashboard) | Yes | WhatsApp + Messenger; added 2026-11-24 (research R25) |
 | FR-024–FR-029 incl. FR-026a (customers) | Yes | FR-028 is greetings only; automatic customer reminders (payment due, missing documents, travel date, visa status) are out of scope (clarified 2026-11-24) |
 | FR-030, FR-032, FR-032a, FR-032b, FR-033 (vendors) | Yes | FR-031 removed; FR-034 vendor performance → P3 reports |
 | FR-035–FR-042 incl. FR-038a, FR-039a, FR-040a–c (sales) | Yes | FR-043 corporate monthly billing → P2 |

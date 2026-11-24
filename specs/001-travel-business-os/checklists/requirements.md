@@ -73,6 +73,20 @@
   CompanyProfile fields and `OutboundMessage.scheduled_for` defined in the data model and cited; FR-057 sales
   refund wording aligned with research R23; comparison period fixed to the previous calendar month for whole
   months (otherwise the same number of days before). 8 MEDIUM and 7 LOW findings left open.
+- Change (2026-11-24): WhatsApp and Messenger conversation sync and a Conversations inbox added to Release 1 —
+  new clarification; Story 2 gains a description paragraph, an extended independent test and scenarios 8–13;
+  new FR-019a–FR-019h (sync, inbox, reply from dashboard, 24-hour reply window, ownership/visibility,
+  notifications/read state, attachments to vault, internal notes and history integrity); new entities
+  Channel Account, Conversation, Message; SC-019–SC-021; new edge cases (one chat many leads, duplicates, out of
+  order, failed replies, window closed, unsupported types, phone-typed replies, customer edits/deletes,
+  concurrent replies); assumption on official channel connections. Still 16/16 passing.
+- Plan updated (2026-11-24) for the inbox: research R25 (one `Interaction` table for timeline and inbox, derived
+  owner/unread/window, unassigned contacts with `view_unassigned_conversation`, short polling instead of
+  WebSockets, Messenger echoes, forward-only statuses), R2/R3/R7/R8 adjusted; data model adds `Conversation`,
+  `ConversationRead`, `MessageAttachment`, new `Interaction`/`InboundEvent`/`OutboundMessage` fields and nullable
+  `Lead.owner`/`Customer.owner` for unassigned chats; contracts add inbox routes, six JSON endpoints, status/echo/
+  edit webhook handling, `send_media` and reply rules; tasks T150–T159 added (T037, T042, T055, T061, T063, T064,
+  T071, T082, T141 amended); quickstart 2.12–2.21 and X.10 added.
 - Named external channels (WhatsApp, Messenger, bKash, Nagad, Excel/PDF exports) come from the client's PRD as
   business requirements; they are not technology choices.
 - PRD requirement IDs (CS, CRM, CU, VN, SL, OP, AC, IL, HR, RP, AI) are kept next to each FR for traceability.

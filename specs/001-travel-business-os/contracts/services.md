@@ -28,7 +28,10 @@ them. Errors are subclasses of
 
 ## customers.services
 - `find_matches(phone=None, email=None, passport=None, nid=None, whatsapp_id=None, psid=None) -> MatchResult`.
-- `get_or_create_from_contact(contact, owner, branch) -> tuple[Customer, bool]` — flags conflicts.
+- `get_or_create_from_contact(contact, owner, branch) -> tuple[Customer, bool]` — flags conflicts; `owner`
+  may be None (unassigned inbound contact).
+- `add_document(customer, file, doc_type, traveller=None, by_user) -> CustomerDocument` — same validation as
+  the upload view; used by "Save to documents".
 - `merge_customers(survivor, duplicate, by_user) -> Customer`.
 - `has_consent(customer, channel) -> bool` · `record_consent(customer, channel, status, source, by_user=None)`.
 - `customers_with_passport_expiring(within_months) -> QuerySet`.
@@ -39,7 +42,11 @@ them. Errors are subclasses of
 
 ## crm.services
 - `ingest_inbound_message(msg) -> Lead | None` · `create_manual_lead(data, by_user) -> Lead`.
-- `assign_lead(lead, by_user=None, user=None) -> Lead` · `reassign_unanswered_leads(now) -> int`.
+- `assign_lead(lead, by_user=None, user=None) -> Lead` · `reassign_unanswered_leads(now) -> int` (skips
+  unassigned leads, which have no SLA timer).
+- `take_conversation(conversation, user) -> Lead | None` — assigns the conversation's open lead (and the
+  customer, if unowned) to `user`; needs `messaging.view_unassigned_conversation`; `ALREADY_ASSIGNED` (409) if
+  someone took it first (row lock).
 - `move_stage(lead, to_stage, by_user, loss_reason=None, note="") -> Lead`.
 - `on_invoice_confirmed(lead_id) -> None` — moves the lead to WON.
 - `send_follow_up_reminders(now) -> int` · `notify_overdue_follow_ups(now) -> int` (notifies only; overdue is derived).
@@ -48,7 +55,27 @@ them. Errors are subclasses of
 - `send_to_customer(customer, template_key, context, context_object=None, *, purpose) -> OutboundMessage`.
 - `share_document(customer, document, channels, by_user) -> list[OutboundMessage]` — invoice / receipt /
   refund note signed link.
-- `reply(customer, channel, text, by_user) -> Interaction` · `log_interaction(...)` · `timeline(customer, page)`.
+- `reply(customer, channel, text, by_user) -> Interaction` — timeline shortcut: finds the customer's
+  conversation on that channel and calls `reply_in_conversation`. · `log_interaction(...)` (calls, notes) ·
+  `timeline(customer, page)` (includes conversation messages and notes, date order).
+- **Conversations inbox (FR-019a–FR-019h, research R25)**:
+  - `get_or_create_conversation(account, contact_id, contact_name) -> Conversation` — row-locked.
+  - `inbox(user, filters, page) -> Page[ConversationRow]` — `visible_to(user)` + `with_inbox_fields(user)`;
+    filters: channel, unread, mine, unassigned, lead stage, `q` (name, phone, message text).
+  - `conversation_messages(conversation, user, after_id=None, limit=50) -> list[Interaction]` — oldest→newest
+    by `occurred_at`; prefetches attachments, author and outbound status.
+  - `mark_read(conversation, user, at) -> None` · `unread_total(user) -> int`.
+  - `reply_in_conversation(conversation, by_user, *, text="", file=None, template_key=None,
+    template_params=None) -> Interaction` — rules in [providers.md](providers.md#reply-rules-messagingservicesreply_in_conversation--fr-019c-fr-019d);
+    errors `REPLY_WINDOW_CLOSED`, `TEMPLATE_UNSUPPORTED`, `CONSENT_WITHDRAWN`, `EMPTY_REPLY`, `FILE_INVALID`.
+  - `retry_reply(interaction, by_user) -> Interaction` — FAILED only; else `NOT_FAILED`.
+  - `add_note(conversation, by_user, text) -> Interaction` — INTERNAL, never sent.
+  - `save_attachment_to_vault(attachment, doc_type, traveller, by_user) -> CustomerDocument` — calls
+    `customers.services.add_document`; `ALREADY_SAVED` if saved before.
+  - `apply_delivery_status(status: DeliveryStatus) -> int` · `apply_inbound_change(msg) -> Interaction | None`
+    (echo, edit, delete — [webhooks.md](webhooks.md)).
+  - `set_presence(conversation, user, typing: bool) -> None` · `presence(conversation, exclude=user) ->
+    list[PresenceRow]` — 30-second keys in the Django cache; nothing stored in the database.
 
 ## vendors.services
 - `create_vendor(data, opening_balance=None, by_user) -> Vendor` — saves the optional opening balance.

@@ -5,7 +5,8 @@
 Each entry records the decision, why it was chosen, and what else was considered. Every unknown from the
 Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R19 came with the sales redesign (no quotations, no POS, no
 inventory); R17, R18 and R23 were rewritten for simple accounting (no double-entry journal; expenses and
-profit & loss in Release 1); R24 covers the repeat-service list (FR-029).
+profit & loss in Release 1); R24 covers the repeat-service list (FR-029); R25 covers WhatsApp/Messenger
+conversation sync and the Conversations inbox (FR-019a–FR-019h).
 
 ---
 
@@ -39,8 +40,10 @@ profit & loss in Release 1); R24 covers the repeat-service list (FR-029).
 
   No automatic customer reminders for payments due, missing documents, travel dates or visa status (removed
   from scope, spec clarification 2026-11-24).
-  | `messaging.process_inbound_event` | on webhook | FR-015 |
-  | `messaging.send_outbound_message` (retry ×5, exponential back-off) | on demand | FR-019, FR-028 |
+  | `messaging.process_inbound_event` | on webhook | FR-015, FR-019a |
+  | `messaging.process_status_event` | on webhook | FR-019c |
+  | `messaging.download_message_media` (retry ×5) | on inbound media | FR-019g |
+  | `messaging.send_outbound_message` (retry ×5, exponential back-off) | on demand | FR-019, FR-019c, FR-028 |
 
 - **Rationale**: Reminders and SLA checks need a scheduler; provider sends need retries; webhooks must return
   fast. Services stay HTTP- and Celery-free so they are unit-testable (Constitution II).
@@ -53,9 +56,11 @@ profit & loss in Release 1); R24 covers the repeat-service list (FR-029).
   - *Module → Action*: Django's built-in model permissions (`view/add/change/delete`) plus custom permissions
     on `auth.Group`: `view_cost_price` (vendor, vendor cost, profit), `view_identity_documents`,
     `approve_discount` (above the role limit), `reissue_invoiceline`, `request_refund`, `approve_refund`,
-    `cancel_invoice`, `reset_password`, `view_profit_loss` (profit & loss statement), `export_*`. Each `users.Role` is one-to-one with a Group; seed data
+    `cancel_invoice`, `reset_password`, `view_profit_loss` (profit & loss statement),
+    `view_unassigned_conversation` (pick up unassigned WhatsApp/Messenger chats — R25), `export_*`. Each `users.Role` is one-to-one with a Group; seed data
     creates the nine spec roles with sensible defaults (e.g. Sales Executive: request refund, reissue; Sales
-    Manager and Accounts Officer: approve refund; Accounts Officer: expenses and `view_profit_loss`).
+    Manager and Accounts Officer: approve refund; Accounts Officer: expenses and `view_profit_loss`; Sales Manager and Customer Support:
+    `view_unassigned_conversation`).
   - *Data level*: `users.RoleModuleScope(role, module, data_level)` with `own | team | branch | company`.
     Every business model gets a QuerySet method `visible_to(user)` that applies the scope for its module:
     `own` → `owner=user`; `team` → owner in the user's reporting tree (self + all reports, resolved once per
@@ -120,8 +125,8 @@ profit & loss in Release 1); R24 covers the repeat-service list (FR-029).
   `WhatsAppCloudChannel` (Meta WhatsApp Business Cloud API) and `MessengerChannel`. Pipeline: webhook view
   verifies signature → stores raw `InboundEvent` (unique on provider message id, so Meta retries are
   idempotent) → returns `200` → Celery task normalises into a channel-neutral `InboundMessage` →
-  `crm.services.ingest_inbound_message()` finds/creates the customer and open lead and appends an
-  `Interaction`. New channels are one class + one settings line (FR-015a). Channel secrets (access token, app
+  `crm.services.ingest_inbound_message()` finds/creates the customer and open lead, finds/creates the
+  `Conversation` and appends an `Interaction` to it (research R25). New channels are one class + one settings line (FR-015a). Channel secrets (access token, app
   secret, verify token) are read from env vars named by each `ChannelAccount.env_prefix`.
 - **Rationale**: One normalised message shape makes channels pluggable; storing the raw event first means no
   message is lost if processing fails (SC-001).
@@ -140,6 +145,9 @@ profit & loss in Release 1); R24 covers the repeat-service list (FR-029).
     SMS fallback**.
   - Sharing an invoice, receipt or refund note outside the window uses an approved "document ready" template
     carrying the signed link (R19).
+  - Staff replies in the Conversations inbox follow the same window: free text, images and files inside
+    it; outside it WhatsApp offers only approved templates and Messenger refuses free text with
+    `REPLY_WINDOW_CLOSED` (the reply box explains why and suggests a call or a WhatsApp template) — R25.
   - Messenger contacts have a page-scoped id, not a phone number; staff are prompted to collect a phone number
     before confirming an invoice.
   - Inbound "STOP"/"UNSUBSCRIBE" on WhatsApp sets the customer's consent to withdrawn.
@@ -463,3 +471,57 @@ profit & loss in Release 1); R24 covers the repeat-service list (FR-029).
 - **Alternatives considered**: a stored repeat-due list refreshed nightly (a copy of derived data, against
   Constitution VIII); filtering on the lead's `travel_date` (leads are not bookings and may never convert);
   automatic repeat offers by WhatsApp (out of scope with the other automatic customer messages).
+
+## R25. Conversation sync and the Conversations inbox (FR-019a–FR-019h)
+
+- **Decision — storage**: a `messaging.Conversation` row per (channel account, contact id) — WhatsApp `wa_id`
+  or Messenger PSID — linked to the customer. Every message is an `Interaction` with a `conversation` FK, so
+  the inbox, the lead timeline and the customer timeline read the same rows (no copies). Internal notes are
+  `Interaction(channel=NOTE, direction=INTERNAL)` on the conversation. Media is downloaded by a Celery task
+  into a `MessageAttachment` (private file under `media/messages/`, served through a scoped view); it becomes a
+  vault `CustomerDocument` only when staff click "Save to documents" (FR-019g), so chat photos do not flood the
+  vault. Owner, last activity, unread count and reply-window end are **derived** (queryset annotations), not
+  stored (Constitution VIII); per-user read state is one `ConversationRead(conversation, user, last_read_at)`
+  row.
+- **Decision — ownership**: the conversation's owner is the owner of the customer's open lead on that channel's
+  conversation, else the customer's owner, so reassigning the lead moves the conversation (FR-019e). When no
+  assignment rule gives an owner (strategy MANUAL or no rule matches), the new lead and customer are created
+  with `owner = null` (*unassigned*); they are visible to users with the custom permission
+  `messaging.view_unassigned_conversation` (seeded for Sales Manager and Customer Support), who "Take" or
+  assign them from the inbox. `visible_to(user)` on `Conversation` follows the same own/team/branch/company
+  rule as leads.
+- **Decision — live updates**: short polling with a cursor, no WebSockets. `static/js/modules/inbox.js` calls
+  `inbox-poll` every 15 s (list + unread badge in the sidebar) and `conversation-poll` every 5 s while a
+  conversation is open, sending the last seen `Interaction.id`/`updated_at`; polling pauses when the tab is
+  hidden (`visibilitychange`) and backs off to 60 s after errors. "Someone else is viewing/typing" uses a
+  30-second key in Django's cache (Redis in production), refreshed by `conversation-presence`; no table.
+  Without JavaScript the pages are plain and reload to see new messages.
+- **Decision — sending**: replies go through `messaging.services.reply_in_conversation()`, which checks the
+  window (FR-019d), creates the `Interaction(OUTBOUND, delivery_status=QUEUED)` first, then sends through the
+  retried `send_outbound_message` task; the provider's message id is stored when the send returns, and later
+  status callbacks (WhatsApp `statuses[]`; Messenger `delivery` and `read` watermarks, which mark every earlier
+  outbound message) move it to SENT → DELIVERED → READ or FAILED with the error text. A failed reply can be
+  retried from the conversation (same row, new attempt). Files are sent with `send_media` (image or document
+  with optional caption). Free text outside the window is refused with `REPLY_WINDOW_CLOSED`; on WhatsApp the
+  reply box switches to the approved templates.
+- **Decision — completeness**: `InboundEvent.provider_message_id` stays unique (each message stored once);
+  messages are ordered by the provider timestamp (`occurred_at`), not arrival time. Unsupported types (stickers,
+  reactions, location, contacts, unknown) are stored with a label body ("Location shared"). Messenger
+  `message_echoes` (replies typed in Meta Business Suite) are stored as `OUTBOUND` with `author = null` and the
+  label "Sent outside the system"; WhatsApp messages typed on a phone are not delivered to the API and cannot be
+  synced (spec Assumptions). Customer edits/deletes, when the channel reports them, set `edited_at` /
+  `deleted_by_customer_at` and keep the original body. Staff cannot edit or delete conversation messages: no
+  route exists and the service refuses it (the `Interaction` soft delete is used only for call/note entries
+  made by mistake, and never for channel messages).
+- **Decision — notifications**: a new inbound message notifies the owner (or the pick-up users when
+  unassigned) once per conversation while it stays unread (`Notification.dedupe_key = "conv:<id>:<user>"`),
+  not once per message.
+- **Rationale**: One message table keeps the timeline and inbox consistent; derived owner and unread state
+  cannot drift on reassignment. Polling meets the 1-minute target (SC-019) with ~50 staff at roughly
+  50 × (1/15 + 1/5) ≈ 13 small requests per second at peak, served by indexed queries, and needs no ASGI
+  server, channel layer or new dependency (Constitution VII).
+- **Alternatives considered**: Django Channels + WebSockets (ASGI server, Redis channel layer and a second
+  deployment path for a team of 50; can replace polling later behind the same JSON shapes); Server-Sent
+  Events (each open stream holds a Gunicorn sync worker); a hosted shared-inbox SaaS (messages and customer
+  data leave the system, extra cost); storing a `last_message_at`/`unread_count` on the conversation (faster
+  sort but a copy that drifts; the `(conversation, occurred_at)` index makes the subquery cheap at this scale).
