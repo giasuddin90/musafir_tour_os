@@ -9,7 +9,7 @@
 ## Summary
 
 Musafir Tours needs one platform that replaces spreadsheets and chat threads for sales, customers, operations,
-vendors, accounts, HR and AI. Per the clarifications, **Release 1 delivers the P1 stories (1–5)**:
+vendors, accounts, HR and AI. Per the clarifications, **Release 1 delivers the P1 stories (1–6)**:
 
 1. **Company setup and access control** (Story 1): company profile, branches, staff, roles with
    Module → Action → Data Level permissions, email + password sign-in with super-admin password reset,
@@ -18,7 +18,8 @@ vendors, accounts, HR and AI. Per the clarifications, **Release 1 delivers the P
    pluggable channels, manual entry for everything else, Kanban + list pipeline (… → Offer Sent → … → Won/Lost),
    manual HOT/WARM/COLD score, rule-based/round-robin assignment with no-response reassignment, follow-ups.
 3. **Customer 360** (Story 3): individual/family/corporate customers, travellers, private document vault with
-   passport-expiry alerts, unified timeline, consent-aware birthday/anniversary greetings, opening balances, ledger balance.
+   passport-expiry alerts, unified timeline, consent-aware birthday/anniversary greetings, opening balances, ledger balance,
+   and a repeat-service list (customers who travelled with a service in a chosen month last year, FR-029).
 4. **Simple service invoicing** (Story 4): one invoice per booking built from a service list; each line is a
    **direct service** or a **vendor service** (vendor + vendor cost); "Save as draft / Save and send / Save
    and receive payment"; automatic invoice statuses and per-line service statuses; **reissue** and
@@ -27,14 +28,19 @@ vendors, accounts, HR and AI. Per the clarifications, **Release 1 delivers the P
 5. **Vendor dues** (Story 5): vendor directory, vendor ledger filled automatically from invoice lines,
    reissues, cancellations and refunds; vendor payments; vendor refunds received or adjusted; opening
    balances; vendor dues list with due-date alerts.
+6. **Simple accounting** (Story 6): expense tracking (category, amount, paid-from money account, optional
+   receipt and booking link), an expense report, and a profit & loss statement (sales − vendor costs −
+   expenses) for any period and branch, with drill-down, print and CSV. No chart of accounts, journals,
+   double-entry, reconciliation, balance sheet, cash flow, fixed assets or period close (clarified 2026-11-24).
 
 Technical approach: one Django 5.2 project (package `core/`), one top-level app per domain, server-rendered
 Bootstrap 5.3 templates with modular CSS and vanilla ES modules, a schema that runs on SQLite and PostgreSQL 16,
 and Celery + Redis for scheduled staff alerts, greetings, SLA reassignment and
-outbound messaging. Every money event (invoice, vendor cost, reissue, refund, cancellation, customer or vendor
-payment, opening balance) posts a balanced journal entry through a small `ledger` core. The customer ledger
-and the vendor ledger are both **views of the same journal** filtered by customer or vendor, so they can
-never drift from the books (SC-009, SC-012). Outside services (WhatsApp, Messenger, SMS, email) sit behind
+outbound messaging. There is **no journal**: every money figure is derived from the rows staff create. The
+customer ledger and the vendor ledger are date-ordered views of their source rows (invoices, reissues,
+refunds, cancellations, payments, opening balances), and the profit & loss is grouped sums of invoice lines,
+reissues, refunds and expenses, so nothing can drift and nothing needs posting (SC-009, SC-012; research
+R17, R18, R23). Outside services (WhatsApp, Messenger, SMS, email) sit behind
 one interface per kind. P2/P3 modules get reserved app names and entity outlines.
 
 ## Technical Context
@@ -53,7 +59,7 @@ Uploaded documents live in `media/documents/` (git-ignored) as normal files, ser
 permission-checked view; Redis 7 as Celery broker.
 
 **Testing**: pytest, pytest-django, factory_boy, coverage (≥80% overall, 100% branch on `sales`, `vendors`,
-`ledger`), time-machine (frozen clocks for follow-up reminders, alerts, greetings, SLA, overdue), responses (HTTP mocks for providers).
+`finance`), time-machine (frozen clocks for follow-up reminders, alerts, greetings, SLA, overdue), responses (HTTP mocks for providers).
 
 **Target Platform**: Linux server — Docker + docker-compose for development; Gunicorn behind Nginx in
 production; staff use modern desktop and mobile browsers (375 px and up).
@@ -72,7 +78,8 @@ Meta 24-hour messaging window (template messages outside it); 99.5% monthly avai
 (SC-008).
 
 **Scale/Scope**: ~50 staff users across up to 5 branches; ~3,000 leads and ~1,500 invoices (~3,000 lines) per
-month; ~200 vendors; ~50,000 customers and ~150,000 documents after five years. Release 1 ≈ 45 screens across
+month; ~200 vendors; ~500 expenses per month; ~50,000 customers and ~150,000 documents after five years.
+Release 1 ≈ 52 screens across
 10 apps (9 domain apps + `core`).
 
 ## Constitution Check
@@ -81,14 +88,14 @@ month; ~200 vendors; ~50,000 customers and ~150,000 documents after five years. 
 
 | Principle | Gate | Pre-research | Post-design |
 |---|---|---|---|
-| I. App-per-domain | Layout `manage.py` + `core/` + top-level apps + `templates/` + `static/` + `media/`; one `core/settings.py` reading env through `core/env.py`; shared code in `core/`; each app owns `models`, `views`, `forms`, `urls`, `services`, `tests/`; cross-app calls via `services.py` | PASS | PASS — 10 Release-1 apps, each with `services.py`; `sales` reaches vendors and the ledger only through `vendors.services` / `ledger.services` (see [contracts/services.md](contracts/services.md)) |
-| II. Fat models/services, thin views | Business rules in models/services; choices as `TextChoices` in `constants.py`; providers behind one interface each, called only from services; slow work isolated in services | PASS | PASS — invoice/line status rules on models; confirm, reissue, refund, cancel, payment allocation and posting in services; providers in `messaging/providers/` |
+| I. App-per-domain | Layout `manage.py` + `core/` + top-level apps + `templates/` + `static/` + `media/`; one `core/settings.py` reading env through `core/env.py`; shared code in `core/`; each app owns `models`, `views`, `forms`, `urls`, `services`, `tests/`; cross-app calls via `services.py` | PASS | PASS — 10 Release-1 apps, each with `services.py`; `sales` reaches vendors only through `vendors.services`, and `finance` reads sales and vendor figures only through `sales.services` / `vendors.services` (see [contracts/services.md](contracts/services.md)) |
+| II. Fat models/services, thin views | Business rules in models/services; choices as `TextChoices` in `constants.py`; providers behind one interface each, called only from services; slow work isolated in services | PASS | PASS — invoice/line status rules on models; confirm, reissue, refund, cancel, payment allocation, expenses and the P&L queries in services; providers in `messaging/providers/` |
 | III. Server-rendered Bootstrap, modular CSS, vanilla JS | Every page extends `base.html`; partials in `templates/includes/`; `{% static %}`/`{% url %}`; tokens in `tokens.css`, CSS split `tokens`/`base`/`components`/`layout`/`pages/*`; no inline styles, ID selectors or `!important`; JS = `main.js` + `modules/` + `utils/`, enhancement only, no inline scripts or handlers; `fetch()` via `utils/api.js` with CSRF and loading/empty/error states; 375 px; keyboard; `{% translate %}`; pinned vendor assets | PASS | PASS — no layout templates: auth, print and share pages extend `base.html` and override its `shell` block; invoice screen is a Django formset enhanced by `modules/invoice.js` (live totals via [contracts/ajax.md](contracts/ajax.md)) and works without JS; the Kanban has a plain "Move to stage" form behind the drag-and-drop; `main.js` loads modules from `data-module` attributes; no DRF |
-| IV. Test-first | pytest-django + factory_boy; coverage ≥80%, 100% branch on money/booking/payment; providers mocked | PASS | PASS — every quickstart scenario maps to a test; `sales`, `vendors`, `ledger` at 100% branch; worked examples from the spec used as fixed test cases |
+| IV. Test-first | pytest-django + factory_boy; coverage ≥80%, 100% branch on money/booking/payment; providers mocked | PASS | PASS — every quickstart scenario maps to a test; `sales`, `vendors`, `finance` at 100% branch; worked examples from the spec used as fixed test cases |
 | V. Data integrity & money | `TimeStampedModel` base; soft delete for business records; UUID PKs for externally visible records; `Decimal` 12,2; paginated lists | PASS | PASS — see [data-model.md](data-model.md); confirmed invoices are immutable except through reissue/refund/cancel records; gapless numbers per branch |
 | VI. Security | env secrets + `.env.example`; every view states access rule and scopes lookups; forms + CSRF; upload validation; identity data restricted and never logged; `check --deploy` | PASS | PASS — data-level scoping in `visible_to(user)`; cost/profit hidden without `view_cost_price`; refund approval needs `approve_refund`; channel secrets in env; Meta webhooks verify `X-Hub-Signature-256` |
-| VII. Simplicity & DRY | YAGNI; new dependencies justified; prefer built-ins; black/flake8/mypy, type hints, docstrings | PASS with justifications | PASS — quotation, POS and inventory removed; reissue/refund are records on the line instead of extra documents; Celery/Redis, audit trigger and `phonenumbers` recorded in Complexity Tracking |
-| VIII. Relational database design | 3NF (copies only as commented snapshots); real FKs; deliberate `on_delete` + `related_name`; DB constraints; right types; blank text instead of null; indexes only where queried; `atomic()` + `select_for_update()`/`F()`; separate, reversible data migrations; runs on SQLite and PostgreSQL | PASS | PASS — invoice and line totals, statuses, overdue flags and unallocated amounts are derived by queryset annotations, not stored; snapshots (VAT rate, posted VAT and refund amounts, prices) are commented; PNR and ticket number are indexed columns, not JSON; attachments are an M2M; conventions and constraints in [data-model.md](data-model.md); every money event is one atomic service call posting one balanced entry |
+| VII. Simplicity & DRY | YAGNI; new dependencies justified; prefer built-ins; black/flake8/mypy, type hints, docstrings | PASS with justifications | PASS — quotation, POS and inventory removed; reissue/refund are records on the line instead of extra documents; no double-entry journal — balances and profit are derived from source rows; Celery/Redis, audit trigger and `phonenumbers` recorded in Complexity Tracking |
+| VIII. Relational database design | 3NF (copies only as commented snapshots); real FKs; deliberate `on_delete` + `related_name`; DB constraints; right types; blank text instead of null; indexes only where queried; `atomic()` + `select_for_update()`/`F()`; separate, reversible data migrations; runs on SQLite and PostgreSQL | PASS | PASS — invoice and line totals, statuses, overdue flags and unallocated amounts are derived by queryset annotations, not stored; snapshots (VAT rate, posted VAT and refund amounts, prices) are commented; PNR and ticket number are indexed columns, not JSON; (`service_type`, `travel_date`) is indexed for the FR-029 repeat list (research R24); attachments are an M2M; conventions and constraints in [data-model.md](data-model.md); every money event is one atomic service call; no stored balances or P&L snapshots |
 | IX. SEO & AEO | Public pages server-rendered with `SEO` metadata, JSON-LD, sitemap, `robots.txt`, `llms.txt`; private pages `noindex` and out of the sitemap; `docs/SEO.md` current | PASS | PASS — Release 1 has **no public marketing pages**: every page is staff-only or a private signed link. All responses send `X-Robots-Tag: noindex` (core middleware, media included), `base.html` renders `noindex`, `robots.txt` disallows everything, no sitemap or `llms.txt` yet; `docs/SEO.md` records this. The `pages` app with `pages/seo.py` arrives with the first public page |
 
 No unjustified violations. Gate passed.
@@ -101,7 +108,7 @@ No unjustified violations. Gate passed.
 specs/001-travel-business-os/
 ├── plan.md              # This file
 ├── research.md          # Phase 0 decisions
-├── data-model.md        # Phase 1 entities, fields, states, posting rules
+├── data-model.md        # Phase 1 entities, fields, states, derived balances and P&L
 ├── quickstart.md        # Phase 1 run + validation guide
 ├── contracts/
 │   ├── routes.md        # Page URLs, access rule and data level per route
@@ -147,19 +154,18 @@ crm/                     # Lead, LeadStageChange, FollowUp, AssignmentRule, Loss
 messaging/               # ChannelAccount, InboundEvent, Interaction (timeline), OutboundMessage,
 └── providers/           # base.py interfaces + whatsapp_cloud.py, messenger.py, sms.py, email.py, console.py
 vendors/                 # Vendor, VendorOpeningBalance, VendorPayment (+ allocations), vendor ledger and dues
-                         # views (read from ledger), vendor refund settlement
+                         # views (derived from source rows), vendor refund settlement
 sales/                   # ServiceItem (service list), Invoice, InvoiceLine, LineReissue, LineRefund,
                          # Instalment, Payment (+ allocations), Receipt, CustomerRefundPayout, invoice screen
-ledger/                  # Account (chart), JournalEntry, JournalLine (customer/vendor sub-ledger columns);
-                         # posting service used by sales, vendors and customers
+finance/                 # "Accounts" menu: MoneyAccount, ExpenseCategory, Expense (+ receipt); expense report and
+                         # profit & loss queries (reports.py), print + CSV; no chart of accounts or journal
 # every app: apps.py, models.py, constants.py, services.py, forms.py, views.py, urls.py, admin.py,
 #            tasks.py (if scheduled work), migrations/, tests/ (factories.py, test_models.py,
 #            test_services.py, test_views.py …)
 
 # Reserved for later releases (not created in Release 1):
 #   operations/ (P2 cases, checklists, tasks, calendar, visa mailbox, corporate monthly billing)
-#   finance/    (P2 bank & wallets, reconciliation, expenses, assets, statements, period close, refund report)
-#   reports/ (P3, incl. vendor performance)  hr/ (P3)  investments/ (P3, read-only investor portal)  ai/ (P3)
+#   reports/ (P3, incl. vendor performance, customer statement, refund report)  hr/ (P3)  investments/ (P3, read-only investor portal)  ai/ (P3)
 #   pages/   (with the first public page: seo.py, sitemaps.py, robots.txt / llms.txt views — Principle IX)
 
 templates/
@@ -202,8 +208,9 @@ package; the only shared test file is the root `conftest.py`.
 | FR-024–FR-029 incl. FR-026a (customers) | Yes | FR-028 is greetings only; automatic customer reminders (payment due, missing documents, travel date, visa status) are out of scope (clarified 2026-11-24) |
 | FR-030, FR-032, FR-032a, FR-032b, FR-033 (vendors) | Yes | FR-031 removed; FR-034 vendor performance → P3 reports |
 | FR-035–FR-042 incl. FR-038a, FR-039a, FR-040a–c (sales) | Yes | FR-043 corporate monthly billing → P2 |
-| FR-049 (automatic double-entry posting) | Core | All Release-1 money events; manual journals, statements, close → P2 |
-| FR-050–FR-059 | No | P2; FR-059 profit per line is shown now (FR-037) |
+| FR-049, FR-054, FR-055, FR-055a, FR-055b, FR-057, FR-059, FR-059a (simple accounting) | Yes | Story 6: money accounts, expenses, expense report, profit & loss; no journal |
+| FR-050, FR-053, FR-056, FR-058 | — | Removed 2026-11-24 (manual journals, reconciliation, fixed assets, period close) |
+| FR-051, FR-052 (customer statement, refund report) | No | P3 reports (Story 8) |
 | FR-060–FR-078 | No | P3 |
 | FR-079–FR-082 | Yes | English only, BDT only, mobile-usable, configuration-driven |
 
@@ -215,5 +222,5 @@ package; the only shared test file is the root `conftest.py`.
 |-----------|------------|-------------------------------------|
 | Celery + Redis added in Release 1 | Spec needs scheduled work (follow-up reminders, invoice overdue alerts, vendor-due alerts, passport-expiry alerts, birthday/anniversary greetings, no-response lead reassignment every few minutes) and retried outbound WhatsApp/SMS sends; webhooks must be acknowledged in < 1 s | Cron + management commands: no retries/back-off for provider failures, no per-message async from webhooks, and a second scheduling system to migrate later; the constitution already names Celery for this case |
 | Raw SQL in one migration: a trigger that rejects `UPDATE`/`DELETE` on the audit table, one version per engine (PostgreSQL function + trigger; SQLite `RAISE(ABORT)` trigger), chosen by `schema_editor.connection.vendor`; reversible (drops the trigger) | FR-005 requires audit entries that no user can edit or delete, including through the admin or a bug; Constitution VIII requires the same behaviour on SQLite and PostgreSQL | Application-only checks can be bypassed by any ORM `update()`/`delete()`; the SQL is static (no parameters, no user input) |
-| Generic relations (`ContentType` FK + `object_id`) on `AuditEntry.target`, `JournalEntry.source` and `OutboundMessage.context_object` | Each row may point at any of a dozen models (invoice, payment, refund, follow-up …); Constitution VIII asks for real foreign keys | One nullable FK per possible target would mean a dozen mostly-empty columns per table and a migration for every new model; `content_type` is still a real FK (`PROTECT`) and `(content_type, object_id)` is indexed |
+| Generic relations (`ContentType` FK + `object_id`) on `AuditEntry.target` and `OutboundMessage.context_object` | Each row may point at any of a dozen models (invoice, payment, refund, follow-up …); Constitution VIII asks for real foreign keys | One nullable FK per possible target would mean a dozen mostly-empty columns per table and a migration for every new model; `content_type` is still a real FK (`PROTECT`) and `(content_type, object_id)` is indexed |
 | Third-party package `phonenumbers` | FR-018 duplicate matching needs reliable phone normalisation (local `01…`, `+880…`, foreign numbers) | Hand-written phone parsing would miss foreign formats used by expatriate customers |

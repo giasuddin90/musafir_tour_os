@@ -58,7 +58,8 @@ There is no second factor and no self-service password reset.
 | GET/POST | `/customers/<uuid>/documents/upload/` | upload (PDF/JPEG/PNG, ≤ 10 MB) | `customers.add_customerdocument` / Scope |
 | GET | `/customers/<uuid>/documents/<doc-uuid>/` | return the file (private storage; no audit entry) | `customers.view_identity_documents` / Scope |
 | POST | `/customers/<uuid>/consent/` | grant / withdraw per channel | `customers.change_customer` / Scope |
-| GET | `/customers/<uuid>/ledger/` | full ledger (paginated) | `customers.view_customer` / Scope |
+| GET | `/customers/<uuid>/ledger/` | full ledger (paginated, running balance; rows from research R18) | `customers.view_customer` / Scope |
+| GET | `/customers/repeat/?service=HAJJ_UMRAH&month=2025-03` | customers due for a repeat service (FR-029): travelled with that service in that month; defaults to the same month last year; "Add follow-up" per row | `customers.view_customer` / Scope |
 | GET | `/customers/duplicates/`, POST `/customers/duplicates/<id>/merge/` , `/not-duplicate/` | resolve flags | `customers.merge_customer` |
 
 ## Messaging — `messaging`
@@ -88,7 +89,7 @@ There are no quotation, POS or inventory routes.
 | GET/POST | `/invoices/<uuid>/lines/<line-id>/refund/` | request refund (modal): reason, vendor refund amount, refund charge, live preview | `sales.request_refund` / Scope |
 | GET/POST | `/invoices/<uuid>/refund/` | request refund for all lines at once | `sales.request_refund` / Scope |
 | GET | `/refunds/?status=REQUESTED` | refunds waiting for approval; vendor refunds pending | `sales.view_linerefund` / Scope |
-| POST | `/refunds/<uuid>/approve/`, `/refunds/<uuid>/reject/` | approve (posts everything) / reject with reason | `sales.approve_refund` |
+| POST | `/refunds/<uuid>/approve/`, `/refunds/<uuid>/reject/` | approve (snapshots the refund amounts; customer refund becomes credit) / reject with reason | `sales.approve_refund` |
 | GET/POST | `/refunds/<uuid>/pay-out/` | pay customer refund (method, account, reference) → refund note | `sales.add_customerrefundpayout` / Scope |
 | GET/POST | `/payments/new/?customer=<uuid>&invoice=<uuid>` | record payment; allocate to invoices / opening balance; use customer credit | `sales.add_payment` |
 | GET | `/payments/`, `/payments/<uuid>/`, `/receipts/<uuid>/print/`, `/refund-notes/<uuid>/print/` | | `sales.view_payment` / Scope |
@@ -104,6 +105,24 @@ There are no quotation, POS or inventory routes.
 | GET/POST | `/vendors/<uuid>/payments/new/` | record vendor payment; optional allocation to lines | `vendors.add_vendorpayment` |
 | GET/POST | `/vendors/refunds/<refund-uuid>/settle/` | mark vendor refund RECEIVED (method, account, reference) or ADJUSTED | `vendors.settle_vendor_refund` |
 | GET | `/vendors/dues/` | all vendors: unpaid costs oldest due first + pending vendor refunds | `vendors.view_vendor` + `sales.view_cost_price` |
+
+## Accounts — `finance`
+
+Simple accounting only: no chart of accounts, journals, reconciliation, balance sheet or period close.
+
+| Method | Path | Purpose | Perm / Scope |
+|---|---|---|---|
+| GET, GET/POST | `/settings/money-accounts/`, `/settings/money-accounts/new/`, `/settings/money-accounts/<id>/` | cash / bank / bKash / Nagad / card accounts (name, kind, branch, active) | `finance.*_moneyaccount` |
+| GET, GET/POST | `/settings/expense-categories/`, `/settings/expense-categories/new/`, `/settings/expense-categories/<id>/` | categories (deactivate only once used) | `finance.*_expensecategory` |
+| GET | `/accounts/expenses/` | list; filters: date range, branch, category, money account, recorded by, deleted; `?q=` (number, payee, note); total of the filtered rows | `finance.view_expense` / Scope |
+| GET/POST | `/accounts/expenses/new/` | one short mobile-first form; possible-duplicate warning; "Save and add another" | `finance.add_expense` |
+| GET | `/accounts/expenses/<uuid>/` | detail with receipt preview, linked invoice line, history | `finance.view_expense` / Scope |
+| GET/POST | `/accounts/expenses/<uuid>/edit/` | edit (audited) | `finance.change_expense` / Scope |
+| POST | `/accounts/expenses/<uuid>/delete/`, `/accounts/expenses/<uuid>/restore/` | soft delete / restore (audited) | `finance.delete_expense` / Scope |
+| GET | `/accounts/expenses/<uuid>/receipt/` | return the receipt file (private storage, `Cache-Control: no-store`) | `finance.view_expense` / Scope |
+| GET | `/accounts/expense-report/?start=&end=&branch=&category=&account=&owner=` | expense report (FR-055b); `&format=csv` downloads CSV; `/accounts/expense-report/print/` print layout | `finance.view_expense` / Scope |
+| GET | `/accounts/profit-loss/?start=&end=&branch=` | profit & loss with previous period, VAT note and vendor-cost-missing warning (FR-057); `&format=csv`; `/accounts/profit-loss/print/` | `finance.view_profit_loss` |
+| GET | `/accounts/profit-loss/rows/?figure=&key=&start=&end=&branch=` | records behind one figure (drill-down), paginated, with their total | `finance.view_profit_loss` |
 
 ## Public signed links — `sales`
 

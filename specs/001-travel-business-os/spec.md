@@ -45,7 +45,7 @@ The platform covers eight service lines, each with its own workflow on top of sh
 | Sales Manager | Team leads, invoices, refunds and reissues, targets, reports |
 | Sales Executive | Own leads, customers, invoices |
 | Operations Officer | Assigned visa, ticket, tour, hotel and Umrah cases |
-| Accounts Officer | Ledgers, payments, refunds, bank, reports |
+| Accounts Officer | Payments, refunds, expenses, expense report, profit & loss |
 | Vendor Manager | Vendors, vendor ledgers, vendor payments and refunds, dues |
 | HR Officer | Employees, attendance, leave, payroll |
 | Customer Support | Customer queries, service status, complaints |
@@ -59,7 +59,7 @@ Sales Manager sees the team's leads, and Management sees the whole company.
 ### Session 2026-11-23
 
 - Q: Which user stories make up the first release? → A: P1 only; P2 and P3 follow in later increments. (P1 is
-  Stories 1–5 after the 2026-11-24 sales redesign.)
+  Stories 1–6 after the 2026-11-24 changes.)
 - Q: How are vendor costs paid in USD or SAR recorded? → A: BDT only; staff convert before entering, and no
   foreign amounts or exchange rates are stored.
 - Q: Is the optional investor portal in scope? → A: Yes, as a simple feature: a read-only view of the
@@ -104,12 +104,19 @@ Sales Manager sees the team's leads, and Management sees the whole company.
 - Q: Are automatic customer reminders (payment due, missing documents, travel date, visa status) needed? → A:
   No. They are removed from scope in every release; staff remind customers themselves. Staff alerts (overdue
   invoices, follow-ups, passport expiry, vendor dues) and birthday/anniversary greetings stay.
+- Q: How much accounting does Musafir need? → A: Keep it simple: expense tracking, an expense report and a
+  profit & loss statement. There is no chart of accounts, journal or double-entry bookkeeping, and no bank
+  reconciliation, balance sheet, cash flow statement, fixed assets, depreciation or period close. Customer and
+  vendor balances are worked out directly from invoices, payments, refunds and opening balances.
+- Q: When does this simple accounting arrive? → A: In the first release, as new P1 Story 6 ("Track expenses and
+  see the profit"). Operations becomes Story 7 (P2); the old double-entry accounts story is removed.
 
 ## User Scenarios & Testing *(mandatory)*
 
 Stories are ordered by business priority. P1 stories together form the minimum viable platform (a salesperson
 can capture a lead, build a customer profile, invoice services, collect money, handle refunds and reissues, and
-see what is owed to each vendor, all under proper access control).
+see what is owed to each vendor; management can track expenses and see the profit; all under proper access
+control).
 Each story can be built, tested and demonstrated on its own once the P1 foundation (Story 1) exists.
 
 ### User Story 1 - Set up the company and control who sees what (Priority: P1)
@@ -309,7 +316,57 @@ the vendor. Confirm the vendor ledger lists each entry linked to its invoice or 
 
 ---
 
-### User Story 6 - Run every service case to completion (Priority: P2)
+### User Story 6 - Track expenses and see the profit (Priority: P1)
+
+Accounting is kept deliberately simple: there is no chart of accounts, no journal and no double-entry
+bookkeeping. Accounts staff record each office and operating expense in under a minute (date, category,
+amount, where it was paid from, and an optional receipt photo), on a phone or a desktop. From that and the
+sales already in the system, management gets two things: an **expense report** showing where the money went
+(by category, branch and month) and a **profit & loss statement** (sales − vendor costs − expenses) for any
+period. Both are worked out directly from invoices, reissues, refunds, cancellations and expenses, so there
+is nothing to post, balance or close.
+
+**Why this priority**: The owner needs to know from day one whether the business makes money and where it
+spends. Sales and vendor costs (Stories 4–5) already hold most of the numbers; expenses are the only missing
+piece, and they are small to add.
+
+**Independent Test**: In one month, confirm the Story 4 worked example (air ticket ৳80,000 with vendor cost
+৳72,000, visa fee ৳3,000, then a reissue with customer charge ৳6,500 and vendor cost ৳5,000) and record two
+expenses (office rent ৳6,000 paid from the bank, internet ৳1,500 paid in cash). Open the month's profit & loss:
+sales ৳89,500, vendor costs ৳77,000, gross profit ৳12,500, expenses ৳7,500, net profit ৳5,000. Open the month's
+expense report: total ৳7,500, Office rent ৳6,000 (80%) and Internet & phone ৳1,500 (20%).
+
+**Acceptance Scenarios**:
+
+1. **Given** an accounts officer on a phone, **When** they record an expense of ৳6,000 under "Office rent", paid
+   from the bank account, with a photo of the receipt, **Then** it is saved with a number (`EXP-…`), appears in
+   the expense list and in the month's expense report under Office rent, and the receipt can be opened from it.
+2. **Given** the independent-test data, **When** management opens the month's profit & loss, **Then** it shows
+   sales and vendor costs by service type, gross profit ৳12,500, expenses by category ৳7,500 and net profit
+   ৳5,000, with the previous month alongside; VAT collected is shown as a note and is not counted as sales.
+3. **Given** a ticket sold for ৳80,000 with vendor cost ৳72,000 is refunded in the same month (vendor returns
+   ৳65,000, refund charge ৳10,000), **When** the profit & loss for that month is opened, **Then** that ticket adds
+   sales ৳10,000, vendor costs ৳7,000 and gross profit ৳3,000.
+4. **Given** a courier cost of ৳500 is recorded as an expense linked to a visa line on an invoice, **When** an
+   authorised user opens that invoice, **Then** the line's profit is ৳500 lower, and the profit & loss counts the
+   ৳500 once, under expenses.
+5. **Given** two lines in the period still show "vendor cost missing", **When** the profit & loss is opened,
+   **Then** a warning says profit is overstated until 2 vendor costs are entered, with a link to those lines.
+6. **Given** the profit & loss is on screen, **When** the user clicks any figure (for example "Vendor costs –
+   Air ticket"), **Then** the invoice lines, reissues, refunds or expenses behind it are listed and add up to
+   that figure.
+7. **Given** the expense report for a month filtered to one branch, **When** it runs, **Then** it shows the total
+   per category with its share and the change against the previous month, a month-by-month total for the last
+   12 months, and every expense in the period; it can be printed or downloaded as a CSV spreadsheet showing the
+   filters used.
+8. **Given** an expense was entered wrongly, **When** accounts edits or deletes it, **Then** the reports change
+   at once, the audit trail shows the old and new values, and a deleted expense can be restored.
+9. **Given** a Sales Executive is signed in, **When** they look for the profit & loss or the expense report,
+   **Then** neither is in their menu and their links return "not found".
+
+---
+
+### User Story 7 - Run every service case to completion (Priority: P2)
 
 Every confirmed booking creates an operations case that follows the stages of its service line. The
 country- and service-specific document checklist loads automatically, the case cannot advance while mandatory
@@ -338,39 +395,6 @@ task with a due date appears in the officer's "my tasks", and that the appointme
    **Then** it is logged on the matching visa case timeline.
 6. **Given** a corporate customer's employee submits a travel request, **When** the request is approved,
    **Then** a booking can be made against it and it is included in that corporate account's monthly bill.
-
----
-
-### User Story 7 - Keep the books automatically (Priority: P2)
-
-Sales, vendor costs, reissues, refunds, payments and expenses post automatically to a double-entry ledger.
-Accounts staff manage client ledgers, cash, bank and mobile wallets, expenses and fixed assets, reconcile bank
-statements, and produce the income statement, balance sheet and cash flow without re-entering data.
-
-**Why this priority**: "Control money" is a core objective; management needs true profit per booking. It
-depends on sales and vendor dues (Stories 4–5) generating transactions.
-
-**Independent Test**: Record a sale with a vendor cost, a customer payment, a vendor payment, a reissue, a
-refund and an expense; confirm balanced journal entries are created for each, the trial balance is in balance,
-and the profit and loss statement reflects them.
-
-**Acceptance Scenarios**:
-
-1. **Given** an invoice is confirmed, **When** it is saved, **Then** a balanced journal entry is posted to
-   receivables, the relevant service revenue account and (for vendor lines) the vendor payable, without
-   manual entry.
-2. **Given** refunds were processed from invoices in sales, **When** accounts open the refund report, **Then**
-   refunds are listed by service, vendor, period and reason, with vendor refunds still pending shown
-   separately.
-3. **Given** a bank statement is imported, **When** reconciliation runs, **Then** matching system transactions
-   are paired and unmatched lines are listed for review.
-4. **Given** a customer requests a statement, **When** accounts staff share it, **Then** the client ledger
-   statement is sent by WhatsApp or email.
-5. **Given** a month has ended, **When** management opens the financial statements, **Then** the income
-   statement, profit and loss, balance sheet and cash flow are available for that period by company and by
-   branch.
-6. **Given** a fixed asset with a depreciation method and useful life, **When** a period closes, **Then**
-   depreciation is posted for that period.
 
 ---
 
@@ -537,8 +561,19 @@ suggested follow-up for a HOT lead with no recent contact.
 - **Direct service refunded**: only the customer side is refunded; nothing touches a vendor ledger.
 - **Customer credit**: money kept as customer credit (overpayment or refund) can be used as payment on any later
   invoice of that customer.
-- **Closed accounting period**: entries cannot be posted into a closed period; corrections go into the open
-  period with a reference to the original.
+- **Correcting a past month**: there is no period close. The profit & loss is always worked out from current
+  records, so fixing a record of an earlier month (for example entering a missing vendor cost or editing an
+  expense) changes that month's figures; every such change is in the audit trail. Management can print or
+  download the statement at month end to keep a copy.
+- **Refund or reissue in a later month**: it is counted in the month it happens, so the month of the original
+  sale does not change.
+- **Cancelled invoice**: not counted as sales; only a vendor cancellation charge counts, as a vendor cost on the
+  cancellation date.
+- **Loss-making month**: the profit & loss shows a negative result labelled "Net loss".
+- **Same expense entered twice**: an expense with the same date, amount, category and payee as an existing one
+  shows a possible-duplicate warning before saving.
+- **Salaries before payroll exists**: until payroll (Story 9) is delivered, salaries are recorded as expenses
+  under "Salaries & wages"; afterwards each approved payroll run creates those expenses automatically.
 - **Ticketing time limit passes**: a held booking whose time limit passes without issue is flagged expired.
 - **Passport expiring before travel**: a booking whose travel date is within the warning window of passport
   expiry is flagged before the case can be submitted.
@@ -649,8 +684,11 @@ suggested follow-up for a HOT lead with no recent contact.
 - **FR-028**: System MUST send automatic SMS or WhatsApp birthday and anniversary greetings to consenting
   customers, using the approved templates. Automatic customer reminders for payments due, missing documents,
   travel dates and visa status changes are out of scope. [CU-06]
-- **FR-029**: System MUST use purchase history to support repeat offers and loyalty, including listing
-  customers due for a repeat service (for example last year's Umrah travellers). [CU-07]
+- **FR-029**: System MUST use purchase history to support repeat offers and loyalty: authorised staff MUST be
+  able to list the customers due for a repeat service — customers who had a confirmed (not refunded or
+  cancelled) line of a chosen service type with a travel date in a chosen month one year earlier (for example
+  everyone who travelled for Umrah in March last year) — with their last booking, owner and contact consent,
+  limited to the staff member's data level, so salespeople can follow up. [CU-07]
 
 #### Vendor management (VN)
 
@@ -745,32 +783,77 @@ suggested follow-up for a HOT lead with no recent contact.
 
 #### Accounts and finance (AC)
 
-- **FR-049**: System MUST provide a standard chart of accounts and post balanced double-entry journal entries
-  automatically from sales, vendor costs, reissues, refunds, customer and vendor payments, expenses, payroll,
-  depreciation, investments and loans. [AC-01]
-- **FR-050**: Accounts users MUST be able to post manual journal entries, which MUST balance before they can be
-  saved.
-- **FR-051**: System MUST keep a receivables ledger per customer and produce statements that can be shared by
-  WhatsApp or email. [AC-02]
+Accounting is deliberately simple (clarified 2026-11-24): expense tracking, an expense report and a profit &
+loss statement.
+
+- **FR-049**: Accounting MUST NOT use a chart of accounts, journal entries or double-entry bookkeeping. Every
+  money figure — customer balance and credit, vendor balance, expense totals, profit — MUST be worked out
+  directly from the records staff already create (invoices, reissues, refunds, cancellations, customer
+  payments and refund payouts, vendor payments and vendor refunds, opening balances and expenses), so there is
+  nothing to post, balance or reconcile. Later modules feed the same simple model: an approved payroll run
+  creates salary expenses (Story 9); loan interest paid is an expense, while loan principal, investor capital
+  and profit distributions are not (Story 10). [AC-01 simplified]
+- **FR-050**: *(Removed 2026-11-24.)* There are no manual journal entries.
+- **FR-051**: System MUST produce a customer statement (opening balance, invoices, reissues, refunds,
+  payments and payouts with a running balance) that can be shared by WhatsApp or email. Delivered with
+  reports (Story 8); the customer ledger itself is on the profile from Release 1 (FR-026). [AC-02]
 - **FR-052**: System MUST report refunds by service, vendor, period and reason, including vendor refunds still
-  pending. Refund processing itself happens in sales (FR-040b). [AC-04]
-- **FR-053**: Accounts users MUST be able to import or enter bank statement lines and match them with system
-  transactions, with unmatched items listed. [AC-05]
-- **FR-054**: System MUST keep a daily cash book, petty cash, bank accounts and mobile wallet balances. [AC-06]
-- **FR-055**: System MUST record office and operational expenses by category and branch. [AC-07]
-- **FR-056**: System MUST keep a fixed-asset register and calculate and post depreciation. [AC-08]
-- **FR-057**: System MUST produce the income statement, profit and loss, balance sheet and cash flow statement
-  for any period, for the company and per branch. [AC-09]
-- **FR-058**: Accounts users MUST be able to close a period, after which no entries can be posted into it.
-- **FR-059**: System MUST show true profit per booking (selling price minus vendor cost, plus reissue and refund
-  charges kept, minus directly linked expenses) to authorised roles.
+  pending. Refund processing itself happens in sales (FR-040b). Delivered with reports (Story 8). [AC-04]
+- **FR-053**: *(Removed 2026-11-24.)* No bank statement import or reconciliation. [AC-05 out of scope]
+- **FR-054**: Owners MUST be able to keep a short list of **money accounts** (for example "Cash – Dhaka office",
+  "City Bank current account", "bKash merchant") with a type (cash, bank, bKash, Nagad, card). Every customer
+  payment names the account it was received into; every vendor payment, customer refund payout and expense
+  names the account it was paid from. Account balances, cash books and petty-cash books are out of scope.
+  [AC-06 simplified]
+- **FR-055**: Accounts users MUST be able to record an expense in under a minute on a phone or a desktop with:
+  date, category, amount and paid-from money account (required); payee, note, a receipt photo or PDF, and a
+  link to an invoice line when the cost belongs to one booking (optional). The branch defaults to the user's
+  branch. Each expense gets a number (`EXP-…`). A possible duplicate (same date, amount, category and payee)
+  MUST be warned about before saving. Users with permission MAY edit or delete an expense; a deleted expense is
+  left out of every report but can be restored, and every change is audited. [AC-07]
+- **FR-055a**: Owners and accounts users MUST be able to keep the list of expense categories. Seeded: Office
+  rent, Salaries & wages, Utilities, Internet & phone, Marketing & ads, Transport & fuel, Office supplies, Bank &
+  wallet charges, Government & licence fees, Staff food & entertainment, Repairs & maintenance, Booking-related
+  costs, Other. A category that has expenses can be deactivated but not deleted.
+- **FR-055b**: System MUST provide an expense list and an **expense report** for any date range (default: this
+  month), filterable by branch, category, money account and recorded-by, showing: total per category with its
+  share of the total and the change against the comparison period (the previous calendar month when the
+  range is one whole calendar month; otherwise the same number of days immediately before the range);
+  month-by-month totals for the last 12 months; and every expense in the range. It MUST be printable and downloadable as a CSV
+  spreadsheet that shows the filters used. [AC-07]
+- **FR-056**: *(Removed 2026-11-24.)* No fixed-asset register or depreciation. [AC-08 out of scope]
+- **FR-057**: System MUST produce a **profit & loss statement** for any date range (default: this month), for all
+  branches or one branch, laid out as:
+  1. **Sales** by service type = selling price less discount of each line on a confirmed invoice (on the
+     invoice date) + reissue customer charges (on the reissue date) − the refunded part of each refunded line's
+     price, that is the line's current total minus the refund charge Musafir keeps (on the refund approval
+     date), whatever the customer had paid. VAT is excluded; cancelled invoices are excluded.
+  2. **Vendor costs** by service type = vendor cost of those lines (on the invoice date) + reissue vendor costs
+     (on the reissue date) − vendor refunds (on the refund approval date) + vendor cancellation charges (on the
+     cancellation date).
+  3. **Gross profit** = Sales − Vendor costs.
+  4. **Expenses** by category (on the expense date).
+  5. **Net profit** (or **Net loss**) = Gross profit − Expenses.
+
+  The statement MUST show the comparison period (the previous calendar month when the range is one whole
+  calendar month; otherwise the same number of days immediately before the range) alongside, warn when lines
+  in the period still have "vendor cost missing", list the records behind any figure when it is clicked, show VAT collected as a
+  note (not as income), and be printable and downloadable as CSV. The branch statements MUST add up to the
+  all-branches statement. Balance sheet and cash flow statement are out of scope. [AC-09 simplified]
+- **FR-058**: *(Removed 2026-11-24.)* No period close. The statement always reflects current records;
+  corrections to an earlier month change that month and are audited.
+- **FR-059**: System MUST show true profit per booking line (selling price − vendor cost, ± reissue and refund
+  amounts, − expenses linked to that line) to roles allowed to see cost and profit.
+- **FR-059a**: The profit & loss statement MUST be visible only to roles allowed to see profit (by default
+  Management/Owner and Accounts Officer). Expenses and the expense report are visible to Accounts Officer and
+  Management/Owner, with the role's data level (own, team, branch, company) applied.
 
 #### Investment and loans (IL)
 
 - **FR-060**: System MUST record investors, capital amounts, investment dates and agreed profit-share terms.
   [IL-01]
-- **FR-061**: System MUST calculate each investor's profit distribution from period profit and their share, and
-  produce an investor statement. [IL-02]
+- **FR-061**: System MUST calculate each investor's profit distribution from the period's net profit (the
+  profit & loss statement, FR-057) and their share, and produce an investor statement. [IL-02]
 - **FR-061a**: Investors MUST be able to sign in to a simple, read-only investor view that shows only their own
   investments, profit distributions and downloadable statements; they MUST NOT be able to change any data or
   see any other investor or business record. [User roles: Investor portal]
@@ -787,16 +870,20 @@ suggested follow-up for a HOT lead with no recent contact.
   late arrivals and early departures against the employee's schedule. [HR-02]
 - **FR-066**: System MUST support leave types, balances, requests and manager approvals. [HR-03]
 - **FR-067**: System MUST run monthly payroll from salary structure, deductions, advances and sales
-  commission/incentive rules based on the employee's recorded sales, and produce payslips. [HR-04]
+  commission/incentive rules based on the employee's recorded sales, and produce payslips. Approving a
+  payroll run MUST create the matching "Salaries & wages" expenses (FR-055) so the profit & loss includes
+  them. [HR-04]
 - **FR-068**: Managers MUST be able to set sales targets per employee and period, used in performance reports
   and incentives.
 
 #### Reports and analytics (RP)
 
 - **FR-069**: System MUST provide these reports: sales by service (revenue, volume, margin); customers (new,
-  repeat, top-value, inactive); vendor payables; lead loss by reason, source and salesperson; profit and loss by
-  company, branch and service; loans outstanding, collected and paid; employee performance (leads,
-  conversions, sales, target achievement); and daily and monthly cash inflow/outflow. [RP-01 to RP-08]
+  repeat, top-value, inactive); vendor payables; lead loss by reason, source and salesperson; loans
+  outstanding, collected and paid; employee performance (leads, conversions, sales, target achievement); daily
+  and monthly money in and out (customer payments, vendor payments, refund payouts and expenses); customer
+  statements (FR-051); and refunds (FR-052). The profit & loss statement and the expense report are delivered
+  earlier, in Story 6 (FR-055b, FR-057). [RP-01 to RP-08]
 - **FR-070**: Every report MUST be filterable by date range, branch, service and employee, and exportable to
   Excel and PDF with the applied filters shown. [RP intro]
 - **FR-071**: System MUST provide a management dashboard showing today's leads, sales, follow-ups, bookings,
@@ -869,9 +956,13 @@ suggested follow-up for a HOT lead with no recent contact.
   and issue log).
 - **Corporate Travel Request**: a corporate customer's request with approver and status, rolled into a monthly
   bill.
-- **Account / Journal Entry**: chart-of-accounts entries and balanced debit/credit postings by period and branch.
-- **Cash, Bank and Wallet Account**: where money is held, with daily balances and reconciliation status.
-- **Expense / Fixed Asset**: operating costs by category and branch; assets with depreciation schedule.
+- **Money Account**: a named place money is received into or paid from (cash, bank, bKash, Nagad, card); a
+  label on payments and expenses, with no balance of its own.
+- **Expense Category**: a named group of expenses (for example Office rent, Salaries & wages).
+- **Expense**: money spent, with number, date, category, amount, money account, branch, and optional payee,
+  note, receipt file and linked invoice line.
+- **Profit & Loss Statement**: not stored; worked out for a chosen period and branch from sales, vendor costs
+  and expenses.
 - **Investor / Investment / Profit Distribution**: investors, capital and share terms, and period payouts.
 - **Loan / Instalment**: money borrowed or lent with schedule, interest and payments.
 - **Employee / Attendance / Leave / Payroll Run / Payslip / Sales Target**: HR records tied to users and sales
@@ -897,10 +988,11 @@ suggested follow-up for a HOT lead with no recent contact.
   seconds.
 - **SC-008**: The service is available 99.5% of the time each month, with daily backups and a restore tested at
   least once per quarter.
-- **SC-009**: 100% of sales, vendor costs, reissues, refunds, payments and expenses produce balanced accounting
-  entries
-  without manual double entry; the trial balance is always in balance.
-- **SC-010**: Monthly financial statements are available within 3 working days of month end.
+- **SC-009**: Every figure on the profit & loss statement and the expense report equals the sum of the records
+  listed behind it (100% in sampled checks), and the branch statements add up exactly to the all-branches
+  statement; no accounting data is entered twice.
+- **SC-010**: A month's profit & loss statement and expense report are available the moment the month ends,
+  with no closing work.
 - **SC-011**: No service case advances past the documents stage with a mandatory document missing (0
   occurrences in audit).
 - **SC-012**: 100% of vendor costs, reissue costs and vendor refunds entered on invoices appear in the right
@@ -912,18 +1004,22 @@ suggested follow-up for a HOT lead with no recent contact.
   period) match the corresponding report exactly.
 - **SC-016**: 0 incidents of a user viewing records, cost, profit, salary or identity data outside their
   permissions, verified by periodic access review of the audit trail.
-- **SC-017**: Staff manage daily work without spreadsheets for leads, bookings, invoices and payables within
-  three months of launch (confirmed by management review).
+- **SC-017**: Staff manage daily work without spreadsheets for leads, bookings, invoices, payables and expenses
+  within three months of launch (confirmed by management review).
+- **SC-018**: A trained accounts officer records an expense, including a receipt photo, in under 1 minute on a
+  phone.
 
 ## Assumptions
 
 - **Scope of this specification**: the specification covers the whole platform as described in the PRD,
-  ordered by priority. The first release contains the P1 stories only (Stories 1–5: company setup and access,
-  CRM, customers, invoicing with refunds and reissues, and vendor ledgers). P2 and P3 stories follow in later increments and may be split
-  into their own specifications during planning.
-- **Single company, many branches**: one company (Musafir Tours) with multiple branches; books are kept once
-  for the company with every transaction tagged to a branch, so branch-level statements are views, not
-  separate books.
+  ordered by priority. The first release contains the P1 stories only (Stories 1–6: company setup and access,
+  CRM, customers, invoicing with refunds and reissues, vendor ledgers, and expenses with profit & loss). P2
+  and P3 stories follow in later increments and may be split into their own specifications during planning.
+- **Single company, many branches**: one company (Musafir Tours) with multiple branches; every transaction and
+  expense is tagged to a branch, so branch-level reports are filters, not separate books.
+- **Simple accounting, not an accounting package**: the system tracks expenses and shows profit & loss; it does
+  not keep double-entry books. Statutory accounts (balance sheet, tax and VAT returns, audit) are prepared by
+  Musafir's external accountant from the downloaded profit & loss, expense report and payment lists.
 - **Data levels**: "team" is defined by the HR reporting line; a branch data level is added between team and
   company because the PRD reports by branch.
 - **No customer self-service portal**: customers interact through messaging channels and shared documents; only the simple read-only investor portal gives external people sign-in access.
@@ -955,6 +1051,8 @@ suggested follow-up for a HOT lead with no recent contact.
   self-service password reset, live GDS/consolidator ticket search
   and issue (later phase), a customer mobile app,
   public online booking/checkout on the website, online payment links or any payment gateway,
-  foreign-currency accounting, any investor portal feature beyond read-only viewing of the investor's own
+  foreign-currency accounting, double-entry accounting (chart of accounts, journals, trial balance), bank
+  reconciliation, cash and bank balances, balance sheet, cash flow statement, fixed assets and depreciation,
+  period close, any investor portal feature beyond read-only viewing of the investor's own
   records, and bulk import of historical customers, leads,
   bookings or transactions (the system starts fresh; old dues are entered as opening balances).

@@ -14,17 +14,17 @@ Conventions (Constitution V and VIII). The schema MUST run unchanged on SQLite a
 - **3NF**: nothing that can be looked up or worked out is stored. Totals, balances, statuses that follow from
   other rows, overdue flags and unallocated amounts are **derived** by queryset annotations (for lists and
   filters) and model properties (for one object) — marked *derived* below. A stored copy is allowed only as a
-  **snapshot** that must not change later (VAT rate at confirmation, posted VAT and refund amounts, prices on a
+  **snapshot** that must not change later (VAT rate at confirmation, charged VAT and approved refund amounts, prices on a
   line) and the field carries a comment saying so — marked *snapshot* below.
 - **Relations** are real `ForeignKey`/`OneToOneField`/`ManyToManyField`s, each with a `related_name`
   (plural of the child, or role-based when a model has several FKs to the same target, e.g.
-  `confirmed_invoices`). The three generic relations (audit target, journal source, outbound context) are
+  `confirmed_invoices`). The two generic relations (audit target, outbound context) are
   justified in [plan.md](plan.md) Complexity Tracking.
 - **`on_delete`** (unless a field says otherwise): `CASCADE` for child rows that mean nothing without their
-  parent (invoice → lines, instalments; payment → allocations; journal entry → lines; role → module scopes;
+  parent (invoice → lines, instalments; payment → allocations; role → module scopes;
   lead → stage changes; user → staff profile, notifications); `PROTECT` for every link to a business or money
-  record (customer, traveller, vendor, invoice, invoice line, payment, refund, account, journal entry, branch,
-  user, role, service item, message template) and for every FK on an audit or ledger row; `SET_NULL` (with
+  record (customer, traveller, vendor, invoice, invoice line, payment, refund, money account, expense category,
+  expense, branch, user, role, service item, message template) and for every FK on an audit row; `SET_NULL` (with
   `null=True`) only for optional links to non-money records (e.g. `Lead.customer`, `FollowUp.lead`). Business
   records are soft-deleted, so `PROTECT` only guards against hard deletes.
 - **Nulls**: text fields use `blank=True` with `""` — never `null=True` — so "empty" has one meaning (matching
@@ -51,7 +51,7 @@ Conventions (Constitution V and VIII). The schema MUST run unchanged on SQLite a
 ### DocumentSequence
 | Field | Type | Rules |
 |---|---|---|
-| doc_type | choice: INVOICE, RECEIPT, REFUND_NOTE, VENDOR_PAYMENT, JOURNAL | |
+| doc_type | choice: INVOICE, RECEIPT, REFUND_NOTE, VENDOR_PAYMENT, EXPENSE | |
 | branch | FK company.Branch | |
 | year | int | |
 | last_number | int ≥ 0 | locked with `select_for_update` when issuing |
@@ -96,7 +96,7 @@ Served by `/api/notifications/` ([contracts/ajax.md](contracts/ajax.md)).
 | Field | Type | Rules |
 |---|---|---|
 | role | FK Role | |
-| module | choice: CRM, CUSTOMERS, SALES, VENDORS, SETTINGS, USERS, AUDIT (later: OPERATIONS, FINANCE, HR, …) | |
+| module | choice: CRM, CUSTOMERS, SALES, VENDORS, FINANCE, SETTINGS, USERS, AUDIT (later: OPERATIONS, HR, …) | |
 | data_level | choice: OWN, TEAM, BRANCH, COMPANY | |
 
 Unique (`role`, `module`).
@@ -114,7 +114,15 @@ Unique (`role`, `module`).
 ## company
 
 ### CompanyProfile (singleton, A)
-name, logo, trade_licence_no, iata_code, atab_no, head-office address, phone, email, website.
+| Field | Type | Rules |
+|---|---|---|
+| name | str(150) | printed on every document |
+| logo | image, blank | PNG/JPEG ≤ 2 MB; printed on documents |
+| trade_licence_no, iata_code, atab_no | str, blank | printed on documents |
+| address | text | head-office address; printed when a branch has none |
+| phone | str (E.164) | |
+| email | email | |
+| website | URL, blank | |
 
 ### Branch (A, SD)
 | Field | Type | Rules |
@@ -219,8 +227,9 @@ NOT_DUPLICATE), resolved_by, resolved_at.
 
 ### CustomerOpeningBalance (UUID, A)
 customer (OneToOne), direction (`CUSTOMER_OWES` | `MUSAFIR_OWES`), amount (> 0), as_of_date, note, created_by.
-Posts once on save (research R18). `CUSTOMER_OWES` is collectable through `PaymentAllocation`; `MUSAFIR_OWES`
-becomes customer credit (FR-026a).
+Shown as the first customer-ledger row (research R18). `CUSTOMER_OWES` is collectable through
+`PaymentAllocation`; `MUSAFIR_OWES` counts as customer credit (FR-026a). Opening balances are not sales and never
+appear on the profit & loss.
 
 ---
 
@@ -328,7 +337,10 @@ logged), received_at, processed_at, status (PENDING, PROCESSED, FAILED), error.
 customer, template (FK MessageTemplate, null for free-form replies), channel, rendered_body,
 context_object (generic FK: invoice, follow-up …; `content_type` `PROTECT`), status (QUEUED, SENT, FAILED, SKIPPED_NO_CONSENT,
 SKIPPED_OUTSIDE_WINDOW), attempts, last_error, sent_at, fallback_of (FK self, SMS fallback for a failed
-WhatsApp). Unique (`template`, `customer`, `context_object`, `scheduled_for`) prevents duplicate automated messages.
+WhatsApp), scheduled_for (datetime, null — the occasion an automated message belongs to, e.g. the birthday
+date at 09:00; null for staff replies and document shares). `UniqueConstraint(template, customer,
+content_type, object_id, scheduled_for, condition: scheduled_for is not null)` named
+`messaging_outboundmessage_once_per_occasion` prevents duplicate automated messages.
 
 ---
 
@@ -348,9 +360,9 @@ WhatsApp). Unique (`template`, `customer`, `context_object`, `scheduled_for`) pr
 
 ### VendorOpeningBalance (UUID, A)
 vendor (OneToOne), direction (`MUSAFIR_OWES` | `VENDOR_OWES`), amount (> 0), as_of_date, note, created_by.
-Posts once on save (R18); shown as the first vendor-ledger line (FR-032a).
+Shown as the first vendor-ledger row (R17, FR-032a); never on the profit & loss.
 
-### VendorPayment (UUID, SD only before posting, A)
+### VendorPayment (UUID, A; never deleted — FR-007)
 | Field | Type | Rules |
 |---|---|---|
 | number | `VPY-…` | |
@@ -358,7 +370,7 @@ Posts once on save (R18); shown as the first vendor-ledger line (FR-032a).
 | amount | Decimal > 0 | |
 | paid_on | date | |
 | method | CASH, BANK_TRANSFER, BKASH, NAGAD, CARD | |
-| paying_account | FK ledger.Account | must be cash-like |
+| paying_account | FK finance.MoneyAccount, `PROTECT` | kind must match `method` |
 | reference | str | required except CASH; duplicate (method, reference) warns |
 | branch, paid_by | | |
 | note | text | |
@@ -367,9 +379,10 @@ Posts once on save (R18); shown as the first vendor-ledger line (FR-032a).
 payment (`CASCADE`), invoice_line (FK sales.InvoiceLine, `PROTECT`), amount (> 0). Σ allocations ≤ payment amount; per line ≤ the
 line's unpaid vendor cost. Unallocated remainder is applied oldest-first **for display only** (R17).
 
-**Vendor ledger** (view, not a table) = journal lines with `vendor_id` on *AP – Vendors* and *Vendor Refunds
-Receivable*, ordered by date with running balance. **Vendor balance owed** = AP credits − AP debits − pending
-vendor refunds. **Vendor dues list** = per vendor: unpaid vendor costs by `vendor_cost_due_date` (oldest first)
+**Vendor ledger** (view, not a table) = the vendor's source rows (opening balance, line costs, reissue costs,
+cancellation reversals, approved vendor refunds, refunds received, payments) ordered by date with a running
+balance — rows and signs in [research.md R17](research.md#r17-vendor-ledger-payments-and-dues). **Vendor balance
+owed** = sum of those rows. **Vendor dues list** = per vendor: unpaid vendor costs by `vendor_cost_due_date` (oldest first)
 + pending vendor refunds.
 
 ---
@@ -429,11 +442,11 @@ sorting use the annotations):
 | pnr, ticket_no | str, blank, indexed | AIR_TICKET only; columns (not JSON) because the invoice list searches them |
 | details | JSON | display-only details, never filtered or joined on; validated by the per-type form: AIR_TICKET {airline, route, return_date?}; VISA {country, visa_type}; HOTEL {hotel, city, check_in, check_out, rooms}; TOUR / HAJJ_UMRAH {package, start_date, end_date}; MEDICAL {hospital, appointment_date}; STUDY {institution, programme, intake}; OTHER {} |
 | travellers | M2M customers.Traveller | must belong to the invoice's customer |
-| travel_date | date, null | default vendor due date; shown on the line (not indexed — nothing filters on it) |
+| travel_date | date, null | default vendor due date; shown on the line; filtered by the repeat-service list (FR-029), so indexed with `service_type` — `Meta.indexes` `sales_line_type_travel_idx` (`service_type`, `travel_date`) |
 | quantity | positive int ≥ 1 | |
 | unit_price | Decimal ≥ 0 | *snapshot* of the agreed price (the service list default may change) |
 | discount | Decimal ≥ 0 | ≤ quantity × unit_price (`CheckConstraint`); % over role limit needs `approve_discount` |
-| vat_amount | Decimal ≥ 0 | *snapshot*: VAT on this line at confirmation, rounded once in Python and posted to the ledger; 0 when VAT does not apply |
+| vat_amount | Decimal ≥ 0 | *snapshot*: VAT on this line at confirmation, rounded once in Python; 0 when VAT does not apply |
 | vendor | FK vendors.Vendor, null, `PROTECT` | null = direct service |
 | vendor_cost | Decimal, null | null with vendor set = "vendor cost missing"; hidden without `view_cost_price` |
 | vendor_reference | str | vendor's invoice/ticket reference |
@@ -447,12 +460,12 @@ sorting use the annotations):
 | line_total | quantity × unit_price − discount |
 | current_total | line_total + Σ reissue customer charges (excl. VAT) |
 | current_vendor_cost | vendor_cost + Σ reissue vendor costs |
-| profit | (current_total − refund revenue reversed) − (current_vendor_cost − vendor refund amount); hidden without `view_cost_price` |
+| profit | (current_total − refund revenue reversed) − (current_vendor_cost − vendor refund amount) − Σ linked `finance.Expense.amount`; hidden without `view_cost_price` |
 | status | DRAFT / CANCELLED from the invoice `state`; else REFUNDED (approved refund), REFUND_PENDING (requested refund), REISSUED (≥ 1 reissue), CONFIRMED. A rejected refund simply stops counting, so the line "returns" to its previous status. |
 
 Lines of a confirmed invoice are never edited, **except** `vendor_cost`, `vendor_reference` and
-`vendor_cost_due_date` while the cost is missing or by the vendor manager (each change posts the difference and
-is audited — R17).
+`vendor_cost_due_date` while the cost is missing or by the vendor manager (each change is audited; ledgers and
+the profit & loss read the current value — R17).
 
 ### LineReissue (UUID, A)
 | Field | Type | Rules |
@@ -463,7 +476,7 @@ is audited — R17).
 | new_travel_date | date, null | updates `line.travel_date` (with `pnr` / `ticket_no`, the line keeps the current values; history lives here) |
 | vendor_cost | Decimal ≥ 0 | 0 allowed; requires `line.vendor` if > 0 |
 | customer_charge | Decimal ≥ 0 | |
-| vat_amount | Decimal | *snapshot*: VAT on the charge at the invoice's VAT rate, rounded once and posted |
+| vat_amount | Decimal | *snapshot*: VAT on the charge at the invoice's VAT rate, rounded once |
 | reason | str | required |
 | created_by | FK User | needs `reissue_invoiceline` |
 
@@ -475,16 +488,16 @@ is audited — R17).
 | reason | str | required |
 | refund_charge | Decimal ≥ 0 | ≤ line.current_total (+VAT) |
 | vendor_refund_amount | Decimal ≥ 0 | 0 for direct services; ≤ line.current_vendor_cost |
-| revenue_reversed | Decimal | *snapshot* at approval (R15 formula) — the amount posted |
-| vat_reversed | Decimal | *snapshot* at approval — the VAT posted |
-| paid_for_line | Decimal | *snapshot* at approval: later payments change the apportionment, the posted refund must not |
+| revenue_reversed | Decimal | *snapshot* at approval (R15 formula) — read by the customer ledger and the profit & loss |
+| vat_reversed | Decimal | *snapshot* at approval — the VAT reversed |
+| paid_for_line | Decimal | *snapshot* at approval: later payments change the apportionment, the approved refund must not |
 | customer_refund_amount | Decimal | *snapshot* at approval: max(paid_for_line − refund_charge, 0) |
 | customer_settlement | PENDING, PAID_OUT, KEPT_AS_CREDIT | set after approval |
 | vendor_refund_status | NOT_APPLICABLE, PENDING, RECEIVED, ADJUSTED | |
-| vendor_refund_settled_on, vendor_refund_method, vendor_refund_account, vendor_refund_reference | | when RECEIVED |
+| vendor_refund_settled_on, vendor_refund_method, vendor_refund_account (FK finance.MoneyAccount, null, `PROTECT`), vendor_refund_reference | | when RECEIVED |
 | requested_by, approved_by, approved_at, rejected_reason | | approval needs `approve_refund`; requester ≠ approver unless super admin |
 
-**States**: `REQUESTED → APPROVED` (posts; the line's derived status becomes REFUNDED) or `REQUESTED → REJECTED`
+**States**: `REQUESTED → APPROVED` (snapshots the amounts; the line's derived status becomes REFUNDED) or `REQUESTED → REJECTED`
 (the refund stops counting, so the line's derived status is the previous one). Vendor side: `PENDING → RECEIVED | ADJUSTED`. Customer side: `PENDING → PAID_OUT | KEPT_AS_CREDIT`
 (KEPT_AS_CREDIT is the default if no payout is recorded; the money already sits in customer credit).
 
@@ -501,7 +514,7 @@ derived from settled amounts oldest-first.
 | amount | Decimal > 0 | |
 | received_on | date | |
 | method | CASH, BANK_TRANSFER, BKASH, NAGAD, CARD, CUSTOMER_CREDIT | CUSTOMER_CREDIT ≤ available credit |
-| receiving_account | FK ledger.Account, null | required unless CUSTOMER_CREDIT; must be cash-like |
+| receiving_account | FK finance.MoneyAccount, null, `PROTECT` | required unless CUSTOMER_CREDIT; kind must match `method` |
 | reference | str | required for BANK_TRANSFER, BKASH, NAGAD, CARD; duplicate (method, reference) warns |
 | received_by, branch | | |
 | share_token_issued_at | | receipt share link |
@@ -516,38 +529,75 @@ its balance due (checked in the service under `select_for_update()`).
 ### CustomerRefundPayout (UUID, A)
 number (`RFN-…`, the refund note), refund (FK LineRefund, null — null for a payout of general credit),
 customer, amount (≤ available customer credit), paid_on, method (CASH, BANK_TRANSFER, BKASH, NAGAD, CARD),
-paying_account, reference, paid_by, share_token_issued_at.
+paying_account (FK finance.MoneyAccount, `PROTECT`), reference, paid_by, share_token_issued_at.
 
-**Customer credit** (view) = journal lines on *Customer Credit* for the customer; shown on the profile and offered
-as a payment method on new invoices.
-
----
-
-## ledger (core in Release 1)
-
-### Account (A)
-code (unique), name, account_type (ASSET, LIABILITY, EQUITY, INCOME, EXPENSE), parent (FK self), is_cash_like
-(eligible as receiving/paying account), service_type (choice, blank; maps revenue and cost-of-sales accounts per service),
-is_system, is_active.
-
-### JournalEntry (UUID, A)
-number, date, branch, event (INVOICE_CONFIRMED, VENDOR_COST, REISSUE, REFUND_APPROVED, CUSTOMER_PAYMENT,
-CUSTOMER_REFUND_PAYOUT, VENDOR_PAYMENT, VENDOR_REFUND_SETTLED, INVOICE_CANCELLED, OPENING_BALANCE), source
-(generic FK, `content_type` `PROTECT`), memo, posted_by (null = system), reverses (FK self, null, `PROTECT`).
-
-### JournalLine
-entry (`CASCADE`), account, debit, credit, customer (FK, null), vendor (FK, null), invoice_line (FK, null) — all
-`PROTECT`. `CheckConstraint` `ledger_journalline_debit_xor_credit`: exactly one of debit/credit > 0. Service rule: Σ debit = Σ credit per entry. Indexed on (account, customer),
-(account, vendor), invoice_line.
-
-Posting rules per event: see [research.md R18](research.md#r18-ledger-core-and-posting-rules).
-
-**Customer ledger** (FR-026) = lines on Accounts Receivable + Customer Credit for the customer, running balance.
-**Vendor ledger** (FR-032) = lines on AP – Vendors + Vendor Refunds Receivable for the vendor.
+**Customer ledger** (view, FR-026) = the customer's source rows with a running balance (research R18).
+**Customer credit** (derived) = unallocated payment amounts + approved refunds' `customer_refund_amount` +
+opening balance when `MUSAFIR_OWES` − `CUSTOMER_CREDIT` payments − refund payouts (≥ 0); shown on the profile
+and offered as a payment method on new invoices.
 
 ---
 
-## Worked example (spec US4 + US5, used as fixed test data)
+## finance (simple accounting — Release 1)
+
+No chart of accounts, journal or double-entry (spec clarification 2026-11-24). Three small tables; the expense
+report and the profit & loss statement are derived queries ([research.md R23](research.md#r23-expenses-expense-report-and-profit--loss)).
+
+### MoneyAccount (A)
+| Field | Type | Rules |
+|---|---|---|
+| name | str(80) | unique, case-insensitive — `UniqueConstraint(Lower("name"))`; e.g. "Cash – Dhaka office", "City Bank current" |
+| kind | CASH, BANK, BKASH, NAGAD, CARD | the payment method must match: CASH ↔ CASH, BANK_TRANSFER ↔ BANK, BKASH ↔ BKASH, NAGAD ↔ NAGAD, CARD ↔ CARD (checked in services) |
+| branch | FK company.Branch, null, `PROTECT` | null = usable by every branch |
+| is_active | bool | inactive accounts cannot be picked on new records |
+
+A label only: no balance is stored or shown (cash books and reconciliation are out of scope). Referenced by
+`Payment.receiving_account`, `VendorPayment.paying_account`, `CustomerRefundPayout.paying_account`,
+`LineRefund.vendor_refund_account` and `Expense.paid_from` (all `PROTECT`).
+
+### ExpenseCategory (A)
+| Field | Type | Rules |
+|---|---|---|
+| name | str(60) | unique, case-insensitive — `UniqueConstraint(Lower("name"))` |
+| is_active | bool | inactive categories cannot be picked on new expenses |
+| sort_order | positive int | order on forms and reports |
+
+Seeded (FR-055a): Office rent, Salaries & wages, Utilities, Internet & phone, Marketing & ads, Transport & fuel,
+Office supplies, Bank & wallet charges, Government & licence fees, Staff food & entertainment, Repairs &
+maintenance, Booking-related costs, Other. `Expense.category` is `PROTECT`, so a category in use cannot be
+deleted; the UI offers deactivate only.
+
+### Expense (UUID, SD, A)
+| Field | Type | Rules |
+|---|---|---|
+| number | `EXP-{BRANCH}-{YEAR}-{00000}` | unique; issued on save through `DocumentSequence` (no drafts) |
+| spent_on | date, indexed | the date used by the expense report and the profit & loss; not in the future (form validation) |
+| category | FK ExpenseCategory, `PROTECT` (`related_name="expenses"`) | must be active when chosen |
+| amount | Decimal(12,2) | > 0 — `CheckConstraint` `finance_expense_amount_positive` |
+| paid_from | FK MoneyAccount, `PROTECT` (`related_name="expenses"`) | must be active and allowed for the branch |
+| payee | str(120), blank | used by the duplicate warning (case-insensitive) |
+| note | text, blank | |
+| receipt | file, blank | private storage `media/receipts/` (UUID name), PDF/JPEG/PNG by magic bytes, ≤ 10 MB; served only through a permission-checked view |
+| invoice_line | FK sales.InvoiceLine, null, `PROTECT` (`related_name="expenses"`) | optional; the line must be on a CONFIRMED invoice; lowers that line's profit (FR-059) |
+| branch | FK company.Branch | default: the recording user's branch; data level |
+| owner | FK users.User | the user who recorded it; data level |
+
+Index: (`branch`, `spent_on`) for the branch-filtered report and P&L; `spent_on` alone for the all-branches
+range and the duplicate check. Soft-deleted expenses are excluded from every list and report and can be
+restored; numbers are never reused.
+
+*Derived* (nothing stored):
+
+| Value | Rule |
+|---|---|
+| Expense report | `Sum(amount)` by category for the range and for the comparison range (previous calendar month for a whole month, else the same number of days before — research R23); `TruncMonth` totals for the last 12 months; detail rows (research R23) |
+| Profit & loss | Sales, Vendor costs, Gross profit, Expenses, Net profit by the source table in research R23 |
+| VAT note | Σ line and reissue `vat_amount` − Σ refund `vat_reversed` in the range |
+| Vendor-cost-missing warning | count of CONFIRMED lines in the range with `vendor` set and `vendor_cost` null |
+
+---
+
+## Worked example (spec US4 + US5 + US6, used as fixed test data)
 
 | Step | Invoice total / settled / balance / status | Line status | Vendor (ABC) balance owed | Line profit |
 |---|---|---|---|---|
@@ -558,7 +608,13 @@ Posting rules per event: see [research.md R18](research.md#r18-ledger-core-and-p
 
 US4-7 refund (separate invoice: ticket 80,000 fully paid, cost 72,000; vendor returns 65,000; charge 10,000):
 revenue reversed 70,000 → customer credit 70,000; vendor refund pending 65,000 (vendor balance 72,000 −
-65,000 = 7,000 owed); line REFUNDED; profit 3,000; invoice REFUNDED once the line is the only one.
+65,000 = 7,000 owed); line REFUNDED; profit 3,000; invoice REFUNDED once the line is the only one. On the
+profit & loss of the month this all happens in, that ticket adds sales 10,000, vendor costs 7,000.
+
+Story 6 profit & loss (the four rows above in one month, plus expenses Office rent 6,000 from the bank and
+Internet & phone 1,500 in cash): sales 89,500 (air ticket 86,500, visa 3,000), vendor costs 77,000 (air ticket),
+gross profit 12,500, expenses 7,500, **net profit 5,000**. Expense report: Office rent 6,000 (80%), Internet &
+phone 1,500 (20%).
 
 ---
 
@@ -567,8 +623,7 @@ revenue reversed 70,000 → customer credit 70,000; vendor refund pending 65,000
 | App | Entities |
 |---|---|
 | operations (P2) | ServiceCase (per confirmed invoice line, service-line stages), ChecklistTemplate/Item, CaseDocumentCheck, Task, CalendarEvent, VisaMailbox + LinkedEmail, CorporateTravelRequest + monthly bill, VendorCredential (encrypted, access history) |
-| finance (P2) | BankStatementLine + Match, CashBook views, Expense, FixedAsset + DepreciationRun, FiscalPeriod (close), manual journals, statement builders, refund report |
-| reports (P3) | report definitions + export jobs (Excel/PDF), vendor performance, VendorIssue log |
-| hr (P3) | Employee (extends StaffProfile), AttendanceRecord, BiometricDevice, LeaveType/Balance/Request, SalaryStructure, Advance, CommissionRule, PayrollRun, Payslip, SalesTarget |
-| investments (P3) | Investor (+ read-only portal user), Investment, ProfitDistribution, Loan, LoanInstalment |
+| reports (P3) | report definitions + export jobs (Excel/PDF), customer statement, refund report, vendor performance, VendorIssue log |
+| hr (P3) | Employee (extends StaffProfile), AttendanceRecord, BiometricDevice, LeaveType/Balance/Request, SalaryStructure, Advance, CommissionRule, PayrollRun (approval creates `finance.Expense` rows under Salaries & wages), Payslip, SalesTarget |
+| investments (P3) | Investor (+ read-only portal user), Investment, ProfitDistribution (from P&L net profit), Loan, LoanInstalment (interest part creates a `finance.Expense`) |
 | ai (P3) | KnowledgeArticle, AIConversation, Handover, InsightAlert, NextBestAction; automatic lead score (`score_source = AI`) |

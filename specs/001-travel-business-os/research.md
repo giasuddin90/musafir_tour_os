@@ -3,8 +3,9 @@
 **Feature**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md) | **Date**: 2026-11-24
 
 Each entry records the decision, why it was chosen, and what else was considered. Every unknown from the
-Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R19 are new in this revision
-(sales redesign: no quotations, no POS, no inventory).
+Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R19 came with the sales redesign (no quotations, no POS, no
+inventory); R17, R18 and R23 were rewritten for simple accounting (no double-entry journal; expenses and
+profit & loss in Release 1); R24 covers the repeat-service list (FR-029).
 
 ---
 
@@ -52,9 +53,9 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
   - *Module → Action*: Django's built-in model permissions (`view/add/change/delete`) plus custom permissions
     on `auth.Group`: `view_cost_price` (vendor, vendor cost, profit), `view_identity_documents`,
     `approve_discount` (above the role limit), `reissue_invoiceline`, `request_refund`, `approve_refund`,
-    `cancel_invoice`, `reset_password`, `export_*`. Each `users.Role` is one-to-one with a Group; seed data
+    `cancel_invoice`, `reset_password`, `view_profit_loss` (profit & loss statement), `export_*`. Each `users.Role` is one-to-one with a Group; seed data
     creates the nine spec roles with sensible defaults (e.g. Sales Executive: request refund, reissue; Sales
-    Manager and Accounts Officer: approve refund).
+    Manager and Accounts Officer: approve refund; Accounts Officer: expenses and `view_profit_loss`).
   - *Data level*: `users.RoleModuleScope(role, module, data_level)` with `own | team | branch | company`.
     Every business model gets a QuerySet method `visible_to(user)` that applies the scope for its module:
     `own` → `owner=user`; `team` → owner in the user's reporting tree (self + all reports, resolved once per
@@ -176,7 +177,7 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
 - **Decision**: Normalise phones to E.164 with `phonenumbers` (default region BD), emails to lower case,
   passport and NID numbers to upper case without spaces. Exactly one match and no conflict → link
   automatically; identifiers pointing to different customers → `DuplicateFlag` for staff; never merge
-  automatically. Merging moves leads, travellers, documents, interactions, invoices and ledger lines to the
+  automatically. Merging moves leads, travellers, documents, interactions, invoices, payments and opening balances to the
   survivor in one transaction and soft-deletes the other with a pointer.
 
 ## R13. Money, VAT, numbering and rounding
@@ -189,7 +190,7 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
     reverses. Invoices confirmed while VAT was off never get VAT later, even on reissue.
   - **Numbers**: gapless per branch and year via `core.DocumentSequence` locked with `select_for_update`:
     `INV-DHK-2026-00123` (invoice), `RCP-…` (customer receipt), `RFN-…` (refund note), `VPY-…` (vendor
-    payment). Drafts have no number.
+    payment), `EXP-…` (expense). Drafts have no number.
 - **Rationale**: Constitution V; gapless numbers are expected by auditors; snapshots keep history stable.
 
 ## R14. Sales model: one invoice per booking, changes recorded on the line
@@ -221,15 +222,15 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
   refund stops counting, so the line returns to its previous status by itself.
 
   VAT is rounded once per line and per reissue charge in Python at confirmation / reissue and stored as a
-  *snapshot* (`InvoiceLine.vat_amount`, `LineReissue.vat_amount`) because that exact amount is posted to the
-  ledger; derived totals are then plain sums, identical on SQLite and PostgreSQL.
+  *snapshot* (`InvoiceLine.vat_amount`, `LineReissue.vat_amount`) because that exact amount is what the customer was
+  charged; derived totals are then plain sums, identical on SQLite and PostgreSQL.
 - **Rationale**: Staff and customers think in bookings, not accounting documents. Keeping reissues and refunds
   on the original line means no searching for linked documents, the customer always sees one balance, and
-  profit per line is a simple sum. Immutable lines + dated change records keep the audit and ledger exact.
+  profit per line is a simple sum. Immutable lines + dated change records keep the audit, the customer and vendor ledgers and the profit & loss exact.
 - **Alternatives considered**: credit notes and debit notes (accounting-correct but confusing for counter
   staff, and two extra document types); a new invoice for each reissue (splits one booking across invoices,
   harder to see the customer's balance and the ticket's history); editable confirmed invoices (breaks the
-  ledger and audit).
+  ledgers, past profit & loss and audit).
 
 ## R15. Refund calculation and settlement
 
@@ -251,7 +252,7 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
   Spec example (US4-7): total 80,000, paid 80,000, cost 72,000, vendor returns 65,000, charge 10,000 →
   customer refund 70,000; vendor penalty 7,000; profit 3,000.
 
-  On approval, one atomic service call: posts the reversal entry; moves the customer refund into **customer
+  On approval, one atomic service call: snapshots the R15 amounts on the refund; moves the customer refund into **customer
   credit**; records the vendor refund as **pending** on the vendor ledger; marks the refund APPROVED, so the line's
   derived status becomes REFUNDED and the invoice's derived figures follow (nothing is recalculated or stored). Settlement afterwards:
   - **Customer**: "Pay out now" (method, paying account, reference → `CustomerRefundPayout`, refund note
@@ -268,8 +269,8 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
 - **Decision**: A reissue (`reissue_invoiceline`) records: new service details (full snapshot of the new
   `details` JSON — e.g. new date, flight, ticket number), `vendor_cost` (fare difference + vendor/airline
   penalty; 0 if none), `customer_charge` (fare difference + penalty + Musafir service charge), reason and
-  date. The old details remain in the line's history. One atomic call posts the customer charge to the
-  customer (plus VAT if the invoice has VAT) and the vendor cost to the vendor and saves the `LineReissue`; the line's derived status becomes REISSUED and
+  date. The old details remain in the line's history. One atomic call saves the `LineReissue` with the customer charge (plus VAT if the invoice has VAT) and the
+  vendor cost, which the customer and vendor ledgers and the profit & loss then read; the line's derived status becomes REISSUED and
   the invoice's derived figures follow (a PAID invoice becomes PARTIALLY_PAID). Unlimited reissues per line; a later refund
   uses the latest totals (R15).
 - **Rationale**: One small form; the two amounts the client named ("extra cost" to vendor and to customer) go
@@ -277,55 +278,65 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
 
 ## R17. Vendor ledger, payments and dues
 
-- **Decision**: The vendor ledger is **not a separate table**: it is the journal lines on *Accounts Payable –
-  Vendors* and *Vendor Refunds Receivable* that carry `vendor_id`, plus the opening balance — one indexed,
-  paginated query with a running balance. Vendor balance (owed by Musafir) = AP credits − AP debits − pending
-  vendor refunds. `VendorPayment` records method, paying account, reference, amount and optional allocations
-  to specific invoice lines; unallocated payments are applied oldest-first **for display only** in the dues
-  list, which lists unpaid vendor costs (oldest due date first) and pending vendor refunds. A vendor cost
-  entered after confirmation ("vendor cost missing" → filled) posts then; changing an entered cost posts the
-  difference and is audited. `vendor_cost_due_date` on a line (default: the line's travel date, editable)
-  drives the 3-day due alert.
-- **Rationale**: Deriving the vendor ledger from the journal guarantees SC-012 (balance = sum of entries) with
-  no reconciliation code.
-- **Alternatives considered**: a separate vendor-ledger table (two sources of truth); strict payment-to-line
-  matching (extra work for vendor managers who often pay consolidators in round amounts).
+- **Decision**: The vendor ledger is **not a table**: it is a date-ordered union of the source rows for that
+  vendor, with a running balance (positive = Musafir owes the vendor):
 
-## R18. Ledger core and posting rules
-
-- **Decision**: `ledger.Account` (chart seeded with: Cash, Bank accounts, bKash, Nagad, Card clearing, Accounts
-  Receivable, Customer Credit, Accounts Payable – Vendors, Vendor Refunds Receivable, Revenue per service type,
-  Reissue & Refund Charge Income, Cost of Sales per service type, VAT Payable, Opening Balance Equity).
-  `JournalEntry` + `JournalLine` (with optional `customer_id`, `vendor_id`, `invoice_line_id`); DB constraint:
-  each line is debit xor credit; service check: Σ debit = Σ credit before commit. All posting happens inside
-  the same transaction as the source event:
-
-  | Event | Debit | Credit |
+  | Row | Amount | Date |
   |---|---|---|
-  | Invoice confirmed | Accounts Receivable (customer) | Revenue per line service type; VAT Payable |
-  | Vendor cost on a line (at confirm or later) | Cost of Sales (service type) | AP – Vendors (vendor) |
-  | Reissue — customer charge | Accounts Receivable | Reissue & Refund Charge Income; VAT Payable |
-  | Reissue — vendor cost | Cost of Sales | AP – Vendors (vendor) |
-  | Customer payment | Cash/Bank/bKash/Nagad/Card clearing | Accounts Receivable (allocated); Customer Credit (excess) |
-  | Payment using customer credit | Customer Credit | Accounts Receivable |
-  | Refund approved — customer side | Revenue (revenue reversed, net of VAT); VAT Payable (its VAT) | Accounts Receivable |
-  | Refund approved — move paid excess to credit | Accounts Receivable | Customer Credit (customer refund) |
-  | Refund approved — vendor side | Vendor Refunds Receivable (vendor) | Cost of Sales |
-  | Customer refund paid out | Customer Credit | Cash/Bank/bKash/Nagad/Card |
-  | Vendor refund received | Cash/Bank/… | Vendor Refunds Receivable (vendor) |
-  | Vendor refund adjusted against balance | AP – Vendors (vendor) | Vendor Refunds Receivable (vendor) |
-  | Vendor payment | AP – Vendors (vendor) | Cash/Bank/bKash/Nagad/Card |
-  | Invoice cancelled (unpaid) | reverse of the invoice entry | |
-  | Vendor cost reversed on cancellation | AP – Vendors | Cost of Sales (cost − vendor cancellation charge) |
-  | Customer opening balance (owes Musafir) | Accounts Receivable | Opening Balance Equity |
-  | Customer opening balance (Musafir owes) | Opening Balance Equity | Customer Credit |
-  | Vendor opening balance (Musafir owes) | Opening Balance Equity | AP – Vendors |
-  | Vendor opening balance (vendor owes) | Vendor Refunds Receivable | Opening Balance Equity |
+  | Vendor opening balance | + amount (Musafir owes) / − amount (vendor owes) | as-of date |
+  | Vendor cost on a confirmed line | + `vendor_cost` | invoice date |
+  | Invoice cancelled | − (`vendor_cost` − `vendor_cancellation_charge`) per line | cancellation date |
+  | Reissue vendor cost | + `LineReissue.vendor_cost` | reissue date |
+  | Approved refund, vendor side | − `vendor_refund_amount` | approval date |
+  | Vendor refund received as money | + amount (the vendor paid it back, so it no longer reduces what Musafir owes) | settled date |
+  | Vendor refund adjusted against balance | no row (the approval row already reduced the balance) | — |
+  | Vendor payment | − amount | paid date |
 
-  Refund charges stay in the original revenue account (only the reversed part is debited), so revenue per
-  service type stays truthful; "Reissue & Refund Charge Income" holds reissue charges.
-- **Rationale**: FR-041/FR-049 — every money event posts automatically; P2 accounts module starts with complete
-  books (SC-009). The customer ledger is AR + Customer Credit lines for that customer.
+  `vendor_balance(vendor)` is the sum of those rows, computed with one `Sum` per source in a single query;
+  pending vendor refunds (`vendor_refund_status = PENDING`) are listed separately. `VendorPayment` records
+  method, paying money account, reference, amount and optional allocations to specific invoice lines;
+  unallocated payments are applied oldest-first **for display only** in the dues list, which lists unpaid
+  vendor costs (oldest due date first) and pending vendor refunds. A vendor cost entered after confirmation
+  ("vendor cost missing" → filled) or corrected later simply changes the line's `vendor_cost`; the old value is
+  in the audit trail. `vendor_cost_due_date` on a line (default: the line's travel date, editable) drives the
+  3-day due alert.
+- **Rationale**: Deriving the ledger from the rows that caused it guarantees SC-012 (balance = sum of entries)
+  without a second copy of the money, and there is nothing to post or reconcile (client decision 2026-11-24).
+- **Alternatives considered**: a separate vendor-ledger table or a double-entry journal (two sources of truth,
+  more code; dropped at the client's request); strict payment-to-line matching (extra work for vendor managers
+  who often pay consolidators in round amounts).
+
+## R18. Customer balance and credit without a journal
+
+- **Decision**: There is **no `ledger` app, chart of accounts or journal** (client decision 2026-11-24). The
+  customer ledger is a date-ordered union of source rows with one running balance (positive = the customer
+  owes Musafir, negative = Musafir owes the customer):
+
+  | Row | Amount | Date |
+  |---|---|---|
+  | Customer opening balance | + amount (customer owes) / − amount (Musafir owes) | as-of date |
+  | Invoice confirmed | + Σ line totals + VAT | invoice date |
+  | Reissue customer charge | + charge + VAT | reissue date |
+  | Refund approved | − (`revenue_reversed` + `vat_reversed`) | approval date |
+  | Invoice cancelled | − invoice total at confirmation | cancellation date |
+  | Payment received (cash, bank, bKash, Nagad, card) | − amount | received date |
+  | Payment using customer credit | no row (money moves from credit to an invoice; the balance does not change) | — |
+  | Customer refund paid out | + amount | paid date |
+
+  Two derived figures come from the same rows:
+  - `customer_balance(customer)` = sum of the rows above.
+  - `customer_credit(customer)` = unallocated payment amounts + Σ approved refunds' `customer_refund_amount` +
+    opening balance when Musafir owes − Σ `CUSTOMER_CREDIT` payments − Σ refund payouts (never below 0).
+
+  Invoice totals and balances stay as in R14. Every money service still runs in one `transaction.atomic()`
+  block with `select_for_update()` on the rows it changes and writes an audit entry; it simply has no journal
+  to post.
+- **Rationale**: Musafir wants "simple accounting": balances that staff can follow line by line, and a profit
+  & loss built from sales, vendor costs and expenses (R23). Without a journal there is one source of truth per
+  amount, so balances cannot drift and no `ledger_check` or trial balance is needed.
+- **Alternatives considered**: keep a hidden double-entry journal under the screens (more models, posting rules
+  and invariant tests for books nobody reads; the client chose to drop it); store running balances on the
+  customer (a second copy that can drift — Constitution VIII).
 
 ## R19. Invoice screen UX, printing and sharing
 
@@ -376,5 +387,79 @@ Technical Context is resolved here; no NEEDS CLARIFICATION items remain. R14–R
 - **Decision**: tests live in each app's `tests/` package with its own `factories.py`; one root `conftest.py`; `time-machine` for clocks, `responses` for provider
   HTTP, Celery `task_always_eager` in tests, webhook tests with recorded Meta payloads and computed signatures.
   The spec's worked examples (US4-1…US4-8, US5 independent test) are fixed test cases with exact amounts.
-  A ledger invariant test runs after every money-service test: trial balance = 0, customer and vendor balances
-  equal their ledger sums. `sales`, `vendors`, `ledger` at 100% branch coverage.
+  A balance invariant helper runs after every money-service test: each customer's and vendor's balance equals
+  the sum of its ledger rows, and the branch profit & loss statements add up to the all-branches one. The
+  spec's Story 6 independent test (net profit ৳5,000) is a fixed test case. `sales`, `vendors`, `finance` at
+  100% branch coverage.
+
+## R23. Expenses, expense report and profit & loss
+
+- **Decision**: A new Release-1 app **`finance`** (the "Accounts" menu) holds `MoneyAccount`, `ExpenseCategory`
+  and `Expense` ([data-model.md](data-model.md#finance)). Nothing else is stored: the expense report and the
+  profit & loss statement are read-only queries in `finance/reports.py`, called through `finance.services`.
+  - **Recording**: one short form (date, category, amount, paid from; optional payee, note, receipt, invoice
+    line), mobile-first, numbered `EXP-{BRANCH}-{YEAR}-{00000}` through `core.DocumentSequence`. Receipts reuse
+    the document upload validation (PDF/JPEG/PNG by magic bytes, ≤ 10 MB) and are stored privately under
+    `media/receipts/`, served through a permission-checked view. Duplicate warning: same date, amount,
+    category and payee (case-insensitive) among non-deleted expenses — a warning, not a block (`expense-duplicate-check`, [contracts/ajax.md](contracts/ajax.md)).
+  - **Expense report** (`expense_report(start, end, filters)`): `Sum` grouped by category for the range and
+    for the comparison range; `TruncMonth` totals for the last 12 months (works on SQLite and
+    PostgreSQL); paginated detail rows.
+  - **Comparison range** (`finance.reports.comparison_range(start, end)`, shared by both reports): when
+    `start`/`end` cover exactly one calendar month, the previous calendar month (1–30 Nov → 1–31 Oct; 1–31 Mar
+    → 1–28/29 Feb); otherwise the same number of days ending the day before `start`.
+  - **Profit & loss** (`profit_and_loss(start, end, branch=None)`): each figure is one grouped `Sum` over its
+    source rows, by the date in the table below, then combined in Python with `Decimal`:
+
+    | Figure | Source rows (non-deleted) | Date used |
+    |---|---|---|
+    | Sales + | lines of invoices with `state = CONFIRMED`: `line_total` (excl. VAT), by `service_type` | `Invoice.issue_date` |
+    | Sales + | `LineReissue.customer_charge` (excl. VAT) | `reissued_on` |
+    | Sales − | approved `LineRefund.revenue_reversed` = line current total − refund charge (excl. VAT), regardless of how much the customer had paid | `approved_at` (Asia/Dhaka date) |
+    | Vendor costs + | `vendor_cost` of those lines (null counts as 0 and raises the "vendor cost missing" warning) | `Invoice.issue_date` |
+    | Vendor costs + | `vendor_cancellation_charge` on lines of `CANCELLED` invoices | `Invoice.cancelled_at` date |
+    | Vendor costs + | `LineReissue.vendor_cost` | `reissued_on` |
+    | Vendor costs − | approved `LineRefund.vendor_refund_amount` | `approved_at` date |
+    | Expenses | `Expense.amount` by category | `Expense.spent_on` |
+    | VAT note | Σ line and reissue `vat_amount` − Σ refund `vat_reversed` | as above |
+
+    Gross profit = Sales − Vendor costs; Net profit = Gross profit − Expenses, labelled **Net loss** (shown as a
+    positive amount) when the result is below zero; the CSV keeps the signed figure. A cancelled invoice drops out of
+    sales and vendor costs entirely (only unpaid invoices can be cancelled, FR-040c), leaving just its
+    cancellation charges on the cancellation date; refunds and reissues count in the month they happen, so the
+    month of the original sale does not change (spec edge cases). Branch filter uses `Invoice.branch` and `Expense.branch`; the all-branches figure
+    is the same query without the filter, so branches always add up (SC-009).
+  - **Drill-down**: every figure links to `/accounts/profit-loss/rows/?figure=…&start=…&end=…` listing the same
+    rows the sum used (the same queryset, so the list always adds up to the figure).
+  - **Line profit** (FR-059): `InvoiceLine` profit annotation subtracts `Σ Expense.amount` of expenses linked to
+    the line; the expense is counted only in Expenses on the P&L, never in Vendor costs.
+  - **Exports**: print layout (extends `base.html`, overrides `shell`, `pages/print.css`) and CSV through the
+    standard library `csv` module (UTF-8 with BOM so Excel opens ৳ correctly), with the filters written in the
+    first rows. No PDF engine in Release 1 (R19).
+  - **Permissions**: `finance.view_profit_loss` (seeded for Management/Owner and Accounts Officer) guards the
+    P&L and its drill-down; model permissions on `Expense` guard recording, editing and the expense report;
+    `RoleModuleScope(module=FINANCE)` applies the data level by `Expense.branch` / `Expense.recorded_by`.
+- **Rationale**: It gives the owner the three things asked for — expense tracking, an expense report and a
+  profit & loss — with three small tables and no posting rules. All figures come from rows that already exist,
+  so they cannot disagree with the invoices and vendor ledgers.
+- **Alternatives considered**: a double-entry journal with a chart of accounts (dropped by the client);
+  storing monthly P&L snapshots (copies that drift when records are corrected; month-end printing covers
+  record-keeping); expense approval workflow (not requested; audit trail plus permissions is enough).
+
+## R24. Repeat-service list (FR-029)
+
+- **Decision**: `sales.services.repeat_candidates(service_type, travel_month, user)` filters `InvoiceLine` rows
+  on invoices with `state = CONFIRMED` (so cancelled invoices are out), `service_type` = the chosen type and
+  `travel_date` inside the chosen calendar month, excludes lines with an approved refund, keeps the latest such
+  line per customer (`Subquery` + `OuterRef` on the newest `travel_date`, portable to SQLite and PostgreSQL —
+  no `DISTINCT ON`), and applies `Invoice.objects.visible_to(user)`. `customers.services.due_for_repeat` adds
+  the owner and per-channel consent (no N+1: `select_related` on customer and owner, consent through one
+  `prefetch_related`). The month defaults to the same month last year. An index on (`service_type`,
+  `travel_date`) backs the filter ([data-model.md](data-model.md#invoiceline-a)). Each row offers "Add
+  follow-up", which opens the normal follow-up form for that customer; no message is sent automatically
+  (automatic customer reminders are out of scope).
+- **Rationale**: The data is already on invoice lines; a read-only query answers the question without a new
+  table or a stored "loyalty" flag that could drift.
+- **Alternatives considered**: a stored repeat-due list refreshed nightly (a copy of derived data, against
+  Constitution VIII); filtering on the lead's `travel_date` (leads are not bookings and may never convert);
+  automatic repeat offers by WhatsApp (out of scope with the other automatic customer messages).

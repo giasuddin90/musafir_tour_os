@@ -94,6 +94,19 @@ Perm `sales.add_payment` or `vendors.add_vendorpayment`. `{ "ok": true, "duplica
 "number": "RCP-DHK-2026-00031", "amount": "20000.00", "date": "2026-11-20" } }` — checks customer and vendor
 payments.
 
+## Accounts (`static/js/modules/expense.js`)
+
+### `expense-duplicate-check` — GET `/api/expenses/duplicate-check/?spent_on=2026-11-05&amount=6000.00&category=1&payee=Rahim%20Properties`
+Perm `finance.add_expense`. `{ "ok": true, "duplicate": true, "expense": { "number": "EXP-DHK-2026-00012",
+"amount": "6000.00", "date": "2026-11-05", "url": "/accounts/expenses/<uuid>/" } }` — a warning only; the form can
+still be saved.
+
+### `invoice-line-search` — GET `/api/invoice-lines/search/?q=INV-DHK-2026-00031`
+Perm `finance.add_expense`. Lines on CONFIRMED invoices in the user's scope, matched by invoice number, customer
+name, PNR or ticket number, max 10: `{ "ok": true, "results": [ { "id": 812, "label": "INV-DHK-2026-00031 ·
+Visa processing fee · Rahman Family", "invoice_url": "/invoices/<uuid>/" } ] }` — used to link a booking-related
+expense to its line.
+
 ## Notifications
 
 ### `notifications` — GET `/api/notifications/?unread=1`

@@ -60,6 +60,19 @@
   removed from scope — new clarification, FR-028 now covers birthday/anniversary greetings only, Story 3
   scenario 5 removed (old 6 → 5), Story 4 scenario 5 notifies the owner only, FR-008/FR-079 and the consent
   edge case reworded. Plan, research, data model, contracts, quickstart and tasks updated. Still 16/16 passing.
+- Change (2026-11-24): accounting simplified and moved into Release 1 — new P1 Story 6 "Track expenses and see
+  the profit" (expense tracking, expense report, profit & loss); old double-entry Story 7 removed and operations
+  renumbered to Story 7. FR-049 rewritten (no chart of accounts, journal or double-entry; all figures derived
+  from source records); FR-050, FR-053, FR-056, FR-058 removed; FR-054 reduced to a list of money accounts;
+  FR-055, FR-055a, FR-055b, FR-057, FR-059a new or rewritten; FR-051/FR-052 moved to reports; SC-009/SC-010
+  rewritten, SC-018 added; new edge cases (no period close, later-month refunds, cancellations, net loss,
+  duplicate expenses, salaries before payroll). Plan, research (R17, R18, R23), data model (`ledger` app replaced
+  by `finance`), contracts, quickstart (Story 6 scenarios) and tasks (Phase 8 US6, T123–T138) updated. Still
+  16/16 passing.
+- Analyze (2026-11-24): 5 HIGH findings fixed — FR-029 made testable and given tasks (T148, T149) and a route;
+  CompanyProfile fields and `OutboundMessage.scheduled_for` defined in the data model and cited; FR-057 sales
+  refund wording aligned with research R23; comparison period fixed to the previous calendar month for whole
+  months (otherwise the same number of days before). 8 MEDIUM and 7 LOW findings left open.
 - Named external channels (WhatsApp, Messenger, bKash, Nagad, Excel/PDF exports) come from the client's PRD as
   business requirements; they are not technology choices.
 - PRD requirement IDs (CS, CRM, CU, VN, SL, OP, AC, IL, HR, RP, AI) are kept next to each FR for traceability.

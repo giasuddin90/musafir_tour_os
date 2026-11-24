@@ -1,6 +1,6 @@
 ---
 
-description: "Task list for Musafir Travel Business OS — Release 1 (Stories 1–5)"
+description: "Task list for Musafir Travel Business OS — Release 1 (Stories 1–6)"
 ---
 
 # Tasks: Musafir Travel Business Operating System — Release 1
@@ -13,7 +13,7 @@ description: "Task list for Musafir Travel Business OS — Release 1 (Stories 1�
 **Tests**: Included. Constitution Principle IV (Test-First, NON-NEGOTIABLE) requires a failing test before
 every implementation task. Each story's test tasks come first and MUST fail before its implementation starts.
 
-**Scope**: Release 1 = the P1 stories US1–US5. P2/P3 stories (US6–US12) are out of scope for this task list
+**Scope**: Release 1 = the P1 stories US1–US6. P2/P3 stories (US7–US12) are out of scope for this task list
 and get their own `/speckit-specify` → `/speckit-tasks` cycle later.
 
 **Field citations**: model tasks cite fields as `data-model.md Entity.field`. The data model is the canonical
@@ -22,7 +22,7 @@ source for types, choices, nullability and validation; tasks restate a rule only
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies on incomplete tasks)
-- **[Story]**: Which user story this task belongs to (US1–US5)
+- **[Story]**: Which user story this task belongs to (US1–US6)
 - Paths follow plan.md and Constitution I: `core/` (project package + shared code), top-level `<app>/`, tests in `<app>/tests/`, `templates/` (`base.html`, `includes/`, `<app>/`), `static/` (`css/`, `js/`, `img/`, `vendor/`), `media/`
 - Every model task includes the data-model.md conventions (Constitution VIII): `on_delete` and `related_name` on each relation, the named `UniqueConstraint`/`CheckConstraint`s, the listed indexes only, `blank=True` text instead of `null=True`, and *derived* values as queryset annotations/properties, never stored fields
 
@@ -32,7 +32,7 @@ source for types, choices, nullability and validation; tasks restate a rule only
 
 **Purpose**: Project skeleton, tooling and the page shell every story uses
 
-- [ ] T001 Create the layout from plan.md: `manage.py` and root `conftest.py`; the project package `core/` (also an installed app); top-level Django apps `users`, `company`, `audit`, `customers`, `crm`, `messaging`, `vendors`, `sales`, `ledger`, each with `apps.py`, `models.py`, `constants.py`, `services.py`, `forms.py`, `urls.py`, `views.py`, `admin.py`, `migrations/`, `tests/`; plus `templates/` (`includes/`, one folder per app), `static/` (`css/pages/`, `js/modules/`, `js/utils/`, `img/`, `vendor/`), `media/` (git-ignored), `docs/`, `requirements/`, `locale/`
+- [ ] T001 Create the layout from plan.md: `manage.py` and root `conftest.py`; the project package `core/` (also an installed app); top-level Django apps `users`, `company`, `audit`, `customers`, `crm`, `messaging`, `vendors`, `sales`, `finance`, each with `apps.py`, `models.py`, `constants.py`, `services.py`, `forms.py`, `urls.py`, `views.py`, `admin.py`, `migrations/`, `tests/`; plus `templates/` (`includes/`, one folder per app), `static/` (`css/pages/`, `js/modules/`, `js/utils/`, `img/`, `vendor/`), `media/` (git-ignored), `docs/`, `requirements/`, `locale/`
 - [ ] T002 Write pinned dependencies in requirements/base.txt (Django 5.2.x, django-environ, psycopg[binary] 3.x, celery 5.5.x, redis, phonenumbers, requests), requirements/development.txt (pytest, pytest-django, factory-boy, coverage, time-machine, responses, black, flake8, mypy, django-stubs) and requirements/production.txt (gunicorn), all with exact versions
 - [ ] T003 Write core/env.py (the only place env vars are read, via django-environ) and core/settings.py as the only settings module, importing from core/env.py (`DEBUG`, `SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, `ALLOWED_HOSTS`, `EMAIL_*`, `SMS_PROVIDER`, `SITE_BASE_URL`), `MEDIA_ROOT = BASE_DIR / "media"`, `DATABASE_URL` defaulting to SQLite for development, with `TIME_ZONE="Asia/Dhaka"`, `LANGUAGE_CODE="en"`, `USE_I18N=True`, `AUTH_USER_MODEL="users.User"`, `MESSAGING_INBOUND_CHANNELS`, no password-reset URLs, secure cookie/HSTS settings when `DEBUG=False`; and commit .env.example listing every variable (research R4, R7, R20)
 - [ ] T004 [P] Write Dockerfile and docker-compose.yml with services `web` (Gunicorn), `worker`, `beat`, `db` (PostgreSQL 16), `redis` (7), `nginx`; nginx config in docker/nginx.conf serves `/static/` only and never `media/documents/` (research R5, R21)
@@ -49,7 +49,7 @@ source for types, choices, nullability and validation; tasks restate a rule only
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-**Purpose**: Base models, permissions, audit, ledger, customers/vendors core and messaging core that every story uses
+**Purpose**: Base models, permissions, audit, money accounts, customers/vendors core and messaging core that every story uses
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
@@ -60,7 +60,7 @@ source for types, choices, nullability and validation; tasks restate a rule only
 - [ ] T015 [P] Test the `bdt` filter (`৳1,50,000.00`, `bdt:0`) and Decimal `ROUND_HALF_UP` helpers in core/tests/test_money.py
 - [ ] T016 [P] Test `visible_to(user)` for OWN, TEAM (multi-level reporting tree), BRANCH and COMPANY, and that out-of-scope detail URLs return 404, in users/tests/test_scope.py
 - [ ] T017 [P] Test audit: field diffs with masked sensitive values, sign-in/sign-out/failed signals, explicit `record()`, and that the database trigger rejects UPDATE and DELETE on audit rows (on SQLite and on PostgreSQL), in audit/tests/test_audit.py
-- [ ] T018 [P] Test ledger posting: balanced entry saved, unbalanced raises `UnbalancedEntry`, debit-xor-credit constraint, reversal, trial balance, customer/vendor sub-ledger balances, in ledger/tests/test_posting.py
+- [ ] T018 [P] Test money accounts: case-insensitive unique name, `money_account_for()` accepts only an active account allowed for the branch whose kind matches the payment method (CASH↔CASH, BANK_TRANSFER↔BANK, BKASH, NAGAD, CARD) and raises `ACCOUNT_METHOD_MISMATCH` otherwise, in finance/tests/test_money_accounts.py
 - [ ] T019 [P] Test outbound sending rules (no consent → SKIPPED_NO_CONSENT, 24-hour window → free text, outside → template, no template → SMS fallback, retries ×5, failure logged to timeline + notification) with console providers in messaging/tests/test_send_rules.py
 - [ ] T020 [P] Test customer matching (E.164 phone normalisation incl. `01…`, `+880…` and foreign numbers, email lower-case, passport/NID upper-case without spaces, single match links, conflicting identifiers create a DuplicateFlag and never merge) in customers/tests/test_matching.py
 - [ ] T021 [P] Test notifications are created once per unread `dedupe_key` and marked read via the JSON endpoint in core/tests/test_notifications.py
@@ -72,24 +72,24 @@ source for types, choices, nullability and validation; tasks restate a rule only
 - [ ] T024 [P] Implement Decimal helpers in core/money.py and the `bdt` filter in core/templatetags/money.py (research R13)
 - [ ] T025 Implement `next_document_number()` with `select_for_update` in core/services.py (contracts/services.md core.services)
 - [ ] T026 Implement `Notification` (data-model.md Notification.user, Notification.kind, Notification.text, Notification.url, Notification.is_read, Notification.dedupe_key) in core/models.py, `notify()` in core/services.py, and `notifications` JSON endpoints in core/views_api.py (contracts/ajax.md notifications)
-- [ ] T027 Implement `CompanyProfile` (data-model.md CompanyProfile.name, CompanyProfile.logo, CompanyProfile.trade_licence_no, CompanyProfile.iata_code, CompanyProfile.atab_no), `Branch` (data-model.md Branch.name, Branch.code, Branch.address, Branch.phone, Branch.email, Branch.working_hours, Branch.is_active), `CompanySettings` (data-model.md CompanySettings.vat_enabled, CompanySettings.vat_rate, CompanySettings.lead_response_minutes, CompanySettings.follow_up_reminder_minutes, CompanySettings.passport_warning_months, CompanySettings.vendor_due_alert_days) and `MessageTemplate` (data-model.md MessageTemplate.key, MessageTemplate.channel, MessageTemplate.subject, MessageTemplate.body, MessageTemplate.whatsapp_template_name, MessageTemplate.is_active) in company/models.py with migration
+- [ ] T027 Implement `CompanyProfile` (data-model.md CompanyProfile.name, CompanyProfile.logo, CompanyProfile.trade_licence_no, CompanyProfile.iata_code, CompanyProfile.atab_no, CompanyProfile.address, CompanyProfile.phone, CompanyProfile.email, CompanyProfile.website), `Branch` (data-model.md Branch.name, Branch.code, Branch.address, Branch.phone, Branch.email, Branch.working_hours, Branch.is_active), `CompanySettings` (data-model.md CompanySettings.vat_enabled, CompanySettings.vat_rate, CompanySettings.lead_response_minutes, CompanySettings.follow_up_reminder_minutes, CompanySettings.passport_warning_months, CompanySettings.vendor_due_alert_days) and `MessageTemplate` (data-model.md MessageTemplate.key, MessageTemplate.channel, MessageTemplate.subject, MessageTemplate.body, MessageTemplate.whatsapp_template_name, MessageTemplate.is_active) in company/models.py with migration
 - [ ] T028 Implement `get_settings()`, `get_profile()` and `render_template()` (placeholder validation per key) in company/services.py
 - [ ] T029 Implement custom `User` with email sign-in (data-model.md User.email, User.full_name, User.mobile, User.password, User.role, User.is_active), `Role` (data-model.md Role.name, Role.group, Role.discount_limit_percent, Role.is_system), `RoleModuleScope` (data-model.md RoleModuleScope.role, RoleModuleScope.module, RoleModuleScope.data_level) and `StaffProfile` (data-model.md StaffProfile.user, StaffProfile.branch, StaffProfile.reports_to, StaffProfile.designation; narrows: reject reporting cycles) in users/models.py with migration
 - [ ] T030 Implement `visible_scope()` and `team_user_ids()` (per-request cache) in users/services.py, `ScopedQuerySet.visible_to(user)` in core/querysets.py, and `ModulePermissionRequiredMixin` + `ScopedObjectMixin` (404 outside scope) in core/mixins.py (research R3)
 - [ ] T031 Implement `AuditEntry` (data-model.md AuditEntry.actor, AuditEntry.action, AuditEntry.content_type, AuditEntry.object_id, AuditEntry.object_repr, AuditEntry.changes, AuditEntry.ip_address, AuditEntry.user_agent, AuditEntry.created_at) in audit/models.py, a separate reversible migration installing the trigger that blocks UPDATE/DELETE, one static SQL version per engine chosen by `schema_editor.connection.vendor` (PostgreSQL function + trigger; SQLite `RAISE(ABORT)` triggers), the `AuditedModel` mixin in audit/mixins.py, `record()` in audit/services.py and auth signal handlers in audit/signals.py (research R6)
-- [ ] T032 Implement `Account` (data-model.md Account.code, Account.name, Account.account_type, Account.parent, Account.is_cash_like, Account.service_type, Account.is_system, Account.is_active), `JournalEntry` (data-model.md JournalEntry.number, JournalEntry.date, JournalEntry.branch, JournalEntry.event, JournalEntry.source, JournalEntry.memo, JournalEntry.posted_by, JournalEntry.reverses) and `JournalLine` (data-model.md JournalLine.entry, JournalLine.account, JournalLine.debit, JournalLine.credit, JournalLine.customer, JournalLine.vendor, JournalLine.invoice_line) with the debit-xor-credit `CheckConstraint` and indexes in ledger/models.py
-- [ ] T033 Implement `post()`, `reverse()`, `balance()`, `customer_ledger()`, `vendor_lines()`, `trial_balance()`, `account_for_method()`, `revenue_account()` and `cost_account()` in ledger/services.py (contracts/services.md ledger.services; research R18)
+- [ ] T032 Implement `MoneyAccount` (data-model.md MoneyAccount.name, MoneyAccount.kind, MoneyAccount.branch, MoneyAccount.is_active) with its named `UniqueConstraint` in finance/models.py with migration (no chart of accounts, journal or ledger app — research R18)
+- [ ] T033 Implement `money_account_for()` in finance/services.py and the money-account settings screens in finance/views_settings.py, finance/urls.py and templates/finance/settings/money_account_*.html (contracts/services.md finance.services, contracts/routes.md Accounts)
 - [ ] T034 Implement `Customer` (data-model.md Customer.customer_type, Customer.name, Customer.primary_phone, Customer.email, Customer.messenger_psid, Customer.whatsapp_id, Customer.address, Customer.city, Customer.country, Customer.date_of_birth, Customer.anniversary, Customer.corporate_contact_person, Customer.corporate_billing_email, Customer.owner, Customer.branch, Customer.merged_into, Customer.notes), `Traveller` (data-model.md Traveller.customer, Traveller.full_name, Traveller.gender, Traveller.date_of_birth, Traveller.passport_number, Traveller.passport_issue_date, Traveller.passport_expiry_date, Traveller.nationality, Traveller.nid_number, Traveller.relation), `Consent` (data-model.md Consent.customer, Consent.channel, Consent.status, Consent.source, Consent.recorded_by) and `DuplicateFlag` (data-model.md DuplicateFlag.customer_a, DuplicateFlag.customer_b, DuplicateFlag.matched_on, DuplicateFlag.status, DuplicateFlag.resolved_by, DuplicateFlag.resolved_at) in customers/models.py, with normalisers in customers/normalise.py
 - [ ] T035 Implement `find_matches()`, `get_or_create_from_contact()`, `has_consent()` and `record_consent()` in customers/services.py (research R12)
 - [ ] T036 [P] Implement `Vendor` (data-model.md Vendor.name, Vendor.vendor_type, Vendor.contact_person, Vendor.phone, Vendor.email, Vendor.address, Vendor.default_payment_days, Vendor.notes, Vendor.is_active) in vendors/models.py so sales lines can reference vendors
-- [ ] T037 Implement `ChannelAccount` (data-model.md ChannelAccount.channel, ChannelAccount.display_name, ChannelAccount.external_id, ChannelAccount.branch, ChannelAccount.env_prefix, ChannelAccount.is_active), `Interaction` (data-model.md Interaction.customer, Interaction.lead, Interaction.channel, Interaction.direction, Interaction.author, Interaction.body, Interaction.documents, Interaction.provider_message_id, Interaction.delivery_status, Interaction.occurred_at) and `OutboundMessage` (data-model.md OutboundMessage.customer, OutboundMessage.template, OutboundMessage.channel, OutboundMessage.rendered_body, OutboundMessage.context_object, OutboundMessage.status, OutboundMessage.attempts, OutboundMessage.last_error, OutboundMessage.sent_at, OutboundMessage.fallback_of, OutboundMessage.scheduled_for) in messaging/models.py (`Interaction.lead` added as a nullable FK once crm exists — create it as a string reference `"crm.Lead"`)
+- [ ] T037 Implement `ChannelAccount` (data-model.md ChannelAccount.channel, ChannelAccount.display_name, ChannelAccount.external_id, ChannelAccount.branch, ChannelAccount.env_prefix, ChannelAccount.is_active), `Interaction` (data-model.md Interaction.customer, Interaction.lead, Interaction.channel, Interaction.direction, Interaction.author, Interaction.body, Interaction.documents, Interaction.provider_message_id, Interaction.delivery_status, Interaction.occurred_at) and `OutboundMessage` (data-model.md OutboundMessage.customer, OutboundMessage.template, OutboundMessage.channel, OutboundMessage.rendered_body, OutboundMessage.context_object, OutboundMessage.status, OutboundMessage.attempts, OutboundMessage.last_error, OutboundMessage.sent_at, OutboundMessage.fallback_of, OutboundMessage.scheduled_for; with the conditional `messaging_outboundmessage_once_per_occasion` constraint) in messaging/models.py (`Interaction.lead` added as a nullable FK once crm exists — create it as a string reference `"crm.Lead"`)
 - [ ] T038 [P] Implement provider interfaces and dev providers in messaging/providers/base.py (`InboundChannel`, `OutboundChannel`, `SendResult`, `InboundMessage`), messaging/providers/console.py, messaging/providers/sms.py (`SmsProvider`, `ConsoleSmsProvider`, HTTP adapter selected by `SMS_PROVIDER`) and messaging/providers/email.py (contracts/providers.md)
 - [ ] T039 Implement `send_to_customer()`, `log_interaction()` and `timeline()` in messaging/services.py and the retried `send_outbound_message` task in messaging/tasks.py (contracts/providers.md sending rules)
 - [ ] T040 [P] Implement the log filter that redacts passport/NID patterns in core/logging.py and wire it into `LOGGING` in core/settings.py (research R5)
-- [ ] T041 [P] Write factory_boy factories for every foundational model in core/tests/factories.py, users/tests/factories.py, company/tests/factories.py, customers/tests/factories.py, vendors/tests/factories.py, ledger/tests/factories.py, messaging/tests/factories.py
-- [ ] T042 Write `seed_release1` (nine roles with module scopes and custom permissions from research R3, chart of accounts from research R18, English message templates, `--demo` data from quickstart.md) in core/management/commands/seed_release1.py
+- [ ] T041 [P] Write factory_boy factories for every foundational model in core/tests/factories.py, users/tests/factories.py, company/tests/factories.py, customers/tests/factories.py, vendors/tests/factories.py, finance/tests/factories.py, messaging/tests/factories.py
+- [ ] T042 Write `seed_release1` (nine roles with module scopes and custom permissions from research R3, the expense categories from spec FR-055a, English message templates, `--demo` data from quickstart.md incl. the four money accounts and no invoices or expenses) in core/management/commands/seed_release1.py
 
-**Checkpoint**: Foundation ready — `pytest core/tests users/tests audit/tests ledger/tests customers/tests messaging/tests` passes
+**Checkpoint**: Foundation ready — `pytest core/tests users/tests audit/tests finance/tests customers/tests messaging/tests` passes
 
 ---
 
@@ -163,8 +163,8 @@ source for types, choices, nullability and validation; tasks restate a rule only
 ### Tests for User Story 3 (write first, must fail)
 
 - [ ] T072 [P] [US3] Test document upload (PDF/JPEG/PNG by magic bytes, ≤ 10 MB, stored under `media/documents/` with UUID names, served only with `view_identity_documents` + scope, masked passport/NID for others) in customers/tests/test_documents.py
-- [ ] T073 [P] [US3] Test customer opening balance posting for both directions, collectability and customer-credit effect in customers/tests/test_opening_balance.py
-- [ ] T074 [P] [US3] Test merge (moves leads, travellers, documents, interactions, invoices, ledger lines; soft-deletes the duplicate with pointer) and duplicate-flag resolution in customers/tests/test_merge.py
+- [ ] T073 [P] [US3] Test customer opening balance as the first customer-ledger row in both directions, collectability and customer-credit effect in customers/tests/test_opening_balance.py
+- [ ] T074 [P] [US3] Test merge (moves leads, travellers, documents, interactions, invoices, payments, opening balances; soft-deletes the duplicate with pointer) and duplicate-flag resolution in customers/tests/test_merge.py
 - [ ] T075 [P] [US3] Test passport-expiry alerts and birthday/anniversary greetings with consent and 24-hour rules under frozen time in customers/tests/test_alerts.py
 - [ ] T076 [P] [US3] Test profile view (timeline order, balance, consent panel, support-role restrictions) and reply-on-channel view in customers/tests/test_views.py
 
@@ -172,7 +172,7 @@ source for types, choices, nullability and validation; tasks restate a rule only
 
 - [ ] T077 [P] [US3] Implement `CustomerDocument` (data-model.md CustomerDocument.customer, CustomerDocument.traveller, CustomerDocument.doc_type, CustomerDocument.file, CustomerDocument.original_name, CustomerDocument.content_type, CustomerDocument.size_bytes, CustomerDocument.expiry_date, CustomerDocument.uploaded_by) with upload validators in customers/models.py and customers/validators.py
 - [ ] T078 [P] [US3] Implement `CustomerOpeningBalance` (data-model.md CustomerOpeningBalance.customer, CustomerOpeningBalance.direction, CustomerOpeningBalance.amount, CustomerOpeningBalance.as_of_date, CustomerOpeningBalance.note, CustomerOpeningBalance.created_by) in customers/models.py
-- [ ] T079 [US3] Implement `create_opening_balance()` (posts via ledger.services, research R18), `merge_customers()`, `customers_with_passport_expiring()` and `service_history()` (returns an empty list until sales is installed, then calls `sales.services.lines_for_customer`) in customers/services.py
+- [ ] T079 [US3] Implement `create_opening_balance()` (research R18), `merge_customers()`, `customers_with_passport_expiring()` and `service_history()` (returns an empty list until sales is installed, then calls `sales.services.lines_for_customer`) in customers/services.py
 - [ ] T080 [US3] Implement customer list/search, create (duplicate check + optional opening balance), 360° profile, edit, travellers, document upload/view, consent and ledger views in customers/views.py, customers/forms.py, customers/urls.py and templates/customers/*.html (contracts/routes.md Customers)
 - [ ] T081 [P] [US3] Implement duplicate list, merge and not-duplicate views in customers/views_duplicates.py and templates/customers/duplicates.html
 - [ ] T082 [US3] Implement reply-on-original-channel / log call / note view in messaging/views.py with the timeline partial templates/messaging/timeline.html and static/js/modules/timeline.js
@@ -187,7 +187,7 @@ source for types, choices, nullability and validation; tasks restate a rule only
 
 **Goal**: One invoice per booking with direct and vendor lines; save as draft / save and send / save and receive payment; automatic statuses; reissue, refund and cancellation on the line; payments, receipts, refund notes, customer credit; VAT when enabled. No quotations, POS or inventory.
 
-**Independent Test**: spec.md US4 independent test; quickstart.md scenarios 4.1–4.17 and 3.2–3.3.
+**Independent Test**: spec.md US4 independent test; quickstart.md scenarios 4.1–4.18 and 3.2–3.3.
 
 ### Tests for User Story 4 (write first, must fail)
 
@@ -199,17 +199,17 @@ source for types, choices, nullability and validation; tasks restate a rule only
 - [ ] T090 [P] [US4] Test `cancel_invoice()` (only with nothing settled, vendor cost reversal, vendor cancellation charge stays owed, confirmed invoices not editable/deletable) in sales/tests/test_cancel.py
 - [ ] T091 [P] [US4] Test VAT on confirm, on reissue charges and reversal on refunds, and that toggling VAT never changes confirmed invoices (US4-9, FR-014a, FR-038a) in sales/tests/test_vat.py
 - [ ] T092 [P] [US4] Test sales views and JSON contracts (`service-search`, `vendor-search`, `invoice-price`, `reissue-preview`, `refund-preview`, `payment-duplicate-check`), cost/profit hidden without `view_cost_price` on page, print and share link, discount limit, and 404 for `/quotations/`, `/pos/`, `/inventory/`, in sales/tests/test_views.py
-- [ ] T093 [P] [US4] Write the ledger invariant helper (trial balance = 0; each customer and vendor balance = sum of its ledger lines) used after every money test, in ledger/tests/invariants.py
+- [ ] T093 [P] [US4] Test `customer_ledger()` rows and signs from research R18 (opening balance, invoice, reissue, refund, cancellation, payment, customer-credit payment = no row, payout) and write the balance invariant helper (each customer's and vendor's balance = sum of its ledger rows) used after every money test, in sales/tests/test_customer_ledger.py and core/tests/invariants.py
 
 ### Implementation for User Story 4
 
 - [ ] T094 [P] [US4] Implement `ServiceItem` (data-model.md ServiceItem.name, ServiceItem.service_type, ServiceItem.default_price, ServiceItem.default_vendor, ServiceItem.is_active, ServiceItem.sort_order) in sales/models.py and the service list settings screens in sales/views_settings.py with templates/sales/settings/service_*.html
-- [ ] T095 [US4] Implement `Invoice` (data-model.md Invoice.number, Invoice.customer, Invoice.lead, Invoice.branch, Invoice.owner, Invoice.issue_date, Invoice.due_date, Invoice.state, Invoice.vat_applies, Invoice.vat_rate_snapshot, Invoice.cancelled_at, Invoice.cancelled_by, Invoice.cancel_reason, Invoice.confirmed_at, Invoice.confirmed_by, Invoice.share_token_issued_at, Invoice.notes), `InvoiceLine` (data-model.md InvoiceLine.invoice, InvoiceLine.position, InvoiceLine.service_item, InvoiceLine.service_type, InvoiceLine.description, InvoiceLine.pnr, InvoiceLine.ticket_no, InvoiceLine.details, InvoiceLine.travellers, InvoiceLine.travel_date, InvoiceLine.quantity, InvoiceLine.unit_price, InvoiceLine.discount, InvoiceLine.vat_amount, InvoiceLine.vendor, InvoiceLine.vendor_cost, InvoiceLine.vendor_reference, InvoiceLine.vendor_cost_due_date, InvoiceLine.vendor_cancellation_charge) and `Instalment` (data-model.md Instalment.invoice, Instalment.due_date, Instalment.amount) with the `with_totals()` / `with_amounts()` querysets, `totals` properties and derived status rules (data-model.md *Derived* tables) in sales/models.py and choices in sales/constants.py
+- [ ] T095 [US4] Implement `Invoice` (data-model.md Invoice.number, Invoice.customer, Invoice.lead, Invoice.branch, Invoice.owner, Invoice.issue_date, Invoice.due_date, Invoice.state, Invoice.vat_applies, Invoice.vat_rate_snapshot, Invoice.cancelled_at, Invoice.cancelled_by, Invoice.cancel_reason, Invoice.confirmed_at, Invoice.confirmed_by, Invoice.share_token_issued_at, Invoice.notes), `InvoiceLine` (data-model.md InvoiceLine.invoice, InvoiceLine.position, InvoiceLine.service_item, InvoiceLine.service_type, InvoiceLine.description, InvoiceLine.pnr, InvoiceLine.ticket_no, InvoiceLine.details, InvoiceLine.travellers, InvoiceLine.travel_date, InvoiceLine.quantity, InvoiceLine.unit_price, InvoiceLine.discount, InvoiceLine.vat_amount, InvoiceLine.vendor, InvoiceLine.vendor_cost, InvoiceLine.vendor_reference, InvoiceLine.vendor_cost_due_date, InvoiceLine.vendor_cancellation_charge) and `Instalment` (data-model.md Instalment.invoice, Instalment.due_date, Instalment.amount) with the `with_totals()` / `with_amounts()` querysets and `totals` properties giving the derived values (data-model.md Invoice.subtotal, Invoice.discount_total, Invoice.reissue_total, Invoice.refund_reversal_total, Invoice.vat_amount, Invoice.total, Invoice.amount_settled, Invoice.balance_due, Invoice.status, Invoice.is_overdue; data-model.md InvoiceLine.line_total, InvoiceLine.current_total, InvoiceLine.current_vendor_cost, InvoiceLine.profit, InvoiceLine.status — annotations, never stored) and the named index `sales_line_type_travel_idx` on (`service_type`, `travel_date`) for the repeat-service list (data-model.md InvoiceLine.travel_date, research R24) in sales/models.py and choices in sales/constants.py
 - [ ] T096 [P] [US4] Implement `LineReissue` (data-model.md LineReissue.line, LineReissue.reissued_on, LineReissue.old_details, LineReissue.new_details, LineReissue.new_travel_date, LineReissue.vendor_cost, LineReissue.customer_charge, LineReissue.vat_amount, LineReissue.reason, LineReissue.created_by) and `LineRefund` (data-model.md LineRefund.line, LineRefund.status, LineRefund.reason, LineRefund.refund_charge, LineRefund.vendor_refund_amount, LineRefund.revenue_reversed, LineRefund.vat_reversed, LineRefund.paid_for_line, LineRefund.customer_refund_amount, LineRefund.customer_settlement, LineRefund.vendor_refund_status, LineRefund.vendor_refund_settled_on, LineRefund.vendor_refund_method, LineRefund.vendor_refund_account, LineRefund.vendor_refund_reference, LineRefund.requested_by, LineRefund.approved_by, LineRefund.approved_at, LineRefund.rejected_reason) in sales/models.py
 - [ ] T097 [P] [US4] Implement `Payment` (data-model.md Payment.number, Payment.customer, Payment.amount, Payment.received_on, Payment.method, Payment.receiving_account, Payment.reference, Payment.received_by, Payment.branch, Payment.share_token_issued_at; unallocated amount derived), `PaymentAllocation` (data-model.md PaymentAllocation.payment, PaymentAllocation.invoice, PaymentAllocation.opening_balance, PaymentAllocation.amount) and `CustomerRefundPayout` (data-model.md CustomerRefundPayout.number, CustomerRefundPayout.refund, CustomerRefundPayout.customer, CustomerRefundPayout.amount, CustomerRefundPayout.paid_on, CustomerRefundPayout.method, CustomerRefundPayout.paying_account, CustomerRefundPayout.reference, CustomerRefundPayout.paid_by, CustomerRefundPayout.share_token_issued_at) in sales/models.py
 - [ ] T098 [P] [US4] Implement one details form per service type validating `data-model.md InvoiceLine.details` and filling the `pnr` / `ticket_no` columns for air tickets (AIR_TICKET, VISA, HOTEL, TOUR/HAJJ_UMRAH, MEDICAL, STUDY, OTHER) in sales/line_details.py
-- [ ] T099 [US4] Implement `price_invoice()`, `save_draft()`, `confirm_invoice()` and `set_vendor_cost()` (revenue and vendor-cost postings via ledger.services, lead WON via crm.services, optional payment and share in the same transaction) in sales/services.py (research R14, R18)
-- [ ] T100 [US4] Implement `record_payment()`, `customer_balance()` and `customer_credit()` in sales/services.py
+- [ ] T099 [US4] Implement `price_invoice()`, `save_draft()`, `confirm_invoice()` and `set_vendor_cost()` (lead WON via crm.services, optional payment and share in the same transaction) in sales/services.py (research R14, R18)
+- [ ] T100 [US4] Implement `record_payment()` (receiving account checked with `finance.services.money_account_for()`), `customer_balance()`, `customer_credit()` and `customer_ledger()` in sales/services.py (research R18)
 - [ ] T101 [US4] Implement `reissue_line()` in sales/services.py (research R16)
 - [ ] T102 [US4] Implement `request_refund()`, `approve_refund()`, `reject_refund()` and `pay_out_customer_refund()` in sales/services.py (research R15)
 - [ ] T103 [US4] Implement `cancel_invoice()`, `notify_overdue_invoices()`, `lines_for_customer()` and `share_link()` in sales/services.py and the nightly `notify_overdue_invoices` task in sales/tasks.py registered in core/celery.py
@@ -223,8 +223,10 @@ source for types, choices, nullability and validation; tasks restate a rule only
 - [ ] T111 [US4] Implement print templates for invoice, receipt and refund note (one layout, per-type detail rows, never vendor/cost/profit) in templates/sales/print/invoice.html, receipt.html, refund_note.html — each extends base.html, overrides the `shell` block and adds static/css/pages/print.css
 - [ ] T112 [US4] Implement signed share pages `/s/i/`, `/s/r/`, `/s/n/` (private: `noindex`, `Cache-Control: private, no-store`) in sales/views_public.py with templates/sales/public/*.html and `share_document()` in messaging/services.py with the DOCUMENT_READY template path outside the 24-hour window (research R8, R19)
 - [ ] T113 [US4] Wire sales into earlier stories: "Create invoice" buttons and bookings/credit panels on templates/customers/profile.html and templates/crm/lead_detail.html, and `service_history()` now reading `sales.services.lines_for_customer` in customers/services.py
+- [ ] T114 [P] [US4] Test `sales.services.repeat_candidates()` and `customers.services.due_for_repeat()` (FR-029: CONFIRMED line of the chosen type with travel date in the chosen month; refunded and cancelled lines excluded; latest line per customer; owner and consent shown; OWN/TEAM/BRANCH scope; no N+1 — fixed query count; runs on SQLite and PostgreSQL) and the `/customers/repeat/` view (default month = same month last year; "Add follow-up" opens the follow-up form and sends nothing) in customers/tests/test_repeat.py
+- [ ] T115 [US4] Implement `repeat_candidates()` in sales/services.py (latest line per customer via `Subquery` + `OuterRef`, no `DISTINCT ON`, `Invoice.objects.visible_to(user)` — research R24), `due_for_repeat()` in customers/services.py (`select_related` customer and owner, one `prefetch_related` for consent), and the repeat-service list view (service + month filters, default same month last year, "Add follow-up" per row) in customers/views.py with templates/customers/repeat.html (contracts/routes.md Customers)
 
-**Checkpoint**: US1–US4 work — quickstart.md 4.1–4.17 and 3.2–3.3 pass; ledger invariants hold
+**Checkpoint**: US1–US4 work — quickstart.md 4.1–4.18 and 3.2–3.3 pass; balance invariants hold
 
 ---
 
@@ -236,36 +238,68 @@ source for types, choices, nullability and validation; tasks restate a rule only
 
 ### Tests for User Story 5 (write first, must fail)
 
-- [ ] T114 [P] [US5] Test vendor ledger and balance with the US5 independent-test numbers (opening ৳100,000 + ৳72,000 + ৳40,000 − ৳150,000 − pending ৳35,000 = ৳27,000) and both opening-balance directions in vendors/tests/test_ledger.py
-- [ ] T115 [P] [US5] Test vendor payments (allocations ≤ unpaid cost, unallocated applied oldest-first for display, duplicate reference warning across customer and vendor payments) in vendors/tests/test_payments.py
-- [ ] T116 [P] [US5] Test vendor refund settlement RECEIVED (money into the chosen account) and ADJUSTED (reduces balance owed) in vendors/tests/test_refund_settlement.py
-- [ ] T117 [P] [US5] Test dues list ordering and `alert_vendor_dues` within `vendor_due_alert_days` under frozen time in vendors/tests/test_dues.py
-- [ ] T118 [P] [US5] Test vendor views require `view_cost_price` for ledger and dues pages and every ledger row links to its invoice line or payment in vendors/tests/test_views.py
+- [ ] T116 [P] [US5] Test vendor ledger rows and signs (research R17 table) and the balance with the US5 independent-test numbers (opening ৳100,000 + ৳72,000 + ৳40,000 − ৳150,000 − pending ৳35,000 = ৳27,000) and both opening-balance directions in vendors/tests/test_ledger.py
+- [ ] T117 [P] [US5] Test vendor payments (allocations ≤ unpaid cost, unallocated applied oldest-first for display, duplicate reference warning across customer and vendor payments) in vendors/tests/test_payments.py
+- [ ] T118 [P] [US5] Test vendor refund settlement RECEIVED (recorded against the chosen money account; ledger row + amount) and ADJUSTED (reduces balance owed) in vendors/tests/test_refund_settlement.py
+- [ ] T119 [P] [US5] Test dues list ordering and `alert_vendor_dues` within `vendor_due_alert_days` under frozen time in vendors/tests/test_dues.py
+- [ ] T120 [P] [US5] Test vendor views require `view_cost_price` for ledger and dues pages and every ledger row links to its invoice line or payment in vendors/tests/test_views.py
 
 ### Implementation for User Story 5
 
-- [ ] T119 [P] [US5] Implement `VendorOpeningBalance` (data-model.md VendorOpeningBalance.vendor, VendorOpeningBalance.direction, VendorOpeningBalance.amount, VendorOpeningBalance.as_of_date, VendorOpeningBalance.note, VendorOpeningBalance.created_by), `VendorPayment` (data-model.md VendorPayment.number, VendorPayment.vendor, VendorPayment.amount, VendorPayment.paid_on, VendorPayment.method, VendorPayment.paying_account, VendorPayment.reference, VendorPayment.branch, VendorPayment.paid_by, VendorPayment.note) and `VendorPaymentAllocation` (data-model.md VendorPaymentAllocation.payment, VendorPaymentAllocation.invoice_line, VendorPaymentAllocation.amount) in vendors/models.py
-- [ ] T120 [US5] Implement `create_vendor()`, `record_vendor_payment()`, `settle_vendor_refund()`, `vendor_balance()`, `vendor_ledger()`, `dues()` and `alert_vendor_dues()` in vendors/services.py (research R17, R18)
-- [ ] T121 [US5] Implement vendor directory (balance owed + pending refunds), create/edit with opening balance, vendor page (balance, dues, pending refunds, paginated ledger with running balance), vendor payment, refund settlement and all-vendor dues views in vendors/views.py, vendors/forms.py, vendors/urls.py and templates/vendors/*.html (contracts/routes.md Vendors)
-- [ ] T122 [US5] Register the daily `alert_vendor_dues` task in vendors/tasks.py and core/celery.py
+- [ ] T121 [P] [US5] Implement `VendorOpeningBalance` (data-model.md VendorOpeningBalance.vendor, VendorOpeningBalance.direction, VendorOpeningBalance.amount, VendorOpeningBalance.as_of_date, VendorOpeningBalance.note, VendorOpeningBalance.created_by), `VendorPayment` (data-model.md VendorPayment.number, VendorPayment.vendor, VendorPayment.amount, VendorPayment.paid_on, VendorPayment.method, VendorPayment.paying_account, VendorPayment.reference, VendorPayment.branch, VendorPayment.paid_by, VendorPayment.note) and `VendorPaymentAllocation` (data-model.md VendorPaymentAllocation.payment, VendorPaymentAllocation.invoice_line, VendorPaymentAllocation.amount) in vendors/models.py
+- [ ] T122 [US5] Implement `create_vendor()`, `record_vendor_payment()`, `settle_vendor_refund()`, `vendor_balance()`, `vendor_ledger()`, `dues()` and `alert_vendor_dues()` in vendors/services.py (research R17; accounts checked with `finance.services.money_account_for()`)
+- [ ] T123 [US5] Implement vendor directory (balance owed + pending refunds), create/edit with opening balance, vendor page (balance, dues, pending refunds, paginated ledger with running balance), vendor payment, refund settlement and all-vendor dues views in vendors/views.py, vendors/forms.py, vendors/urls.py and templates/vendors/*.html (contracts/routes.md Vendors)
+- [ ] T124 [US5] Register the daily `alert_vendor_dues` task in vendors/tasks.py and core/celery.py
 
-**Checkpoint**: Release 1 complete — all quickstart.md Story 1–5 scenarios pass
+**Checkpoint**: US1–US5 work — quickstart.md Story 1–5 scenarios pass
 
 ---
 
-## Phase 8: Polish & Cross-Cutting Concerns
+## Phase 8: User Story 6 - Track expenses and see the profit (Priority: P1)
 
-**Purpose**: Quality gates and checks that span all five stories
+**Goal**: Simple accounting — record expenses (category, amount, paid-from money account, optional receipt and booking link), an expense report, and a profit & loss statement (sales − vendor costs − expenses) for any period and branch, with drill-down, print and CSV. No chart of accounts, journal, reconciliation, balance sheet, cash flow, fixed assets or period close.
 
-- [ ] T123 [P] Add query-count tests (`django_assert_max_num_queries`) for lead list, customer profile, invoice list/detail and vendor page, fixing N+1 with `select_related`/`prefetch_related`, in core/tests/test_query_counts.py
-- [ ] T124 [P] Write the `ledger_check` management command (trial balance, customer and vendor balance invariants) in ledger/management/commands/ledger_check.py
-- [ ] T125 [P] Check every Release-1 template at 375 px, keyboard-only (labels, focus order, modal focus trap) and with JavaScript off (all forms still work), and grep templates/ and static/ for inline `style="`, inline scripts or `on*=` handlers, ID selectors, `!important` and hex colours outside tokens.css; fix every hit (quickstart X.2, X.8, X.9)
-- [ ] T126 [P] Add a log-scan test that runs the demo flows and asserts no passport/NID numbers appear in logs in core/tests/test_log_redaction.py (quickstart X.4)
-- [ ] T127 [P] Write the backup script (daily `pg_dump` + `media/documents/` archive, 30-day retention) and restore notes in scripts/backup.sh and docs/operations.md (research R21)
-- [ ] T128 Run `python manage.py check --deploy` with production env values and fix every warning in core/settings.py (quickstart X.3)
-- [ ] T129 Enforce coverage gates (≥ 80% overall; 100% branch for sales, vendors, ledger) in pyproject.toml and confirm `black --check`, `flake8`, `mypy`, `makemigrations --check` pass and the full suite passes on both SQLite and PostgreSQL (quickstart Quality gates)
-- [ ] T130 [P] Write README.md (setup, seed, run, test), bring docs/SEO.md up to date, and update .env.example with every variable added during implementation
-- [ ] T131 Run every scenario in specs/001-travel-business-os/quickstart.md end to end on the docker-compose stack and record results in specs/001-travel-business-os/checklists/quickstart-run.md
+**Independent Test**: spec.md US6 independent test (net profit ৳5,000); quickstart.md scenarios 6.1–6.16.
+
+### Tests for User Story 6 (write first, must fail)
+
+- [ ] T125 [P] [US6] Test expenses: required fields, `finance_expense_amount_positive`, `EXP-…` numbers per branch and year, inactive category or account refused, account allowed for the branch, linked line must be on a CONFIRMED invoice in the user's scope, soft delete and restore, audit entries for create/edit/delete/restore, in finance/tests/test_expenses.py
+- [ ] T126 [P] [US6] Test `possible_duplicate_expenses()` and the `expense-duplicate-check` JSON (same date, amount, category and payee, payee case-insensitive, deleted expenses ignored, warning never blocks saving) in finance/tests/test_duplicates.py
+- [ ] T127 [P] [US6] Test `expense_report()` with the Story 6 numbers (total ৳7,500; Office rent ৳6,000 = 80%, Internet & phone ৳1,500 = 20%), change against the comparison range (previous calendar month for a whole month — 1–30 Nov vs 1–31 Oct, 1–31 Mar vs Feb incl. leap year — otherwise the same number of days before), 12-month `TruncMonth` totals, every filter and the data-level scope, in finance/tests/test_expense_report.py (runs on SQLite and PostgreSQL)
+- [ ] T128 [P] [US6] Test `profit_and_loss()` with the Story 6 independent test (sales ৳89,500, vendor costs ৳77,000, gross profit ৳12,500, expenses ৳7,500, net profit ৳5,000), the US4-7 refund (sales +৳10,000, vendor costs +৳7,000), a cancelled invoice (only its cancellation charge, on the cancellation date), a refund and a reissue in a later month, VAT excluded and shown as a note, the vendor-cost-missing warning, a negative result labelled "Net loss" with a positive amount on screen and the signed figure in the CSV (quickstart 6.15), the comparison column (same rule as T127, via `comparison_range()`, including a custom 10–19 range compared with the 10 days before it — quickstart 6.16), a refund on a part-paid line reducing sales by line total − refund charge (not by the customer refund), and branch statements adding up to the all-branches one, in finance/tests/test_profit_loss.py
+- [ ] T129 [P] [US6] Test `sales_figures()` against the research R23 source table, `sales_figure_rows()` (drill-down rows add up to each figure) and `line_for_expense()` (scope, CONFIRMED only, `LINE_NOT_LINKABLE`) in sales/tests/test_sales_figures.py
+- [ ] T130 [P] [US6] Test line profit minus linked expenses (US6-4: visa line ৳3,000 → ৳2,500 after a ৳500 courier expense; P&L counts it once, under Expenses) in sales/tests/test_line_profit_expenses.py
+- [ ] T131 [P] [US6] Test finance views: `finance.view_profit_loss` and expense permissions, Sales Executive sees no Accounts menu and gets 404/403, data-level scope, receipt upload validation and private serving (`Cache-Control: no-store`), CSV (UTF-8 BOM, filters in the first rows) and print views, `invoice-line-search` JSON, the expense form at 375 px and without JS, and 404 for `/accounts/journals/` and `/accounts/chart/`, in finance/tests/test_views.py
+
+### Implementation for User Story 6
+
+- [ ] T132 [P] [US6] Implement `ExpenseCategory` (data-model.md ExpenseCategory.name, ExpenseCategory.is_active, ExpenseCategory.sort_order) and `Expense` (data-model.md Expense.number, Expense.spent_on, Expense.category, Expense.amount, Expense.paid_from, Expense.payee, Expense.note, Expense.receipt, Expense.invoice_line, Expense.branch, Expense.owner) with the named constraints and the two indexes in finance/models.py with migration; move the PDF/JPEG/PNG + 10 MB upload validator from customers/validators.py into core/validators.py and use it for receipts (stored under `media/receipts/`)
+- [ ] T133 [US6] Implement `sales_figures()`, `sales_figure_rows()` and `line_for_expense()` in sales/services.py (research R23 source table; contracts/services.md sales.services)
+- [ ] T134 [US6] Implement `record_expense()`, `possible_duplicate_expenses()`, `update_expense()`, `delete_expense()`, `restore_expense()` and `linked_expense_total()` in finance/services.py, and subtract `linked_expense_total()` in the `InvoiceLine.objects.with_amounts()` profit annotation in sales/models.py (FR-059)
+- [ ] T135 [US6] Implement `comparison_range()`, `expense_report()`, `profit_and_loss()` (Net profit / Net loss label), `profit_and_loss_rows()` and `to_csv()` (signed figures) in finance/reports.py, exposed through finance/services.py (research R23)
+- [ ] T136 [US6] Implement expense list (filters, search, filtered total), new ("Save and add another"), detail, edit, delete, restore and receipt views in finance/views.py, finance/forms.py, finance/urls.py with templates/finance/expense_list.html, expense_form.html and expense_detail.html (contracts/routes.md Accounts)
+- [ ] T137 [US6] Implement `expense-duplicate-check` and `invoice-line-search` JSON views in finance/views_api.py and static/js/modules/expense.js (duplicate warning, invoice-line picker), on top of a plain form that works without JS (contracts/ajax.md Accounts)
+- [ ] T138 [US6] Implement the expense report and profit & loss pages (period and branch filters, comparison column, vendor-cost-missing warning, drill-down page, CSV download) in finance/views_reports.py with templates/finance/expense_report.html, profit_loss.html, profit_loss_rows.html and print layouts templates/finance/print/expense_report.html and profit_loss.html (extend base.html, override `shell`, add static/css/pages/print.css, company header partial)
+- [ ] T139 [P] [US6] Implement the expense-category settings screens (deactivate only once used) in finance/views_settings.py with templates/finance/settings/category_*.html; add the Accounts menu (Expenses, Expense report, Profit & loss) to core/templatetags/menu.py; seed `finance.view_profit_loss` and the FINANCE module scope for Management/Owner and Accounts Officer in core/management/commands/seed_release1.py
+- [ ] T140 [US6] Show linked expenses on the invoice line card (roles with `view_cost_price` only) and an "Add expense for this line" link that opens `/accounts/expenses/new/?line=<id>` in templates/sales/invoice_detail.html
+
+**Checkpoint**: Release 1 complete — all quickstart.md Story 1–6 scenarios (6.1–6.16) pass
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns
+
+**Purpose**: Quality gates and checks that span all six stories
+
+- [ ] T141 [P] Add query-count tests (`django_assert_max_num_queries`) for lead list, customer profile, invoice list/detail, vendor page, expense list, expense report and profit & loss, fixing N+1 with `select_related`/`prefetch_related`, in core/tests/test_query_counts.py
+- [ ] T142 [P] Add a one-year performance test for `profit_and_loss()` and `expense_report()` with ~36,000 invoice lines and ~6,000 expenses (each under 10 s, SC-007) in finance/tests/test_performance.py
+- [ ] T143 [P] Check every Release-1 template at 375 px, keyboard-only (labels, focus order, modal focus trap) and with JavaScript off (all forms still work), and grep templates/ and static/ for inline `style="`, inline scripts or `on*=` handlers, ID selectors, `!important` and hex colours outside tokens.css; fix every hit (quickstart X.2, X.8, X.9)
+- [ ] T144 [P] Add a log-scan test that runs the demo flows and asserts no passport/NID numbers appear in logs in core/tests/test_log_redaction.py (quickstart X.4)
+- [ ] T145 [P] Write the backup script (daily `pg_dump` + `media/documents/` and `media/receipts/` archive, 30-day retention) and restore notes in scripts/backup.sh and docs/operations.md (research R21)
+- [ ] T146 Run `python manage.py check --deploy` with production env values and fix every warning in core/settings.py (quickstart X.3)
+- [ ] T147 Enforce coverage gates (≥ 80% overall; 100% branch for sales, vendors, finance) in pyproject.toml and confirm `black --check`, `flake8`, `mypy`, `makemigrations --check` pass and the full suite passes on both SQLite and PostgreSQL (quickstart Quality gates)
+- [ ] T148 [P] Write README.md (setup, seed, run, test), bring docs/SEO.md up to date, and update .env.example with every variable added during implementation
+- [ ] T149 Run every scenario in specs/001-travel-business-os/quickstart.md end to end on the docker-compose stack and record results in specs/001-travel-business-os/checklists/quickstart-run.md
 
 ---
 
@@ -280,30 +314,32 @@ source for types, choices, nullability and validation; tasks restate a rule only
 - **US3 (Phase 5)**: depends on Foundational; its bookings panel is completed by T113 in US4
 - **US4 (Phase 6)**: depends on Foundational; T113 touches US2/US3 templates, so run it after those phases
 - **US5 (Phase 7)**: depends on Foundational and on US4 (vendor ledger entries come from invoice lines, reissues and refunds; refund settlement needs `LineRefund`)
-- **Polish (Phase 8)**: depends on all five stories
+- **US6 (Phase 8)**: depends on Foundational (money accounts) and on US4 (sales and vendor-cost figures come from invoice lines, reissues and refunds); independent of US5, so US5 and US6 can run in parallel; T140 touches the US4 invoice detail template
+- **Polish (Phase 9)**: depends on all six stories
 
 ### Story completion order
 
 ```text
-Setup → Foundational → US1 ┐
-                       US2 ├→ US4 → US5 → Polish
-                       US3 ┘
+Setup → Foundational → US1 ┐            ┌→ US5 ┐
+                       US2 ├→ US4 ───┤      ├→ Polish
+                       US3 ┘            └→ US6 ┘
 ```
 
 ### Within Each User Story
 
 - Test tasks first; they MUST fail before implementation starts (Constitution IV)
 - Models → services → views/JSON → templates/JS → wiring
-- Money services (T099–T103, T120) each run in one `transaction.atomic()` and post one balanced entry
+- Money services (T099–T103, T122, T134) each run in one `transaction.atomic()` and write an audit entry; none posts to a journal (there is none)
 
 ### Parallel Opportunities
 
 - Setup: T004, T005, T007, T009, T010, T011, T012
 - Foundational tests T013–T021 all in parallel; then T023, T024, T036, T038, T040, T041 in parallel with the model chain
 - After Foundational: US1, US2 and US3 can be built in parallel by different people (different apps)
-- Within US4: tests T085–T093 in parallel; models T094, T096, T097, T098 in parallel after T095
-- Within US5: tests T114–T118 in parallel
-- Polish: T123–T127 and T130 in parallel
+- Within US4: tests T085–T093 and T114 in parallel; models T094, T096, T097, T098 in parallel after T095
+- Within US5: tests T116–T120 in parallel
+- Within US6: tests T125–T131 in parallel; T132 and T139 in parallel
+- Polish: T141–T145 and T148 in parallel
 
 ---
 
@@ -343,13 +379,14 @@ package modules (`changes.py`, `payments.py`) re-exported from `sales/models/__i
 2. + US2 → WhatsApp/Messenger leads flowing into the pipeline
 3. + US3 → customer profiles, documents, alerts and greetings
 4. + US4 → invoicing, payments, reissues, refunds (first revenue on the platform)
-5. + US5 → vendor dues → Release 1 complete; run Polish and the full quickstart
+5. + US5 → vendor dues
+6. + US6 → expenses, expense report and profit & loss → Release 1 complete; run Polish and the full quickstart
 
 ### Parallel Team Strategy
 
 1. Everyone: Setup + Foundational
 2. Then: Developer A → US1, Developer B → US2, Developer C → US3
-3. Then: A + C → US4 (largest story), B → US5 once US4's models (T095–T097) exist
+3. Then: A + C → US4 (largest story), B → US5 once US4's models (T095–T097) exist, C → US6 once US4 is done
 
 ---
 
@@ -359,3 +396,4 @@ package modules (`changes.py`, `payments.py`) re-exported from `sales/models/__i
 - Commit after each task with a conventional prefix (`test:`, `feat:`, `fix:`) per the constitution
 - Stop at any checkpoint to validate the story on its own
 - Quotation, POS and inventory features are out of scope and must not be created
+- Chart of accounts, journals, trial balance, bank reconciliation, cash/bank balances, balance sheet, cash flow statement, fixed assets and period close are out of scope and must not be created

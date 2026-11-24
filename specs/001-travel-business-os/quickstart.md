@@ -30,11 +30,12 @@ docker compose exec web python manage.py migrate
 docker compose exec web python manage.py seed_release1 --demo
 ```
 
-`seed_release1` loads the nine roles with their module scopes, the chart of accounts, loss reasons, default
+`seed_release1` loads the nine roles with their module scopes, the expense categories, loss reasons, default
 English message templates, and with `--demo` two branches (DHK, CTG), one user per role, a sales team of three
 executives under one manager, a vendor manager and an accounts officer, a service list (air ticket, visa
-processing fee, hotel, Umrah package, tour package), vendors **ABC Consolidator** and **Al-Safa Travels**, and
-customer **Rahman Family** with two travellers. Demo passwords are written to `.env.demo` (not committed).
+processing fee, hotel, Umrah package, tour package), vendors **ABC Consolidator** and **Al-Safa Travels**, money
+accounts **Cash – Dhaka office**, **Cash – Chattogram office**, **City Bank current** and **bKash merchant**,
+and customer **Rahman Family** with two travellers. Demo passwords are written to `.env.demo` (not committed).
 
 Open `http://localhost:8000/` and sign in.
 
@@ -54,7 +55,7 @@ docker compose exec -e DATABASE_URL=sqlite:////tmp/musafir-test.sqlite3 web pyte
 docker compose exec web sh -c "black --check . && flake8 && mypy . && python manage.py makemigrations --check --dry-run"
 ```
 
-Expected: tests green, overall coverage ≥ 80%, `sales`, `vendors`, `ledger` at 100% branch
+Expected: tests green, overall coverage ≥ 80%, `sales`, `vendors`, `finance` at 100% branch
 coverage, no missing migrations.
 
 ## Validation scenarios
@@ -65,7 +66,7 @@ Each scenario lists the spec acceptance scenario it proves. Run them as the name
 
 | # | Steps | Expected | Spec |
 |---|---|---|---|
-| 1.1 | Sign in as **sales.exec1** | Only Leads, Follow-ups, Customers, Invoices, Payments, Refunds in the menu (no Vendors); lead list shows only own leads | US1-1 |
+| 1.1 | Sign in as **sales.exec1** | Only Leads, Follow-ups, Customers, Invoices, Payments, Refunds in the menu (no Vendors, no Accounts); lead list shows only own leads | US1-1 |
 | 1.2 | Sign in as **sales.manager** → Leads | Leads of exec1–3 visible, none from CTG team | US1-2 |
 | 1.3 | As **owner** (super admin) reset **sales.exec1**'s password; sign in as exec1 with old, then new password | Old password refused, new one works; audit shows PASSWORD_RESET with no password; there is no "forgot password" link on the sign-in page | US1-3, FR-004 |
 | 1.3b | Enter a wrong password 10 times for one email | 11th attempt locked for 15 minutes, even with the right password | FR-004 |
@@ -130,6 +131,7 @@ Use demo customer **Rahman Family** and vendor **ABC Consolidator**. Amounts are
 | 4.15 | Print an invoice with a visa line and a ticket line; open its share link | One layout; ticket shows PNR/route, visa shows country/type; no vendor, cost or profit anywhere | US4-10, FR-038 |
 | 4.16 | Discount above exec1's role limit | Refused unless approved by a user with `approve_discount` | FR-036 |
 | 4.17 | Search for these features: `/quotations/`, `/pos/`, `/inventory/` | 404 — they do not exist | Clarifications 2026-11-24 |
+| 4.18 | Confirm an invoice for Rahman Family with an Umrah line whose travel date is in March last year, then open `/customers/repeat/?service=HAJJ_UMRAH&month=<last year>-03` as **sales.manager** | Rahman Family listed with last booking, owner and consent; as **sales.exec1** only own customers appear; a refunded line is not listed | FR-029 |
 
 ### Story 5 — Vendor dues
 
@@ -139,11 +141,36 @@ Use demo customer **Rahman Family** and vendor **ABC Consolidator**. Amounts are
 | 5.2 | Confirm two ticket invoices with XYZ costs ৳72,000 and ৳40,000 | Ledger lists both, each linked to its invoice line; owed ৳212,000 | US5-1 |
 | 5.3 | Record vendor payment ৳150,000 by bank with reference | `VPY-…`; owed ৳62,000 | US5-2, FR-032b |
 | 5.4 | Refund the ৳40,000 ticket with vendor refund ৳35,000 | Pending vendor refund ৳35,000; net owed ৳27,000 | US5 independent test |
-| 5.5 | Settle the vendor refund as **Adjusted against balance** (and on another refund, as **Received** by bank) | Pending cleared; balance updates; received money shows in the bank account | US4-8 |
+| 5.5 | Settle the vendor refund as **Adjusted against balance** (and on another refund, as **Received** by bank) | Pending cleared; balance updates; the received refund is recorded against the **City Bank current** money account | US4-8 |
 | 5.6 | Confirm a vendor line with no cost | Line and invoice list show "vendor cost missing"; vendor manager adds it later → posted to ledger and audited | Edge case, FR-037 |
 | 5.7 | Set a vendor cost due date 2 days ahead; run `alert_vendor_dues` | Vendor manager and accounts alerted; `/vendors/dues/` shows it first | US5-4, FR-033 |
 | 5.8 | As exec1 open `/vendors/<uuid>/` | 404/403 — vendor ledger needs `view_cost_price` | FR-003 |
-| 5.9 | After 4.x and 5.x run `python manage.py ledger_check` | Trial balance 0; every vendor's balance = sum of its ledger lines; every customer's balance = sum of its ledger lines | SC-009, SC-012 |
+| 5.9 | After 4.x and 5.x add up the rows on XYZ Air's and ABC Consolidator's ledger pages, and on Rahman Family's customer ledger | Each total equals the balance shown at the top of the page (there is no journal or trial balance) | SC-012 |
+
+### Story 6 — Expenses and profit & loss
+
+Start from a fresh demo database (`migrate` + `seed_release1 --demo`, which creates no invoices or expenses)
+so the figures below are the only ones in the month. Amounts are the spec's Story 6 independent test (see
+[data-model.md](data-model.md#worked-example-spec-us4--us5--us6-used-as-fixed-test-data)).
+
+| # | Steps | Expected | Spec |
+|---|---|---|---|
+| 6.1 | As **accounts** on a 375 px phone: Accounts → New expense: Office rent ৳6,000, paid from City Bank current, payee "Rahim Properties", attach a receipt photo | Saved as `EXP-DHK-2026-…` in under a minute; in the list and in this month's expense report under Office rent; receipt opens from the expense | US6-1, SC-018 |
+| 6.2 | Record Internet & phone ৳1,500 from Cash – Dhaka office; then enter 6.1 again with the same date, amount, category and payee | Second Office rent entry shows "possible duplicate" with a link to the first; cancel it | FR-055 |
+| 6.3 | In the same month confirm the Story 4 worked example (ticket ৳80,000, cost ৳72,000; visa fee ৳3,000) and the reissue (vendor ৳5,000, customer ৳6,500); as **owner** open Accounts → Profit & loss for the month | Sales ৳89,500 (Air ticket ৳86,500, Visa ৳3,000); Vendor costs ৳77,000; Gross profit ৳12,500; Expenses ৳7,500 (Office rent ৳6,000, Internet & phone ৳1,500); **Net profit ৳5,000**; previous month column shown; VAT shown only as a note | US6-2, FR-057 |
+| 6.4 | Open the month's expense report | Total ৳7,500: Office rent ৳6,000 (80%), Internet & phone ৳1,500 (20%); change vs previous month; 12-month totals; both expenses listed | US6-7, FR-055b |
+| 6.5 | In the same month run the US4-7 refund (ticket ৳80,000, cost ৳72,000, vendor returns ৳65,000, charge ৳10,000); reopen the P&L | That ticket adds Sales ৳10,000, Vendor costs ৳7,000, Gross profit ৳3,000 | US6-3 |
+| 6.6 | Record a ৳500 courier expense (Booking-related costs) linked to the visa line of the 6.3 invoice; open that invoice as **sales.manager** | Visa line profit ৳2,500 (was ৳3,000); P&L Expenses up by ৳500, Vendor costs unchanged | US6-4, FR-059 |
+| 6.7 | Confirm a vendor line without a cost; reopen the P&L | Warning "profit is overstated until 1 vendor cost is entered" with a link to the line | US6-5 |
+| 6.8 | Click "Vendor costs – Air ticket" on the P&L | Lines, reissues and refunds listed; their total equals the figure | US6-6, SC-009 |
+| 6.9 | Filter the P&L to DHK, then CTG, then all branches | DHK + CTG = all branches for every figure | FR-057, SC-009 |
+| 6.10 | Download the P&L and the expense report as CSV; open the print view | CSV opens in Excel with ৳ shown correctly and the filters in the first rows; print view has the company header and no menu | FR-055b, FR-057 |
+| 6.11 | Edit the Internet expense to ৳2,000, then delete it, then restore it | Report follows each change at once; audit shows old/new amount, delete and restore | US6-8, FR-005 |
+| 6.12 | Pick last month's dates and add a missing vendor cost for a line confirmed last month | Last month's P&L changes; the change is in the audit trail (no period close) | Edge case |
+| 6.13 | As **sales.exec1** open `/accounts/profit-loss/` and `/accounts/expenses/` | Not in the menu; 403/404 | US6-9, FR-059a |
+| 6.14 | Look for journals, chart of accounts, trial balance, bank reconciliation, balance sheet | None exist (`/accounts/journals/`, `/accounts/chart/` → 404) | Clarifications 2026-11-24 |
+| 6.15 | Open the P&L for a month with expenses but no sales (record one ৳1,000 expense dated two months ago, then open that month) | Result shown as **Net loss ৳1,000**; CSV row shows −1000.00 | Edge case, research R23 |
+| 6.16 | Open the P&L and the expense report for a custom range of 10–19 of this month | Comparison column covers the 10 days just before (1–9 of this month plus the last day of the previous month) | FR-055b, FR-057 |
 
 ### Cross-cutting
 
@@ -153,7 +180,7 @@ Use demo customer **Rahman Family** and vendor **ABC Consolidator**. Amounts are
 | X.2 | Open every Release-1 page at 375 px width | No horizontal scroll; all actions reachable by keyboard |
 | X.3 | `python manage.py check --deploy` with production env | No warnings |
 | X.4 | Grep logs after the run for demo passport/NID numbers | No matches |
-| X.5 | Main screens with demo data (lead list, profile, invoice, vendor page) | Load under 2 s |
+| X.5 | Main screens with demo data (lead list, profile, invoice, vendor page, expense list, profit & loss for a year) | Load under 2 s (a one-year P&L under 10 s, SC-007) |
 | X.6 | Time a counter sale (4.2) and a reissue (4.6) with a trained user | Under 3 min and under 2 min (SC-005, SC-006) |
 | X.7 | `curl -I` any page, a share link and a document download; open `/robots.txt` | Every response has `X-Robots-Tag: noindex`; `robots.txt` is `Disallow: /`; no sitemap or `llms.txt` in Release 1 (see `docs/SEO.md`) |
 | X.8 | Search `templates/` and `static/` for `style="`, `onclick`, inline `<script>` (other than `json_script` / JSON-LD), `!important`, `#` selectors and hex colours outside `tokens.css` | No matches (Constitution III) |
