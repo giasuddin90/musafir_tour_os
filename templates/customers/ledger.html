@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Ledger" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow"><a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a></p><h1 class="mf-page-head__title">{% translate "Customer ledger" %}</h1></div>
+  <div class="mf-page-head__actions"><span>{% translate "Balance" %}: <strong>{{ balance|bdt }}</strong></span><span>{% translate "Credit" %}: <strong>{{ credit|bdt }}</strong></span></div></div>
+<p class="small text-body-secondary">{% translate "Positive = the customer owes Musafir; negative = Musafir owes the customer." %}</p>
+<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
+  <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Entry" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num">{% translate "Running balance" %}</th></tr></thead>
+  <tbody>{% for row in page_obj %}<tr><td class="text-nowrap">{{ row.date|date:"d M Y" }}</td><td>{% if row.url %}<a href="{{ row.url }}">{{ row.description }}</a>{% else %}{{ row.description }}{% endif %}</td><td class="num">{% include "includes/money.html" with amount=row.amount %}</td><td class="num">{% include "includes/money.html" with amount=row.running %}</td></tr>
+  {% empty %}<tr><td colspan="4">{% include "includes/empty_state.html" with text=_("No entries yet.") %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% load i18n money core_tags %}
+{% with c=pl.current p=pl.comparison %}
+<p>{% blocktranslate with s=c.start|date:"d M Y" e=c.end|date:"d M Y" cs=p.start|date:"d M" ce=p.end|date:"d M Y" %}{{ s }} – {{ e }} (compared with {{ cs }} – {{ ce }}){% endblocktranslate %} · {% if pl.branch %}{{ pl.branch }}{% else %}{% translate "All branches" %}{% endif %}</p>
+{% if c.cost_missing %}<div class="mf-warning-box mb-3" role="alert">{% blocktranslate count n=c.cost_missing %}Profit is overstated until {{ n }} vendor cost is entered.{% plural %}Profit is overstated until {{ n }} vendor costs are entered.{% endblocktranslate %}{% if not print_mode %} <a href="{% url 'finance:profit-loss-rows' %}?figure=cost_missing&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{% translate "Show the lines" %}</a>{% endif %}</div>{% endif %}
+<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
+  <thead><tr><th scope="col">{% translate "Line" %}</th><th scope="col" class="num">{% translate "This period" %}</th><th scope="col" class="num">{% translate "Comparison" %}</th></tr></thead>
+  <tbody>
+    {% for st, label in pl.service_rows %}<tr><td class="ps-4">{% translate "Sales" %} – {% if not print_mode %}<a href="{% url 'finance:profit-loss-rows' %}?figure=sales&key={{ st }}&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="num">{{ c.sales|get_item:st|default:0|bdt }}</td><td class="num">{{ p.sales|get_item:st|default:0|bdt }}</td></tr>{% endfor %}
+    <tr><th scope="row">{% translate "Sales" %}</th><td class="num"><strong>{{ c.total_sales|bdt }}</strong></td><td class="num">{{ p.total_sales|bdt }}</td></tr>
+    {% for st, label in pl.service_rows %}<tr><td class="ps-4">{% translate "Vendor costs" %} – {% if not print_mode %}<a href="{% url 'finance:profit-loss-rows' %}?figure=vendor_costs&key={{ st }}&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="num">{{ c.vendor_costs|get_item:st|default:0|bdt }}</td><td class="num">{{ p.vendor_costs|get_item:st|default:0|bdt }}</td></tr>{% endfor %}
+    <tr><th scope="row">{% translate "Vendor costs" %}</th><td class="num"><strong>{{ c.total_vendor_costs|bdt }}</strong></td><td class="num">{{ p.total_vendor_costs|bdt }}</td></tr>
+    <tr><th scope="row">{% translate "Gross profit" %}</th><td class="num"><strong>{{ c.gross_profit|bdt }}</strong></td><td class="num">{{ p.gross_profit|bdt }}</td></tr>
+    {% for cat in pl.category_rows %}<tr><td class="ps-4">{% translate "Expenses" %} – {% if not print_mode %}<a href="{% url 'finance:profit-loss-rows' %}?figure=expenses&key={{ cat.pk }}&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{{ cat.name }}</a>{% else %}{{ cat.name }}{% endif %}</td><td class="num">{{ c.expenses|get_item:cat.pk|default:0|bdt }}</td><td class="num">{{ p.expenses|get_item:cat.pk|default:0|bdt }}</td></tr>{% endfor %}
+    <tr><th scope="row">{% translate "Expenses" %}</th><td class="num"><strong>{{ c.total_expenses|bdt }}</strong></td><td class="num">{{ p.total_expenses|bdt }}</td></tr>
+    <tr><th scope="row">{% if pl.is_loss %}{% translate "Net loss" %}{% else %}{% translate "Net profit" %}{% endif %}</th><td class="num"><strong class="{% if pl.is_loss %}text-danger{% endif %}">{% if pl.is_loss %}{{ c.net_profit|cut:"-"|bdt }}{% else %}{{ c.net_profit|bdt }}{% endif %}</strong></td><td class="num">{{ p.net_profit|bdt }}</td></tr>
+  </tbody>
+</table></div>
+<p class="small text-body-secondary mt-2">{% translate "VAT collected (a note, not income)" %}: {{ c.vat_note|bdt }}</p>
+{% endwith %}

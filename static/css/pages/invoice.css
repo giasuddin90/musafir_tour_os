@@ -1,0 +1,17 @@
+/* Invoice screen and detail. */
+.inv-line {
+  border-left: 3px solid var(--mf-accent);
+}
+
+.inv-line [data-detail-for][hidden] {
+  display: none;
+}
+
+.inv-totals {
+  position: sticky;
+  top: calc(var(--mf-topbar-height) + var(--mf-space-3));
+}
+
+.inv-card .mf-timeline__item {
+  grid-template-columns: 8rem 1fr;
+}

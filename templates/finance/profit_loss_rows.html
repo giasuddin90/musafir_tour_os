@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Records behind the figure" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow"><a href="{% url 'finance:profit-loss' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}">{% translate "Profit & loss" %}</a></p><h1 class="mf-page-head__title">{{ figure|title }}{% if key %} · {{ key }}{% endif %}</h1></div><div class="mf-page-head__actions"><span>{% translate "Total" %}: <strong>{{ total|bdt }}</strong></span></div></div>
+<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
+  <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Kind" %}</th><th scope="col">{% translate "Record" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+  <tbody>{% for r in page_obj %}<tr><td>{{ r.date|date:"d M Y" }}</td><td>{{ r.kind }}</td><td><a href="{{ r.url }}">{{ r.description }}</a></td><td class="num">{% include "includes/money.html" with amount=r.amount %}</td></tr>{% empty %}<tr><td colspan="4" class="small text-body-secondary">{% translate "No records." %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

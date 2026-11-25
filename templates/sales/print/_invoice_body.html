@@ -1,0 +1,30 @@
+{% load i18n money %}
+{% include "includes/company_header.html" with doc_title=_("Invoice") doc_number=invoice.number %}
+<div class="row mb-3">
+  <div class="col-sm-6"><strong>{% translate "Bill to" %}</strong><br>{{ invoice.customer.name }}<br>{{ invoice.customer.address|default:"" }} {{ invoice.customer.city }}<br>{{ invoice.customer.primary_phone }} {{ invoice.customer.email }}</div>
+  <div class="col-sm-6 text-sm-end">{% translate "Invoice date" %}: {{ invoice.issue_date|date:"d M Y" }}<br>{% translate "Due date" %}: {{ invoice.due_date|date:"d M Y" }}<br>{% translate "Status" %}: {{ totals.status|title }}</div>
+</div>
+<table class="print-table">
+  <thead><tr><th scope="col">{% translate "Service" %}</th><th scope="col">{% translate "Details" %}</th><th scope="col" class="num">{% translate "Qty" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+  <tbody>
+  {% for row in lines %}
+    <tr>
+      <td><strong>{{ row.line.description }}</strong><div class="small">{{ row.line.get_service_type_display }}{% if row.amounts.status != "CONFIRMED" %} · {{ row.amounts.status|title }}{% endif %}</div></td>
+      <td class="small">{% for label, value in row.details %}{{ label }}: {{ value }}<br>{% endfor %}{% if row.line.travel_date %}{% translate "Travel date" %}: {{ row.line.travel_date|date:"d M Y" }}<br>{% endif %}{% if row.travellers %}{% translate "Travellers" %}: {{ row.travellers|join:", " }}{% endif %}</td>
+      <td class="num">{{ row.line.quantity }}</td>
+      <td class="num">{{ row.amounts.line_total|bdt }}{% if row.amounts.reissue_charges %}<div class="small">+ {% translate "reissue" %} {{ row.amounts.reissue_charges|bdt }}</div>{% endif %}{% if row.amounts.revenue_reversed %}<div class="small">− {% translate "refund" %} {{ row.amounts.revenue_reversed|bdt }}</div>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table class="print-table print-totals">
+  <tr><th scope="row">{% translate "Subtotal" %}</th><td class="num">{{ totals.subtotal|bdt }}</td></tr>
+  {% if totals.discount_total %}<tr><th scope="row">{% translate "Discount" %}</th><td class="num">−{{ totals.discount_total|bdt }}</td></tr>{% endif %}
+  {% if totals.reissue_total %}<tr><th scope="row">{% translate "Reissue charges" %}</th><td class="num">{{ totals.reissue_total|bdt }}</td></tr>{% endif %}
+  {% if totals.refund_reversal_total %}<tr><th scope="row">{% translate "Refunds" %}</th><td class="num">−{{ totals.refund_reversal_total|bdt }}</td></tr>{% endif %}
+  {% if invoice.vat_applies %}<tr><th scope="row">{% blocktranslate with r=invoice.vat_rate_snapshot %}VAT {{ r }}%{% endblocktranslate %}</th><td class="num">{{ totals.vat_amount|bdt }}</td></tr>{% endif %}
+  <tr><th scope="row">{% translate "Total" %}</th><td class="num"><strong>{{ totals.total|bdt }}</strong></td></tr>
+  <tr><th scope="row">{% translate "Paid" %}</th><td class="num">{{ totals.amount_settled|bdt }}</td></tr>
+  <tr><th scope="row">{% translate "Balance due" %}</th><td class="num"><strong>{{ totals.balance_due|bdt }}</strong></td></tr>
+</table>
+{% if invoice.notes %}<p class="small">{{ invoice.notes|linebreaksbr }}</p>{% endif %}

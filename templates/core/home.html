@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Dashboard" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head">
+  <div><p class="mf-page-head__eyebrow">{% now "l j F Y" %}</p><h1 class="mf-page-head__title">{% blocktranslate with name=request.user.get_short_name %}Good day, {{ name }}{% endblocktranslate %}</h1></div>
+</div>
+{% if cards %}
+<div class="row g-3 mb-4">
+  {% for card in cards %}
+  <div class="col-6 col-md-4 col-xl-3">
+    <a class="mf-stat d-block text-decoration-none text-reset" href="{{ card.url }}">
+      <p class="mf-stat__label">{{ card.label }}</p>
+      <p class="mf-stat__value">{% if card.money %}{{ card.value|bdt:0 }}{% else %}{{ card.value }}{% endif %}</p>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<section aria-labelledby="modulesHeading">
+  <h2 id="modulesHeading" class="h6 text-body-secondary text-uppercase">{% translate "Modules" %}</h2>
+  <div class="row g-3">
+    {% for label, items in menu_groups %}
+    <div class="col-md-6 col-xl-3">
+      <div class="card mf-card h-100"><div class="card-body">
+        <h3 class="h6">{{ label }}</h3>
+        <ul class="list-unstyled mb-0">
+          {% for item in items %}<li><a href="{% url item.url_name %}"><i class="bi bi-{{ item.icon }}" aria-hidden="true"></i> {{ item.label }}</a></li>{% endfor %}
+        </ul>
+      </div></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

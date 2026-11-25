@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load i18n money static %}
+{% block title %}{{ lead.display_name }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}">{% endblock %}
+{% block content %}
+<div class="mf-page-head">
+  <div><p class="mf-page-head__eyebrow">{% translate "Lead" %} · {{ lead.get_source_display }}{% if lead.campaign_tag %} · {{ lead.campaign_tag }}{% endif %}</p>
+    <h1 class="mf-page-head__title">{{ lead.display_name }} {% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}</h1></div>
+  <div class="mf-page-head__actions">
+    {% if perms.crm.change_lead %}<a class="btn btn-outline-secondary" href="{% url 'crm:lead-edit' lead.pk %}">{% translate "Edit" %}</a>{% endif %}
+    {% include "sales/includes/lead_panel.html" with mode="actions" %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-4">
+    <section class="card mf-card"><div class="card-body">
+      <h2 class="h6">{% translate "Requirement" %}</h2>
+      <dl class="mf-dl">
+        <dt>{% translate "Service" %}</dt><dd>{{ lead.get_service_display }}</dd>
+        <dt>{% translate "Destination" %}</dt><dd>{{ lead.destination|default:"—" }}</dd>
+        <dt>{% translate "Travel date" %}</dt><dd>{{ lead.travel_date|date:"d M Y"|default:"—" }}</dd>
+        <dt>{% translate "Travellers" %}</dt><dd>{{ lead.travellers_count|default:"—" }}</dd>
+        <dt>{% translate "Budget" %}</dt><dd>{% if lead.budget %}{{ lead.budget|bdt:0 }}{% else %}—{% endif %}</dd>
+        <dt>{% translate "Score" %}</dt><dd>{% if lead.score %}{% include "includes/status_badge.html" with status=lead.score label=lead.get_score_display %}{% else %}—{% endif %}</dd>
+        <dt>{% translate "Owner" %}</dt><dd>{{ lead.owner|default:_("Unassigned") }}</dd>
+        <dt>{% translate "Branch" %}</dt><dd>{{ lead.branch }}</dd>
+        <dt>{% translate "Contact" %}</dt><dd>{{ lead.contact_phone }} {{ lead.contact_email }}</dd>
+        {% if lead.customer %}<dt>{% translate "Customer" %}</dt><dd><a href="{% url 'customers:detail' lead.customer.pk %}">{{ lead.customer }}</a></dd>{% endif %}
+        {% if lead.loss_reason %}<dt>{% translate "Loss reason" %}</dt><dd>{{ lead.loss_reason }}{% if lead.loss_note %} — {{ lead.loss_note }}{% endif %}</dd>{% endif %}
+      </dl>
+      {% if lead.customer and perms.customers.add_customerdocument %}<a class="btn btn-sm btn-outline-secondary mt-2" href="{% url 'customers:document-upload' lead.customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload document" %}</a>{% endif %}
+    </div></section>
+    {% include "sales/includes/lead_panel.html" with mode="panel" %}
+    {% if perms.crm.change_lead %}
+    <section class="card mf-card"><div class="card-body">
+      <h2 class="h6">{% translate "Stage" %}</h2>
+      {% if lead.is_closed %}
+        {% if perms.crm.reopen_lead %}<form method="post" action="{% url 'crm:lead-reopen' lead.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Reopen lead" %}</button></form>{% else %}<p class="small text-body-secondary mb-0">{% translate "Only a sales manager can reopen this lead." %}</p>{% endif %}
+      {% else %}
+      <form method="post" action="{% url 'crm:lead-stage' lead.pk %}">{% csrf_token %}
+        {% include "includes/form_field.html" with field=move_form.to_stage %}
+        {% include "includes/form_field.html" with field=move_form.loss_reason %}
+        {% include "includes/form_field.html" with field=move_form.loss_note %}
+        <button class="btn btn-primary btn-sm" type="submit">{% translate "Update stage" %}</button>
+      </form>
+      {% endif %}
+    </div></section>
+    {% endif %}
+    {% if perms.crm.assign_lead %}
+    <section class="card mf-card"><div class="card-body">
+      <h2 class="h6">{% translate "Assign" %}</h2>
+      <form method="post" action="{% url 'crm:lead-assign' lead.pk %}">{% csrf_token %}{% include "includes/form_field.html" with field=assign_form.user %}<button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Assign" %}</button></form>
+    </div></section>
+    {% endif %}
+  </div>
+  <div class="col-lg-8">
+    <section class="card mf-card">
+      <header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Follow-ups" %}</h2></header>
+      <div class="card-body">
+        <ul class="list-unstyled">
+          {% for f in follow_ups %}
+          <li class="d-flex justify-content-between align-items-center border-bottom py-2">
+            <div><strong>{{ f.due_at|date:"d M Y, H:i" }}</strong> · {{ f.get_channel_display }} · {{ f.assigned_to }}{% if f.note %}<div class="small">{{ f.note }}</div>{% endif %}</div>
+            <div>{% if f.status == "PENDING" and f.due_at < now %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=f.status label=f.get_status_display %}{% endif %}
+              {% if f.status == "PENDING" and perms.crm.change_followup %}<form class="d-inline" method="post" action="{% url 'crm:followup-done' f.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-link" type="submit">{% translate "Done" %}</button></form>{% endif %}</div>
+          </li>
+          {% empty %}<li class="small text-body-secondary">{% translate "No follow-ups yet." %}</li>{% endfor %}
+        </ul>
+        {% if perms.crm.add_followup %}
+        <form method="post" action="{% url 'crm:followup-new' %}" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="lead" value="{{ lead.pk }}">
+          <div class="col-sm-4">{% include "includes/form_field.html" with field=follow_up_form.due_at %}</div>
+          <div class="col-sm-3">{% include "includes/form_field.html" with field=follow_up_form.channel %}</div>
+          <div class="col-sm-5">{% include "includes/form_field.html" with field=follow_up_form.note %}</div>
+          <input type="hidden" name="assigned_to" value="{{ request.user.pk }}">
+          <div class="col-12"><button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Schedule follow-up" %}</button></div>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+    <section class="card mf-card">
+      <header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Timeline" %}</h2>{% if lead.customer %}<a class="small" href="{% url 'customers:detail' lead.customer.pk %}#timeline">{% translate "Full customer timeline" %}</a>{% endif %}</header>
+      <div class="card-body"><ol class="msg-list">{% for m in timeline %}{% include "messaging/includes/message.html" %}{% empty %}<li class="small text-body-secondary">{% translate "No messages yet." %}</li>{% endfor %}</ol></div>
+    </section>
+    <section class="card mf-card">
+      <header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "History" %}</h2></header>
+      <div class="card-body"><ol class="mf-timeline">
+        {% for c in history %}<li class="mf-timeline__item"><time class="mf-timeline__time" datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|date:"d M Y, H:i" }}</time><div class="mf-timeline__body">{% if c.from_stage != c.to_stage %}{{ c.get_from_stage_display|default:"—" }} → {{ c.get_to_stage_display }}{% endif %}{% if c.new_owner_id != c.previous_owner_id %} {% translate "Owner" %}: {{ c.previous_owner|default:"—" }} → {{ c.new_owner|default:"—" }}{% endif %}{% if c.reason %} <span class="small text-body-secondary">({{ c.reason }})</span>{% endif %}<div class="small text-body-secondary">{{ c.changed_by|default:_("System") }}</div></div></li>{% endfor %}
+      </ol></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

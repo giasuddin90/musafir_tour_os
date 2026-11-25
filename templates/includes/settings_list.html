@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="mf-page-head">
+  <div><p class="mf-page-head__eyebrow">{% translate "Settings" %}</p><h1 class="mf-page-head__title">{{ title }}</h1></div>
+  {% if create_url %}<div class="mf-page-head__actions"><a class="btn btn-primary" href="{{ create_url }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add" %}</a></div>{% endif %}
+</div>
+{% if searchable %}
+<form class="mf-filter-bar" method="get" role="search">
+  <div class="mf-field"><label class="form-label" for="q">{% translate "Search" %}</label><input class="form-control" id="q" name="q" value="{{ request.GET.q }}"></div>
+  <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+</form>
+{% endif %}
+<div class="table-responsive mf-table-wrap">
+  <table class="table mf-table table-hover align-middle mb-0">
+    <thead><tr>{% for h in headers %}<th scope="col">{{ h }}</th>{% endfor %}<th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        {% for cell in row.cells %}<td>{% if cell is True %}<i class="bi bi-check-lg" role="img" aria-label="{% translate 'Yes' %}"></i>{% elif cell is False %}<span class="text-body-secondary">{% translate "No" %}</span>{% else %}{{ cell|default_if_none:"" }}{% endif %}</td>{% endfor %}
+        <td class="text-end">{% if row.url %}<a href="{{ row.url }}">{% translate "Edit" %}</a>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="{{ headers|length|add:1 }}">{% include "includes/empty_state.html" with text=_("Nothing here yet.") %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

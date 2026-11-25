@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Pay out" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ customer }} · {% translate "credit" %} {{ credit|bdt }}</p><h1 class="mf-page-head__title">{% translate "Pay customer refund" %}</h1></div></div>
+<div class="row"><div class="col-lg-6">
+  <form method="post" class="card mf-card"><div class="card-body">
+    {% csrf_token %}{% include "includes/form_fields.html" %}
+    <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">{% translate "Pay out and issue refund note" %}</button>
+      {% if refund %}<button class="btn btn-outline-secondary" type="submit" name="keep_as_credit" value="1" formnovalidate>{% translate "Keep as credit" %}</button>{% endif %}</div>
+  </div></form>
+</div></div>
+{% endblock %}

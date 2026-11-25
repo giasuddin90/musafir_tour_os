@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Lead board" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/kanban.css' %}">{% endblock %}
+{% block content %}
+<div class="mf-page-head">
+  <h1 class="mf-page-head__title">{% translate "Lead board" %}</h1>
+  <div class="mf-page-head__actions">
+    <a class="btn btn-outline-secondary" href="{% url 'crm:lead-list' %}?{{ request.GET.urlencode }}"><i class="bi bi-list-ul" aria-hidden="true"></i> {% translate "List" %}</a>
+    {% if perms.crm.add_lead %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}">{% translate "New lead" %}</a>{% endif %}
+  </div>
+</div>
+{% include "crm/_filters.html" with hide_stage=True %}
+<p class="small text-body-secondary">{% translate "Drag a card to another column, or open a card's “Move to stage” menu with the keyboard." %}</p>
+<div class="kanban" data-module="kanban">
+  <div class="kanban__error alert alert-danger js-error" role="alert" hidden></div>
+  {% for stage, label, leads in columns %}
+  <section class="kanban__col" data-stage="{{ stage }}" aria-labelledby="col-{{ stage }}">
+    <h2 class="kanban__title" id="col-{{ stage }}">{{ label }} <span class="badge text-bg-light" data-count>{{ leads|length }}</span></h2>
+    <ul class="kanban__list" data-dropzone="{{ stage }}">
+      {% for lead in leads %}
+      <li class="kanban__card" draggable="true" data-lead="{{ lead.pk }}" data-move-url="{% url 'crm:lead-move' lead.pk %}">
+        <a class="kanban__name" href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.display_name }}</a>
+        <div class="small text-body-secondary">{{ lead.get_service_display }}{% if lead.destination %} · {{ lead.destination }}{% endif %}</div>
+        <div class="kanban__meta">
+          {% if lead.score %}{% include "includes/status_badge.html" with status=lead.score label=lead.get_score_display %}{% endif %}
+          <span class="small">{{ lead.owner.get_short_name|default:_("Unassigned") }}</span>
+        </div>
+        <form class="kanban__move" method="post" action="{% url 'crm:lead-stage' lead.pk %}">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label class="visually-hidden" for="move-{{ lead.pk }}">{% translate "Move to stage" %}</label>
+          <select class="form-select form-select-sm" id="move-{{ lead.pk }}" name="to_stage">{% for s, l in stages %}<option value="{{ s }}"{% if s == lead.stage %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+          <label class="visually-hidden" for="reason-{{ lead.pk }}">{% translate "Loss reason" %}</label>
+          <select class="form-select form-select-sm" id="reason-{{ lead.pk }}" name="loss_reason"><option value="">{% translate "Loss reason (for Lost)" %}</option>{% for r in loss_reasons %}<option value="{{ r.pk }}">{{ r.name }}</option>{% endfor %}</select>
+          <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Move" %}</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

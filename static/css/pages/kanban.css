@@ -1,0 +1,80 @@
+/* Lead board. */
+.kanban {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(16rem, 1fr);
+  gap: var(--mf-space-3);
+  overflow-x: auto;
+  padding-bottom: var(--mf-space-3);
+}
+
+.kanban__col {
+  background: var(--mf-surface-muted);
+  border-radius: var(--mf-radius-lg);
+  padding: var(--mf-space-2);
+  min-height: 12rem;
+}
+
+.kanban__title {
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: var(--mf-space-2);
+  margin: 0;
+}
+
+.kanban__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 6rem;
+}
+
+.kanban__list--over {
+  outline: 2px dashed var(--mf-accent);
+  border-radius: var(--mf-radius);
+}
+
+.kanban__card {
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius);
+  padding: var(--mf-space-2) var(--mf-space-3);
+  margin-bottom: var(--mf-space-2);
+  cursor: grab;
+}
+
+.kanban__card--dragging {
+  opacity: 0.5;
+}
+
+.kanban__name {
+  font-weight: 600;
+}
+
+.kanban__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--mf-space-1);
+}
+
+.kanban__move {
+  display: grid;
+  gap: var(--mf-space-1);
+  margin-top: var(--mf-space-2);
+}
+
+.kanban--enhanced .kanban__move {
+  display: none;
+}
+
+.kanban--enhanced .kanban__card:focus-within .kanban__move {
+  display: grid;
+}
+
+@media (max-width: 575.98px) {
+  .kanban {
+    grid-auto-columns: 85%;
+  }
+}

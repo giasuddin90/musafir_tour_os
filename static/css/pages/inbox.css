@@ -1,0 +1,137 @@
+/* Conversations inbox and message bubbles. */
+.inbox-list {
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  margin: 0;
+}
+
+.inbox-row + .inbox-row {
+  border-top: 1px solid var(--mf-border);
+}
+
+.inbox-row__link {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  gap: var(--mf-space-3);
+  align-items: center;
+  padding: var(--mf-space-3);
+  color: var(--mf-ink);
+}
+
+.inbox-row__link:hover {
+  background: var(--mf-surface-alt);
+  text-decoration: none;
+}
+
+.inbox-row--unread .inbox-row__name {
+  font-weight: 700;
+}
+
+.inbox-row__channel {
+  font-size: 1.25rem;
+  color: var(--mf-success);
+}
+
+.inbox-row__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.inbox-row__preview {
+  color: var(--mf-ink-2);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inbox-row__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--mf-space-1);
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.msg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+}
+
+.msg {
+  display: flex;
+}
+
+.msg--outbound {
+  justify-content: flex-end;
+}
+
+.msg--internal {
+  justify-content: center;
+}
+
+.msg__bubble {
+  max-width: min(36rem, 85%);
+  background: var(--mf-surface-muted);
+  border-radius: var(--mf-radius-lg);
+  padding: var(--mf-space-2) var(--mf-space-3);
+}
+
+.msg--outbound .msg__bubble {
+  background: var(--mf-success-soft);
+}
+
+.msg--note .msg__bubble {
+  background: var(--mf-warning-soft);
+  border: 1px dashed var(--mf-warning-line);
+}
+
+.msg__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.msg__author {
+  font-weight: 600;
+  color: var(--mf-ink-2);
+}
+
+.msg__body {
+  white-space: normal;
+  word-wrap: break-word;
+}
+
+.msg__attachment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+  align-items: center;
+  margin-top: var(--mf-space-1);
+}
+
+.msg__save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1);
+}
+
+.msg__status {
+  margin-top: var(--mf-space-1);
+  font-size: 0.75rem;
+}
+
+.conv .card-body {
+  max-height: 70vh;
+  overflow-y: auto;
+}

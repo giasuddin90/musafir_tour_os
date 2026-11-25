@@ -1,0 +1,11 @@
+{% load i18n menu %}
+<div class="app-sidebar-shell">
+<aside class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="appSidebar" aria-label="{% translate 'Main menu' %}">
+  <div class="app-sidebar__brand">
+    <a href="{% url 'core:home' %}" class="app-sidebar__logo">Musafir<span class="app-sidebar__logo-dot">.</span></a>
+    <span class="app-sidebar__tag">{% translate "Travel OS" %}</span>
+    <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="{% translate 'Close menu' %}"></button>
+  </div>
+  {% sidebar_menu %}
+</aside>
+</div>

@@ -1,0 +1,10 @@
+{% load i18n money %}
+{% include "includes/company_header.html" with doc_title=_("Receipt") doc_number=payment.number %}
+<dl class="mf-dl mb-3">
+  <dt>{% translate "Received from" %}</dt><dd>{{ payment.customer.name }}</dd>
+  <dt>{% translate "Date" %}</dt><dd>{{ payment.received_on|date:"d M Y" }}</dd>
+  <dt>{% translate "Amount" %}</dt><dd><strong>{{ payment.amount|bdt }}</strong></dd>
+  <dt>{% translate "Method" %}</dt><dd>{{ payment.get_method_display }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</dd>
+  <dt>{% translate "For" %}</dt><dd>{% for a in allocations %}{% if a.invoice %}{{ a.invoice.number }}{% else %}{% translate "Opening balance" %}{% endif %} ({{ a.amount|bdt }}){% if not forloop.last %}, {% endif %}{% empty %}{% translate "Advance / customer credit" %}{% endfor %}</dd>
+</dl>
+<p class="small">{% translate "Thank you for your payment." %}</p>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% if is_new %}{% translate "New expense" %}{% else %}{{ expense.number }}{% endif %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><h1 class="mf-page-head__title">{% if is_new %}{% translate "New expense" %}{% else %}{% blocktranslate with n=expense.number %}Edit {{ n }}{% endblocktranslate %}{% endif %}</h1></div>
+<div class="row"><div class="col-lg-6">
+  <form method="post" enctype="multipart/form-data" class="card mf-card" data-module="expense"
+        data-duplicate-url="{% url 'finance:api-expense-duplicate' %}" data-line-url="{% url 'finance:api-line-search' %}"><div class="card-body">
+    {% csrf_token %}{% include "includes/form_errors.html" %}
+    {% if duplicates %}<div class="mf-warning-box mb-2">{% translate "Looks like" %} {% for d in duplicates %}<a href="{% url 'finance:expense-detail' d.pk %}">{{ d.number }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+    <div class="mf-warning-box mb-2" data-duplicate-result hidden aria-live="polite"></div>
+    {% for field in form %}{% if field.name != "confirm_duplicate" and field.name != "line_query" %}{% include "includes/form_field.html" %}{% endif %}{% endfor %}
+    {% if line %}<p class="small">{% translate "Linked to" %}: <a href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice }} · {{ line.description }}</a></p>{% endif %}
+    {% include "includes/form_field.html" with field=form.line_query %}
+    <ul class="list-unstyled small" data-line-results></ul>
+    {% include "includes/form_field.html" with field=form.confirm_duplicate %}
+    <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+      {% if is_new %}<button class="btn btn-outline-primary" type="submit" name="add_another" value="1">{% translate "Save and add another" %}</button>{% endif %}
+      <a class="btn btn-outline-secondary" href="{% url 'finance:expense-list' %}">{% translate "Cancel" %}</a></div>
+  </div></form>
+</div></div>
+{% endblock %}

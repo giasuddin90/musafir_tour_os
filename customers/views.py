@@ -1,0 +1,376 @@
+"""Customer screens (contracts/routes.md Customers)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.contrib import messages
+from django.db.models import Q
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views import View
+from django.views.generic import ListView
+
+from core.constants import PAGE_SIZE
+from core.exceptions import DomainError
+from core.mixins import ModulePermissionRequiredMixin
+from customers import services
+from customers.constants import IDENTITY_DOC_TYPES, ConsentChannel, ConsentSource
+from customers.forms import (
+    ConsentForm,
+    CustomerForm,
+    DocumentUploadForm,
+    NewCustomerForm,
+    TravellerForm,
+)
+from customers.models import Customer, CustomerDocument, Traveller
+from customers.normalise import normalise_email, normalise_id, normalise_phone
+
+
+def search_customers(qs: Any, q: str) -> Any:
+    """Name contains; phone, email and passport match exactly after normalisation."""
+    q = q.strip()
+    if not q:
+        return qs
+    cond = Q(name__icontains=q)
+    if any(ch.isdigit() for ch in q):
+        phone = normalise_phone(q)
+        if phone:
+            cond |= Q(primary_phone=phone)
+    if "@" in q:
+        cond |= Q(email=normalise_email(q))
+    ident = normalise_id(q)
+    if ident:
+        cond |= Q(travellers__passport_number=ident) | Q(travellers__nid_number=ident)
+    return qs.filter(cond).distinct()
+
+
+def scoped_customer(request: HttpRequest, pk: Any) -> Customer:
+    """A customer inside the user's data level, else 404."""
+    return get_object_or_404(Customer.objects.visible_to(request.user), pk=pk)
+
+
+class CustomerListView(ModulePermissionRequiredMixin, ListView):
+    """Customers in scope, searchable by name, phone, email or passport."""
+
+    permission_required = "customers.view_customer"
+    template_name = "customers/customer_list.html"
+    paginate_by = PAGE_SIZE
+
+    def get_queryset(self) -> Any:
+        """Scoped, searched customers."""
+        qs = Customer.objects.visible_to(self.request.user).select_related("owner", "branch")
+        qs = search_customers(qs, self.request.GET.get("q", ""))
+        if self.request.GET.get("type"):
+            qs = qs.filter(customer_type=self.request.GET["type"])
+        return qs.order_by("name")
+
+
+class CustomerCreateView(ModulePermissionRequiredMixin, View):
+    """Create with duplicate check and optional opening balance."""
+
+    permission_required = "customers.add_customer"
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Form."""
+        return render(
+            request, "customers/customer_form.html", {"form": NewCustomerForm(), "is_new": True}
+        )
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Save."""
+        form = NewCustomerForm(request.POST)
+        if form.is_valid():
+            result = services.find_matches(
+                phone=form.cleaned_data.get("primary_phone"), email=form.cleaned_data.get("email")
+            )
+            if result.customer_ids and not request.POST.get("confirm_duplicate"):
+                matches = Customer.objects.filter(pk__in=result.customer_ids)
+                return render(
+                    request,
+                    "customers/customer_form.html",
+                    {"form": form, "is_new": True, "matches": matches},
+                )
+            from django.db import transaction
+
+            with transaction.atomic():
+                customer = form.save(commit=False)
+                customer.owner = request.user
+                customer.branch = request.user.branch
+                if customer.branch is None:
+                    from company.models import Branch
+
+                    customer.branch = Branch.objects.filter(is_active=True).first()
+                customer.save()
+                if form.cleaned_data.get("opening_direction"):
+                    services.create_opening_balance(
+                        customer,
+                        form.cleaned_data["opening_direction"],
+                        form.cleaned_data["opening_amount"],
+                        form.cleaned_data["opening_as_of"],
+                        form.cleaned_data.get("opening_note", ""),
+                        request.user,
+                    )
+                if result.customer_ids:
+                    services.flag_conflicts(result, customer.pk)
+            messages.success(request, _("Customer created."))
+            return redirect("customers:detail", pk=customer.pk)
+        return render(request, "customers/customer_form.html", {"form": form, "is_new": True})
+
+
+class CustomerDetailView(ModulePermissionRequiredMixin, View):
+    """The 360° profile."""
+
+    permission_required = "customers.view_customer"
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Profile page."""
+        from messaging.forms import TimelineEntryForm
+        from messaging.services import timeline
+
+        customer = scoped_customer(request, pk)
+        can_id = request.user.has_perm("customers.view_identity_documents")
+        documents = customer.documents.select_related("traveller", "uploaded_by")
+        if not can_id:
+            documents = documents.exclude(doc_type__in=IDENTITY_DOC_TYPES)
+        consents = {c: services.consent_status(customer, c) for c, _l in ConsentChannel.choices}
+        context = {
+            "customer": customer,
+            "travellers": customer.travellers.all(),
+            "documents": documents,
+            "can_view_identity": can_id,
+            "timeline_page": timeline(customer, request.GET.get("page")),
+            "consents": consents,
+            "consent_form": ConsentForm(),
+            "entry_form": TimelineEntryForm(),
+            "opening_balance": (
+                getattr(customer, "opening_balance", None)
+                if hasattr(customer, "opening_balance")
+                else None
+            ),
+            "leads": customer.leads.select_related("owner").order_by("-created_at")[:10],
+            "conversations": customer.conversations.select_related("channel_account"),
+            "follow_ups": customer.follow_ups.filter(status="PENDING").select_related(
+                "assigned_to"
+            )[:10],
+            "sales_panel": sales_panel(customer, request.user),
+        }
+        return render(request, "customers/profile.html", context)
+
+
+class CustomerEditView(ModulePermissionRequiredMixin, View):
+    """Edit details."""
+
+    permission_required = "customers.change_customer"
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Form."""
+        customer = scoped_customer(request, pk)
+        return render(
+            request,
+            "customers/customer_form.html",
+            {"form": CustomerForm(instance=customer), "customer": customer},
+        )
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Save (audited)."""
+        customer = scoped_customer(request, pk)
+        form = CustomerForm(request.POST, instance=customer)
+        if form.is_valid():
+            form.save()
+            messages.success(request, _("Customer saved."))
+            return redirect("customers:detail", pk=customer.pk)
+        return render(request, "customers/customer_form.html", {"form": form, "customer": customer})
+
+
+class TravellerView(ModulePermissionRequiredMixin, View):
+    """Add (`/travellers/new/`) or edit (`/travellers/<id>/`) a traveller."""
+
+    permission_required = "customers.change_customer"
+
+    def _get(
+        self, request: HttpRequest, pk: Any, traveller_id: int | None
+    ) -> tuple[Customer, Traveller | None]:
+        customer = scoped_customer(request, pk)
+        traveller = (
+            get_object_or_404(customer.travellers.all(), pk=traveller_id) if traveller_id else None
+        )
+        return customer, traveller
+
+    def get(self, request: HttpRequest, pk: Any, traveller_id: int | None = None) -> HttpResponse:
+        """Form."""
+        customer, traveller = self._get(request, pk, traveller_id)
+        return render(
+            request,
+            "customers/traveller_form.html",
+            {"form": TravellerForm(instance=traveller), "customer": customer},
+        )
+
+    def post(self, request: HttpRequest, pk: Any, traveller_id: int | None = None) -> HttpResponse:
+        """Save."""
+        customer, traveller = self._get(request, pk, traveller_id)
+        form = TravellerForm(request.POST, instance=traveller)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            obj.customer = customer
+            obj.save()
+            messages.success(request, _("Traveller saved."))
+            return redirect("customers:detail", pk=customer.pk)
+        return render(
+            request, "customers/traveller_form.html", {"form": form, "customer": customer}
+        )
+
+
+class DocumentUploadView(ModulePermissionRequiredMixin, View):
+    """Upload to the vault."""
+
+    permission_required = "customers.add_customerdocument"
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Form."""
+        customer = scoped_customer(request, pk)
+        return render(
+            request,
+            "customers/document_upload.html",
+            {"form": DocumentUploadForm(customer=customer), "customer": customer},
+        )
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Validate and store privately."""
+        customer = scoped_customer(request, pk)
+        form = DocumentUploadForm(request.POST, request.FILES, customer=customer)
+        if form.is_valid():
+            try:
+                document = services.add_document(
+                    customer,
+                    form.cleaned_data["file"],
+                    form.cleaned_data["doc_type"],
+                    traveller=form.cleaned_data.get("traveller"),
+                    by_user=request.user,
+                )
+            except DomainError as err:
+                form.add_error("file", err.message)
+            else:
+                if form.cleaned_data.get("expiry_date"):
+                    document.expiry_date = form.cleaned_data["expiry_date"]
+                    document.save(update_fields=["expiry_date", "updated_at"])
+                messages.success(request, _("Document uploaded."))
+                return redirect(f"/customers/{customer.pk}/#documents")
+        return render(
+            request, "customers/document_upload.html", {"form": form, "customer": customer}
+        )
+
+
+class DocumentFileView(ModulePermissionRequiredMixin, View):
+    """Return a vault file (private storage; viewing is not audited)."""
+
+    permission_required = "customers.view_customer"
+
+    def get(self, request: HttpRequest, pk: Any, doc_pk: Any) -> FileResponse:
+        """Identity documents need `view_identity_documents`."""
+        customer = scoped_customer(request, pk)
+        document = get_object_or_404(CustomerDocument, pk=doc_pk, customer=customer)
+        if document.doc_type in IDENTITY_DOC_TYPES and not request.user.has_perm(
+            "customers.view_identity_documents"
+        ):
+            raise Http404
+        if not request.user.has_perm(
+            "customers.view_customerdocument"
+        ) and not request.user.has_perm("customers.view_identity_documents"):
+            raise Http404
+        response = FileResponse(
+            document.file.open("rb"), filename=document.original_name or "document"
+        )
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class ConsentView(ModulePermissionRequiredMixin, View):
+    """Grant or withdraw consent per channel."""
+
+    permission_required = "customers.change_customer"
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Record."""
+        customer = scoped_customer(request, pk)
+        form = ConsentForm(request.POST)
+        if form.is_valid():
+            services.record_consent(
+                customer,
+                form.cleaned_data["channel"],
+                form.cleaned_data["status"],
+                ConsentSource.FORM,
+                request.user,
+            )
+            messages.success(request, _("Consent updated."))
+        return redirect("customers:detail", pk=customer.pk)
+
+
+def sales_panel(customer: Customer, user: Any) -> dict[str, Any] | None:
+    """Bookings, balance and credit from sales (FR-023, FR-025, FR-026)."""
+    if not user.has_perm("sales.view_invoice"):
+        return None
+    from sales import services as sales
+
+    return {
+        "balance": sales.customer_balance(customer),
+        "credit": sales.customer_credit(customer),
+        "lines": list(services.service_history(customer, user)[:50]),
+    }
+
+
+class CustomerLedgerView(ModulePermissionRequiredMixin, View):
+    """Full ledger, paginated, with running balance (research R18)."""
+
+    permission_required = "customers.view_customer"
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Ledger."""
+        from sales import services as sales
+
+        customer = scoped_customer(request, pk)
+        page = sales.customer_ledger(customer, request.GET.get("page"))
+        return render(
+            request,
+            "customers/ledger.html",
+            {
+                "customer": customer,
+                "page_obj": page,
+                "balance": sales.customer_balance(customer),
+                "credit": sales.customer_credit(customer),
+            },
+        )
+
+
+class RepeatServiceView(ModulePermissionRequiredMixin, View):
+    """Customers who travelled with a service in a month (default: same month last year) — FR-029."""
+
+    permission_required = "customers.view_customer"
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """List."""
+        import datetime as dt
+
+        from core.constants import ServiceType
+
+        today = timezone.localdate()
+        service = request.GET.get("service") or ServiceType.HAJJ_UMRAH
+        month_text = request.GET.get("month") or f"{today.year - 1}-{today.month:02d}"
+        try:
+            year, month = (int(x) for x in month_text.split("-")[:2])
+            month_date = dt.date(year, month, 1)
+        except (ValueError, TypeError):
+            month_date = dt.date(today.year - 1, today.month, 1)
+        rows = services.due_for_repeat(service, month_date, request.user)
+        return render(
+            request,
+            "customers/repeat.html",
+            {
+                "rows": rows,
+                "service": service,
+                "month": month_date,
+                "services": ServiceType.choices,
+            },
+        )

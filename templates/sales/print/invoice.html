@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{{ invoice.number }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}">{% endblock %}
+{% block body_class %}print-body{% endblock %}
+{% block shell %}<main id="main" class="print-page">
+  <div class="print-actions"><a href="{% url 'sales:invoice-detail' invoice.pk %}">{% translate "Back to invoice" %}</a> · {% translate "Use your browser's Print command." %}</div>
+  {% include "sales/print/_invoice_body.html" %}
+</main>{% endblock %}

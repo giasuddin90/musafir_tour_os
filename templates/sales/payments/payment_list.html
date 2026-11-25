@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Payments" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Payments received" %}</h1></div>
+<form class="mf-filter-bar" method="get" role="search"><div class="mf-field flex-grow-1"><label class="form-label" for="q">{% translate "Receipt, customer or reference" %}</label><input class="form-control" id="q" name="q" value="{{ request.GET.q }}"></div><button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button></form>
+<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
+  <thead><tr><th scope="col">{% translate "Receipt" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Method" %}</th><th scope="col">{% translate "Reference" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+  <tbody>{% for p in page_obj %}<tr><td><a href="{% url 'sales:payment-detail' p.pk %}">{{ p.number }}</a></td><td>{{ p.customer }}</td><td>{{ p.received_on|date:"d M Y" }}</td><td>{{ p.get_method_display }}</td><td class="mono">{{ p.reference }}</td><td class="num">{{ p.amount|bdt }}</td></tr>
+  {% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="cash-coin" text=_("No payments.") %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Edit lead" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Lead" %}</p><h1 class="mf-page-head__title">{{ lead.display_name }}</h1></div></div>
+<div class="row"><div class="col-lg-8"><form method="post" class="card mf-card"><div class="card-body">
+  {% csrf_token %}{% include "includes/form_fields.html" %}
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'crm:lead-detail' lead.pk %}">{% translate "Cancel" %}</a></div>
+</div></form></div></div>
+{% endblock %}

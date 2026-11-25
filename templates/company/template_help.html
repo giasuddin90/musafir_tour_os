@@ -1,0 +1,5 @@
+{% load i18n %}<div class="card mf-card"><div class="card-body small">
+  <h2 class="h6">{% translate "Placeholders you can use" %}</h2>
+  <dl class="mf-dl">{% for key, names in help_rows %}<dt>{{ key }}</dt><dd><code>{{ names }}</code></dd>{% endfor %}</dl>
+  <p class="mb-0 text-body-secondary">{% translate "WhatsApp templates must match a template approved by Meta; the parameters are sent in the order they appear." %}</p>
+</div></div>

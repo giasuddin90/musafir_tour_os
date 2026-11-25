@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Sign in" %}{% endblock %}
+{% block shell %}
+<main id="main" class="auth-shell">
+  <div class="auth-card">
+    <p class="app-sidebar__logo text-center mb-1"><span class="text-body">Musafir</span><span class="app-sidebar__logo-dot">.</span></p>
+    <p class="text-center text-body-secondary mb-4">{% translate "Travel Business OS" %}</p>
+    <form method="post" class="card mf-card" novalidate>
+      <div class="card-body">
+        <h1 class="h5 mb-3">{% translate "Sign in" %}</h1>
+        {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <button type="submit" class="btn btn-primary w-100">{% translate "Sign in" %}</button>
+        <p class="small text-body-secondary mt-3 mb-0">{% translate "Forgot your password? Ask the super admin to set a new one." %}</p>
+      </div>
+    </form>
+  </div>
+</main>
+{% endblock %}

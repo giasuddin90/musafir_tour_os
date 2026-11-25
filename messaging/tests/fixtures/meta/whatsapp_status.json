@@ -1,0 +1,1 @@
+{"object": "whatsapp_business_account", "entry": [{"id": "WABA", "changes": [{"field": "messages", "value": {"messaging_product": "whatsapp", "metadata": {"phone_number_id": "PHONE_ID"}, "statuses": [{"id": "MSGID", "status": "STATUS", "timestamp": "1764000300", "recipient_id": "8801711000001"}]}}]}]}

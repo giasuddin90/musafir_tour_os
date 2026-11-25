@@ -1,0 +1,5 @@
+<div class="mf-empty">
+  <i class="bi bi-{{ icon|default:'inbox' }} mf-empty__icon" aria-hidden="true"></i>
+  <p class="mf-empty__text">{{ text }}</p>
+  {% if action_url %}<a class="btn btn-primary btn-sm" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+</div>

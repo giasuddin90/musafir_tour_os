@@ -1,0 +1,7 @@
+{% load i18n money %}{% if mode == "actions" %}{% if lead.customer and perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}?lead={{ lead.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
+{% elif mode == "panel" and panels %}<section class="card mf-card"><div class="card-body">
+  <h2 class="h6">{% translate "Customer balance" %}</h2>
+  <dl class="mf-dl"><dt>{% translate "Balance" %}</dt><dd>{{ panels.balance|bdt }}</dd><dt>{% translate "Credit" %}</dt><dd>{{ panels.credit|bdt }}</dd></dl>
+  <h2 class="h6 mt-2">{% translate "Invoices" %}</h2>
+  <ul class="list-unstyled mb-0">{% for inv in panels.invoices %}<li><a href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv }}</a> · {{ inv.total|bdt }} {% include "includes/status_badge.html" with status=inv.status %}</li>{% empty %}<li class="small text-body-secondary">{% translate "No invoices yet." %}</li>{% endfor %}</ul>
+</div></section>{% endif %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Expense report" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Expense report" %}</h1>
+  <div class="mf-page-head__actions"><a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&format=csv">{% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:expense-report-print' %}?{{ request.GET.urlencode }}">{% translate "Print" %}</a></div></div>
+{% include "finance/_period_form.html" with start=report.start end=report.end extra_filters="finance/_expense_filters.html" %}
+{% include "finance/_expense_report_body.html" %}
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

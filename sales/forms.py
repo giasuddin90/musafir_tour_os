@@ -1,0 +1,275 @@
+"""Sales forms: the single invoice screen (formset), payments, reissue, refund, cancel, payout."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from core.constants import PaymentMethod, ServiceType
+from core.forms import BootstrapForm, BootstrapModelForm, DateInput
+from finance.models import MoneyAccount
+from sales.constants import CustomerPaymentMethod
+from sales.line_details import ALL_FIELDS, LineDetailsForm
+from sales.models import ServiceItem
+from vendors.models import Vendor
+
+
+class InvoiceHeaderForm(BootstrapForm):
+    """Dates, notes and an optional instalment schedule (up to 3 rows)."""
+
+    issue_date = forms.DateField(label=_("Invoice date"), widget=DateInput())
+    due_date = forms.DateField(label=_("Due date"), widget=DateInput())
+    notes = forms.CharField(
+        label=_("Notes (printed)"), required=False, widget=forms.Textarea(attrs={"rows": 2})
+    )
+    inst1_date = forms.DateField(label=_("Instalment 1 date"), required=False, widget=DateInput())
+    inst1_amount = forms.DecimalField(
+        label=_("Instalment 1 amount"), required=False, min_value=0.01, decimal_places=2
+    )
+    inst2_date = forms.DateField(label=_("Instalment 2 date"), required=False, widget=DateInput())
+    inst2_amount = forms.DecimalField(
+        label=_("Instalment 2 amount"), required=False, min_value=0.01, decimal_places=2
+    )
+    inst3_date = forms.DateField(label=_("Instalment 3 date"), required=False, widget=DateInput())
+    inst3_amount = forms.DecimalField(
+        label=_("Instalment 3 amount"), required=False, min_value=0.01, decimal_places=2
+    )
+
+    def instalments(self) -> list[dict[str, Any]]:
+        """Filled instalment rows."""
+        rows = []
+        for i in (1, 2, 3):
+            if self.cleaned_data.get(f"inst{i}_date") and self.cleaned_data.get(f"inst{i}_amount"):
+                rows.append(
+                    {
+                        "due_date": self.cleaned_data[f"inst{i}_date"],
+                        "amount": self.cleaned_data[f"inst{i}_amount"],
+                    }
+                )
+        return rows
+
+
+class LineForm(LineDetailsForm):
+    """One invoice line with its per-type details; cost fields only for `view_cost_price`."""
+
+    id = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    service_item = forms.ModelChoiceField(
+        label=_("Service"), queryset=ServiceItem.objects.filter(is_active=True), required=False
+    )
+    service_type = forms.ChoiceField(label=_("Type"), choices=ServiceType.choices)
+    description = forms.CharField(label=_("Description"), max_length=255)
+    travel_date = forms.DateField(label=_("Travel date"), required=False, widget=DateInput())
+    travellers: forms.ModelMultipleChoiceField = forms.ModelMultipleChoiceField(
+        label=_("Travellers"), queryset=None, required=False
+    )
+    quantity = forms.IntegerField(label=_("Qty"), min_value=1, initial=1)
+    unit_price = forms.DecimalField(label=_("Price (৳)"), min_value=0, decimal_places=2)
+    discount = forms.DecimalField(
+        label=_("Discount (৳)"), min_value=0, decimal_places=2, initial=0, required=False
+    )
+    vendor = forms.ModelChoiceField(
+        label=_("Vendor (blank = direct service)"),
+        queryset=Vendor.objects.filter(is_active=True),
+        required=False,
+    )
+    vendor_cost = forms.DecimalField(
+        label=_("Vendor cost (৳)"), min_value=0, decimal_places=2, required=False
+    )
+    vendor_reference = forms.CharField(label=_("Vendor reference"), required=False, max_length=60)
+
+    def __init__(
+        self, *args: Any, customer: Any = None, show_cost: bool = False, **kwargs: Any
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["travellers"].queryset = (  # type: ignore[attr-defined]
+            customer.travellers.all() if customer else ServiceItem.objects.none()
+        )
+        self.fields["travellers"].widget.attrs["class"] = "form-select"
+        if not show_cost:
+            self.fields.pop("vendor_cost")
+        for name in ("service_item", "service_type", "vendor"):
+            self.fields[name].widget.attrs["class"] = "form-select"
+
+    def clean(self) -> dict[str, Any]:
+        """Discount cannot exceed the price."""
+        data = super().clean() or {}
+        if data.get("unit_price") is not None and data.get("quantity"):
+            if (data.get("discount") or 0) > data["unit_price"] * data["quantity"]:
+                self.add_error("discount", _("The discount is more than the price."))
+        return data
+
+    def line_data(self) -> dict[str, Any]:
+        """Data for `sales.services.save_draft`."""
+        d = self.cleaned_data
+        return {
+            "id": d.get("id"),
+            "service_item": d.get("service_item"),
+            "service_type": d["service_type"],
+            "description": d["description"],
+            "travel_date": d.get("travel_date"),
+            "travellers": list(d.get("travellers") or []),
+            "quantity": d["quantity"],
+            "unit_price": d["unit_price"],
+            "discount": d.get("discount") or 0,
+            "vendor": d.get("vendor"),
+            "vendor_cost": d.get("vendor_cost"),
+            "vendor_reference": d.get("vendor_reference", ""),
+            "details_raw": {k: d.get(k) for k in ALL_FIELDS + ["pnr", "ticket_no"]},
+        }
+
+
+class BaseLineFormSet(forms.BaseFormSet):
+    """Lines formset passing the customer and cost visibility to each form."""
+
+    def __init__(
+        self, *args: Any, customer: Any = None, show_cost: bool = False, **kwargs: Any
+    ) -> None:
+        self.customer = customer
+        self.show_cost = show_cost
+        super().__init__(*args, **kwargs)
+
+    def get_form_kwargs(self, index: int | None) -> dict[str, Any]:
+        """Per-form kwargs."""
+        return {"customer": self.customer, "show_cost": self.show_cost}
+
+
+LineFormSet = forms.formset_factory(
+    LineForm, formset=BaseLineFormSet, extra=0, min_num=1, validate_min=True, can_delete=True
+)
+
+
+class PaymentPanelForm(BootstrapForm):
+    """Inline payment for "Save and receive payment"."""
+
+    pay_amount = forms.DecimalField(
+        label=_("Amount received (৳)"), required=False, min_value=0.01, decimal_places=2
+    )
+    pay_method = forms.ChoiceField(label=_("Method"), choices=PaymentMethod.choices, required=False)
+    pay_account = forms.ModelChoiceField(
+        label=_("Received into"),
+        queryset=MoneyAccount.objects.filter(is_active=True),
+        required=False,
+    )
+    pay_reference = forms.CharField(label=_("Reference / transaction ID"), required=False)
+
+
+class SendForm(BootstrapForm):
+    """Channels for "Save and send"."""
+
+    send_whatsapp = forms.BooleanField(label=_("WhatsApp"), required=False, initial=True)
+    send_sms = forms.BooleanField(label=_("SMS"), required=False)
+    send_email = forms.BooleanField(label=_("Email"), required=False)
+
+    def channels(self) -> list[str]:
+        """Chosen channels."""
+        d = self.cleaned_data if hasattr(self, "cleaned_data") else {}
+        return [
+            c
+            for c, key in (
+                ("WHATSAPP", "send_whatsapp"),
+                ("SMS", "send_sms"),
+                ("EMAIL", "send_email"),
+            )
+            if d.get(key)
+        ]
+
+
+class PaymentForm(BootstrapForm):
+    """Record a payment received (allocations are separate fields per invoice)."""
+
+    amount = forms.DecimalField(label=_("Amount (৳)"), min_value=0.01, decimal_places=2)
+    received_on = forms.DateField(label=_("Received on"), widget=DateInput())
+    method = forms.ChoiceField(label=_("Method"), choices=CustomerPaymentMethod.choices)
+    receiving_account = forms.ModelChoiceField(
+        label=_("Received into"),
+        queryset=MoneyAccount.objects.filter(is_active=True),
+        required=False,
+    )
+    reference = forms.CharField(label=_("Reference / transaction ID"), required=False)
+    confirm_duplicate = forms.BooleanField(
+        label=_("Save even though the reference was used before"), required=False
+    )
+
+
+class ReissueForm(BootstrapForm):
+    """Reissue a line (R16)."""
+
+    vendor_cost = forms.DecimalField(
+        label=_("Vendor reissue cost (৳)"), min_value=0, decimal_places=2, initial=0
+    )
+    customer_charge = forms.DecimalField(
+        label=_("Customer reissue charge (৳)"), min_value=0, decimal_places=2
+    )
+    new_travel_date = forms.DateField(
+        label=_("New travel date"), required=False, widget=DateInput()
+    )
+    new_pnr = forms.CharField(label=_("New PNR"), required=False)
+    new_ticket_no = forms.CharField(label=_("New ticket no."), required=False)
+    new_route = forms.CharField(label=_("New route"), required=False)
+    reason = forms.CharField(label=_("Reason"), max_length=255)
+
+
+class RefundForm(BootstrapForm):
+    """Request a refund on a line (R15)."""
+
+    vendor_refund_amount = forms.DecimalField(
+        label=_("Vendor will return (৳)"), min_value=0, decimal_places=2, initial=0
+    )
+    refund_charge = forms.DecimalField(
+        label=_("Refund charge Musafir keeps (৳)"), min_value=0, decimal_places=2, initial=0
+    )
+    reason = forms.CharField(label=_("Reason"), max_length=255)
+
+
+class CancelForm(BootstrapForm):
+    """Cancel reason (charges per line are separate fields)."""
+
+    reason = forms.CharField(label=_("Reason"), widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class VendorCostForm(BootstrapForm):
+    """Fill in or correct a vendor cost."""
+
+    vendor = forms.ModelChoiceField(
+        label=_("Vendor"), queryset=Vendor.objects.filter(is_active=True)
+    )
+    vendor_cost = forms.DecimalField(label=_("Vendor cost (৳)"), min_value=0, decimal_places=2)
+    vendor_reference = forms.CharField(label=_("Vendor reference"), required=False)
+    vendor_cost_due_date = forms.DateField(
+        label=_("Due to vendor on"), required=False, widget=DateInput()
+    )
+
+
+class PayoutForm(BootstrapForm):
+    """Pay customer credit back."""
+
+    amount = forms.DecimalField(label=_("Amount (৳)"), min_value=0.01, decimal_places=2)
+    paid_on = forms.DateField(label=_("Paid on"), widget=DateInput())
+    method = forms.ChoiceField(label=_("Method"), choices=PaymentMethod.choices)
+    paying_account = forms.ModelChoiceField(
+        label=_("Paid from"), queryset=MoneyAccount.objects.filter(is_active=True)
+    )
+    reference = forms.CharField(label=_("Reference"), required=False)
+
+
+class RejectForm(BootstrapForm):
+    """Reject a refund."""
+
+    reason = forms.CharField(label=_("Reason"), required=False)
+
+
+class ServiceItemForm(BootstrapModelForm):
+    """Service list settings."""
+
+    class Meta:
+        model = ServiceItem
+        fields = [
+            "name",
+            "service_type",
+            "default_price",
+            "default_vendor",
+            "sort_order",
+            "is_active",
+        ]

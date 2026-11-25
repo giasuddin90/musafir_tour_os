@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Settings" %}</p><h1 class="mf-page-head__title">{{ title }}</h1></div></div>
+<div class="row"><div class="col-lg-8">
+  <form method="post" enctype="multipart/form-data" class="card mf-card"><div class="card-body">
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <div class="d-flex gap-2 mt-3">
+      <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+      <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
+      {% for label, url in extra_links %}<a class="btn btn-outline-danger ms-auto" href="{{ url }}">{{ label }}</a>{% endfor %}
+    </div>
+  </div></form>
+</div>{% if help_template %}<div class="col-lg-4">{% include help_template %}</div>{% endif %}</div>
+{% endblock %}

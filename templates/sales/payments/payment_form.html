@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Record payment" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow"><a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a> · {% translate "credit" %} {{ credit|bdt }}</p><h1 class="mf-page-head__title">{% translate "Record payment" %}</h1></div></div>
+<form method="post" class="row g-3" data-module="invoice" data-mode="payment" data-duplicate-url="{% url 'sales:api-payment-duplicate' %}">
+  {% csrf_token %}<input type="hidden" name="customer" value="{{ customer.pk }}">
+  <div class="col-lg-6"><div class="card mf-card"><div class="card-body">
+    {% include "includes/form_fields.html" %}
+    <div class="mf-warning-box mb-2" data-duplicate-result hidden aria-live="polite"></div>
+    {% if duplicates %}<div class="mf-warning-box">{% translate "Already recorded" %}: {% for d in duplicates %}{{ d.number }} ({{ d.amount|bdt }}, {{ d.date|date:"d M Y" }}){% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+  </div></div></div>
+  <div class="col-lg-6"><div class="card mf-card"><div class="card-body">
+    <h2 class="h6">{% translate "Apply to" %}</h2>
+    {% for inv in invoices %}<div class="mf-field"><label class="form-label" for="alloc-{{ inv.pk }}">{{ inv.number }} — {% translate "due" %} {{ inv.balance_due|bdt }}</label><input class="form-control" type="number" min="0" step="0.01" id="alloc-{{ inv.pk }}" name="alloc_{{ inv.pk }}"{% if selected_invoice == inv.pk|stringformat:"s" %} value="{{ inv.balance_due|stringformat:'s' }}"{% endif %}></div>
+    {% empty %}<p class="small text-body-secondary">{% translate "No unpaid invoices; the whole amount becomes customer credit." %}</p>{% endfor %}
+    {% if opening and opening_due %}<div class="mf-field"><label class="form-label" for="alloc-opening">{% translate "Opening balance" %} — {% translate "due" %} {{ opening_due|bdt }}</label><input class="form-control" type="number" min="0" step="0.01" id="alloc-opening" name="alloc_opening"></div>{% endif %}
+    <p class="small text-body-secondary">{% translate "Anything not applied is kept as customer credit." %}</p>
+    <button class="btn btn-primary" type="submit">{% translate "Save payment" %}</button>
+  </div></div></div>
+</form>
+{% endblock %}

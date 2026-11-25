@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Refunds" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Refunds" %}</h1></div>
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link{% if status == 'REQUESTED' %} active{% endif %}" href="?status=REQUESTED">{% translate "Awaiting approval" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if status == 'TO_SETTLE' %} active{% endif %}" href="?status=TO_SETTLE">{% translate "Customer refunds to settle" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if status == 'VENDOR_PENDING' %} active{% endif %}" href="?status=VENDOR_PENDING">{% translate "Vendor refunds pending" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if status == 'APPROVED' %} active{% endif %}" href="?status=APPROVED">{% translate "Approved" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if status == 'REJECTED' %} active{% endif %}" href="?status=REJECTED">{% translate "Rejected" %}</a></li>
+</ul>
+<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
+  <thead><tr><th scope="col">{% translate "Invoice / line" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col" class="num">{% translate "Charge" %}</th><th scope="col" class="num">{% translate "Customer refund" %}</th><th scope="col">{% translate "Vendor side" %}</th><th scope="col">{% translate "Requested by" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th></tr></thead>
+  <tbody>
+  {% for r in refunds %}
+    <tr>
+      <td><a href="{% url 'sales:invoice-detail' r.line.invoice_id %}">{{ r.line.invoice }}</a><div class="small">{{ r.line.description }} · {{ r.reason }}</div></td>
+      <td>{{ r.line.invoice.customer }}</td>
+      <td class="num">{{ r.refund_charge|bdt }}</td>
+      <td class="num">{% if r.status == "APPROVED" %}{{ r.customer_refund_amount|bdt }}{% else %}—{% endif %}</td>
+      <td>{% if r.line.vendor %}{{ r.line.vendor }}: {{ r.vendor_refund_amount|bdt }} ({{ r.get_vendor_refund_status_display }}){% else %}{% translate "Direct service" %}{% endif %}</td>
+      <td>{{ r.requested_by }}</td>
+      <td>{% include "includes/status_badge.html" with status=r.status %}{% if r.status == "APPROVED" %}<div class="small">{{ r.get_customer_settlement_display }}</div>{% endif %}</td>
+      <td class="text-nowrap">
+        {% if r.status == "REQUESTED" and perms.sales.approve_refund %}
+          <form class="d-inline" method="post" action="{% url 'sales:refund-approve' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% translate "Approve" %}</button></form>
+          <form class="d-inline" method="post" action="{% url 'sales:refund-reject' r.pk %}">{% csrf_token %}<label class="visually-hidden" for="rr-{{ r.pk }}">{% translate "Reason" %}</label><input class="form-control form-control-sm d-inline-block w-auto" id="rr-{{ r.pk }}" name="reason" placeholder="{% translate 'Reason' %}"><button class="btn btn-sm btn-outline-danger" type="submit">{% translate "Reject" %}</button></form>
+        {% elif r.status == "APPROVED" and r.customer_settlement == "PENDING" and perms.sales.add_customerrefundpayout %}
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:refund-payout' r.pk %}">{% translate "Pay out / keep as credit" %}</a>
+        {% elif r.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}
+          <a class="btn btn-sm btn-outline-secondary" href="/vendors/refunds/{{ r.pk }}/settle/">{% translate "Settle vendor refund" %}</a>
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="8">{% include "includes/empty_state.html" with icon="arrow-counterclockwise" text=_("Nothing here.") %}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

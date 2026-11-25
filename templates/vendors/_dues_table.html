@@ -1,0 +1,5 @@
+{% load i18n money %}<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
+  <thead><tr><th scope="col">{% translate "Due" %}</th>{% if show_vendor %}<th scope="col">{% translate "Vendor" %}</th>{% endif %}<th scope="col">{% translate "Invoice / service" %}</th><th scope="col" class="num">{% translate "Cost" %}</th><th scope="col" class="num">{% translate "Still unpaid" %}</th></tr></thead>
+  <tbody>{% for d in dues %}<tr><td class="text-nowrap">{{ d.due_date|date:"d M Y" }}</td>{% if show_vendor %}<td><a href="{% url 'vendors:detail' d.vendor.pk %}">{{ d.vendor }}</a></td>{% endif %}<td><a href="{% url 'sales:invoice-detail' d.line.invoice_id %}">{{ d.line.invoice }}</a> · {{ d.line.description }}</td><td class="num">{{ d.amount|bdt }}</td><td class="num">{{ d.remaining|bdt }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="small text-body-secondary">{% translate "Nothing due." %}</td></tr>{% endfor %}</tbody>
+</table></div>

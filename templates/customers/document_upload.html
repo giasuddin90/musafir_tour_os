@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Upload document" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ customer }}</p><h1 class="mf-page-head__title">{% translate "Upload document" %}</h1></div></div>
+<div class="row"><div class="col-lg-6"><form method="post" enctype="multipart/form-data" class="card mf-card"><div class="card-body">
+  {% csrf_token %}{% include "includes/form_fields.html" %}
+  <p class="small text-body-secondary">{% translate "PDF, JPEG or PNG up to 10 MB. Files are private and shown only to authorised roles." %}</p>
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Upload" %}</button><a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}">{% translate "Cancel" %}</a></div>
+</div></form></div></div>
+{% endblock %}

@@ -1,0 +1,19 @@
+.git/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+media/
+staticfiles/
+coverage/
+htmlcov/
+*.log*
+.idea/
+.vscode/
+Dockerfile*
+.dockerignore
+Musafir ERP Prototype.html
+prd and design/

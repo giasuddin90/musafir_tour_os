@@ -1,0 +1,15 @@
+{% load i18n money %}
+<p>{% blocktranslate with s=report.start|date:"d M Y" e=report.end|date:"d M Y" cs=report.comparison.0|date:"d M" ce=report.comparison.1|date:"d M Y" %}{{ s }} – {{ e }} (compared with {{ cs }} – {{ ce }}){% endblocktranslate %}{% if branch %} · {{ branch }}{% endif %}</p>
+<div class="table-responsive mf-table-wrap mb-3"><table class="table mf-table align-middle mb-0">
+  <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col" class="num">{% translate "Total" %}</th><th scope="col" class="num">{% translate "Share" %}</th><th scope="col" class="num">{% translate "Previous" %}</th><th scope="col" class="num">{% translate "Change" %}</th></tr></thead>
+  <tbody>{% for row in report.categories %}<tr><td>{{ row.category }}</td><td class="num">{{ row.total|bdt }}</td><td class="num">{{ row.share }}%</td><td class="num">{{ row.previous|bdt }}</td><td class="num">{% if row.change is not None %}{{ row.change }}%{% else %}—{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="small text-body-secondary">{% translate "No expenses in this period." %}</td></tr>{% endfor %}
+  <tr><th scope="row">{% translate "Total" %}</th><td class="num"><strong>{{ report.total|bdt }}</strong></td><td class="num">100%</td><td class="num">{{ report.previous_total|bdt }}</td><td></td></tr></tbody>
+</table></div>
+<h2 class="h6">{% translate "Last 12 months" %}</h2>
+<div class="table-responsive mf-table-wrap mb-3"><table class="table mf-table mb-0"><thead><tr>{% for m, t in report.months %}<th scope="col" class="num">{{ m|date:"M y" }}</th>{% endfor %}</tr></thead><tbody><tr>{% for m, t in report.months %}<td class="num">{{ t|bdt:0 }}</td>{% endfor %}</tr></tbody></table></div>
+<h2 class="h6">{% translate "Expenses in the period" %}</h2>
+<div class="table-responsive mf-table-wrap"><table class="table mf-table mb-0">
+  <thead><tr><th scope="col">{% translate "Number" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Category" %}</th><th scope="col">{% translate "Payee" %}</th><th scope="col">{% translate "Paid from" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+  <tbody>{% for e in page_obj %}<tr><td>{% if not print_mode %}<a href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a>{% else %}{{ e.number }}{% endif %}</td><td>{{ e.spent_on|date:"d M Y" }}</td><td>{{ e.category }}</td><td>{{ e.payee }}</td><td>{{ e.paid_from }}</td><td class="num">{{ e.amount|bdt }}</td></tr>{% endfor %}</tbody>
+</table></div>

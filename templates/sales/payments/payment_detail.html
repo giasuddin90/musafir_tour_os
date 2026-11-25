@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ payment.number }}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Receipt" %}</p><h1 class="mf-page-head__title">{{ payment.number }}</h1></div>
+  <div class="mf-page-head__actions"><a class="btn btn-outline-secondary" href="{% url 'sales:receipt-print' payment.pk %}">{% translate "Print" %}</a>
+    <form method="post" class="d-flex gap-2 align-items-center">{% csrf_token %}<span class="form-check"><input class="form-check-input" type="checkbox" id="sh-wa" name="whatsapp" value="1" checked><label class="form-check-label" for="sh-wa">WhatsApp</label></span><span class="form-check"><input class="form-check-input" type="checkbox" id="sh-em" name="email" value="1"><label class="form-check-label" for="sh-em">{% translate "Email" %}</label></span><button class="btn btn-outline-secondary" type="submit">{% translate "Share" %}</button></form></div></div>
+<section class="card mf-card"><div class="card-body"><dl class="mf-dl">
+  <dt>{% translate "Customer" %}</dt><dd><a href="{% url 'customers:detail' payment.customer.pk %}">{{ payment.customer }}</a></dd>
+  <dt>{% translate "Amount" %}</dt><dd>{{ payment.amount|bdt }}</dd><dt>{% translate "Date" %}</dt><dd>{{ payment.received_on|date:"d M Y" }}</dd>
+  <dt>{% translate "Method" %}</dt><dd>{{ payment.get_method_display }}</dd><dt>{% translate "Account" %}</dt><dd>{{ payment.receiving_account|default:"—" }}</dd>
+  <dt>{% translate "Reference" %}</dt><dd class="mono">{{ payment.reference|default:"—" }}</dd><dt>{% translate "Received by" %}</dt><dd>{{ payment.received_by }}</dd>
+  <dt>{% translate "Applied to" %}</dt><dd>{% for a in allocations %}{% if a.invoice %}<a href="{% url 'sales:invoice-detail' a.invoice.pk %}">{{ a.invoice.number }}</a>{% else %}{% translate "Opening balance" %}{% endif %} {{ a.amount|bdt }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Customer credit" %}{% endfor %}</dd>
+</dl></div></section>
+{% endblock %}

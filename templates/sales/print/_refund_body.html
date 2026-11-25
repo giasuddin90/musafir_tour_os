@@ -1,0 +1,9 @@
+{% load i18n money %}
+{% include "includes/company_header.html" with doc_title=_("Refund note") doc_number=payout.number %}
+<dl class="mf-dl mb-3">
+  <dt>{% translate "Paid to" %}</dt><dd>{{ payout.customer.name }}</dd>
+  <dt>{% translate "Date" %}</dt><dd>{{ payout.paid_on|date:"d M Y" }}</dd>
+  <dt>{% translate "Amount" %}</dt><dd><strong>{{ payout.amount|bdt }}</strong></dd>
+  <dt>{% translate "Method" %}</dt><dd>{{ payout.get_method_display }}{% if payout.reference %} · {{ payout.reference }}{% endif %}</dd>
+  {% if payout.refund %}<dt>{% translate "For" %}</dt><dd>{{ payout.refund.line.invoice.number }} — {{ payout.refund.line.description }}</dd>{% endif %}
+</dl>

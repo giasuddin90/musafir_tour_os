@@ -1,0 +1,296 @@
+/* Buttons, cards, forms, tables, badges. Classes only. */
+.btn-primary {
+  --bs-btn-bg: var(--mf-accent);
+  --bs-btn-border-color: var(--mf-accent);
+  --bs-btn-color: var(--mf-on-dark);
+  --bs-btn-hover-bg: var(--mf-accent-hover);
+  --bs-btn-hover-border-color: var(--mf-accent-hover);
+  --bs-btn-hover-color: var(--mf-on-dark);
+  --bs-btn-active-bg: var(--mf-accent-hover);
+  --bs-btn-active-border-color: var(--mf-accent-hover);
+  --bs-btn-disabled-bg: var(--mf-accent-line);
+  --bs-btn-disabled-border-color: var(--mf-accent-line);
+  --bs-btn-focus-shadow-rgb: 244, 123, 32;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--mf-accent-ink);
+  --bs-btn-border-color: var(--mf-accent-line);
+  --bs-btn-hover-bg: var(--mf-accent-soft);
+  --bs-btn-hover-color: var(--mf-accent-ink);
+  --bs-btn-hover-border-color: var(--mf-accent);
+  --bs-btn-active-bg: var(--mf-accent-soft);
+  --bs-btn-active-color: var(--mf-accent-ink);
+}
+
+.mf-card {
+  border-color: var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  box-shadow: var(--mf-shadow);
+  margin-bottom: var(--mf-space-4);
+}
+
+.mf-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  background: var(--mf-surface);
+  border-bottom-color: var(--mf-border);
+}
+
+.mf-card__title {
+  font-size: 0.9375rem;
+  margin: 0;
+}
+
+.mf-stat {
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  padding: var(--mf-space-4);
+  height: 100%;
+}
+
+.mf-stat__label {
+  color: var(--mf-ink-3);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+.mf-stat__value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.mf-field {
+  margin-bottom: var(--mf-space-3);
+}
+
+.mf-required {
+  color: var(--mf-danger);
+}
+
+.mf-field--error .form-control,
+.mf-field--error .form-select {
+  border-color: var(--mf-danger);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--mf-accent);
+  box-shadow: var(--mf-focus);
+}
+
+.form-check-input:checked {
+  background-color: var(--mf-accent);
+  border-color: var(--mf-accent);
+}
+
+.mf-table-wrap {
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+}
+
+.mf-table {
+  --bs-table-bg: transparent;
+  --bs-table-hover-bg: var(--mf-surface-alt);
+}
+
+.mf-table thead th {
+  color: var(--mf-ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--mf-surface-alt);
+  white-space: nowrap;
+}
+
+.mf-table td.num,
+.mf-table th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mf-money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mf-money--negative {
+  color: var(--mf-danger);
+}
+
+.mf-status {
+  font-weight: 600;
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink-2);
+  border: 1px solid var(--mf-border);
+}
+
+.mf-status--paid,
+.mf-status--won,
+.mf-status--done,
+.mf-status--confirmed,
+.mf-status--received,
+.mf-status--approved,
+.mf-status--delivered,
+.mf-status--read,
+.mf-status--granted,
+.mf-status--active {
+  background: var(--mf-success-soft);
+  color: var(--mf-success);
+  border-color: var(--mf-success-line);
+}
+
+.mf-status--partially_paid,
+.mf-status--reissued,
+.mf-status--refund_pending,
+.mf-status--requested,
+.mf-status--pending,
+.mf-status--warm,
+.mf-status--queued,
+.mf-status--offer_sent {
+  background: var(--mf-accent-soft);
+  color: var(--mf-orange-ink);
+  border-color: var(--mf-accent-line);
+}
+
+.mf-status--unpaid,
+.mf-status--overdue,
+.mf-status--lost,
+.mf-status--failed,
+.mf-status--hot,
+.mf-status--rejected,
+.mf-status--withdrawn,
+.mf-status--cancelled {
+  background: var(--mf-danger-soft);
+  color: var(--mf-danger);
+  border-color: var(--mf-danger-line);
+}
+
+.mf-status--refunded,
+.mf-status--cold,
+.mf-status--sent,
+.mf-status--new,
+.mf-status--adjusted {
+  background: var(--mf-info-soft);
+  color: var(--mf-info);
+  border-color: var(--mf-info-line);
+}
+
+.mf-empty {
+  text-align: center;
+  padding: var(--mf-space-6) var(--mf-space-4);
+  color: var(--mf-ink-3);
+}
+
+.mf-empty__icon {
+  font-size: 2rem;
+  display: block;
+  margin-bottom: var(--mf-space-2);
+}
+
+.mf-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mf-timeline__item {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-2) 0;
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.mf-timeline__time {
+  color: var(--mf-ink-3);
+  font-size: 0.75rem;
+}
+
+.mf-dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, 40%) 1fr;
+  gap: var(--mf-space-1) var(--mf-space-3);
+  margin: 0;
+}
+
+.mf-dl dt {
+  color: var(--mf-ink-3);
+  font-weight: 500;
+}
+
+.mf-dl dd {
+  margin: 0;
+}
+
+.mf-warning-box {
+  background: var(--mf-warning-soft);
+  border: 1px solid var(--mf-warning-line);
+  color: var(--mf-warning);
+  border-radius: var(--mf-radius);
+  padding: var(--mf-space-3);
+}
+
+.mf-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+  align-items: flex-end;
+  margin-bottom: var(--mf-space-3);
+}
+
+.mf-filter-bar .mf-field {
+  margin-bottom: 0;
+  min-width: 9rem;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.35rem;
+  font-size: 0.65rem;
+}
+
+.notif-menu {
+  width: min(22rem, 90vw);
+  padding: 0;
+}
+
+.notif-menu__head {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--mf-space-2) var(--mf-space-3);
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.notif-menu__list {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.notif-item {
+  display: block;
+  padding: var(--mf-space-2) var(--mf-space-3);
+  border-bottom: 1px solid var(--mf-border);
+  color: var(--mf-ink);
+  font-size: 0.8125rem;
+}
+
+.notif-item:hover {
+  background: var(--mf-surface-alt);
+  text-decoration: none;
+}
+
+.mf-sensitive {
+  font-family: var(--mf-font-mono);
+  letter-spacing: 0.05em;
+}

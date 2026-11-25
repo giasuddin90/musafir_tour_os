@@ -63,7 +63,7 @@ Unique (`doc_type`, `branch`, `year`). Number format `{PREFIX}-{BRANCH_CODE}-{YE
 | Field | Type | Rules |
 |---|---|---|
 | user | FK users.User | recipient |
-| kind | FOLLOW_UP_DUE, FOLLOW_UP_OVERDUE, LEAD_ASSIGNED, LEAD_REASSIGNED, PASSPORT_EXPIRY, INVOICE_OVERDUE, REFUND_AWAITING_APPROVAL, VENDOR_DUE, VENDOR_COST_MISSING, MESSAGE_FAILED | |
+| kind | FOLLOW_UP_DUE, FOLLOW_UP_OVERDUE, LEAD_ASSIGNED, LEAD_REASSIGNED, UNASSIGNED_LEAD, NEW_MESSAGE, PASSPORT_EXPIRY, INVOICE_OVERDUE, REFUND_AWAITING_APPROVAL, VENDOR_DUE, VENDOR_COST_MISSING, MESSAGE_FAILED | |
 | text | str(255) | plain English |
 | url | str | link to the record |
 | is_read | bool, indexed | |
@@ -339,8 +339,9 @@ One ongoing chat between one contact and one channel account. Never deleted (mes
   backed by the index `messaging_interaction_conv_time`).
 - `last_inbound_at` = newest INBOUND interaction; `reply_window_ends_at = last_inbound_at + 24 h`;
   `window_open = now < reply_window_ends_at`.
-- `unread_count` (for the requesting user) = INBOUND interactions with `occurred_at >`
-  that user's `ConversationRead.last_read_at` (all inbound when no row).
+- `unread_count` (for the requesting user) = INBOUND interactions that **arrived** (`created_at`) after
+  that user's `ConversationRead.last_read_at` (all inbound when no row); arrival time is used so a late,
+  out-of-order message still counts as unread.
 - `visible_to(user)`: `own` → derived owner = user; `team` → owner in reporting tree; `branch` →
   `branch = user.branch`; `company` → all; plus unassigned conversations when the user has
   `messaging.view_unassigned_conversation`.
@@ -367,7 +368,7 @@ conversation (FK, `CASCADE`, `related_name="reads"`), user (FK User, `CASCADE`),
 | occurred_at | datetime, indexed | the time the **sender** sent it (provider timestamp), not arrival time — timeline and conversation order |
 | edited_at, deleted_by_customer_at | datetime, null | set when the channel reports a customer edit/unsend; the received body is kept (FR-019h) |
 
-Indexes: `messaging_interaction_conv_time` on (`conversation`, `occurred_at`) — conversation pages, last
+Indexes: `messaging_msg_conv_time` (Django limits index names to 30 characters) on (`conversation`, `occurred_at`) — conversation pages, last
 message and unread count. Rule: the service layer refuses `edit`/`delete` on rows with a `conversation` and
 channel WHATSAPP/MESSENGER; no route offers it.
 
@@ -386,7 +387,8 @@ channel WHATSAPP/MESSENGER; no route offers it.
 ### OutboundMessage
 customer, interaction (OneToOne Interaction, null, `PROTECT`, `related_name="outbound"` — the conversation
 message this send delivers; null for automated messages not shown in a conversation), template (FK
-MessageTemplate, null for free-form replies), channel, rendered_body,
+MessageTemplate, null for free-form replies), channel, rendered_body, template_params (JSON list, *snapshot* of
+the WhatsApp template parameters in placeholder order — research R8),
 context_object (generic FK: invoice, follow-up …; `content_type` `PROTECT`), status (QUEUED, SENT, FAILED, SKIPPED_NO_CONSENT,
 SKIPPED_OUTSIDE_WINDOW), attempts, last_error, sent_at, fallback_of (FK self, SMS fallback for a failed
 WhatsApp), scheduled_for (datetime, null — the occasion an automated message belongs to, e.g. the birthday
@@ -558,7 +560,7 @@ invoice (`CASCADE`), due_date, amount (> 0). Σ instalments = invoice total at c
 the reissue charge becomes a new instalment due on the reissue date unless staff choose another date). Status is
 derived from settled amounts oldest-first.
 
-### Payment (UUID, A) — money received from a customer
+### Payment (UUID, A; never deleted — `delete()` is refused, FR-007) — money received from a customer
 | Field | Type | Rules |
 |---|---|---|
 | number | `RCP-…` (the receipt number) | |
@@ -578,7 +580,7 @@ payment (`CASCADE`), invoice (FK, null, `PROTECT`) or opening_balance (FK custom
 null, `PROTECT`) — exactly one of the two (`CheckConstraint`), amount (> 0). Σ ≤ payment amount; per invoice ≤
 its balance due (checked in the service under `select_for_update()`).
 
-### CustomerRefundPayout (UUID, A)
+### CustomerRefundPayout (UUID, A; never deleted — `delete()` is refused)
 number (`RFN-…`, the refund note), refund (FK LineRefund, null — null for a payout of general credit),
 customer, amount (≤ available customer credit), paid_on, method (CASH, BANK_TRANSFER, BKASH, NAGAD, CARD),
 paying_account (FK finance.MoneyAccount, `PROTECT`), reference, paid_by, share_token_issued_at.

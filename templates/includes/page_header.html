@@ -1,0 +1,7 @@
+<div class="mf-page-head">
+  <div>
+    {% if eyebrow %}<p class="mf-page-head__eyebrow">{{ eyebrow }}</p>{% endif %}
+    <h1 class="mf-page-head__title">{{ title }}</h1>
+  </div>
+  {% if actions_template %}<div class="mf-page-head__actions">{% include actions_template %}</div>{% endif %}
+</div>

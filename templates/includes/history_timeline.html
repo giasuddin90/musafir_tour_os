@@ -1,0 +1,8 @@
+{% load i18n %}<ol class="mf-timeline">
+  {% for entry in entries %}
+  <li class="mf-timeline__item">
+    <time class="mf-timeline__time" datetime="{{ entry.at|date:'c' }}">{{ entry.at|date:"d M Y, H:i" }}</time>
+    <div class="mf-timeline__body"><strong>{{ entry.title }}</strong>{% if entry.text %}<div class="small">{{ entry.text }}</div>{% endif %}{% if entry.user %}<div class="small text-body-secondary">{{ entry.user }}</div>{% endif %}</div>
+  </li>
+  {% empty %}<li class="text-body-secondary small">{% translate "No history yet." %}</li>{% endfor %}
+</ol>

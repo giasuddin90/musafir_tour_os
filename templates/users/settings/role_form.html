@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n core_tags %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Settings" %}</p><h1 class="mf-page-head__title">{{ title }}</h1></div></div>
+<form method="post">
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  <div class="card mf-card"><div class="card-body row">
+    <div class="col-md-6">{% include "includes/form_field.html" with field=form.name %}</div>
+    <div class="col-md-6">{% include "includes/form_field.html" with field=form.discount_limit_percent %}</div>
+  </div></div>
+  <div class="card mf-card">
+    <div class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Data level per module" %}</h2></div>
+    <div class="card-body row">
+      {% for name in form.level_fields %}{% with field=form|get_field:name %}<div class="col-sm-6 col-lg-3">{% include "includes/form_field.html" %}</div>{% endwith %}{% endfor %}
+    </div>
+  </div>
+  <div class="card mf-card">
+    <div class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Module actions" %}</h2></div>
+    <div class="card-body row">
+      {% for name, label in form.perm_fields %}{% with field=form|get_field:name %}
+      <fieldset class="col-md-6 col-xl-4 mb-3">
+        <legend class="h6">{{ label }}</legend>
+        {% for checkbox in field %}<div class="form-check">{{ checkbox.tag }}<label class="form-check-label small" for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label></div>{% endfor %}
+      </fieldset>
+      {% endwith %}{% endfor %}
+    </div>
+  </div>
+  <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save role" %}</button><a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Profit & loss" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Profit & loss" %}</h1>
+  <div class="mf-page-head__actions"><a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&format=csv">{% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:profit-loss-print' %}?{{ request.GET.urlencode }}">{% translate "Print" %}</a></div></div>
+{% include "finance/_period_form.html" %}
+{% include "finance/_pl_body.html" %}
+{% endblock %}

@@ -1,0 +1,74 @@
+/* Design tokens: the only place colours, spacing, radii and fonts are defined (Constitution III). */
+:root {
+  --mf-font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mf-font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --mf-bg: #f6f4f0;
+  --mf-surface: #ffffff;
+  --mf-surface-alt: #faf8f5;
+  --mf-surface-muted: #f0ede7;
+  --mf-ink: #17181c;
+  --mf-ink-2: #4a4d57;
+  --mf-ink-3: #8a8e99;
+  --mf-on-dark: #ffffff;
+  --mf-on-dark-muted: #d8d3c9;
+  --mf-border: #e5e1d9;
+  --mf-border-strong: #d8d3c9;
+
+  --mf-accent: #f47b20;
+  --mf-accent-hover: #c75a0b;
+  --mf-accent-ink: #c75a0b;
+  --mf-accent-soft: #fdf0e4;
+  --mf-accent-line: #f6cda6;
+
+  --mf-success: #1f7a5c;
+  --mf-success-soft: #e8f5ef;
+  --mf-success-line: #bfe3d2;
+  --mf-danger: #a8301f;
+  --mf-danger-soft: #fde4e0;
+  --mf-danger-line: #f3b9af;
+  --mf-info: #2a5fa8;
+  --mf-info-soft: #eaf0fa;
+  --mf-info-line: #c5d5ee;
+  --mf-warning: #6e5300;
+  --mf-warning-soft: #fbf3da;
+  --mf-warning-line: #ebd9a0;
+  --mf-orange-ink: #9a4706;
+
+  --mf-sidebar-bg: #17181c;
+  --mf-sidebar-hover: #2a2c33;
+  --mf-sidebar-width: 15rem;
+  --mf-topbar-height: 3.75rem;
+
+  --mf-radius-sm: 0.375rem;
+  --mf-radius: 0.5rem;
+  --mf-radius-lg: 0.75rem;
+  --mf-space-1: 0.25rem;
+  --mf-space-2: 0.5rem;
+  --mf-space-3: 0.75rem;
+  --mf-space-4: 1rem;
+  --mf-space-5: 1.5rem;
+  --mf-space-6: 2rem;
+  --mf-shadow: 0 1px 2px rgba(23, 24, 28, 0.06), 0 4px 12px rgba(23, 24, 28, 0.04);
+  --mf-focus: 0 0 0 0.2rem rgba(244, 123, 32, 0.35);
+
+  /* Bootstrap overrides */
+  --bs-body-font-family: var(--mf-font);
+  --bs-body-font-size: 0.875rem;
+  --bs-body-color: var(--mf-ink);
+  --bs-body-bg: var(--mf-bg);
+  --bs-secondary-color: var(--mf-ink-3);
+  --bs-border-color: var(--mf-border);
+  --bs-border-radius: var(--mf-radius);
+  --bs-border-radius-sm: var(--mf-radius-sm);
+  --bs-border-radius-lg: var(--mf-radius-lg);
+  --bs-link-color: var(--mf-accent-ink);
+  --bs-link-color-rgb: 199, 90, 11;
+  --bs-link-hover-color: var(--mf-accent);
+  --bs-link-hover-color-rgb: 244, 123, 32;
+  --bs-primary: var(--mf-accent);
+  --bs-primary-rgb: 244, 123, 32;
+  --bs-success: var(--mf-success);
+  --bs-danger: var(--mf-danger);
+  --bs-focus-ring-color: rgba(244, 123, 32, 0.35);
+}

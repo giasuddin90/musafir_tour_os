@@ -1,0 +1,1 @@
+{"object": "page", "entry": [{"id": "PAGE_ID", "time": 1764000100000, "messaging": [{"sender": {"id": "PAGE_ID"}, "recipient": {"id": "PSID1"}, "timestamp": 1764000100000, "message": {"mid": "m_ECHO1", "is_echo": true, "text": "Typed in Business Suite"}}]}]}

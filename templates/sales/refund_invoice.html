@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Refund invoice" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ invoice }}</p><h1 class="mf-page-head__title">{% translate "Refund every line" %}</h1></div></div>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<form method="post" class="card mf-card"><div class="card-body">
+  {% csrf_token %}
+  <div class="mf-field"><label class="form-label" for="reason">{% translate "Reason" %}</label><input class="form-control" id="reason" name="reason" required></div>
+  {% for row in lines %}
+  <fieldset class="row g-2 border-top pt-2"><legend class="h6 col-12">{{ row.line.description }} — {{ row.amounts.current_gross|bdt }}</legend>
+    <div class="col-md-6 mf-field"><label class="form-label" for="charge-{{ row.line.pk }}">{% translate "Refund charge (৳)" %}</label><input class="form-control" type="number" min="0" step="0.01" id="charge-{{ row.line.pk }}" name="charge_{{ row.line.pk }}" value="0"></div>
+    {% if row.line.vendor %}<div class="col-md-6 mf-field"><label class="form-label" for="vendor-{{ row.line.pk }}">{% translate "Vendor will return (৳)" %}</label><input class="form-control" type="number" min="0" step="0.01" id="vendor-{{ row.line.pk }}" name="vendor_{{ row.line.pk }}" value="0"></div>{% endif %}
+  </fieldset>
+  {% empty %}<p>{% translate "No lines can be refunded." %}</p>{% endfor %}
+  <div class="d-flex gap-2 mt-2"><button class="btn btn-primary" type="submit">{% translate "Request refund" %}</button><a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' invoice.pk %}">{% translate "Back" %}</a></div>
+</div></form>
+{% endblock %}

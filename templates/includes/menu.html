@@ -1,0 +1,11 @@
+{% load i18n %}<nav aria-label="{% translate 'Modules' %}"{% if inbox_poll_url %} data-module="inbox" data-mode="badge" data-poll-url="{{ inbox_poll_url }}"{% endif %}>
+  <ul class="app-nav">
+    <li><a class="app-nav__link{% if request.path == '/' %} app-nav__link--active{% endif %}" href="{% url 'core:home' %}"{% if request.path == '/' %} aria-current="page"{% endif %}><i class="bi bi-speedometer2" aria-hidden="true"></i>{% translate "Dashboard" %}</a></li>
+    {% for label, rows in groups %}
+      <li class="app-nav__group">{{ label }}</li>
+      {% for row in rows %}
+      <li><a class="app-nav__link{% if row.active %} app-nav__link--active{% endif %}" href="{{ row.url }}"{% if row.active %} aria-current="page"{% endif %}><i class="bi bi-{{ row.item.icon }}" aria-hidden="true"></i>{{ row.item.label }}{% if row.item.badge %}<span class="badge rounded-pill app-nav__badge" data-inbox-badge{% if not row.badge %} hidden{% endif %}>{{ row.badge }}</span>{% endif %}</a></li>
+      {% endfor %}
+    {% endfor %}
+  </ul>
+</nav>

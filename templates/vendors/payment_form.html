@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Vendor payment" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ vendor }}</p><h1 class="mf-page-head__title">{% translate "Record vendor payment" %}</h1></div></div>
+<form method="post" class="row g-3">{% csrf_token %}
+  <div class="col-lg-6"><div class="card mf-card"><div class="card-body">{% include "includes/form_fields.html" %}<button class="btn btn-primary" type="submit">{% translate "Save payment" %}</button></div></div></div>
+  <div class="col-lg-6"><div class="card mf-card"><div class="card-body">
+    <h2 class="h6">{% translate "Link to lines (optional)" %}</h2>
+    {% for d in dues %}<div class="mf-field"><label class="form-label" for="alloc-{{ d.line.pk }}">{{ d.line.invoice }} · {{ d.line.description }} — {% translate "unpaid" %} {{ d.remaining|bdt }}</label><input class="form-control" type="number" min="0" step="0.01" id="alloc-{{ d.line.pk }}" name="alloc_{{ d.line.pk }}"></div>
+    {% empty %}<p class="small text-body-secondary">{% translate "Nothing due; the payment reduces the balance." %}</p>{% endfor %}
+    <p class="small text-body-secondary">{% translate "Unlinked amounts reduce the oldest dues first." %}</p>
+  </div></div></div>
+</form>
+{% endblock %}

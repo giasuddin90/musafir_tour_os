@@ -1,0 +1,48 @@
+# Development stack (research R21). Production uses the same images behind Nginx with real secrets.
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://musafir:musafir@db:5432/musafir
+    REDIS_URL: redis://redis:6379/0
+    CACHE_URL: rediscache://redis:6379/1
+    CELERY_TASK_ALWAYS_EAGER: "false"
+  volumes:
+    - media:/app/media
+  depends_on:
+    - db
+    - redis
+
+services:
+  web:
+    <<: *app
+  worker:
+    <<: *app
+    command: celery -A core worker --loglevel=info
+  beat:
+    <<: *app
+    command: celery -A core beat --loglevel=info
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: musafir
+      POSTGRES_USER: musafir
+      POSTGRES_PASSWORD: musafir
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:7
+  nginx:
+    image: nginx:1.27
+    ports:
+      - "8000:80"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static:/app/staticfiles:ro
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  media:
+  static:

@@ -1,0 +1,73 @@
+/* Print layouts for invoices, receipts, refund notes and reports. */
+.print-body {
+  background: var(--mf-surface);
+}
+
+.print-page {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: var(--mf-space-5);
+}
+
+.print-header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mf-space-4);
+  border-bottom: 2px solid var(--mf-ink);
+  padding-bottom: var(--mf-space-3);
+  margin-bottom: var(--mf-space-4);
+}
+
+.print-logo {
+  max-height: 4rem;
+  width: auto;
+}
+
+.print-company {
+  font-size: 0.8125rem;
+  color: var(--mf-ink-2);
+}
+
+.print-title {
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: right;
+}
+
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: var(--mf-space-4);
+}
+
+.print-table th,
+.print-table td {
+  border-bottom: 1px solid var(--mf-border);
+  padding: var(--mf-space-2);
+  vertical-align: top;
+}
+
+.print-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.print-totals {
+  margin-left: auto;
+  width: min(20rem, 100%);
+}
+
+.print-actions {
+  margin-bottom: var(--mf-space-4);
+}
+
+@media print {
+  .print-actions {
+    display: none;
+  }
+
+  .print-page {
+    padding: 0;
+  }
+}

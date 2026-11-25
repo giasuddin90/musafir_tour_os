@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Refund" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ line.invoice }}</p><h1 class="mf-page-head__title">{% translate "Refund" %}: {{ line.description }}</h1></div></div>
+<div class="row g-3" data-module="line-actions" data-kind="refund" data-preview-url="{% url 'sales:api-refund-preview' line.invoice_id line.pk %}">
+  <div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
+    {% csrf_token %}{% include "includes/form_fields.html" %}
+    {% if not line.vendor %}<p class="small text-body-secondary">{% translate "Direct service: only the customer side is refunded." %}</p>{% endif %}
+    <p class="small text-body-secondary">{% translate "The refund needs approval by a user with refund approval rights." %}</p>
+    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Request refund" %}</button><a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a></div>
+  </div></form></div>
+  <div class="col-lg-6"><section class="card mf-card"><div class="card-body">
+    <h2 class="h6">{% translate "Preview" %}</h2>
+    <dl class="mf-dl" data-preview aria-live="polite">
+      <dt>{% translate "Line total" %}</dt><dd data-key="line_current_total">—</dd>
+      <dt>{% translate "Paid for this line" %}</dt><dd data-key="paid_for_line">—</dd>
+      <dt>{% translate "Customer refund" %}</dt><dd data-key="customer_refund">—</dd>
+      <dt>{% translate "Customer still owes" %}</dt><dd data-key="customer_still_owes">—</dd>
+      {% if show_cost %}<dt>{% translate "Vendor penalty" %}</dt><dd data-key="vendor_penalty">—</dd><dt>{% translate "Line profit after" %}</dt><dd data-key="line_profit_after">—</dd>{% endif %}
+    </dl>
+    <p class="small text-danger js-error" hidden></p>
+  </div></section></div>
+</div>
+{% endblock %}

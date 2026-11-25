@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Invoices" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Invoices" %}</h1>
+  <div class="mf-page-head__actions"><a class="btn btn-outline-secondary" href="{% url 'customers:list' %}">{% translate "New invoice: pick a customer" %}</a></div></div>
+<form class="mf-filter-bar" method="get" role="search">
+  <div class="mf-field flex-grow-1"><label class="form-label" for="f-q">{% translate "Number, customer, PNR or ticket no." %}</label><input class="form-control" id="f-q" name="q" value="{{ request.GET.q }}"></div>
+  <div class="mf-field"><label class="form-label" for="f-st">{% translate "Status" %}</label><select class="form-select" id="f-st" name="status"><option value="">{% translate "Any" %}</option>{% for v, l in statuses %}<option value="{{ v }}"{% if request.GET.status == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="mf-field"><label class="form-label" for="f-sv">{% translate "Service" %}</label><select class="form-select" id="f-sv" name="service"><option value="">{% translate "Any" %}</option>{% for v, l in services %}<option value="{{ v }}"{% if request.GET.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="mf-field"><label class="form-label" for="f-from">{% translate "From" %}</label><input class="form-control" type="date" id="f-from" name="date_from" value="{{ request.GET.date_from }}"></div>
+  <div class="mf-field"><label class="form-label" for="f-to">{% translate "To" %}</label><input class="form-control" type="date" id="f-to" name="date_to" value="{{ request.GET.date_to }}"></div>
+  <div class="mf-field form-check align-self-end"><input class="form-check-input" type="checkbox" id="f-ov" name="overdue" value="1"{% if request.GET.overdue %} checked{% endif %}><label class="form-check-label" for="f-ov">{% translate "Overdue" %}</label></div>
+  {% if perms.sales.view_cost_price %}<div class="mf-field form-check align-self-end"><input class="form-check-input" type="checkbox" id="f-cm" name="cost_missing" value="1"{% if request.GET.cost_missing %} checked{% endif %}><label class="form-check-label" for="f-cm">{% translate "Vendor cost missing" %}</label></div>{% endif %}
+  <button class="btn btn-outline-secondary" type="submit">{% translate "Filter" %}</button>
+</form>
+<div class="table-responsive mf-table-wrap">
+  <table class="table mf-table table-hover align-middle mb-0">
+    <thead><tr><th scope="col">{% translate "Number" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Due" %}</th><th scope="col" class="num">{% translate "Total" %}</th><th scope="col" class="num">{% translate "Balance" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+    <tbody>
+    {% for inv in page_obj %}
+      <tr>
+        <td><a href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv }}</a></td>
+        <td>{{ inv.customer }}</td>
+        <td class="text-nowrap">{{ inv.issue_date|date:"d M Y" }}</td>
+        <td class="text-nowrap">{{ inv.due_date|date:"d M Y" }}</td>
+        <td class="num">{{ inv.total|bdt }}</td>
+        <td class="num">{{ inv.balance_due|bdt }}</td>
+        <td>{% if inv.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=inv.status %}{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7">{% include "includes/empty_state.html" with icon="receipt" text=_("No invoices match.") %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="mt-3">{% include "includes/pagination.html" %}</div>
+{% endblock %}

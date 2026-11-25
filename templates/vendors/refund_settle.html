@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Settle vendor refund" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ refund.line.vendor }} · {{ refund.line.invoice }}</p><h1 class="mf-page-head__title">{% translate "Vendor refund" %} {{ refund.vendor_refund_amount|bdt }}</h1></div></div>
+<div class="row"><div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
+  {% csrf_token %}{% include "includes/form_fields.html" %}
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'vendors:dues' %}">{% translate "Back" %}</a></div>
+</div></form></div></div>
+{% endblock %}

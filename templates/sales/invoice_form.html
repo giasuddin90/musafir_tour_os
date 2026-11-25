@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load i18n static money %}
+{% block title %}{% if invoice %}{% translate "Edit draft" %}{% else %}{% translate "New invoice" %}{% endif %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block content %}
+<div class="mf-page-head">
+  <div><p class="mf-page-head__eyebrow">{% translate "Invoice for" %}</p><h1 class="mf-page-head__title"><a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a></h1>
+    <p class="small text-body-secondary mb-0">{{ customer.primary_phone }} {{ customer.email }}{% if lead %} · {% translate "Lead" %}: {{ lead.get_service_display }}{% endif %}{% if credit %} · {% translate "Customer credit" %}: {{ credit|bdt }}{% endif %}</p></div>
+</div>
+{{ services_json|json_script:"service-list" }}
+<form method="post" class="row g-3" data-module="invoice" data-price-url="{% url 'sales:api-invoice-price' %}" data-customer="{{ customer.pk }}">
+  {% csrf_token %}
+  <input type="hidden" name="customer" value="{{ customer.pk }}">{% if lead %}<input type="hidden" name="lead" value="{{ lead.pk }}">{% endif %}
+  <div class="col-lg-8">
+    {{ formset.management_form }}
+    {% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    <div data-lines>{% for lf in formset %}{% include "sales/_line_form.html" %}{% endfor %}</div>
+    <template data-line-template>{% with lf=formset.empty_form %}{% include "sales/_line_form.html" %}{% endwith %}</template>
+    <button type="button" class="btn btn-outline-secondary btn-sm mb-3" data-add-line hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add another service" %}</button>
+    <noscript><p class="small">{% translate "To add more services without JavaScript, save as draft and edit it." %}</p></noscript>
+    <div class="card mf-card"><div class="card-body row g-2">
+      <div class="col-md-6">{% include "includes/form_field.html" with field=header.issue_date %}</div>
+      <div class="col-md-6">{% include "includes/form_field.html" with field=header.due_date %}</div>
+      <div class="col-12">{% include "includes/form_field.html" with field=header.notes %}</div>
+      <details class="col-12"><summary class="small">{% translate "Instalment schedule (optional)" %}</summary>
+        <div class="row g-2 mt-1">{% for f in header %}{% if f.name|slice:":4" == "inst" %}<div class="col-6 col-md-4">{% include "includes/form_field.html" with field=f %}</div>{% endif %}{% endfor %}</div>
+      </details>
+    </div></div>
+  </div>
+  <aside class="col-lg-4">
+    <div class="card mf-card inv-totals"><div class="card-body">
+      <h2 class="h6">{% translate "Totals" %}</h2>
+      <dl class="mf-dl" data-totals aria-live="polite">
+        <dt>{% translate "Subtotal" %}</dt><dd data-total="subtotal">—</dd>
+        <dt>{% translate "Discount" %}</dt><dd data-total="discount_total">—</dd>
+        <dt>{% translate "VAT" %}</dt><dd data-total="vat_amount">—</dd>
+        <dt><strong>{% translate "Total" %}</strong></dt><dd><strong data-total="total">—</strong></dd>
+      </dl>
+      <p class="small text-danger js-error" hidden></p>
+      <p class="small text-body-secondary mb-0">{% translate "Totals are recalculated on save if JavaScript is off." %}</p>
+    </div></div>
+    <div class="card mf-card"><div class="card-body">
+      <button class="btn btn-outline-secondary w-100 mb-2" type="submit" name="action" value="draft">{% translate "Save as draft" %}</button>
+      <fieldset class="mb-2"><legend class="small fw-semibold">{% translate "Send by" %}</legend>{% for f in send_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}</fieldset>
+      <button class="btn btn-outline-primary w-100 mb-3" type="submit" name="action" value="send">{% translate "Save and send" %}</button>
+      <fieldset><legend class="small fw-semibold">{% translate "Payment now" %}</legend>{% for f in pay_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}</fieldset>
+      <button class="btn btn-primary w-100" type="submit" name="action" value="pay">{% translate "Save and receive payment" %}</button>
+    </div></div>
+  </aside>
+</form>
+{% endblock %}

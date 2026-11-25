@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ vendor }}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ vendor.get_vendor_type_display }}</p><h1 class="mf-page-head__title">{{ vendor }}</h1></div>
+  <div class="mf-page-head__actions">{% if perms.vendors.add_vendorpayment %}<a class="btn btn-primary" href="{% url 'vendors:payment-new' vendor.pk %}">{% translate "Record payment" %}</a>{% endif %}{% if perms.vendors.change_vendor %}<a class="btn btn-outline-secondary" href="{% url 'vendors:edit' vendor.pk %}">{% translate "Edit" %}</a>{% endif %}</div></div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="mf-stat"><p class="mf-stat__label">{% translate "Balance owed" %}</p><p class="mf-stat__value">{{ balance.owed|bdt }}</p></div></div>
+  <div class="col-6 col-md-3"><div class="mf-stat"><p class="mf-stat__label">{% translate "Pending refunds" %}</p><p class="mf-stat__value">{{ balance.pending_refunds|bdt }}</p></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7"><section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Dues" %}</h2></header><div class="card-body">{% include "vendors/_dues_table.html" %}</div></section></div>
+  <div class="col-lg-5"><section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Pending vendor refunds" %}</h2></header><div class="card-body">{% include "vendors/_pending.html" %}</div></section></div>
+</div>
+<section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Ledger" %}</h2><span class="small text-body-secondary">{% translate "Positive = Musafir owes the vendor" %}</span></header>
+  <div class="table-responsive"><table class="table mf-table align-middle mb-0">
+    <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Entry" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num">{% translate "Running balance" %}</th></tr></thead>
+    <tbody>{% for row in page_obj %}<tr><td class="text-nowrap">{{ row.date|date:"d M Y" }}</td><td>{% if row.url %}<a href="{{ row.url }}">{{ row.description }}</a>{% else %}{{ row.description }}{% endif %}</td><td class="num">{% include "includes/money.html" with amount=row.amount %}</td><td class="num">{% include "includes/money.html" with amount=row.running %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="small text-body-secondary">{% translate "No entries." %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="card-body">{% include "includes/pagination.html" %}</div>
+</section>
+<section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Recent payments" %}</h2></header><div class="card-body"><ul class="list-unstyled mb-0">{% for p in payments %}<li id="payment-{{ p.pk }}">{{ p.number }} · {{ p.paid_on|date:"d M Y" }} · {{ p.amount|bdt }} · {{ p.get_method_display }} {{ p.reference }} ({{ p.paying_account }})</li>{% empty %}<li class="small text-body-secondary">{% translate "No payments yet." %}</li>{% endfor %}</ul></div></section>
+{% endblock %}

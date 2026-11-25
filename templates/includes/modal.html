@@ -1,0 +1,11 @@
+{% load i18n %}<div class="modal fade" id="{{ modal_id }}" tabindex="-1" aria-labelledby="{{ modal_id }}Label" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable{% if size %} modal-{{ size }}{% endif %}">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="{{ modal_id }}Label">{{ title }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+      </div>
+      <div class="modal-body">{% include body_template %}</div>
+    </div>
+  </div>
+</div>

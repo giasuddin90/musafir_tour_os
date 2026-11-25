@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Expense report" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}">{% endblock %}
+{% block body_class %}print-body{% endblock %}
+{% block shell %}<main id="main" class="print-page"><div class="print-actions"><a href="{% url 'finance:expense-report' %}?{{ request.GET.urlencode }}">{% translate "Back" %}</a></div>
+{% include "includes/company_header.html" with doc_title=_("Expense report") %}{% include "finance/_expense_report_body.html" with print_mode=True %}</main>{% endblock %}

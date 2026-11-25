@@ -1,0 +1,14 @@
+{% load i18n %}<header class="print-header">
+  <div>
+    {% if company.logo %}<img class="print-logo" src="{% url 'core:company-logo' %}" alt="{{ company.name }}" width="160" height="64">{% else %}<p class="h4 mb-1">{{ company.name }}</p>{% endif %}
+    <div class="print-company">
+      {% if company.logo %}<strong>{{ company.name }}</strong><br>{% endif %}
+      {% if branch %}{{ branch.printed_address|linebreaksbr }}{% else %}{{ company.address|linebreaksbr }}{% endif %}<br>
+      {% if branch.phone %}{{ branch.phone }}{% else %}{{ company.phone }}{% endif %}{% if company.email %} · {{ company.email }}{% endif %}<br>
+      {% if company.trade_licence_no %}{% translate "Trade licence" %}: {{ company.trade_licence_no }}{% endif %}
+      {% if company.iata_code %} · IATA: {{ company.iata_code }}{% endif %}
+      {% if company.atab_no %} · ATAB: {{ company.atab_no }}{% endif %}
+    </div>
+  </div>
+  <div class="print-title">{{ doc_title }}{% if doc_number %}<div class="h6 mono mb-0">{{ doc_number }}</div>{% endif %}</div>
+</header>

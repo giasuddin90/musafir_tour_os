@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ expense.number }}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Expense" %}{% if expense.is_deleted %} · <span class="text-danger">{% translate "Deleted" %}</span>{% endif %}</p><h1 class="mf-page-head__title">{{ expense.number }}</h1></div>
+  <div class="mf-page-head__actions">
+    {% if expense.is_deleted %}{% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-restore' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" type="submit">{% translate "Restore" %}</button></form>{% endif %}
+    {% else %}{% if perms.finance.change_expense %}<a class="btn btn-outline-secondary" href="{% url 'finance:expense-edit' expense.pk %}">{% translate "Edit" %}</a>{% endif %}
+      {% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-delete' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Delete" %}</button></form>{% endif %}{% endif %}
+  </div></div>
+<div class="row g-3"><div class="col-lg-6"><section class="card mf-card"><div class="card-body"><dl class="mf-dl">
+  <dt>{% translate "Date" %}</dt><dd>{{ expense.spent_on|date:"d M Y" }}</dd><dt>{% translate "Category" %}</dt><dd>{{ expense.category }}</dd>
+  <dt>{% translate "Amount" %}</dt><dd><strong>{{ expense.amount|bdt }}</strong></dd><dt>{% translate "Paid from" %}</dt><dd>{{ expense.paid_from }}</dd>
+  <dt>{% translate "Payee" %}</dt><dd>{{ expense.payee|default:"—" }}</dd><dt>{% translate "Note" %}</dt><dd>{{ expense.note|default:"—" }}</dd>
+  <dt>{% translate "Branch" %}</dt><dd>{{ expense.branch }}</dd><dt>{% translate "Recorded by" %}</dt><dd>{{ expense.owner }}</dd>
+  {% if expense.invoice_line %}<dt>{% translate "Booking" %}</dt><dd><a href="{% url 'sales:invoice-detail' expense.invoice_line.invoice_id %}">{{ expense.invoice_line.invoice }} · {{ expense.invoice_line.description }}</a></dd>{% endif %}
+  <dt>{% translate "Receipt" %}</dt><dd>{% if expense.receipt %}<a href="{% url 'finance:expense-receipt' expense.pk %}">{% translate "Open receipt" %}</a>{% else %}—{% endif %}</dd>
+</dl></div></section></div>
+<div class="col-lg-6"><section class="card mf-card"><div class="card-body"><h2 class="h6">{% translate "History" %}</h2>
+  <ol class="mf-timeline">{% for e in history %}<li class="mf-timeline__item"><time class="mf-timeline__time" datetime="{{ e.created_at|date:'c' }}">{{ e.created_at|date:"d M Y H:i" }}</time><div class="mf-timeline__body"><strong>{{ e.get_action_display }}</strong> · {{ e.actor|default:_("System") }}{% for f, pair in e.changes.items %}<div class="small">{{ f }}: {{ pair.0|default:"—" }} → {{ pair.1|default:"—" }}</div>{% endfor %}</div></li>{% endfor %}</ol>
+</div></section></div></div>
+{% endblock %}

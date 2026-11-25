@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Vendor" %}{% endblock %}
+{% block content %}
+<div class="mf-page-head"><h1 class="mf-page-head__title">{% if is_new %}{% translate "New vendor" %}{% else %}{{ vendor }}{% endif %}</h1></div>
+<div class="row"><div class="col-lg-8"><form method="post" class="card mf-card"><div class="card-body">
+  {% csrf_token %}{% include "includes/form_errors.html" %}
+  <div class="row">{% for field in form %}<div class="col-md-6">{% include "includes/form_field.html" %}</div>{% endfor %}</div>
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'vendors:list' %}">{% translate "Cancel" %}</a></div>
+</div></form></div></div>
+{% endblock %}

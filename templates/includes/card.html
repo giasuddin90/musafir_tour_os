@@ -1,0 +1,4 @@
+<section class="card mf-card{% if extra_class %} {{ extra_class }}{% endif %}"{% if card_label %} aria-label="{{ card_label }}"{% endif %}>
+  {% if title %}<header class="card-header mf-card__head"><h2 class="mf-card__title">{{ title }}</h2>{% if action_url %}<a class="small" href="{{ action_url }}">{{ action_label }}</a>{% endif %}</header>{% endif %}
+  <div class="card-body">{% if body_template %}{% include body_template %}{% else %}{{ body }}{% endif %}</div>
+</section>
