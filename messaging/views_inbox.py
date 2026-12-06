@@ -19,7 +19,9 @@ from crm.constants import LeadStage
 from customers.constants import DocType
 from messaging import services
 from messaging.forms import NoteForm, ReplyForm, SaveAttachmentForm
-from messaging.models import Conversation, Interaction, MessageAttachment
+from messaging.models import ChannelAccount, Conversation, Interaction, MessageAttachment
+
+FILTER_KEYS = ("q", "channel", "unread", "mine", "unassigned", "stage")
 
 
 def scoped_conversation(request: HttpRequest, pk: Any) -> Conversation:
@@ -44,6 +46,41 @@ def inbox_filters(params: Any) -> dict[str, Any]:
     }
 
 
+def inbox_list_context(request: HttpRequest) -> dict[str, Any]:
+    """The conversation list pane, shared by the inbox and an open conversation."""
+    filters = request.GET.copy()
+    for key in list(filters):
+        if key not in FILTER_KEYS or not filters.get(key):
+            del filters[key]
+    tab_base = filters.copy()
+    for key in ("channel", "unread", "page"):
+        tab_base.pop(key, None)
+    tabs = []
+    for label, extra in (
+        (_("All"), {}),
+        ("WhatsApp", {"channel": "WHATSAPP"}),
+        ("Messenger", {"channel": "MESSENGER"}),
+        (_("Unread"), {"unread": "1"}),
+    ):
+        query = tab_base.copy()
+        query.update(extra)
+        active = all(request.GET.get(k) == v for k, v in extra.items()) and (
+            bool(extra) or not (request.GET.get("channel") or request.GET.get("unread"))
+        )
+        tabs.append({"label": label, "query": query.urlencode(), "active": active})
+    return {
+        "tabs": tabs,
+        "page_obj": services.inbox(
+            request.user, inbox_filters(request.GET), request.GET.get("page")
+        ),
+        "stages": LeadStage.choices,
+        "now": timezone.now(),
+        "filter_qs": filters.urlencode(),
+        "channel_accounts": ChannelAccount.objects.filter(is_active=True).order_by("channel"),
+        "more_filters": any(request.GET.get(k) for k in ("mine", "unassigned", "stage")),
+    }
+
+
 class InboxView(ModulePermissionRequiredMixin, View):
     """`/inbox/` — conversation list with filters and search (FR-019b)."""
 
@@ -51,9 +88,7 @@ class InboxView(ModulePermissionRequiredMixin, View):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """List."""
-        page = services.inbox(request.user, inbox_filters(request.GET), request.GET.get("page"))
-        context = {"page_obj": page, "stages": LeadStage.choices, "now": timezone.now()}
-        return render(request, "messaging/inbox.html", context)
+        return render(request, "messaging/inbox.html", inbox_list_context(request))
 
 
 class ConversationView(ModulePermissionRequiredMixin, View):
@@ -76,6 +111,7 @@ class ConversationView(ModulePermissionRequiredMixin, View):
         lead = services.conversation_lead(conversation)
         travellers = conversation.customer.travellers.all() if conversation.customer_id else []
         context = {
+            **inbox_list_context(request),
             "conversation": conversation,
             "items": items,
             "has_earlier": bool(items)

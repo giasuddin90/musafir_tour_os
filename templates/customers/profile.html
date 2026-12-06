@@ -1,76 +1,159 @@
 {% extends "base.html" %}
 {% load i18n money core_tags static %}
 {% block title %}{{ customer.name }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_title %}{% translate "Customers" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=customer_total %}{{ n }} record{% plural %}{{ n }} records{% endblocktranslate %}{% endblock %}
+{% block page_actions %}{% include "customers/_head.html" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head">
-  <div><p class="mf-page-head__eyebrow">{{ customer.get_customer_type_display }} · {{ customer.branch }}</p><h1 class="mf-page-head__title">{{ customer.name }}</h1></div>
-  <div class="mf-page-head__actions">
-    {% include "sales/includes/customer_panel.html" with mode="actions" %}
-    {% if perms.customers.change_customer %}<a class="btn btn-outline-secondary" href="{% url 'customers:edit' customer.pk %}">{% translate "Edit" %}</a>{% endif %}
-    {% if perms.crm.add_followup %}<a class="btn btn-outline-secondary" href="{% url 'crm:followup-new' %}?customer={{ customer.pk }}">{% translate "Add follow-up" %}</a>{% endif %}
-  </div>
-</div>
-<div class="row g-3">
-  <div class="col-lg-4">
-    <section class="card mf-card"><div class="card-body">
-      <h2 class="h6">{% translate "Contact" %}</h2>
-      <dl class="mf-dl">
-        <dt>{% translate "Phone" %}</dt><dd class="mono">{{ customer.primary_phone|default:"—" }}</dd>
-        <dt>{% translate "Email" %}</dt><dd>{{ customer.email|default:"—" }}</dd>
-        <dt>{% translate "Address" %}</dt><dd>{{ customer.address|default:"—" }} {{ customer.city }}</dd>
-        {% if customer.customer_type == "CORPORATE" %}<dt>{% translate "Contact person" %}</dt><dd>{{ customer.corporate_contact_person|default:"—" }}</dd><dt>{% translate "Billing email" %}</dt><dd>{{ customer.corporate_billing_email|default:"—" }}</dd>{% endif %}
-        <dt>{% translate "Birthday" %}</dt><dd>{{ customer.date_of_birth|date:"d M"|default:"—" }}</dd>
-        <dt>{% translate "Anniversary" %}</dt><dd>{{ customer.anniversary|date:"d M"|default:"—" }}</dd>
-        <dt>{% translate "Owner" %}</dt><dd>{{ customer.owner|default:_("Unassigned") }}</dd>
-      </dl>
-    </div></section>
-    <section class="card mf-card" aria-labelledby="balanceHeading"><div class="card-body">
-      <h2 class="h6" id="balanceHeading">{% translate "Balance" %}</h2>
-      {% if opening_balance %}<p class="small mb-1">{% translate "Opening balance" %}: {{ opening_balance.amount|bdt }} ({{ opening_balance.get_direction_display }}, {{ opening_balance.as_of_date|date:"d M Y" }})</p>{% endif %}
-      {% include "sales/includes/customer_panel.html" with mode="balance" %}
-    </div></section>
-    <section class="card mf-card"><div class="card-body">
-      <h2 class="h6">{% translate "Consent" %}</h2>
-      <dl class="mf-dl">{% for ch, st in consents.items %}<dt>{{ ch|humanize_choice }}</dt><dd>{% if st %}{% include "includes/status_badge.html" with status=st %}{% else %}<span class="text-body-secondary">{% translate "Not recorded" %}</span>{% endif %}</dd>{% endfor %}</dl>
-      {% if perms.customers.change_customer %}<form method="post" action="{% url 'customers:consent' customer.pk %}" class="row g-2 mt-1">{% csrf_token %}<div class="col-6">{% include "includes/form_field.html" with field=consent_form.channel %}</div><div class="col-6">{% include "includes/form_field.html" with field=consent_form.status %}</div><div class="col-12"><button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Update consent" %}</button></div></form>{% endif %}
-    </div></section>
-    <section class="card mf-card"><div class="card-body">
-      <h2 class="h6">{% translate "Leads" %}</h2>
-      <ul class="list-unstyled mb-0">{% for l in leads %}<li><a href="{% url 'crm:lead-detail' l.pk %}">{{ l.get_service_display }}</a> {% include "includes/status_badge.html" with status=l.stage label=l.get_stage_display %}</li>{% empty %}<li class="small text-body-secondary">{% translate "No leads." %}</li>{% endfor %}</ul>
-      {% if conversations %}<h2 class="h6 mt-3">{% translate "Conversations" %}</h2><ul class="list-unstyled mb-0">{% for c in conversations %}<li><a href="{% url 'messaging:conversation' c.pk %}">{{ c.channel_account }}</a></li>{% endfor %}</ul>{% endif %}
-    </div></section>
-  </div>
-  <div class="col-lg-8">
-    {% include "sales/includes/customer_panel.html" with mode="bookings" %}
-    <section class="card mf-card" aria-labelledby="travHeading">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="travHeading">{% translate "Travellers" %}</h2>{% if perms.customers.change_customer %}<a class="small" href="{% url 'customers:traveller-new' customer.pk %}">{% translate "Add traveller" %}</a>{% endif %}</header>
-      <div class="table-responsive"><table class="table mf-table mb-0">
-        <thead><tr><th scope="col">{% translate "Name" %}</th><th scope="col">{% translate "Relation" %}</th><th scope="col">{% translate "Passport" %}</th><th scope="col">{% translate "Expiry" %}</th><th scope="col">{% translate "NID" %}</th></tr></thead>
-        <tbody>{% for t in travellers %}<tr><td>{% if perms.customers.change_customer %}<a href="{% url 'customers:traveller-edit' customer.pk t.pk %}">{{ t.full_name }}</a>{% else %}{{ t.full_name }}{% endif %}</td><td>{{ t.get_relation_display }}</td><td class="mf-sensitive">{{ t.passport_number|masked:can_view_identity }}</td><td>{{ t.passport_expiry_date|date:"d M Y"|default:"—" }}</td><td class="mf-sensitive">{{ t.nid_number|masked:can_view_identity }}</td></tr>{% empty %}<tr><td colspan="5" class="small text-body-secondary">{% translate "No travellers yet." %}</td></tr>{% endfor %}</tbody>
-      </table></div>
-    </section>
-    <section class="card mf-card" id="documents" aria-labelledby="docHeading">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="docHeading">{% translate "Documents" %}</h2>{% if perms.customers.add_customerdocument %}<a class="small" href="{% url 'customers:document-upload' customer.pk %}">{% translate "Upload" %}</a>{% endif %}</header>
-      <div class="card-body">
-        {% if not can_view_identity %}<p class="small text-body-secondary">{% translate "Identity documents are hidden for your role." %}</p>{% endif %}
-        <ul class="list-unstyled mb-0">{% for d in documents %}<li class="d-flex justify-content-between border-bottom py-1"><span><i class="bi bi-file-earmark" aria-hidden="true"></i> <a href="{% url 'customers:document' customer.pk d.pk %}">{{ d.get_doc_type_display }}{% if d.traveller %} – {{ d.traveller.full_name }}{% endif %}</a></span><span class="small text-body-secondary">{{ d.created_at|date:"d M Y" }}{% if d.expiry_date %} · {% translate "expires" %} {{ d.expiry_date|date:"d M Y" }}{% endif %}</span></li>{% empty %}<li class="small text-body-secondary">{% translate "No documents." %}</li>{% endfor %}</ul>
+<p class="mf-lede">{% translate "Every booking, invoice, payment and document for a customer in one place." %}</p>
+<div class="crm-split crm-split--list-left crm-split--picked">
+  {% include "customers/_pane.html" with rows=pane_customers paginate=False %}
+  <div class="cust-main">
+    <section class="card mf-card" aria-labelledby="cust-name">
+      <div class="card-body cust-hero">
+        <a class="mf-icon-btn inbox__back d-lg-none" href="{% url 'customers:list' %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="visually-hidden">{% translate "Back to all customers" %}</span></a>
+        <span class="mf-avatar mf-avatar--lg mf-avatar--soft" aria-hidden="true">{{ customer.name|initials }}</span>
+        <div class="cust-hero__who">
+          <h2 class="cust-hero__name" id="cust-name">{{ customer.name }} <span class="mf-chip mf-chip--mono">{{ customer.get_customer_type_display }} · {{ customer.branch.code }}</span></h2>
+          <p class="cust-hero__sub">{% if customer.primary_phone %}<a class="mono text-reset" href="tel:{{ customer.primary_phone }}">{{ customer.primary_phone }}</a>{% endif %}{% if customer.email %} · <a class="text-reset" href="mailto:{{ customer.email }}">{{ customer.email }}</a>{% endif %}{% if customer.city %} · {{ customer.city }}{% endif %}{% if customer.owner %} · {% translate "Owner" %}: {{ customer.owner }}{% endif %}</p>
+          <div class="cust-hero__tags">
+            {% if sales_panel and sales_panel.lines|length > 1 %}<span class="mf-chip mf-chip--success">{% translate "Repeat customer" %}</span>{% endif %}
+            {% for l in leads %}{% if forloop.first %}<span class="mf-chip mf-chip--warning">{% blocktranslate count n=leads|length %}{{ n }} lead{% plural %}{{ n }} leads{% endblocktranslate %}</span>{% endif %}{% endfor %}
+            {% for c in conversations %}<a class="mf-chip mf-chip--{% if c.channel_account.channel == 'WHATSAPP' %}success{% else %}info{% endif %}" href="{% url 'messaging:conversation' c.pk %}"><i class="bi bi-{{ c.channel_account.channel|channel_icon }}" aria-hidden="true"></i>{{ c.channel_account.get_channel_display }}</a>{% endfor %}
+          </div>
+        </div>
+        <div class="cust-hero__actions">
+          {% if perms.customers.change_customer %}<a class="btn btn-outline-secondary" href="{% url 'customers:edit' customer.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">{% translate "Edit customer" %}</span></a>{% endif %}
+          {% if perms.crm.add_followup %}<a class="btn btn-outline-secondary" href="{% url 'crm:followup-new' %}?customer={{ customer.pk }}"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Follow-up" %}</a>{% endif %}
+          {% include "sales/includes/customer_panel.html" with mode="actions" %}
+        </div>
       </div>
     </section>
-    <section class="card mf-card" id="timeline" aria-labelledby="tlHeading">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="tlHeading">{% translate "Timeline" %}</h2></header>
-      <div class="card-body" data-module="timeline">
-        {% if perms.messaging.add_interaction %}
-        <form method="post" action="{% url 'messaging:timeline-entry' customer.pk %}" class="row g-2 mb-3" data-timeline-form>{% csrf_token %}
-          <div class="col-sm-4">{% include "includes/form_field.html" with field=entry_form.kind %}</div>
-          <div class="col-sm-3" data-channel-field>{% include "includes/form_field.html" with field=entry_form.channel %}</div>
-          <div class="col-12">{% include "includes/form_field.html" with field=entry_form.text %}</div>
-          <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">{% translate "Save" %}</button></div>
-        </form>
+
+    <div class="cust-figures">
+      {% if sales_panel %}
+      <div class="mf-figure">
+        <span class="mf-figure__label">{% translate "Lifetime sales" %}</span>
+        <span class="mf-figure__value">{{ lifetime_sales|bdt }}</span>
+        <span class="mf-figure__note">{% blocktranslate with d=customer.created_at|date:"M Y" %}Customer since {{ d }}{% endblocktranslate %}</span>
+      </div>
+      <div class="mf-figure">
+        <span class="mf-figure__label">{% translate "Balance due" %}</span>
+        <span class="mf-figure__value{% if sales_panel.balance > 0 %} mf-figure__value--accent{% endif %}">{{ sales_panel.balance|bdt }}</span>
+        <span class="mf-figure__note">{% if sales_panel.credit %}{% blocktranslate with c=sales_panel.credit|bdt %}Credit held: {{ c }}{% endblocktranslate %}{% else %}{% translate "Across open invoices" %}{% endif %} · <a href="{% url 'customers:ledger' customer.pk %}">{% translate "Ledger" %}</a>{% if sales_panel.credit and perms.sales.add_customerrefundpayout %} · <a href="{% url 'sales:credit-payout' customer.pk %}">{% translate "Pay out credit" %}</a>{% endif %}</span>
+      </div>
+      {% endif %}
+      <div class="mf-figure">
+        <span class="mf-figure__label">{% translate "Passport" %}</span>
+        {% if passport %}
+        <span class="mf-figure__value mf-figure__value--mono mf-sensitive">{{ passport.passport_number|masked:can_view_identity }}</span>
+        <span class="mf-figure__note">{% if not can_view_identity %}{% translate "Identity documents are hidden for your role." %}{% elif passport.passport_expiry_date %}{% blocktranslate with d=passport.passport_expiry_date|date:"j M Y" %}Expires {{ d }}{% endblocktranslate %}{% else %}{% translate "Expiry not recorded" %}{% endif %}</span>
+        {% else %}
+        <span class="mf-figure__value">—</span>
+        <span class="mf-figure__note">{% if not can_view_identity %}{% translate "Identity documents are hidden for your role." %}{% else %}{% translate "No passport on file" %}{% endif %}</span>
         {% endif %}
-        <ol class="msg-list">{% for m in timeline_page %}{% include "messaging/includes/message.html" %}{% empty %}<li class="small text-body-secondary">{% translate "No interactions yet." %}</li>{% endfor %}</ol>
-        <div class="mt-3">{% include "includes/pagination.html" with page_obj=timeline_page %}</div>
       </div>
+      {% if opening_balance %}
+      <div class="mf-figure">
+        <span class="mf-figure__label">{% translate "Opening balance" %}</span>
+        <span class="mf-figure__value">{{ opening_balance.amount|bdt }}</span>
+        <span class="mf-figure__note">{{ opening_balance.get_direction_display }} · {{ opening_balance.as_of_date|date:"d M Y" }}</span>
+      </div>
+      {% endif %}
+    </div>
+
+    <section class="card mf-card cust-tabs-card">
+      <nav class="nav nav-tabs cust-tabs" aria-label="{% translate 'Customer sections' %}">
+        {% with q=filter_qs %}
+        {% if sales_panel %}<a class="nav-link{% if tab == 'bookings' %} active{% endif %}" href="?{% if q %}{{ q }}&amp;{% endif %}tab=bookings"{% if tab == 'bookings' %} aria-current="page"{% endif %}>{% translate "Bookings" %} <span class="cust-tabs__count">{{ sales_panel.lines|length }}</span></a>{% endif %}
+        <a class="nav-link{% if tab == 'travellers' %} active{% endif %}" href="?{% if q %}{{ q }}&amp;{% endif %}tab=travellers"{% if tab == 'travellers' %} aria-current="page"{% endif %}>{% translate "Travellers" %} <span class="cust-tabs__count">{{ travellers|length }}</span></a>
+        <a class="nav-link{% if tab == 'documents' %} active{% endif %}" href="?{% if q %}{{ q }}&amp;{% endif %}tab=documents"{% if tab == 'documents' %} aria-current="page"{% endif %}>{% translate "Documents" %} <span class="cust-tabs__count">{{ documents|length }}</span></a>
+        <a class="nav-link{% if tab == 'timeline' %} active{% endif %}" href="?{% if q %}{{ q }}&amp;{% endif %}tab=timeline"{% if tab == 'timeline' %} aria-current="page"{% endif %}>{% translate "Timeline" %}</a>
+        <a class="nav-link{% if tab == 'leads' %} active{% endif %}" href="?{% if q %}{{ q }}&amp;{% endif %}tab=leads"{% if tab == 'leads' %} aria-current="page"{% endif %}>{% translate "Leads & chats" %} <span class="cust-tabs__count">{{ leads|length }}</span></a>
+        <a class="nav-link{% if tab == 'details' %} active{% endif %}" href="?{% if q %}{{ q }}&amp;{% endif %}tab=details"{% if tab == 'details' %} aria-current="page"{% endif %}>{% translate "Details" %}</a>
+        {% endwith %}
+      </nav>
+
+      {% if tab == "bookings" %}
+        {% include "sales/includes/customer_panel.html" with mode="bookings" %}
+
+      {% elif tab == "travellers" %}
+        <div class="table-responsive"><table class="table mf-table mb-0">
+          <thead><tr><th scope="col">{% translate "Name" %}</th><th scope="col">{% translate "Relation" %}</th><th scope="col">{% translate "Passport" %}</th><th scope="col">{% translate "Expiry" %}</th><th scope="col">{% translate "NID" %}</th></tr></thead>
+          <tbody>{% for t in travellers %}<tr><td>{% if perms.customers.change_customer %}<a href="{% url 'customers:traveller-edit' customer.pk t.pk %}">{{ t.full_name }}</a>{% else %}<strong>{{ t.full_name }}</strong>{% endif %}</td><td>{{ t.get_relation_display }}</td><td class="mf-sensitive">{{ t.passport_number|masked:can_view_identity|default:"—" }}</td><td>{{ t.passport_expiry_date|date:"d M Y"|default:"—" }}</td><td class="mf-sensitive">{{ t.nid_number|masked:can_view_identity|default:"—" }}</td></tr>{% empty %}<tr><td colspan="5">{% include "includes/empty_state.html" with icon="people" text=_("No travellers yet.") %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% if perms.customers.change_customer %}<div class="cust-tab-body"><a class="btn btn-sm btn-outline-secondary" href="{% url 'customers:traveller-new' customer.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> {% translate "Add traveller" %}</a></div>{% endif %}
+
+      {% elif tab == "documents" %}
+        <div class="cust-tab-body" id="documents">
+          {% if not can_view_identity %}<p class="mf-hint mb-3">{% translate "Identity documents are hidden for your role." %}</p>{% endif %}
+          {% for d in documents %}
+          <div class="mf-task">
+            <span class="mf-stat__icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+            <div class="mf-task__body">
+              <a class="mf-task__title" href="{% url 'customers:document' customer.pk d.pk %}">{{ d.get_doc_type_display }}{% if d.traveller %} – {{ d.traveller.full_name }}{% endif %}</a>
+              <span class="mf-task__meta"><span>{% translate "Uploaded" %} {{ d.created_at|date:"d M Y" }}</span>{% if d.expiry_date %}<span>{% translate "expires" %} {{ d.expiry_date|date:"d M Y" }}</span>{% endif %}{% if d.uploaded_by %}<span>{{ d.uploaded_by }}</span>{% endif %}</span>
+            </div>
+          </div>
+          {% empty %}{% include "includes/empty_state.html" with icon="folder2-open" text=_("No documents yet.") %}{% endfor %}
+          {% if perms.customers.add_customerdocument %}<a class="btn btn-sm btn-outline-secondary mt-3" href="{% url 'customers:document-upload' customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload document" %}</a>{% endif %}
+        </div>
+
+      {% elif tab == "timeline" %}
+        <div class="cust-tab-body" id="timeline" data-module="timeline">
+          {% if perms.messaging.add_interaction %}
+          <form method="post" action="{% url 'messaging:timeline-entry' customer.pk %}" class="row g-2 mb-3" data-timeline-form>{% csrf_token %}
+            <div class="col-sm-4">{% include "includes/form_field.html" with field=entry_form.kind %}</div>
+            <div class="col-sm-3" data-channel-field>{% include "includes/form_field.html" with field=entry_form.channel %}</div>
+            <div class="col-12">{% include "includes/form_field.html" with field=entry_form.text %}</div>
+            <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">{% translate "Save" %}</button></div>
+          </form>
+          {% endif %}
+          <ol class="msg-list">{% for m in timeline_page %}{% include "messaging/includes/message.html" %}{% empty %}<li>{% include "includes/empty_state.html" with icon="chat-dots" text=_("No interactions yet.") %}</li>{% endfor %}</ol>
+          <div class="mt-3">{% include "includes/pagination.html" with page_obj=timeline_page %}</div>
+        </div>
+
+      {% elif tab == "leads" %}
+        <div class="cust-tab-body">
+          <span class="mf-label">{% translate "Leads" %}</span>
+          {% for l in leads %}
+          <div class="mf-task">
+            <span class="mf-stat__icon mf-stat__icon--accent" aria-hidden="true"><i class="bi bi-{{ l.service|service_icon }}"></i></span>
+            <div class="mf-task__body">
+              <a class="mf-task__title" href="{% url 'crm:lead-detail' l.pk %}">{{ l.get_service_display }}{% if l.destination %} · {{ l.destination }}{% endif %}</a>
+              <span class="mf-task__meta">{% include "includes/status_badge.html" with status=l.stage label=l.get_stage_display %}{% if l.score %}<span class="mf-chip mf-chip--{{ l.score|lower }}">{{ l.get_score_display }}</span>{% endif %}<span>{{ l.owner|default:_("Unassigned") }}</span><span>{{ l.created_at|date:"d M Y" }}</span></span>
+            </div>
+          </div>
+          {% empty %}<p class="mf-hint">{% translate "No leads." %}</p>{% endfor %}
+          {% if follow_ups %}<span class="mf-label mt-4">{% translate "Pending follow-ups" %}</span>
+          {% for f in follow_ups %}<div class="mf-task"><span class="mf-stat__icon" aria-hidden="true"><i class="bi bi-{{ f.channel|channel_icon }}"></i></span><div class="mf-task__body"><span class="mf-task__title">{{ f.note|default:f.get_channel_display }}</span><span class="mf-task__meta"><span class="mf-task__time">{{ f.due_at|date:"d M Y, H:i" }}</span><span>{{ f.assigned_to }}</span></span></div></div>{% endfor %}{% endif %}
+          {% if conversations %}<span class="mf-label mt-4">{% translate "Conversations" %}</span>
+          {% for c in conversations %}<div class="mf-task"><span class="mf-stat__icon mf-stat__icon--{% if c.channel_account.channel == 'WHATSAPP' %}success{% else %}info{% endif %}" aria-hidden="true"><i class="bi bi-{{ c.channel_account.channel|channel_icon }}"></i></span><div class="mf-task__body"><a class="mf-task__title" href="{% url 'messaging:conversation' c.pk %}">{{ c.channel_account }}</a></div></div>{% endfor %}{% endif %}
+        </div>
+
+      {% else %}
+        <div class="cust-tab-body cust-side-grid">
+          <section aria-labelledby="contact-title">
+            <span class="mf-label" id="contact-title">{% translate "Contact" %}</span>
+            <dl class="mf-facts">
+              <div><dt>{% translate "Phone" %}</dt><dd class="mono">{{ customer.primary_phone|default:"—" }}</dd></div>
+              <div><dt>{% translate "Email" %}</dt><dd>{{ customer.email|default:"—" }}</dd></div>
+              <div class="mf-facts__full"><dt>{% translate "Address" %}</dt><dd>{{ customer.address|default:"—" }} {{ customer.city }}</dd></div>
+              {% if customer.customer_type == "CORPORATE" %}<div><dt>{% translate "Contact person" %}</dt><dd>{{ customer.corporate_contact_person|default:"—" }}</dd></div><div><dt>{% translate "Billing email" %}</dt><dd>{{ customer.corporate_billing_email|default:"—" }}</dd></div>{% endif %}
+              <div><dt>{% translate "Birthday" %}</dt><dd>{{ customer.date_of_birth|date:"d M"|default:"—" }}</dd></div>
+              <div><dt>{% translate "Anniversary" %}</dt><dd>{{ customer.anniversary|date:"d M"|default:"—" }}</dd></div>
+              <div><dt>{% translate "Owner" %}</dt><dd>{{ customer.owner|default:_("Unassigned") }}</dd></div>
+              <div><dt>{% translate "Branch" %}</dt><dd>{{ customer.branch }}</dd></div>
+            </dl>
+          </section>
+          <section aria-labelledby="consent-title">
+            <span class="mf-label" id="consent-title">{% translate "Consent" %}</span>
+            <dl class="mf-facts">{% for ch, st in consents.items %}<div><dt>{{ ch|humanize_choice }}</dt><dd>{% if st %}{% include "includes/status_badge.html" with status=st %}{% else %}<span class="text-body-secondary fw-normal">{% translate "Not recorded" %}</span>{% endif %}</dd></div>{% endfor %}</dl>
+            {% if perms.customers.change_customer %}<form method="post" action="{% url 'customers:consent' customer.pk %}" class="row g-2 mt-2">{% csrf_token %}<div class="col-6">{% include "includes/form_field.html" with field=consent_form.channel %}</div><div class="col-6">{% include "includes/form_field.html" with field=consent_form.status %}</div><div class="col-12"><button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Update consent" %}</button></div></form>{% endif %}
+          </section>
+        </div>
+      {% endif %}
     </section>
   </div>
 </div>

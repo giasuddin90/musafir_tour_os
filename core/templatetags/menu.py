@@ -11,6 +11,8 @@ from django.utils.translation import gettext_lazy as _
 
 register = template.Library()
 
+FOLD_AFTER = 8
+
 
 @dataclass(frozen=True)
 class MenuItem:
@@ -22,11 +24,19 @@ class MenuItem:
     perms: tuple[str, ...]
     prefix: str
     badge: str = ""
+    # Shown to every signed-in user linked to an HR employee profile (self service), whatever their perms.
+    for_employees: bool = False
+
+    def is_active(self, path: str) -> bool:
+        """`prefix` ending in `$` must match exactly; otherwise it is a path prefix."""
+        if self.prefix.endswith("$"):
+            return path == self.prefix[:-1]
+        return path.startswith(self.prefix)
 
 
 MENU: list[tuple[Any, list[MenuItem]]] = [
     (
-        _("Sales"),
+        _("CRM"),
         [
             MenuItem(
                 _("Inbox"),
@@ -51,6 +61,11 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 ("customers.view_customer",),
                 "/customers/",
             ),
+        ],
+    ),
+    (
+        _("Sales"),
+        [
             MenuItem(
                 _("Invoices"),
                 "sales:invoice-list",
@@ -71,6 +86,39 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "arrow-counterclockwise",
                 ("sales.view_linerefund",),
                 "/refunds/",
+            ),
+        ],
+    ),
+    (
+        _("Operations"),
+        [
+            MenuItem(
+                _("Bookings"),
+                "operations:bookings",
+                "airplane",
+                ("operations.view_servicecase",),
+                "/bookings/",
+            ),
+            MenuItem(
+                _("Visa cases"),
+                "operations:case-list",
+                "passport",
+                ("operations.view_servicecase",),
+                "/cases/",
+            ),
+            MenuItem(
+                _("Tasks"),
+                "operations:tasks",
+                "check2-square",
+                ("operations.view_task",),
+                "/tasks/",
+            ),
+            MenuItem(
+                _("Travel calendar"),
+                "operations:calendar",
+                "calendar3",
+                ("operations.view_servicecase",),
+                "/calendar/",
             ),
         ],
     ),
@@ -112,6 +160,72 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "graph-up",
                 ("finance.view_profit_loss",),
                 "/accounts/profit-loss/",
+            ),
+            MenuItem(
+                _("Loans"), "investments:loan-list", "bank2", ("investments.view_loan",), "/loans/"
+            ),
+            MenuItem(
+                _("Investors"),
+                "investments:investor-list",
+                "piggy-bank",
+                ("investments.view_investor",),
+                "/investors/",
+            ),
+        ],
+    ),
+    (
+        _("People & insight"),
+        [
+            MenuItem(
+                _("HR & payroll"),
+                "hr:overview",
+                "person-workspace",
+                ("hr.view_employee",),
+                "/hr/$",
+            ),
+            MenuItem(
+                _("Employees"),
+                "hr:employee-list",
+                "person-vcard",
+                ("hr.view_employee",),
+                "/hr/employees/",
+            ),
+            MenuItem(
+                _("Attendance"),
+                "hr:attendance",
+                "calendar-check",
+                ("hr.view_attendancerecord",),
+                "/hr/attendance/",
+            ),
+            MenuItem(
+                _("Leave"),
+                "hr:leave-list",
+                "calendar-minus",
+                ("hr.view_leaverequest",),
+                "/hr/leave/",
+            ),
+            MenuItem(
+                _("Payroll"),
+                "hr:payroll-list",
+                "cash-stack",
+                ("hr.view_payrollrun",),
+                "/hr/payroll/",
+            ),
+            MenuItem(_("My HR"), "hr:me", "person-check", (), "/hr/me/", for_employees=True),
+            MenuItem(
+                _("Reports"),
+                "reports:index",
+                "bar-chart-line",
+                (
+                    "sales.view_invoice",
+                    "crm.view_lead",
+                    "vendors.view_vendor",
+                    "operations.view_servicecase",
+                    "finance.view_profit_loss",
+                    "sales.view_linerefund",
+                    "investments.view_loan",
+                ),
+                "/reports/",
             ),
         ],
     ),
@@ -203,6 +317,27 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "/settings/expense-categories/",
             ),
             MenuItem(
+                _("Document checklists"),
+                "operations:checklist-list",
+                "card-checklist",
+                ("operations.view_checklisttemplate",),
+                "/settings/checklists/",
+            ),
+            MenuItem(
+                _("Leave types"),
+                "hr:leavetype-list",
+                "calendar-range",
+                ("hr.view_leavetype",),
+                "/settings/leave-types/",
+            ),
+            MenuItem(
+                _("HR policy"),
+                "hr:policy",
+                "clock-history",
+                ("hr.change_hrpolicy",),
+                "/settings/hr-policy/",
+            ),
+            MenuItem(
                 _("Audit trail"),
                 "audit:list",
                 "journal-text",
@@ -217,10 +352,16 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
 def visible_menu(user: Any) -> list[tuple[Any, list[MenuItem]]]:
     """Menu groups and items the user may open (links that do not resolve are skipped)."""
     groups = []
+    is_employee: bool | None = None
     for label, items in MENU:
         allowed = []
         for item in items:
-            if not any(user.has_perm(p) for p in item.perms):
+            if item.for_employees:
+                if is_employee is None:
+                    is_employee = _is_employee(user)
+                if not is_employee:
+                    continue
+            elif not any(user.has_perm(p) for p in item.perms):
                 continue
             try:
                 reverse(item.url_name)
@@ -230,6 +371,15 @@ def visible_menu(user: Any) -> list[tuple[Any, list[MenuItem]]]:
         if allowed:
             groups.append((label, allowed))
     return groups
+
+
+def _is_employee(user: Any) -> bool:
+    """True when the user has an active HR employee profile."""
+    try:
+        from hr.services import employee_for
+    except ImportError:  # pragma: no cover - hr not installed
+        return False
+    return employee_for(user) is not None
 
 
 @register.inclusion_tag("includes/menu.html", takes_context=True)
@@ -254,11 +404,13 @@ def sidebar_menu(context: Any) -> dict[str, Any]:
                 {
                     "item": item,
                     "url": reverse(item.url_name),
-                    "active": request is not None and request.path.startswith(item.prefix),
+                    "active": request is not None and item.is_active(request.path),
                     "badge": inbox_unread if item.badge == "inbox" else 0,
                 }
             )
-        entries.append((label, rows))
+        # Long groups (Settings) fold away unless the user is inside them.
+        fold = len(rows) > FOLD_AFTER
+        entries.append((label, rows, fold, any(row["active"] for row in rows)))
     poll_url = (
         reverse("messaging:api-inbox")
         if any(i.badge == "inbox" for _l, its in groups for i in its)

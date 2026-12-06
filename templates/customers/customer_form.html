@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% if is_new %}{% translate "New customer" %}{% else %}{{ customer }}{% endif %}{% endblock %}
+{% block page_title %}{% if is_new %}{% translate "New customer" %}{% else %}{% blocktranslate with name=customer %}Edit {{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><h1 class="mf-page-head__title">{% if is_new %}{% translate "New customer" %}{% else %}{% blocktranslate with name=customer %}Edit {{ name }}{% endblocktranslate %}{% endif %}</h1></div>
 <form method="post" class="row" data-module="search" data-duplicate-url="{% url 'customers:api-duplicate-check' %}">
   {% csrf_token %}
   <div class="col-lg-8">

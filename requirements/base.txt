@@ -1,7 +1,0 @@
-Django==5.2.19
-django-environ==0.14.0
-psycopg[binary]==3.3.9
-celery==5.5.3
-redis==8.2.0
-phonenumbers==9.0.44
-requests==2.34.2

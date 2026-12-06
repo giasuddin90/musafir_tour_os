@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n core_tags %}
 {% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_meta %}{% translate "Settings" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Settings" %}</p><h1 class="mf-page-head__title">{{ title }}</h1></div></div>
 <form method="post">
   {% csrf_token %}
   {% include "includes/form_errors.html" %}

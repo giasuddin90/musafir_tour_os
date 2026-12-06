@@ -3,7 +3,10 @@
 from typing import Any
 
 from django import template
+from django.utils import timezone
+from django.utils.dateformat import format as date_format
 from django.utils.html import format_html
+from django.utils.translation import gettext as _
 
 register = template.Library()
 
@@ -49,6 +52,110 @@ def icon(name: str, label: str = "") -> str:
 
 
 @register.filter
+def initials(value: Any) -> str:
+    """`Rafiq Ahmed` → `RA` (first letters of the first two words, for avatars)."""
+    words = str(value or "").replace("@", " ").split()
+    letters = "".join(word[0] for word in words[:2] if word[0].isalpha()).upper()
+    return letters or "#"
+
+
+CHANNEL_ICONS = {
+    "WHATSAPP": "whatsapp",
+    "MESSENGER": "messenger",
+    "PHONE": "telephone",
+    "CALL": "telephone",
+    "WALK_IN": "shop",
+    "WEBSITE": "globe2",
+    "INSTAGRAM": "instagram",
+    "EMAIL": "envelope",
+    "REFERRAL": "people",
+    "MEETING": "calendar-event",
+    "NOTE": "sticky",
+}
+
+SERVICE_ICONS = {
+    "AIR_TICKET": "airplane",
+    "VISA": "passport",
+    "TOUR": "map",
+    "HOTEL": "building",
+    "HAJJ_UMRAH": "moon-stars",
+    "MEDICAL": "heart-pulse",
+    "STUDY": "mortarboard",
+    "CORPORATE": "briefcase",
+}
+
+
+@register.filter
+def chat_time(value: Any) -> str:
+    """Inbox-style time: `08:42` today, `Yesterday`, then `20 Nov`."""
+    if not value:
+        return ""
+    local = timezone.localtime(value)
+    days = (timezone.localdate() - local.date()).days
+    if days <= 0:
+        return date_format(local, "H:i")
+    if days == 1:
+        return _("Yesterday")
+    return date_format(local, "j M")
+
+
+@register.filter
+def short_age(value: Any) -> str:
+    """How long ago, compactly: `5m`, `2h`, `3d`, then `20 Nov`."""
+    if not value:
+        return ""
+    seconds = max((timezone.now() - value).total_seconds(), 0)
+    if seconds < 3600:
+        return f"{max(int(seconds // 60), 1)}m"
+    if seconds < 86400:
+        return f"{int(seconds // 3600)}h"
+    if seconds < 86400 * 7:
+        return f"{int(seconds // 86400)}d"
+    return date_format(timezone.localtime(value), "j M")
+
+
+@register.filter
+def chat_day(value: Any) -> str:
+    """Day separator in a chat: `Today`, `Yesterday`, else `21 Nov 2026`."""
+    if not value:
+        return ""
+    local = timezone.localtime(value)
+    days = (timezone.localdate() - local.date()).days
+    if days <= 0:
+        return _("Today")
+    if days == 1:
+        return _("Yesterday")
+    return date_format(local, "j M Y")
+
+
+@register.filter
+def channel_icon(value: Any) -> str:
+    """`WHATSAPP` → `whatsapp`: the Bootstrap icon for a lead source or message channel."""
+    return CHANNEL_ICONS.get(str(value or "").upper(), "chat-dots")
+
+
+@register.filter
+def service_icon(value: Any) -> str:
+    """`AIR_TICKET` → `airplane`: the Bootstrap icon for a lead service."""
+    return SERVICE_ICONS.get(str(value or "").upper(), "suitcase")
+
+
+@register.filter
+def digits(value: Any) -> str:
+    """`+880 1712-000` → `8801712000` (for `tel:` and wa.me links)."""
+    return "".join(ch for ch in str(value or "") if ch.isdigit())
+
+
+@register.filter
 def get_field(form: Any, name: str) -> Any:
-    """`{{ form|get_field:"name" }}` — a bound field by name."""
-    return form[name]
+    """`{{ form|get_field:"name" }}` — a bound field by name (None when the form has no such field)."""
+    try:
+        return form[name]
+    except KeyError:
+        return None
+
+
+@register.filter
+def split(value: Any, sep: str = " ") -> list[str]:
+    """`{{ "a b c"|split }}` — a list of words (for looping over field names)."""
+    return str(value).split(sep or None)

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{{ vendor }}{% endblock %}
+{% block page_title %}{{ vendor }}{% endblock %}
+{% block page_meta %}{{ vendor.get_vendor_type_display }}{% endblock %}
+{% block page_actions %}{% if perms.vendors.add_vendorpayment %}<a class="btn btn-primary" href="{% url 'vendors:payment-new' vendor.pk %}">{% translate "Record payment" %}</a>{% endif %}{% if perms.vendors.change_vendor %}<a class="btn btn-outline-secondary" href="{% url 'vendors:edit' vendor.pk %}">{% translate "Edit" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ vendor.get_vendor_type_display }}</p><h1 class="mf-page-head__title">{{ vendor }}</h1></div>
-  <div class="mf-page-head__actions">{% if perms.vendors.add_vendorpayment %}<a class="btn btn-primary" href="{% url 'vendors:payment-new' vendor.pk %}">{% translate "Record payment" %}</a>{% endif %}{% if perms.vendors.change_vendor %}<a class="btn btn-outline-secondary" href="{% url 'vendors:edit' vendor.pk %}">{% translate "Edit" %}</a>{% endif %}</div></div>
 <div class="row g-3 mb-3">
   <div class="col-6 col-md-3"><div class="mf-stat"><p class="mf-stat__label">{% translate "Balance owed" %}</p><p class="mf-stat__value">{{ balance.owed|bdt }}</p></div></div>
   <div class="col-6 col-md-3"><div class="mf-stat"><p class="mf-stat__label">{% translate "Pending refunds" %}</p><p class="mf-stat__value">{{ balance.pending_refunds|bdt }}</p></div></div>

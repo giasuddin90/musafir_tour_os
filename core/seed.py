@@ -112,6 +112,31 @@ OPERATIONS_PERMS = [
     "messaging.view_conversation",
     "messaging.add_interaction",
 ]
+OPS_SELLER_PERMS = [
+    "operations.view_servicecase",
+    "operations.change_servicecase",
+    "operations.view_flightsegment",
+    "operations.add_flightsegment",
+    "operations.delete_flightsegment",
+    "operations.view_casedocument",
+    "operations.change_casedocument",
+    "operations.view_task",
+    "operations.add_task",
+    "operations.change_task",
+]
+SALES_EXEC_PERMS += OPS_SELLER_PERMS
+SALES_MANAGER_PERMS += OPS_SELLER_PERMS
+OPERATIONS_PERMS += ["operations.*", "vendors.view_vendor"]
+SUPPORT_PERMS += ["operations.view_servicecase", "operations.view_casedocument"]
+ACCOUNTS_PERMS += [
+    "operations.view_servicecase",
+    "investments.view_loan",
+    "investments.add_loan",
+    "investments.change_loan",
+    "investments.view_loaninstalment",
+    "investments.change_loaninstalment",
+]
+
 ALL_APPS = [
     "company",
     "users",
@@ -122,6 +147,15 @@ ALL_APPS = [
     "vendors",
     "sales",
     "finance",
+    "hr",
+    "operations",
+    "investments",
+]
+
+HR_PERMS = [
+    "hr.*",
+    "users.view_user",
+    "finance.view_moneyaccount",
 ]
 
 ROLES: list[dict[str, Any]] = [
@@ -135,19 +169,24 @@ ROLES: list[dict[str, Any]] = [
     {
         "name": "Sales Manager",
         "perms": SALES_MANAGER_PERMS,
-        "levels": {M.CRM: L.TEAM, M.CUSTOMERS: L.TEAM, M.SALES: L.TEAM},
+        "levels": {M.CRM: L.TEAM, M.CUSTOMERS: L.TEAM, M.SALES: L.TEAM, M.OPERATIONS: L.TEAM},
         "discount": "15",
     },
     {
         "name": "Sales Executive",
         "perms": SALES_EXEC_PERMS,
-        "levels": {M.CRM: L.OWN, M.CUSTOMERS: L.OWN, M.SALES: L.OWN},
+        "levels": {M.CRM: L.OWN, M.CUSTOMERS: L.OWN, M.SALES: L.OWN, M.OPERATIONS: L.OWN},
         "discount": "5",
     },
     {
         "name": "Operations Officer",
         "perms": OPERATIONS_PERMS,
-        "levels": {M.CUSTOMERS: L.BRANCH, M.SALES: L.BRANCH, M.CRM: L.BRANCH},
+        "levels": {
+            M.CUSTOMERS: L.BRANCH,
+            M.SALES: L.BRANCH,
+            M.CRM: L.BRANCH,
+            M.OPERATIONS: L.BRANCH,
+        },
         "discount": "0",
     },
     {
@@ -158,6 +197,7 @@ ROLES: list[dict[str, Any]] = [
             M.CUSTOMERS: L.COMPANY,
             M.VENDORS: L.COMPANY,
             M.FINANCE: L.COMPANY,
+            M.OPERATIONS: L.COMPANY,
         },
         "discount": "0",
     },
@@ -169,14 +209,19 @@ ROLES: list[dict[str, Any]] = [
     },
     {
         "name": "HR Officer",
-        "perms": ["users.view_user"],
+        "perms": HR_PERMS,
         "levels": {M.USERS: L.COMPANY},
         "discount": "0",
     },
     {
         "name": "Customer Support",
         "perms": SUPPORT_PERMS,
-        "levels": {M.CRM: L.BRANCH, M.CUSTOMERS: L.BRANCH, M.SALES: L.BRANCH},
+        "levels": {
+            M.CRM: L.BRANCH,
+            M.CUSTOMERS: L.BRANCH,
+            M.SALES: L.BRANCH,
+            M.OPERATIONS: L.BRANCH,
+        },
         "discount": "0",
     },
     {"name": "Investor", "perms": [], "levels": {}, "discount": "0"},
@@ -336,6 +381,29 @@ TEMPLATES: list[tuple[str, str, str, str, str]] = [
         "",
         "Hello {customer_name}, this is {staff_name} from {company}. Can we help with your travel plans?",
         "follow_up_v1",
+    ),
+    (
+        "CASE_UPDATE",
+        "WHATSAPP",
+        "",
+        'Dear {customer_name}, update on your {service} ({number}): it is now at "{stage}". '
+        "{staff_name}, {company}",
+        "case_update_v1",
+    ),
+    (
+        "CASE_UPDATE",
+        "SMS",
+        "",
+        "{company}: your {service} ({number}) is now at {stage}.",
+        "",
+    ),
+    (
+        "CASE_UPDATE",
+        "EMAIL",
+        "Update on your {service} ({number})",
+        'Dear {customer_name},\n\nYour {service} ({number}) is now at the "{stage}" stage.\n\n'
+        "{staff_name}\n{company}",
+        "",
     ),
 ]
 

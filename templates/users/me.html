@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% translate "My profile" %}{% endblock %}
+{% block page_title %}{% translate "My profile" %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'users:password-change' %}">{% translate "Change password" %}</a>{% endblock %}
 {% block content %}
-<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "My profile" %}</h1>
-  <div class="mf-page-head__actions"><a class="btn btn-outline-secondary" href="{% url 'users:password-change' %}">{% translate "Change password" %}</a></div></div>
 <div class="row"><div class="col-lg-6">
   <form method="post" class="card mf-card"><div class="card-body">
     {% csrf_token %}

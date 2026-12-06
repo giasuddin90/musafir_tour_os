@@ -2,23 +2,19 @@
 {% load i18n money static %}
 {% block title %}{{ invoice }}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}{{ invoice }} {% if totals.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=totals.status %}{% endif %}{% endblock %}
+{% block page_meta %}{% translate "Invoice" %} · <a href="{% url 'customers:detail' invoice.customer.pk %}">{{ invoice.customer }}</a>{% endblock %}
+{% block page_actions %}{% if invoice.is_draft %}
+{% if perms.sales.change_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-edit' invoice.pk %}">{% translate "Edit draft" %}</a>{% endif %}
+<form method="post" action="{% url 'sales:invoice-confirm' invoice.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Confirm" %}</button></form>
+{% if perms.sales.delete_invoice %}<form method="post" action="{% url 'sales:invoice-delete' invoice.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Delete draft" %}</button></form>{% endif %}
+{% else %}
+<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-print' invoice.pk %}">{% translate "Print" %}</a>
+{% if totals.balance_due and perms.sales.add_payment and invoice.state == "CONFIRMED" %}<a class="btn btn-primary" href="{% url 'sales:payment-new' %}?customer={{ invoice.customer.pk }}&invoice={{ invoice.pk }}">{% translate "Record payment" %}</a>{% endif %}
+{% if invoice.state == "CONFIRMED" and perms.sales.request_refund %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-refund' invoice.pk %}">{% translate "Refund all" %}</a>{% endif %}
+{% if invoice.state == "CONFIRMED" and perms.sales.cancel_invoice and not payments %}<a class="btn btn-outline-danger" href="{% url 'sales:invoice-cancel' invoice.pk %}">{% translate "Cancel invoice" %}</a>{% endif %}
+{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-page-head">
-  <div><p class="mf-page-head__eyebrow">{% translate "Invoice" %} · <a href="{% url 'customers:detail' invoice.customer.pk %}">{{ invoice.customer }}</a></p>
-    <h1 class="mf-page-head__title">{{ invoice }} {% if totals.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=totals.status %}{% endif %}</h1></div>
-  <div class="mf-page-head__actions">
-    {% if invoice.is_draft %}
-      {% if perms.sales.change_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-edit' invoice.pk %}">{% translate "Edit draft" %}</a>{% endif %}
-      <form method="post" action="{% url 'sales:invoice-confirm' invoice.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Confirm" %}</button></form>
-      {% if perms.sales.delete_invoice %}<form method="post" action="{% url 'sales:invoice-delete' invoice.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Delete draft" %}</button></form>{% endif %}
-    {% else %}
-      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-print' invoice.pk %}">{% translate "Print" %}</a>
-      {% if totals.balance_due and perms.sales.add_payment and invoice.state == "CONFIRMED" %}<a class="btn btn-primary" href="{% url 'sales:payment-new' %}?customer={{ invoice.customer.pk }}&invoice={{ invoice.pk }}">{% translate "Record payment" %}</a>{% endif %}
-      {% if invoice.state == "CONFIRMED" and perms.sales.request_refund %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-refund' invoice.pk %}">{% translate "Refund all" %}</a>{% endif %}
-      {% if invoice.state == "CONFIRMED" and perms.sales.cancel_invoice and not payments %}<a class="btn btn-outline-danger" href="{% url 'sales:invoice-cancel' invoice.pk %}">{% translate "Cancel invoice" %}</a>{% endif %}
-    {% endif %}
-  </div>
-</div>
 <div class="row g-3">
   <div class="col-lg-8">
     {% for card in cards %}

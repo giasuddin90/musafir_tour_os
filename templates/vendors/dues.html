@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Vendor dues" %}{% endblock %}
+{% block page_title %}{% translate "Vendor dues" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Vendor dues" %}</h1></div>
 <section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Unpaid vendor costs (oldest due first)" %}</h2></header><div class="card-body">{% include "vendors/_dues_table.html" with show_vendor=True %}</div></section>
 <section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Pending vendor refunds" %}</h2></header><div class="card-body">{% include "vendors/_pending.html" with show_vendor=True %}</div></section>
 {% endblock %}

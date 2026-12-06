@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{% translate "Payments" %}{% endblock %}
+{% block page_title %}{% translate "Payments received" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Payments received" %}</h1></div>
 <form class="mf-filter-bar" method="get" role="search"><div class="mf-field flex-grow-1"><label class="form-label" for="q">{% translate "Receipt, customer or reference" %}</label><input class="form-control" id="q" name="q" value="{{ request.GET.q }}"></div><button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button></form>
 <div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
   <thead><tr><th scope="col">{% translate "Receipt" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Method" %}</th><th scope="col">{% translate "Reference" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>

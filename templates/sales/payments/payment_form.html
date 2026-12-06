@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{% translate "Record payment" %}{% endblock %}
+{% block page_title %}{% translate "Record payment" %}{% endblock %}
+{% block page_meta %}<a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a> · {% translate "credit" %} {{ credit|bdt }}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow"><a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a> · {% translate "credit" %} {{ credit|bdt }}</p><h1 class="mf-page-head__title">{% translate "Record payment" %}</h1></div></div>
 <form method="post" class="row g-3" data-module="invoice" data-mode="payment" data-duplicate-url="{% url 'sales:api-payment-duplicate' %}">
   {% csrf_token %}<input type="hidden" name="customer" value="{{ customer.pk }}">
   <div class="col-lg-6"><div class="card mf-card"><div class="card-body">

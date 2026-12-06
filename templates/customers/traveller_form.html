@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Traveller" %}{% endblock %}
+{% block page_title %}{% translate "Traveller" %}{% endblock %}
+{% block page_meta %}{{ customer }}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ customer }}</p><h1 class="mf-page-head__title">{% translate "Traveller" %}</h1></div></div>
 <div class="row"><div class="col-lg-8"><form method="post" class="card mf-card"><div class="card-body">
   {% csrf_token %}{% include "includes/form_errors.html" %}
   <div class="row">{% for field in form %}<div class="col-md-6">{% include "includes/form_field.html" %}</div>{% endfor %}</div>

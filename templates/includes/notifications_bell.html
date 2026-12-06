@@ -1,14 +1,14 @@
 {% load i18n %}
 <div class="dropdown" data-module="notifications" data-notifications-url="{% url 'core:notifications' %}">
-  <a class="btn btn-sm btn-light position-relative" href="{% url 'core:notification-list' %}" role="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+  <a class="mf-icon-btn" href="{% url 'core:notification-list' %}" role="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
     <i class="bi bi-bell" aria-hidden="true"></i>
     <span class="visually-hidden">{% translate "Notifications" %}</span>
-    <span class="badge rounded-pill text-bg-danger notif-badge" data-notif-count hidden>0</span>
+    <span class="badge notif-badge" data-notif-count hidden>0</span>
   </a>
   <div class="dropdown-menu dropdown-menu-end notif-menu">
     <div class="notif-menu__head">
       <strong>{% translate "Notifications" %}</strong>
-      <a href="{% url 'core:notification-list' %}" class="small">{% translate "See all" %}</a>
+      <a href="{% url 'core:notification-list' %}" class="small fw-semibold">{% translate "See all" %}</a>
     </div>
     <div data-notif-list class="notif-menu__list">
       <p class="js-loading small text-body-secondary px-3 py-2 mb-0">{% translate "Loading…" %}</p>

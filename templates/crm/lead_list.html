@@ -1,32 +1,46 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static money core_tags %}
 {% block title %}{% translate "Leads" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_title %}{% translate "CRM & Leads" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=open_total %}{{ n }} open lead{% plural %}{{ n }} open leads{% endblocktranslate %}{% endblock %}
+{% block page_actions %}{% if perms.crm.add_lead %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New lead" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-page-head">
-  <h1 class="mf-page-head__title">{% translate "Leads" %}</h1>
-  <div class="mf-page-head__actions">
-    <a class="btn btn-outline-secondary" href="{% url 'crm:lead-board' %}?{{ request.GET.urlencode }}"><i class="bi bi-kanban" aria-hidden="true"></i> {% translate "Board" %}</a>
-    {% if perms.crm.add_lead %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New lead" %}</a>{% endif %}
-  </div>
-</div>
+{% include "crm/_leads_intro.html" with view_mode="list" %}
 {% include "crm/_filters.html" %}
-<div class="table-responsive mf-table-wrap">
-  <table class="table mf-table table-hover align-middle mb-0">
-    <thead><tr><th scope="col">{% translate "Lead" %}</th><th scope="col">{% translate "Service" %}</th><th scope="col">{% translate "Source" %}</th><th scope="col">{% translate "Stage" %}</th><th scope="col">{% translate "Score" %}</th><th scope="col">{% translate "Owner" %}</th><th scope="col">{% translate "Created" %}</th></tr></thead>
-    <tbody>
-    {% for lead in page_obj %}
-      <tr>
-        <td><a href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.display_name }}</a>{% if lead.destination %}<div class="small text-body-secondary">{{ lead.destination }}</div>{% endif %}</td>
-        <td>{{ lead.get_service_display }}</td>
-        <td>{{ lead.get_source_display }}</td>
-        <td>{% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}</td>
-        <td>{% if lead.score %}{% include "includes/status_badge.html" with status=lead.score label=lead.get_score_display %}{% endif %}</td>
-        <td>{{ lead.owner|default:_("Unassigned") }}</td>
-        <td class="text-nowrap small">{{ lead.created_at|date:"d M, H:i" }}</td>
-      </tr>
-    {% empty %}<tr><td colspan="7">{% include "includes/empty_state.html" with icon="funnel" text=_("No leads match.") %}</td></tr>{% endfor %}
-    </tbody>
-  </table>
+<div class="crm-split{% if request.GET.lead %} crm-split--picked{% endif %}">
+  <section class="mf-pane crm-split__list" aria-label="{% translate 'Lead list' %}">
+    <div class="mf-pane__body">
+      <ul class="mf-rows">
+        {% for lead in page_obj %}
+        <li>
+          <a class="mf-row lead-row{% if selected and lead.pk == selected.pk %} mf-row--active{% endif %}" href="?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}{% if page_obj.number > 1 %}page={{ page_obj.number }}&amp;{% endif %}lead={{ lead.pk }}"{% if selected and lead.pk == selected.pk %} aria-current="true"{% endif %}>
+            <span class="mf-avatar mf-avatar--{% if lead.score == 'HOT' %}soft{% elif lead.score == 'WARM' %}success{% elif lead.score == 'COLD' %}info{% else %}muted{% endif %}" aria-hidden="true">{{ lead.display_name|initials }}</span>
+            <span class="mf-row__main">
+              <span class="mf-row__name">{{ lead.display_name }}</span>
+              <span class="mf-row__sub">{{ lead.get_service_display }}{% if lead.destination %} · {{ lead.destination }}{% endif %}{% if lead.travellers_count %}, {{ lead.travellers_count }} pax{% endif %}</span>
+            </span>
+            <span class="lead-row__side">
+              <span class="lead-row__chips">{% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}{% if lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% endif %}</span>
+              <span class="mf-row__aside"><i class="bi bi-{{ lead.source|channel_icon }}" aria-hidden="true"></i> {{ lead.get_source_display }} · <time datetime="{{ lead.created_at|date:'c' }}">{{ lead.created_at|short_age }}</time></span>
+            </span>
+          </a>
+        </li>
+        {% empty %}<li>{% include "includes/empty_state.html" with icon="funnel" text=_("No leads match these filters.") %}</li>{% endfor %}
+      </ul>
+    </div>
+    {% if page_obj.has_other_pages %}<div class="mf-pane__foot">{% include "includes/pagination.html" %}</div>{% endif %}
+  </section>
+  {% if selected %}
+  <aside class="mf-pane crm-split__detail" aria-label="{% translate 'Selected lead' %}">
+    <div class="mf-pane__body">
+      {% include "crm/_lead_panel.html" with lead=selected steps=selected_steps activity=selected_activity %}
+    </div>
+    <div class="mf-pane__foot crm-split__actions">
+      <a class="btn btn-primary" href="{% url 'crm:lead-detail' selected.pk %}">{% translate "Open lead" %}</a>
+      {% if selected.customer and perms.sales.add_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-new' %}?lead={{ selected.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
+    </div>
+  </aside>
+  {% endif %}
 </div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
 {% endblock %}

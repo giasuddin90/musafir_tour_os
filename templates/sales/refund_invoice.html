@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{% translate "Refund invoice" %}{% endblock %}
+{% block page_title %}{% translate "Refund every line" %}{% endblock %}
+{% block page_meta %}{{ invoice }}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ invoice }}</p><h1 class="mf-page-head__title">{% translate "Refund every line" %}</h1></div></div>
 {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
 <form method="post" class="card mf-card"><div class="card-body">
   {% csrf_token %}

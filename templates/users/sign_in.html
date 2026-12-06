@@ -1,21 +1,44 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load static i18n %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
 {% block shell %}
-<main id="main" class="auth-shell">
-  <div class="auth-card">
-    <p class="app-sidebar__logo text-center mb-1"><span class="text-body">Musafir</span><span class="app-sidebar__logo-dot">.</span></p>
-    <p class="text-center text-body-secondary mb-4">{% translate "Travel Business OS" %}</p>
-    <form method="post" class="card mf-card" novalidate>
-      <div class="card-body">
-        <h1 class="h5 mb-3">{% translate "Sign in" %}</h1>
+<div class="auth-shell">
+  <section class="auth-hero" aria-label="{% translate 'About Musafir' %}">
+    <div class="auth-hero__brand">
+      <img class="app-sidebar__logo-img" src="{% static 'img/musafir-logo.png' %}" alt="" width="44" height="44">
+      <span>
+        <span class="auth-hero__name">{% translate "Musafir Tours" %}</span>
+        <span class="app-sidebar__tag">{% translate "Born to travel" %}</span>
+      </span>
+    </div>
+    <div>
+      <p class="auth-hero__title">{% translate "Every customer, booking and taka in one place." %}</p>
+      <p class="auth-hero__lead">{% translate "Leads, tickets, visas, Umrah, invoices, vendors and payroll, for the whole team." %}</p>
+    </div>
+    <ul class="auth-hero__list">
+      <li>{% translate "Air ticketing" %}</li>
+      <li>{% translate "Hajj & Umrah" %}</li>
+      <li>{% translate "Visa processing" %}</li>
+      <li>{% translate "Tour packages" %}</li>
+      <li>{% translate "Medical tourism" %}</li>
+      <li>{% translate "Study abroad" %}</li>
+    </ul>
+  </section>
+
+  <main id="main" class="auth-panel" tabindex="-1">
+    <div class="auth-card">
+      <div>
+        <h1 class="auth-card__title">{% translate "Sign in" %}</h1>
+        <p class="text-body-secondary mb-0">{% translate "Use the work email and password your admin gave you." %}</p>
+      </div>
+      <form method="post" novalidate>
         {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
         {% csrf_token %}
         {% include "includes/form_fields.html" %}
-        <button type="submit" class="btn btn-primary w-100">{% translate "Sign in" %}</button>
-        <p class="small text-body-secondary mt-3 mb-0">{% translate "Forgot your password? Ask the super admin to set a new one." %}</p>
-      </div>
-    </form>
-  </div>
-</main>
+        <button type="submit" class="btn btn-primary btn-lg w-100">{% translate "Sign in" %}</button>
+      </form>
+      <p class="mf-note">{% translate "Forgot your password? Ask the super admin to set a new one." %}</p>
+    </div>
+  </main>
+</div>
 {% endblock %}

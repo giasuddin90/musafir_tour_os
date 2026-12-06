@@ -1,41 +1,54 @@
-{% load i18n %}<fieldset class="card mf-card inv-line" data-line>
-  <div class="card-body">
-    <legend class="h6 d-flex justify-content-between"><span>{% translate "Service" %} <span data-line-no>{{ forloop.counter }}</span></span>
-      {% if lf.DELETE %}<span class="form-check small">{{ lf.DELETE }} <label class="form-check-label" for="{{ lf.DELETE.id_for_label }}">{% translate "Remove" %}</label></span>{% endif %}</legend>
-    {{ lf.id }}{% include "includes/form_errors.html" with form=lf %}
-    <div class="row g-2">
-      <div class="col-md-5">{% include "includes/form_field.html" with field=lf.service_item %}</div>
-      <div class="col-md-3">{% include "includes/form_field.html" with field=lf.service_type %}</div>
-      <div class="col-md-4">{% include "includes/form_field.html" with field=lf.travel_date %}</div>
-      <div class="col-12">{% include "includes/form_field.html" with field=lf.description %}</div>
-      <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.pnr %}</div>
-      <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.ticket_no %}</div>
-      <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.airline %}</div>
-      <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.route %}</div>
-      <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.return_date %}</div>
-      <div class="col-md-3" data-detail-for="VISA">{% include "includes/form_field.html" with field=lf.country %}</div>
-      <div class="col-md-3" data-detail-for="VISA">{% include "includes/form_field.html" with field=lf.visa_type %}</div>
-      <div class="col-md-3" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.hotel %}</div>
-      <div class="col-md-3" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.city %}</div>
-      <div class="col-md-2" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.check_in %}</div>
-      <div class="col-md-2" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.check_out %}</div>
-      <div class="col-md-2" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.rooms %}</div>
-      <div class="col-md-4" data-detail-for="TOUR HAJJ_UMRAH">{% include "includes/form_field.html" with field=lf.package %}</div>
-      <div class="col-md-4" data-detail-for="TOUR HAJJ_UMRAH">{% include "includes/form_field.html" with field=lf.start_date %}</div>
-      <div class="col-md-4" data-detail-for="TOUR HAJJ_UMRAH">{% include "includes/form_field.html" with field=lf.end_date %}</div>
-      <div class="col-md-6" data-detail-for="MEDICAL">{% include "includes/form_field.html" with field=lf.hospital %}</div>
-      <div class="col-md-6" data-detail-for="MEDICAL">{% include "includes/form_field.html" with field=lf.appointment_date %}</div>
-      <div class="col-md-4" data-detail-for="STUDY">{% include "includes/form_field.html" with field=lf.institution %}</div>
-      <div class="col-md-4" data-detail-for="STUDY">{% include "includes/form_field.html" with field=lf.programme %}</div>
-      <div class="col-md-4" data-detail-for="STUDY">{% include "includes/form_field.html" with field=lf.intake %}</div>
-      <div class="col-12">{% include "includes/form_field.html" with field=lf.travellers %}</div>
-      <div class="col-4 col-md-2">{% include "includes/form_field.html" with field=lf.quantity %}</div>
-      <div class="col-8 col-md-3">{% include "includes/form_field.html" with field=lf.unit_price %}</div>
-      <div class="col-md-3">{% include "includes/form_field.html" with field=lf.discount %}</div>
-      <div class="col-md-4 small text-body-secondary align-self-center" data-line-total aria-live="polite"></div>
-      <div class="col-md-5">{% include "includes/form_field.html" with field=lf.vendor %}</div>
-      {% if show_cost %}<div class="col-md-3">{% include "includes/form_field.html" with field=lf.vendor_cost %}</div>{% endif %}
-      <div class="col-md-4">{% include "includes/form_field.html" with field=lf.vendor_reference %}</div>
-    </div>
-  </div>
-</fieldset>
+{% load i18n %}<tbody class="inv-item{% if lf.errors %} inv-item--error{% endif %}" data-line>
+  <tr class="inv-item__main">
+    <td class="inv-item__desc">
+      {{ lf.id }}<span class="visually-hidden">{% translate "Item" %} <span data-line-no>{{ forloop.counter }}</span></span>
+      <div class="inv-item__pick">
+        <label class="visually-hidden" for="{{ lf.service_item.id_for_label }}">{{ lf.service_item.label }}</label>{{ lf.service_item }}
+      </div>
+      <label class="visually-hidden" for="{{ lf.description.id_for_label }}">{{ lf.description.label }}</label>{{ lf.description }}
+      {% for e in lf.description.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+      {% for e in lf.non_field_errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+    </td>
+    <td class="num inv-item__qty"><label class="visually-hidden" for="{{ lf.quantity.id_for_label }}">{{ lf.quantity.label }}</label>{{ lf.quantity }}{% for e in lf.quantity.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</td>
+    <td class="num inv-item__price"><label class="visually-hidden" for="{{ lf.unit_price.id_for_label }}">{{ lf.unit_price.label }}</label>{{ lf.unit_price }}{% for e in lf.unit_price.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</td>
+    <td class="num inv-item__amount" data-line-total aria-live="polite">—</td>
+    <td class="inv-item__actions">
+      <button type="button" class="inv-icon-btn" data-toggle-details aria-expanded="true" aria-controls="{{ lf.prefix }}-details" hidden><i class="bi bi-chevron-down" aria-hidden="true"></i><span class="visually-hidden">{% translate "Details" %}</span></button>
+      {% if lf.DELETE %}<span class="inv-remove">{{ lf.DELETE }}<label for="{{ lf.DELETE.id_for_label }}" title="{% translate 'Remove' %}"><i class="bi bi-trash3" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove" %}</span></label></span>{% endif %}
+    </td>
+  </tr>
+  <tr class="inv-item__details" id="{{ lf.prefix }}-details" data-line-details>
+    <td colspan="5">
+      <div class="row g-2">
+        <div class="col-md-3">{% include "includes/form_field.html" with field=lf.service_type %}</div>
+        <div class="col-md-3">{% include "includes/form_field.html" with field=lf.travel_date %}</div>
+        <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.pnr %}</div>
+        <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.ticket_no %}</div>
+        <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.airline %}</div>
+        <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.route %}</div>
+        <div class="col-md-3" data-detail-for="AIR_TICKET">{% include "includes/form_field.html" with field=lf.return_date %}</div>
+        <div class="col-md-3" data-detail-for="VISA">{% include "includes/form_field.html" with field=lf.country %}</div>
+        <div class="col-md-3" data-detail-for="VISA">{% include "includes/form_field.html" with field=lf.visa_type %}</div>
+        <div class="col-md-3" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.hotel %}</div>
+        <div class="col-md-3" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.city %}</div>
+        <div class="col-md-2" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.check_in %}</div>
+        <div class="col-md-2" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.check_out %}</div>
+        <div class="col-md-2" data-detail-for="HOTEL">{% include "includes/form_field.html" with field=lf.rooms %}</div>
+        <div class="col-md-3" data-detail-for="TOUR HAJJ_UMRAH">{% include "includes/form_field.html" with field=lf.package %}</div>
+        <div class="col-md-3" data-detail-for="TOUR HAJJ_UMRAH">{% include "includes/form_field.html" with field=lf.start_date %}</div>
+        <div class="col-md-3" data-detail-for="TOUR HAJJ_UMRAH">{% include "includes/form_field.html" with field=lf.end_date %}</div>
+        <div class="col-md-6" data-detail-for="MEDICAL">{% include "includes/form_field.html" with field=lf.hospital %}</div>
+        <div class="col-md-3" data-detail-for="MEDICAL">{% include "includes/form_field.html" with field=lf.appointment_date %}</div>
+        <div class="col-md-3" data-detail-for="STUDY">{% include "includes/form_field.html" with field=lf.institution %}</div>
+        <div class="col-md-3" data-detail-for="STUDY">{% include "includes/form_field.html" with field=lf.programme %}</div>
+        <div class="col-md-3" data-detail-for="STUDY">{% include "includes/form_field.html" with field=lf.intake %}</div>
+        <div class="col-md-6">{% include "includes/form_field.html" with field=lf.travellers %}</div>
+        <div class="col-md-3">{% include "includes/form_field.html" with field=lf.discount %}</div>
+        <div class="col-md-3">{% include "includes/form_field.html" with field=lf.vendor %}</div>
+        {% if show_cost %}<div class="col-md-3">{% include "includes/form_field.html" with field=lf.vendor_cost %}</div>{% endif %}
+        <div class="col-md-3">{% include "includes/form_field.html" with field=lf.vendor_reference %}</div>
+        {% if show_cost %}<div class="col-md-3 align-self-end small inv-item__profit" data-line-profit aria-live="polite"></div>{% endif %}
+      </div>
+    </td>
+  </tr>
+</tbody>

@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Audit trail" %}{% endblock %}
+{% block page_title %}{% translate "Audit trail" %}{% endblock %}
+{% block page_meta %}{% translate "Settings" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Settings" %}</p><h1 class="mf-page-head__title">{% translate "Audit trail" %}</h1></div></div>
 <form class="mf-filter-bar" method="get">
   <div class="mf-field"><label class="form-label" for="f-user">{% translate "User" %}</label>
     <select class="form-select" id="f-user" name="user"><option value="">{% translate "Anyone" %}</option>{% for u in users %}<option value="{{ u.pk }}"{% if request.GET.user == u.pk|stringformat:"s" %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>

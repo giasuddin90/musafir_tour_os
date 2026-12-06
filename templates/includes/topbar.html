@@ -1,28 +1,15 @@
-{% load i18n %}
-<header class="app-topbar">
-  <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar">
-    <i class="bi bi-list" aria-hidden="true"></i><span class="visually-hidden">{% translate "Open menu" %}</span>
-  </button>
-  <form class="app-topbar__search" action="{% url 'customers:list' %}" method="get" role="search">
-    <label class="visually-hidden" for="topSearch">{% translate "Search customers" %}</label>
-    <input id="topSearch" class="form-control form-control-sm" type="search" name="q" placeholder="{% translate 'Search customers by name, phone, email or passport' %}">
-  </form>
-  <div class="app-topbar__actions">
-    {% include "includes/notifications_bell.html" %}
-    <div class="dropdown">
-      <a class="btn btn-sm btn-light dropdown-toggle" href="{% url 'users:me' %}" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="bi bi-person-circle" aria-hidden="true"></i> <span class="d-none d-md-inline">{{ request.user.full_name|default:request.user.email }}</span>
-      </a>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><a class="dropdown-item" href="{% url 'users:me' %}">{% translate "My profile" %}</a></li>
-        <li><a class="dropdown-item" href="{% url 'users:password-change' %}">{% translate "Change password" %}</a></li>
-        <li><hr class="dropdown-divider"></li>
-        <li>
-          <form method="post" action="{% url 'users:sign-out' %}">{% csrf_token %}
-            <button type="submit" class="dropdown-item">{% translate "Sign out" %}</button>
-          </form>
-        </li>
-      </ul>
-    </div>
-  </div>
-</header>
+{% load i18n %}{% if part == "toggles" %}
+<button type="button" class="mf-icon-btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar">
+  <i class="bi bi-list" aria-hidden="true"></i><span class="visually-hidden">{% translate "Open menu" %}</span>
+</button>
+<button type="button" class="mf-icon-btn app-topbar__collapse" data-sidebar-toggle aria-controls="appSidebar" aria-expanded="true" title="{% translate 'Collapse menu' %}" data-label-collapse="{% translate 'Collapse menu' %}" data-label-expand="{% translate 'Expand menu' %}" hidden>
+  <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i><span class="visually-hidden" data-sidebar-toggle-label>{% translate "Collapse menu" %}</span>
+</button>
+{% else %}
+<form class="app-topbar__search mf-search" action="{% url 'customers:list' %}" method="get" role="search">
+  <label class="visually-hidden" for="topSearch">{% translate "Search customers" %}</label>
+  <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+  <input id="topSearch" class="form-control" type="search" name="q" placeholder="{% translate 'Search customer, phone, email or passport' %}">
+</form>
+{% include "includes/notifications_bell.html" %}
+{% endif %}

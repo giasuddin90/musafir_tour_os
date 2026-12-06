@@ -16,6 +16,7 @@ class TemplateKey(models.TextChoices):
     BIRTHDAY = "BIRTHDAY", _("Birthday greeting")
     ANNIVERSARY = "ANNIVERSARY", _("Anniversary greeting")
     FOLLOW_UP = "FOLLOW_UP", _("Follow-up")
+    CASE_UPDATE = "CASE_UPDATE", _("Service case update")
 
 
 class TemplateChannel(models.TextChoices):
@@ -40,4 +41,7 @@ ALLOWED_PLACEHOLDERS: dict[str, frozenset[str]] = {
     TemplateKey.BIRTHDAY: frozenset({"customer_name", "company"}),
     TemplateKey.ANNIVERSARY: frozenset({"customer_name", "company"}),
     TemplateKey.FOLLOW_UP: frozenset({"customer_name", "staff_name", "company"}),
+    TemplateKey.CASE_UPDATE: frozenset(
+        {"customer_name", "service", "stage", "number", "staff_name", "company"}
+    ),
 }

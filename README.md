@@ -5,13 +5,12 @@ reissues and refunds, vendor dues, expenses and profit & loss — all under role
 
 Stack: Python 3.12, Django 5.2, server-rendered Bootstrap 5.3 templates with small vanilla ES modules,
 SQLite (development/tests) and PostgreSQL 16 (production), Celery + Redis for scheduled and background work.
-Specification and design: [`specs/001-travel-business-os/`](specs/001-travel-business-os/).
 
-## Run locally (no Docker)
+## Run locally
 
 ```sh
 python3.12 -m venv .venv
-.venv/bin/pip install -r requirements/development.txt
+.venv/bin/pip install -r requirements.txt
 cp .env.example .env            # set SECRET_KEY; CELERY_TASK_ALWAYS_EAGER=true runs jobs inline
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py seed_release1 --demo   # roles, templates, categories + demo company
@@ -20,15 +19,6 @@ cp .env.example .env            # set SECRET_KEY; CELERY_TASK_ALWAYS_EAGER=true 
 
 Sign in at http://localhost:8000/ with an account from `.env.demo` (written by the seed, not committed),
 e.g. `owner@musafir.test` or `admin@musafir.test` (super admin).
-
-## Run with Docker
-
-```sh
-cp .env.example .env
-docker compose up -d --build
-docker compose exec web python manage.py migrate
-docker compose exec web python manage.py seed_release1 --demo
-```
 
 ## Try the WhatsApp / Messenger inbox without Meta
 

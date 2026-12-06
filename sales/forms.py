@@ -59,7 +59,11 @@ class LineForm(LineDetailsForm):
         label=_("Service"), queryset=ServiceItem.objects.filter(is_active=True), required=False
     )
     service_type = forms.ChoiceField(label=_("Type"), choices=ServiceType.choices)
-    description = forms.CharField(label=_("Description"), max_length=255)
+    description = forms.CharField(
+        label=_("Description"),
+        max_length=255,
+        widget=forms.TextInput(attrs={"placeholder": _("Description printed on the invoice")}),
+    )
     travel_date = forms.DateField(label=_("Travel date"), required=False, widget=DateInput())
     travellers: forms.ModelMultipleChoiceField = forms.ModelMultipleChoiceField(
         label=_("Travellers"), queryset=None, required=False

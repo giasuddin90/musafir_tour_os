@@ -47,6 +47,7 @@ class Module(models.TextChoices):
     SETTINGS = "SETTINGS", _("Settings")
     USERS = "USERS", _("Users")
     AUDIT = "AUDIT", _("Audit")
+    OPERATIONS = "OPERATIONS", _("Operations")
 
 
 class NotificationKind(models.TextChoices):
@@ -64,6 +65,14 @@ class NotificationKind(models.TextChoices):
     VENDOR_DUE = "VENDOR_DUE", _("Vendor payment due")
     VENDOR_COST_MISSING = "VENDOR_COST_MISSING", _("Vendor cost missing")
     MESSAGE_FAILED = "MESSAGE_FAILED", _("Message failed")
+    LEAVE_REQUESTED = "LEAVE_REQUESTED", _("Leave requested")
+    LEAVE_DECIDED = "LEAVE_DECIDED", _("Leave decided")
+    PAYSLIP_READY = "PAYSLIP_READY", _("Payslip ready")
+    TASK_ASSIGNED = "TASK_ASSIGNED", _("Task assigned")
+    TASK_OVERDUE = "TASK_OVERDUE", _("Task overdue")
+    TICKET_TIME_LIMIT = "TICKET_TIME_LIMIT", _("Ticket time limit")
+    INVESTOR_STATEMENT = "INVESTOR_STATEMENT", _("Investor statement ready")
+    LOAN_INSTALMENT_DUE = "LOAN_INSTALMENT_DUE", _("Loan instalment due")
 
 
 class DocType(models.TextChoices):
@@ -74,6 +83,7 @@ class DocType(models.TextChoices):
     REFUND_NOTE = "REFUND_NOTE", _("Refund note")
     VENDOR_PAYMENT = "VENDOR_PAYMENT", _("Vendor payment")
     EXPENSE = "EXPENSE", _("Expense")
+    SERVICE_CASE = "SERVICE_CASE", _("Service case")
 
 
 DOC_PREFIX: dict[str, str] = {
@@ -82,6 +92,7 @@ DOC_PREFIX: dict[str, str] = {
     DocType.REFUND_NOTE: "RFN",
     DocType.VENDOR_PAYMENT: "VPY",
     DocType.EXPENSE: "EXP",
+    DocType.SERVICE_CASE: "CASE",
 }
 
 PAGE_SIZE = 25

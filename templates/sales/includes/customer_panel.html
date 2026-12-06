@@ -1,11 +1,8 @@
 {% load i18n money %}{% if mode == "actions" %}{% if perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}?customer={{ customer.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}{% if perms.sales.add_payment %}<a class="btn btn-outline-secondary" href="{% url 'sales:payment-new' %}?customer={{ customer.pk }}">{% translate "Record payment" %}</a>{% endif %}
 {% elif mode == "balance" %}{% if sales_panel %}<dl class="mf-dl"><dt>{% translate "Balance due" %}</dt><dd>{% include "includes/money.html" with amount=sales_panel.balance %}</dd><dt>{% translate "Customer credit" %}</dt><dd>{{ sales_panel.credit|bdt }}</dd></dl>
   <a class="small" href="{% url 'customers:ledger' customer.pk %}">{% translate "Full ledger" %}</a>{% if sales_panel.credit and perms.sales.add_customerrefundpayout %} · <a class="small" href="{% url 'sales:credit-payout' customer.pk %}">{% translate "Pay out credit" %}</a>{% endif %}{% endif %}
-{% elif mode == "bookings" and sales_panel %}<section class="card mf-card" aria-labelledby="bookingsHeading">
-  <header class="card-header mf-card__head"><h2 class="mf-card__title" id="bookingsHeading">{% translate "Bookings" %}</h2></header>
-  <div class="table-responsive"><table class="table mf-table mb-0">
+{% elif mode == "bookings" and sales_panel %}<div class="table-responsive"><table class="table mf-table mb-0">
     <thead><tr><th scope="col">{% translate "Service" %}</th><th scope="col">{% translate "Invoice" %}</th><th scope="col">{% translate "Travel" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
-    <tbody>{% for line in sales_panel.lines %}<tr><td>{{ line.description }}<div class="small text-body-secondary">{{ line.get_service_type_display }}</div></td><td><a href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice }}</a></td><td>{{ line.travel_date|date:"d M Y"|default:"—" }}</td><td class="num">{{ line.current_total|bdt }}</td><td>{% include "includes/status_badge.html" with status=line.status %}</td></tr>
-    {% empty %}<tr><td colspan="5" class="small text-body-secondary">{% translate "No bookings yet." %}</td></tr>{% endfor %}</tbody>
-  </table></div>
-</section>{% endif %}
+    <tbody>{% for line in sales_panel.lines %}<tr><td><strong>{{ line.description }}</strong><div class="small text-body-secondary">{{ line.get_service_type_display }}</div></td><td class="mono"><a href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice }}</a></td><td>{{ line.travel_date|date:"d M Y"|default:"—" }}</td><td class="num">{{ line.current_total|bdt }}</td><td>{% include "includes/status_badge.html" with status=line.status %}</td></tr>
+    {% empty %}<tr><td colspan="5">{% include "includes/empty_state.html" with icon="airplane" text=_("No bookings yet.") %}</td></tr>{% endfor %}</tbody>
+  </table></div>{% endif %}

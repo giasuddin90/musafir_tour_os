@@ -1,26 +1,75 @@
-/* Reset and typography. */
+/* Fonts, reset and typography. Fonts are self-hosted (SIL OFL) under static/vendor/fonts. */
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../vendor/fonts/instrument-sans-latin-var.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("../vendor/fonts/geist-mono-latin-var.woff2") format("woff2");
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-family: var(--mf-font);
+  font-size: 0.875rem;
   line-height: 1.5;
+  color: var(--mf-ink);
+  background: var(--mf-bg);
 }
 
 h1,
 h2,
-h3 {
-  letter-spacing: -0.01em;
+h3,
+h4,
+h5,
+h6,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6 {
   font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--mf-ink);
+}
+
+.h5,
+h5 {
+  font-size: 1.0625rem;
+}
+
+.h6,
+h6 {
+  font-size: 0.9375rem;
 }
 
 a {
+  color: var(--mf-accent-ink);
   text-decoration: none;
 }
 
 a:hover {
-  text-decoration: underline;
+  color: var(--mf-accent);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 :focus-visible {
@@ -44,6 +93,20 @@ code {
   font-size: 0.8125rem;
 }
 
+code {
+  color: var(--mf-accent-ink);
+}
+
+.num,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 .text-muted-2 {
   color: var(--mf-ink-2);
+}
+
+.small,
+small {
+  font-size: 0.8125rem;
 }

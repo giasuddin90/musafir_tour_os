@@ -233,6 +233,11 @@ def _period(start: dt.date, end: dt.date, branch: Any) -> PeriodFigures:
     )
 
 
+def company_net_profit(start: dt.date, end: dt.date) -> Decimal:
+    """Company-wide net profit for a period, the same figure the P&L shows (used for investor shares)."""
+    return _period(start, end, None).net_profit
+
+
 def profit_and_loss(
     start: dt.date, end: dt.date, user: Any, *, branch: Any = None
 ) -> ProfitAndLoss:

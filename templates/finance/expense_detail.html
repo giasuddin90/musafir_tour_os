@@ -1,13 +1,12 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{{ expense.number }}{% endblock %}
+{% block page_title %}{{ expense.number }}{% endblock %}
+{% block page_meta %}{% translate "Expense" %}{% if expense.is_deleted %} · <span class="text-danger">{% translate "Deleted" %}</span>{% endif %}{% endblock %}
+{% block page_actions %}{% if expense.is_deleted %}{% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-restore' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" type="submit">{% translate "Restore" %}</button></form>{% endif %}
+{% else %}{% if perms.finance.change_expense %}<a class="btn btn-outline-secondary" href="{% url 'finance:expense-edit' expense.pk %}">{% translate "Edit" %}</a>{% endif %}
+{% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-delete' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Delete" %}</button></form>{% endif %}{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Expense" %}{% if expense.is_deleted %} · <span class="text-danger">{% translate "Deleted" %}</span>{% endif %}</p><h1 class="mf-page-head__title">{{ expense.number }}</h1></div>
-  <div class="mf-page-head__actions">
-    {% if expense.is_deleted %}{% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-restore' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" type="submit">{% translate "Restore" %}</button></form>{% endif %}
-    {% else %}{% if perms.finance.change_expense %}<a class="btn btn-outline-secondary" href="{% url 'finance:expense-edit' expense.pk %}">{% translate "Edit" %}</a>{% endif %}
-      {% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-delete' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Delete" %}</button></form>{% endif %}{% endif %}
-  </div></div>
 <div class="row g-3"><div class="col-lg-6"><section class="card mf-card"><div class="card-body"><dl class="mf-dl">
   <dt>{% translate "Date" %}</dt><dd>{{ expense.spent_on|date:"d M Y" }}</dd><dt>{% translate "Category" %}</dt><dd>{{ expense.category }}</dd>
   <dt>{% translate "Amount" %}</dt><dd><strong>{{ expense.amount|bdt }}</strong></dd><dt>{% translate "Paid from" %}</dt><dd>{{ expense.paid_from }}</dd>

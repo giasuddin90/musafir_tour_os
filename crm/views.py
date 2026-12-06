@@ -8,10 +8,11 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import ListView
@@ -69,11 +70,52 @@ def filter_leads(qs: Any, params: Any, user: Any) -> Any:
 class LeadFilterContext:
     """Shared filter choices for the list and board."""
 
+    request: HttpRequest
+
+    def score_tabs(self) -> list[dict[str, Any]]:
+        """All / Hot / Warm / Cold tabs with counts under the other active filters."""
+        params = self.request.GET.copy()
+        current = params.pop("score", [""])[0]
+        params.pop("page", None)
+        params.pop("lead", None)
+        base = filter_leads(
+            Lead.objects.visible_to(self.request.user), params, self.request.user
+        ).filter(stage__in=OPEN_STAGES)
+        counts = dict(base.order_by().values_list("score").annotate(n=Count("pk")))
+        tabs = [
+            {
+                "label": _("All"),
+                "count": sum(counts.values()),
+                "query": params.urlencode(),
+                "active": not current,
+            }
+        ]
+        for value, label in LeadScore.choices:
+            query = params.copy()
+            query["score"] = value
+            tabs.append(
+                {
+                    "label": label,
+                    "count": counts.get(value, 0),
+                    "query": query.urlencode(),
+                    "active": current == value,
+                }
+            )
+        return tabs
+
     def filter_context(self) -> dict[str, Any]:
         """Choices for the filter bar."""
         from django.contrib.auth import get_user_model
 
+        params = self.request.GET.copy()
+        for key in ("page", "lead"):
+            params.pop(key, None)
         return {
+            "score_tabs": self.score_tabs(),
+            "filter_qs": params.urlencode(),
+            "open_total": Lead.objects.visible_to(self.request.user)
+            .filter(stage__in=OPEN_STAGES)
+            .count(),
             "stages": LeadStage.choices,
             "scores": LeadScore.choices,
             "sources": LeadSource.choices,
@@ -99,8 +141,58 @@ class LeadListView(ModulePermissionRequiredMixin, LeadFilterContext, ListView):
         return filter_leads(qs, self.request.GET, self.request.user).order_by("-created_at")
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Filters."""
-        return {**super().get_context_data(**kwargs), **self.filter_context()}
+        """Filters and the lead shown in the side panel (`?lead=`, else the first row)."""
+        context = {**super().get_context_data(**kwargs), **self.filter_context()}
+        rows = list(context["page_obj"])
+        wanted = self.request.GET.get("lead")
+        selected = next((lead for lead in rows if str(lead.pk) == wanted), None)
+        if selected is None and wanted:
+            selected = self.get_queryset().filter(pk=wanted).first() if is_uuid(wanted) else None
+        selected = selected or (rows[0] if rows else None)
+        if selected is not None:
+            context.update(
+                selected=selected,
+                selected_steps=stage_steps(selected),
+                selected_activity=lead_activity(selected),
+                scores=LeadScore.choices,
+            )
+        return context
+
+
+def is_uuid(value: str) -> bool:
+    """True for a UUID string (so a bad `?lead=` never reaches the database)."""
+    import uuid
+
+    try:
+        uuid.UUID(value)
+    except ValueError:
+        return False
+    return True
+
+
+def lead_activity(lead: Lead, limit: int = 5) -> list[dict[str, Any]]:
+    """Newest messages and stage changes for the lead panel, newest first."""
+    from messaging.models import Interaction
+
+    rows: list[dict[str, Any]] = [
+        {
+            "at": m.occurred_at,
+            "text": m.body or m.get_message_type_display(),
+            "channel": m.get_channel_display(),
+            "inbound": m.direction == "INBOUND",
+        }
+        for m in Interaction.objects.filter(lead=lead).order_by("-occurred_at")[:limit]
+    ]
+    for change in lead.stage_changes.order_by("-created_at")[:limit]:
+        if change.from_stage == change.to_stage:
+            continue
+        text = (
+            _("Lead created")
+            if not change.from_stage
+            else _("Moved to %(stage)s") % {"stage": change.get_to_stage_display()}
+        )
+        rows.append({"at": change.created_at, "text": text, "channel": "", "inbound": False})
+    return sorted(rows, key=lambda row: row["at"], reverse=True)[:limit]
 
 
 class LeadBoardView(ModulePermissionRequiredMixin, LeadFilterContext, View):
@@ -123,7 +215,11 @@ class LeadBoardView(ModulePermissionRequiredMixin, LeadFilterContext, View):
         for lead in qs:
             columns[lead.stage].append(lead)
         context = {
-            "columns": [(stage, label, columns[stage]) for stage, label in LeadStage.choices],
+            "columns": [
+                (stage, label, columns[stage], sum(lead.budget or 0 for lead in columns[stage]))
+                for stage, label in LeadStage.choices
+            ],
+            "shown": sum(len(leads) for leads in columns.values()),
             "loss_reasons": LossReason.objects.filter(is_active=True),
             **self.filter_context(),
         }
@@ -189,8 +285,28 @@ class LeadDetailView(ModulePermissionRequiredMixin, View):
             "follow_up_form": FollowUpForm(initial={"assigned_to": request.user.pk}),
             "now": timezone.now(),
             "panels": lead_panels(lead, request.user),
+            "stage_steps": stage_steps(lead),
+            "scores": LeadScore.choices,
+            "conversation": lead.customer.conversations.first() if lead.customer_id else None,
         }
         return render(request, "crm/lead_detail.html", context)
+
+
+def stage_steps(lead: Lead) -> list[dict[str, Any]]:
+    """The pipeline as a progress bar: each stage marked done, current or todo.
+
+    A won lead shows every step done; a lost lead keeps the steps it reached and ends in "Lost".
+    """
+    path = [*OPEN_STAGES, LeadStage.LOST if lead.stage == LeadStage.LOST else LeadStage.WON]
+    current = path.index(lead.stage) if lead.stage in path else 0
+    return [
+        {
+            "value": stage.value,
+            "label": stage.label,
+            "state": "done" if i < current else "current" if i == current else "todo",
+        }
+        for i, stage in enumerate(path)
+    ]
 
 
 def lead_panels(lead: Lead, user: Any) -> dict[str, Any]:
@@ -256,6 +372,26 @@ class LeadMoveFormView(ModulePermissionRequiredMixin, View):
         else:
             messages.error(request, _("Choose a stage."))
         return redirect(request.POST.get("next") or lead_detail_url(lead))
+
+
+class LeadScoreFormView(ModulePermissionRequiredMixin, View):
+    """POST Hot / Warm / Cold from the lead panel without JavaScript."""
+
+    permission_required = "crm.change_lead"
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Set the score and go back."""
+        lead = scoped_lead(request, pk)
+        try:
+            services.set_score(lead, request.POST.get("score") or None, request.user)
+        except DomainError as err:
+            messages.error(request, err.message)
+        target = request.POST.get("next", "")
+        if not url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            target = lead_detail_url(lead)
+        return redirect(target)
 
 
 def lead_detail_url(lead: Lead) -> str:

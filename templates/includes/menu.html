@@ -1,11 +1,21 @@
-{% load i18n %}<nav aria-label="{% translate 'Modules' %}"{% if inbox_poll_url %} data-module="inbox" data-mode="badge" data-poll-url="{{ inbox_poll_url }}"{% endif %}>
-  <ul class="app-nav">
-    <li><a class="app-nav__link{% if request.path == '/' %} app-nav__link--active{% endif %}" href="{% url 'core:home' %}"{% if request.path == '/' %} aria-current="page"{% endif %}><i class="bi bi-speedometer2" aria-hidden="true"></i>{% translate "Dashboard" %}</a></li>
-    {% for label, rows in groups %}
-      <li class="app-nav__group">{{ label }}</li>
+{% load i18n %}<nav class="app-nav-wrap" aria-label="{% translate 'Modules' %}"{% if inbox_poll_url %} data-module="inbox" data-mode="badge" data-poll-url="{{ inbox_poll_url }}"{% endif %}>
+  <div class="app-nav__section">
+    <span class="app-nav__group"><span class="app-nav__text">{% translate "Overview" %}</span></span>
+    <ul class="app-nav">
+      <li><a class="app-nav__link{% if request.path == '/' %} app-nav__link--active{% endif %}" href="{% url 'core:home' %}"{% if request.path == '/' %} aria-current="page"{% endif %}><i class="bi bi-grid-1x2" aria-hidden="true"></i><span class="app-nav__text">{% translate "Dashboard" %}</span></a></li>
+    </ul>
+  </div>
+  {% for label, rows, fold, open in groups %}
+  {% if fold %}<details class="app-nav__section app-nav__fold"{% if open %} open{% endif %}>
+    <summary class="app-nav__group app-nav__summary"><i class="bi bi-gear" aria-hidden="true"></i><span class="app-nav__text">{{ label }}</span><i class="bi bi-chevron-down app-nav__chevron" aria-hidden="true"></i></summary>
+  {% else %}<div class="app-nav__section">
+    <span class="app-nav__group"><span class="app-nav__text">{{ label }}</span></span>
+  {% endif %}
+    <ul class="app-nav">
       {% for row in rows %}
-      <li><a class="app-nav__link{% if row.active %} app-nav__link--active{% endif %}" href="{{ row.url }}"{% if row.active %} aria-current="page"{% endif %}><i class="bi bi-{{ row.item.icon }}" aria-hidden="true"></i>{{ row.item.label }}{% if row.item.badge %}<span class="badge rounded-pill app-nav__badge" data-inbox-badge{% if not row.badge %} hidden{% endif %}>{{ row.badge }}</span>{% endif %}</a></li>
+      <li><a class="app-nav__link{% if row.active %} app-nav__link--active{% endif %}" href="{{ row.url }}"{% if row.active %} aria-current="page"{% endif %}><i class="bi bi-{{ row.item.icon }}" aria-hidden="true"></i><span class="app-nav__text">{{ row.item.label }}</span>{% if row.item.badge %}<span class="app-nav__badge app-nav__badge--accent" data-inbox-badge data-badge-suffix="{% translate 'new' %}"{% if not row.badge %} hidden{% endif %}>{{ row.badge }} {% translate "new" %}</span>{% endif %}</a></li>
       {% endfor %}
-    {% endfor %}
-  </ul>
+    </ul>
+  {% if fold %}</details>{% else %}</div>{% endif %}
+  {% endfor %}
 </nav>

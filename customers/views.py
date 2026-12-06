@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
@@ -17,7 +18,7 @@ from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from customers import services
-from customers.constants import IDENTITY_DOC_TYPES, ConsentChannel, ConsentSource
+from customers.constants import IDENTITY_DOC_TYPES, ConsentChannel, ConsentSource, CustomerType
 from customers.forms import (
     ConsentForm,
     CustomerForm,
@@ -52,6 +53,38 @@ def scoped_customer(request: HttpRequest, pk: Any) -> Customer:
     return get_object_or_404(Customer.objects.visible_to(request.user), pk=pk)
 
 
+def filtered_customers(request: HttpRequest) -> Any:
+    """Scoped customers after the list pane's search and type tab."""
+    qs = Customer.objects.visible_to(request.user).select_related("owner", "branch")
+    qs = search_customers(qs, request.GET.get("q", ""))
+    if request.GET.get("type"):
+        qs = qs.filter(customer_type=request.GET["type"])
+    return qs.order_by("name")
+
+
+def customer_pane_context(request: HttpRequest) -> dict[str, Any]:
+    """Search, type tabs and the query string the list pane keeps between pages."""
+    params = request.GET.copy()
+    for key in list(params):
+        if key not in ("q", "type") or not params.get(key):
+            del params[key]
+    current = params.get("type", "")
+    tabs = []
+    short = {CustomerType.FAMILY: _("Family")}
+    for value, label in [("", _("All")), *CustomerType.choices]:
+        label = short.get(value, label)
+        query = params.copy()
+        query.pop("type", None)
+        if value:
+            query["type"] = value
+        tabs.append({"label": label, "query": query.urlencode(), "active": current == value})
+    return {
+        "filter_qs": params.urlencode(),
+        "type_tabs": tabs,
+        "customer_total": Customer.objects.visible_to(request.user).count(),
+    }
+
+
 class CustomerListView(ModulePermissionRequiredMixin, ListView):
     """Customers in scope, searchable by name, phone, email or passport."""
 
@@ -61,11 +94,14 @@ class CustomerListView(ModulePermissionRequiredMixin, ListView):
 
     def get_queryset(self) -> Any:
         """Scoped, searched customers."""
-        qs = Customer.objects.visible_to(self.request.user).select_related("owner", "branch")
-        qs = search_customers(qs, self.request.GET.get("q", ""))
-        if self.request.GET.get("type"):
-            qs = qs.filter(customer_type=self.request.GET["type"])
-        return qs.order_by("name")
+        return filtered_customers(self.request)
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Tabs for the list pane."""
+        return {**super().get_context_data(**kwargs), **customer_pane_context(self.request)}
+
+
+PROFILE_TABS = ("bookings", "travellers", "documents", "timeline", "leads", "details")
 
 
 class CustomerCreateView(ModulePermissionRequiredMixin, View):
@@ -156,7 +192,23 @@ class CustomerDetailView(ModulePermissionRequiredMixin, View):
                 "assigned_to"
             )[:10],
             "sales_panel": sales_panel(customer, request.user),
+            **customer_pane_context(request),
+            "pane_customers": filtered_customers(request)[:PAGE_SIZE],
         }
+        panel = context["sales_panel"]
+        tab = request.GET.get("tab", "")
+        if tab not in PROFILE_TABS or (tab == "bookings" and panel is None):
+            tab = "bookings" if panel is not None else "timeline"
+        self_traveller = next(
+            (t for t in context["travellers"] if t.relation == "SELF" and t.passport_number), None
+        )
+        context.update(
+            tab=tab,
+            lifetime_sales=(
+                sum((line.current_total for line in panel["lines"]), 0) if panel else None
+            ),
+            passport=self_traveller,
+        )
         return render(request, "customers/profile.html", context)
 
 
@@ -217,7 +269,7 @@ class TravellerView(ModulePermissionRequiredMixin, View):
             obj.customer = customer
             obj.save()
             messages.success(request, _("Traveller saved."))
-            return redirect("customers:detail", pk=customer.pk)
+            return redirect(f"{reverse('customers:detail', args=[customer.pk])}?tab=travellers")
         return render(
             request, "customers/traveller_form.html", {"form": form, "customer": customer}
         )
@@ -257,7 +309,7 @@ class DocumentUploadView(ModulePermissionRequiredMixin, View):
                     document.expiry_date = form.cleaned_data["expiry_date"]
                     document.save(update_fields=["expiry_date", "updated_at"])
                 messages.success(request, _("Document uploaded."))
-                return redirect(f"/customers/{customer.pk}/#documents")
+                return redirect(f"/customers/{customer.pk}/?tab=documents")
         return render(
             request, "customers/document_upload.html", {"form": form, "customer": customer}
         )
@@ -305,7 +357,7 @@ class ConsentView(ModulePermissionRequiredMixin, View):
                 request.user,
             )
             messages.success(request, _("Consent updated."))
-        return redirect("customers:detail", pk=customer.pk)
+        return redirect(f"{reverse('customers:detail', args=[customer.pk])}?tab=details")
 
 
 def sales_panel(customer: Customer, user: Any) -> dict[str, Any] | None:

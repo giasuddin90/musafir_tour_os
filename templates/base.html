@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>{% block title %}{% translate "Dashboard" %}{% endblock %} · {% translate "Musafir Travel OS" %}</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="preload" href="{% static 'vendor/fonts/instrument-sans-latin-var.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'vendor/fonts/geist-mono-latin-var.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.8/css/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons-1.13.1/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
@@ -18,10 +21,20 @@
 <body class="{% block body_class %}app-body{% endblock %}">
   <a class="visually-hidden-focusable skip-link" href="#main">{% translate "Skip to content" %}</a>
   {% block shell %}
-  <div class="app-shell">
+  <div class="app-shell{% if request.COOKIES.mf_sidebar == 'collapsed' %} app-shell--collapsed{% endif %}" data-module="sidebar">
     {% include "includes/sidebar.html" %}
     <div class="app-main">
-      {% include "includes/topbar.html" %}
+      <header class="app-topbar">
+        {% include "includes/topbar.html" with part="toggles" %}
+        <div class="app-topbar__heading">
+          <h1 class="app-topbar__title">{% block page_title %}{% endblock %}</h1>
+          <span class="app-topbar__meta">{% block page_meta %}{% endblock %}</span>
+        </div>
+        <div class="app-topbar__tools">
+          {% include "includes/topbar.html" with part="tools" %}
+          <div class="app-topbar__actions">{% block page_actions %}{% endblock %}</div>
+        </div>
+      </header>
       <main id="main" class="app-content" tabindex="-1">
         {% for message in messages %}{% include "includes/alert.html" with level=message.tags text=message %}{% endfor %}
         {% block content %}{% endblock %}

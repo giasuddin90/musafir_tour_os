@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{% translate "Refunds" %}{% endblock %}
+{% block page_title %}{% translate "Refunds" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Refunds" %}</h1></div>
 <ul class="nav nav-pills mb-3">
   <li class="nav-item"><a class="nav-link{% if status == 'REQUESTED' %} active{% endif %}" href="?status=REQUESTED">{% translate "Awaiting approval" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if status == 'TO_SETTLE' %} active{% endif %}" href="?status=TO_SETTLE">{% translate "Customer refunds to settle" %}</a></li>

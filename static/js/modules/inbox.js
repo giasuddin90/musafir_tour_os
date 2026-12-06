@@ -39,35 +39,97 @@ function show(root, selector, visible) {
 
 function updateBadge(total) {
   document.querySelectorAll("[data-inbox-badge]").forEach((badge) => {
-    badge.textContent = String(total);
+    const suffix = badge.dataset.badgeSuffix;
+    badge.textContent = suffix ? `${total} ${suffix}` : String(total);
     badge.hidden = total === 0;
   });
 }
 
 function messageNode(m) {
   const bubble = el("div", { className: "msg__bubble" }, [
-    el("div", { className: "msg__meta" }, [
-      el("span", { className: "msg__author", text: m.author }),
-      el("span", { className: "badge text-bg-light", text: m.internal ? "Internal note" : m.channel }),
-      el("time", { datetime: m.at, text: timeAgo(m.at) }),
-    ]),
-    m.deleted_by_customer ? el("div", { className: "small text-danger", text: "Deleted by customer" }) : null,
-    m.edited ? el("div", { className: "small text-body-secondary", text: "Edited" }) : null,
-    el("div", { className: "msg__body", text: m.body }),
+    m.internal ? el("div", { className: "msg__label", text: "Internal note" }) : null,
+    m.deleted_by_customer ? el("div", { className: "msg__flag msg__flag--danger", text: "Deleted by customer" }) : null,
+    m.body ? el("div", { className: "msg__body", text: m.body }) : null,
     ...m.attachments.map((a) =>
       el("div", { className: "msg__attachment" }, [
-        a.url ? el("a", { href: a.url, text: a.name }) : el("span", { className: "small", text: "Downloading…" }),
+        el("span", { className: "msg__file" }, [
+          a.url ? el("a", { href: a.url, text: a.name }) : el("span", { text: "Downloading…" }),
+        ]),
       ]),
     ),
+  ]);
+  const meta = el("div", { className: "msg__meta" }, [
+    el("time", { datetime: m.at, text: timeAgo(m.at) }),
+    el("span", { className: "msg__author", text: m.author }),
+    m.edited ? el("span", { text: "Edited" }) : null,
     m.direction === "OUTBOUND" && m.status
-      ? el("div", { className: "msg__status", dataset: { status: "" } }, [
+      ? el("span", { className: "msg__status", dataset: { status: "" } }, [
           el("span", { className: `badge mf-status mf-status--${m.status.toLowerCase()}`, text: m.status }),
-          m.error ? el("span", { className: "small text-danger", text: ` ${m.error}` }) : null,
         ])
       : null,
+    m.error ? el("span", { className: "text-danger", text: m.error }) : null,
   ]);
   const cls = `msg msg--${m.direction.toLowerCase()}${m.internal ? " msg--note" : ""}`;
-  return el("li", { className: cls, dataset: { messageId: String(m.id) } }, [bubble]);
+  return el("li", { className: cls, dataset: { messageId: String(m.id) } }, [bubble, meta]);
+}
+
+// Same wording as the server's `chat_time` filter: 08:42 today, "Yesterday", then "20 Nov".
+function chatTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const today = new Date();
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(today) - startOf(d)) / 86400000);
+  if (days <= 0) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (days === 1) return "Yesterday";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function initials(name) {
+  const letters = (name || "")
+    .split(/\s+/)
+    .filter((w) => w && /\p{L}/u.test(w[0]))
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+  return letters || "#";
+}
+
+function conversationRow(c, root) {
+  const wa = c.channel === "WHATSAPP";
+  const tone = wa ? "success" : "info";
+  const active = root.dataset.active === c.id;
+  const href = root.dataset.filterQs ? `${c.url}?${root.dataset.filterQs}` : c.url;
+  const link = el(
+    "a",
+    {
+      className: `mf-row${c.unread ? " inbox-row--unread" : ""}${active ? " mf-row--active" : ""}`,
+      href,
+      "aria-current": active ? "page" : null,
+    },
+    [
+      el("span", { className: `mf-avatar mf-avatar--${tone}`, "aria-hidden": "true", text: initials(c.contact_name) }),
+      el("span", { className: "mf-row__main" }, [
+        el("span", { className: "mf-row__top" }, [
+          el("span", { className: "mf-row__name", text: c.contact_name }),
+          el("time", { className: "mf-row__aside", datetime: c.last_message_at || "", text: chatTime(c.last_message_at) }),
+        ]),
+        el("span", { className: "mf-row__top" }, [
+          el("span", { className: "mf-row__sub", text: c.last_message || "Attachment" }),
+          c.unread ? el("span", { className: "inbox-row__count", dataset: { unread: "" }, text: String(c.unread) }) : null,
+        ]),
+        el("span", { className: "mf-row__tags" }, [
+          el("span", { className: `mf-chip mf-chip--${tone}` }, [
+            el("i", { className: `bi bi-${wa ? "whatsapp" : "messenger"}`, "aria-hidden": "true" }),
+            wa ? "WhatsApp" : "Messenger",
+          ]),
+          el("span", { text: c.lead_stage ? c.lead_stage.charAt(0) + c.lead_stage.slice(1).toLowerCase().replace(/_/g, " ") : "No lead yet" }),
+          c.owner ? null : el("span", { className: "mf-chip mf-chip--warning", text: "Unassigned" }),
+        ]),
+      ]),
+    ],
+  );
+  return el("li", { className: "inbox-row", dataset: { conversation: c.id } }, [link]);
 }
 
 function initList(root) {
@@ -85,20 +147,7 @@ function initList(root) {
         const old = list.querySelector(`[data-conversation="${c.id}"]`);
         if (old) old.remove();
         list.querySelector(".js-empty")?.remove();
-        const row = el("li", { className: `inbox-row${c.unread ? " inbox-row--unread" : ""}`, dataset: { conversation: c.id } }, [
-          el("a", { className: "inbox-row__link", href: c.url }, [
-            el("span", { className: "inbox-row__channel", text: c.channel === "WHATSAPP" ? "WA" : "FB" }),
-            el("span", { className: "inbox-row__main" }, [
-              el("span", { className: "inbox-row__name", text: c.contact_name }),
-              el("span", { className: "inbox-row__preview", text: c.last_message }),
-            ]),
-            el("span", { className: "inbox-row__side" }, [
-              el("time", { datetime: c.last_message_at, text: c.last_message_at ? timeAgo(c.last_message_at) : "" }),
-              c.unread ? el("span", { className: "badge rounded-pill app-nav__badge", text: String(c.unread) }) : null,
-              c.owner ? null : el("span", { className: "badge text-bg-warning", text: "Unassigned" }),
-            ]),
-          ]),
-        ]);
+        const row = conversationRow(c, root);
         list.prepend(row);
       });
     } catch (err) {
@@ -114,6 +163,18 @@ function initConversation(root) {
   let lastId = Number(root.dataset.lastId || 0);
   let statusSince = root.dataset.statusSince;
 
+  const thread = root.querySelector("[data-thread]");
+  if (thread) thread.scrollTop = thread.scrollHeight;
+  const attach = root.querySelector("[data-attach]");
+  const attachName = root.querySelector("[data-attach-name]");
+  if (attach && attachName) {
+    attach.addEventListener("change", () => {
+      const file = attach.files[0];
+      attachName.hidden = !file;
+      attachName.textContent = file ? `Attached: ${file.name}` : "";
+    });
+  }
+
   function append(messages) {
     messages.forEach((m) => {
       if (list.querySelector(`[data-message-id="${m.id}"]`)) return;
@@ -121,7 +182,7 @@ function initConversation(root) {
       list.append(messageNode(m));
       lastId = Math.max(lastId, m.id);
     });
-    if (messages.length) list.lastElementChild?.scrollIntoView({ block: "nearest" });
+    if (messages.length && thread) thread.scrollTop = thread.scrollHeight;
   }
 
   poller(async () => {
@@ -173,6 +234,7 @@ function initConversation(root) {
       const data = await fetchJSON(root.dataset.replyUrl, { method: "POST", body });
       append([data.message]);
       form.reset();
+      if (attachName) attachName.hidden = true;
     } catch (err) {
       errorBox.textContent = err.message || "The reply could not be sent.";
       errorBox.hidden = false;

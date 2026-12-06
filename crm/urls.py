@@ -17,6 +17,7 @@ urlpatterns = [
     path("leads/<uuid:pk>/reopen/", views.LeadReopenView.as_view(), name="lead-reopen"),
     path("leads/<uuid:pk>/move/", views_api.lead_move, name="lead-move"),
     path("leads/<uuid:pk>/score/", views_api.lead_score, name="lead-score"),
+    path("leads/<uuid:pk>/score/set/", views.LeadScoreFormView.as_view(), name="lead-score-set"),
     path("follow-ups/", views.FollowUpListView.as_view(), name="followup-list"),
     path("follow-ups/new/", views.FollowUpCreateView.as_view(), name="followup-new"),
     path("follow-ups/<int:pk>/done/", views.FollowUpDoneView.as_view(), name="followup-done"),

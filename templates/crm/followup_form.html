@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% translate "New follow-up" %}{% endblock %}
+{% block page_title %}{% if lead %}{{ lead.display_name }}{% else %}{{ customer }}{% endif %}{% endblock %}
+{% block page_meta %}{% translate "Follow-up for" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{% translate "Follow-up for" %}</p><h1 class="mf-page-head__title">{% if lead %}{{ lead.display_name }}{% else %}{{ customer }}{% endif %}</h1></div></div>
 <div class="row"><div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
   {% csrf_token %}{% if lead %}<input type="hidden" name="lead" value="{{ lead.pk }}">{% else %}<input type="hidden" name="customer" value="{{ customer.pk }}">{% endif %}
   {% include "includes/form_fields.html" %}

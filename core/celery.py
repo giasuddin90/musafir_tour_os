@@ -40,6 +40,18 @@ app.conf.beat_schedule = {
         "task": "sales.tasks.notify_overdue_invoices",
         "schedule": crontab(hour=7, minute=30),
     },
+    "operations-escalate-overdue-tasks": {
+        "task": "operations.tasks.escalate_overdue_tasks",
+        "schedule": crontab(minute="*/15"),
+    },
+    "operations-ticket-time-limits": {
+        "task": "operations.tasks.alert_ticket_time_limits",
+        "schedule": crontab(minute=5),
+    },
+    "investments-loan-dues": {
+        "task": "investments.tasks.alert_loan_dues",
+        "schedule": crontab(hour=8, minute=30),
+    },
     "vendors-due-alerts": {
         "task": "vendors.tasks.alert_vendor_dues",
         "schedule": crontab(hour=8, minute=15),

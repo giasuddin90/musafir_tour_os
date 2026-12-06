@@ -1,28 +1,22 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Customers" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_title %}{% translate "Customers" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=customer_total %}{{ n }} record{% plural %}{{ n }} records{% endblocktranslate %}{% endblock %}
+{% block page_actions %}{% include "customers/_head.html" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head">
-  <h1 class="mf-page-head__title">{% translate "Customers" %}</h1>
-  {% if perms.customers.add_customer %}<div class="mf-page-head__actions"><a class="btn btn-primary" href="{% url 'customers:new' %}"><i class="bi bi-person-plus" aria-hidden="true"></i> {% translate "New customer" %}</a>
-  {% url 'customers:repeat' as repeat_url %}{% if repeat_url %}<a class="btn btn-outline-secondary" href="{{ repeat_url }}">{% translate "Due for repeat" %}</a>{% endif %}
-  {% if perms.customers.merge_customer %}<a class="btn btn-outline-secondary" href="{% url 'customers:duplicates' %}">{% translate "Possible duplicates" %}</a>{% endif %}</div>{% endif %}
+<div class="crm-intro">
+  <p class="mf-lede">{% translate "Every booking, invoice, payment and document for a customer in one place." %}</p>
+  <div class="cust-hero__actions">
+    {% url 'customers:repeat' as repeat_url %}{% if repeat_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ repeat_url }}"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {% translate "Due for repeat" %}</a>{% endif %}
+    {% if perms.customers.merge_customer %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'customers:duplicates' %}"><i class="bi bi-intersect" aria-hidden="true"></i> {% translate "Possible duplicates" %}</a>{% endif %}
+  </div>
 </div>
-<form class="mf-filter-bar" method="get" role="search">
-  <div class="mf-field flex-grow-1"><label class="form-label" for="q">{% translate "Name, phone, email or passport" %}</label><input class="form-control" id="q" name="q" value="{{ request.GET.q }}"></div>
-  <div class="mf-field"><label class="form-label" for="type">{% translate "Type" %}</label>
-    <select class="form-select" id="type" name="type"><option value="">{% translate "All" %}</option><option value="INDIVIDUAL"{% if request.GET.type == "INDIVIDUAL" %} selected{% endif %}>{% translate "Individual" %}</option><option value="FAMILY"{% if request.GET.type == "FAMILY" %} selected{% endif %}>{% translate "Family group" %}</option><option value="CORPORATE"{% if request.GET.type == "CORPORATE" %} selected{% endif %}>{% translate "Corporate" %}</option></select></div>
-  <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-</form>
-<div class="table-responsive mf-table-wrap">
-  <table class="table mf-table table-hover align-middle mb-0">
-    <thead><tr><th scope="col">{% translate "Name" %}</th><th scope="col">{% translate "Type" %}</th><th scope="col">{% translate "Phone" %}</th><th scope="col">{% translate "Owner" %}</th><th scope="col">{% translate "Branch" %}</th></tr></thead>
-    <tbody>
-    {% for c in page_obj %}
-      <tr><td><a href="{% url 'customers:detail' c.pk %}">{{ c.name }}</a></td><td>{{ c.get_customer_type_display }}</td><td class="mono">{{ c.primary_phone }}</td><td>{{ c.owner|default:_("Unassigned") }}</td><td>{{ c.branch.code }}</td></tr>
-    {% empty %}<tr><td colspan="5">{% include "includes/empty_state.html" with icon="people" text=_("No customers match.") %}</td></tr>{% endfor %}
-    </tbody>
-  </table>
+<div class="crm-split crm-split--list-left">
+  {% include "customers/_pane.html" with rows=page_obj paginate=True %}
+  <section class="mf-pane cust-placeholder" aria-label="{% translate 'Customer profile' %}">
+    {% include "includes/empty_state.html" with icon="person-vcard" text=_("Pick a customer on the left to see their bookings, balance, travellers and documents.") %}
+  </section>
 </div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
 {% endblock %}

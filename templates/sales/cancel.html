@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{% translate "Cancel invoice" %}{% endblock %}
+{% block page_title %}{% translate "Cancel invoice" %}{% endblock %}
+{% block page_meta %}{{ invoice }}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ invoice }}</p><h1 class="mf-page-head__title">{% translate "Cancel invoice" %}</h1></div></div>
 <div class="row"><div class="col-lg-7"><form method="post" class="card mf-card"><div class="card-body">
   {% csrf_token %}{% include "includes/form_fields.html" %}
   {% if vendor_lines %}<h2 class="h6">{% translate "Vendor cancellation charges (stay owed to the vendor)" %}</h2>

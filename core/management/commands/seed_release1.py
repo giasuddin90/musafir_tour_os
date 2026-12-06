@@ -13,7 +13,18 @@ from django.db import transaction
 
 from core.seed import seed_roles, seed_templates
 
-APP_SEEDS = ["company", "vendors", "crm", "messaging", "sales", "finance", "customers"]
+APP_SEEDS = [
+    "company",
+    "vendors",
+    "crm",
+    "messaging",
+    "sales",
+    "finance",
+    "customers",
+    "hr",
+    "operations",
+    "investments",
+]
 
 
 class Command(BaseCommand):

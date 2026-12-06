@@ -1,76 +1,141 @@
 {% extends "base.html" %}
-{% load i18n static money %}
+{% load i18n static money core_tags %}
 {% block title %}{{ conversation.display_name }}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}">{% endblock %}
+{% block page_title %}{% translate "Inbox · WhatsApp & Messenger" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=channel_accounts|length %}{{ n }} channel active{% plural %}{{ n }} channels active{% endblocktranslate %}{% endblock %}
+{% block page_actions %}{% include "messaging/includes/inbox_head.html" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head">
-  <div><p class="mf-page-head__eyebrow"><a href="{% url 'messaging:inbox' %}">{% translate "Inbox" %}</a> · {{ conversation.channel_account }}</p>
-    <h1 class="mf-page-head__title">{{ conversation.display_name }}</h1></div>
-  <div class="mf-page-head__actions">
-    {% if not owner and perms.messaging.view_unassigned_conversation %}<form method="post" action="{% url 'messaging:take' conversation.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Take" %}</button></form>{% endif %}
-    {% if assignable %}<form class="d-flex gap-1" method="post" action="{% url 'messaging:assign' conversation.pk %}">{% csrf_token %}<label class="visually-hidden" for="assign-user">{% translate "Assign to" %}</label><select class="form-select form-select-sm" id="assign-user" name="user">{% for u in assignable %}<option value="{{ u.pk }}"{% if owner and u.pk == owner.pk %} selected{% endif %}>{{ u }}</option>{% endfor %}</select><button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Assign" %}</button></form>{% endif %}
-  </div>
-</div>
-<div class="row g-3" data-module="inbox" data-mode="conversation"
+<p class="mf-lede">{% translate "Every WhatsApp and Messenger chat is saved here and linked to its lead. Reply from Musafir and the customer gets it in their app." %}</p>
+<div class="inbox inbox--open">
+  {% include "messaging/includes/conversation_list.html" %}
+{% with channel=conversation.channel_account.channel %}
+<section class="mf-pane inbox__chat" aria-labelledby="chat-name" data-module="inbox" data-mode="conversation"
      data-poll-url="{% url 'messaging:api-messages' conversation.pk %}"
      data-reply-url="{% url 'messaging:api-reply' conversation.pk %}"
      data-presence-url="{% url 'messaging:api-presence' conversation.pk %}"
      data-last-id="{{ last_id }}" data-status-since="{% now 'c' %}">
-  <div class="col-lg-8">
-    <section class="card mf-card conv">
-      <div class="card-body">
-        {% if has_earlier %}<a class="btn btn-sm btn-outline-secondary mb-2" href="?before={{ items.0.pk }}">{% translate "Load earlier" %}</a>{% endif %}
-        <p class="small text-body-secondary js-presence" aria-live="polite" hidden></p>
-        <ol class="msg-list" data-message-list>
-          {% for m in items %}{% include "messaging/includes/message.html" %}{% empty %}<li class="small text-body-secondary js-empty">{% translate "No messages yet." %}</li>{% endfor %}
-        </ol>
-        <p class="small text-danger js-error" hidden>{% translate "Could not refresh. Retrying shortly." %}</p>
+  <header class="inbox__chat-head">
+    <a class="mf-icon-btn inbox__back" href="{% url 'messaging:inbox' %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="visually-hidden">{% translate "Back to all conversations" %}</span></a>
+    <span class="mf-avatar mf-avatar--{% if channel == 'WHATSAPP' %}success{% else %}info{% endif %}" aria-hidden="true">{{ conversation.display_name|initials }}</span>
+    <div class="inbox__who">
+      <h2 class="inbox__name" id="chat-name">{{ conversation.display_name }}</h2>
+      <span class="inbox__sub">{% if conversation.customer.primary_phone %}<span class="mono">{{ conversation.customer.primary_phone }}</span> · {% endif %}{% translate "via" %} {{ conversation.channel_account.get_channel_display }}</span>
+    </div>
+    <div class="inbox__assign">
+      {% if not owner and perms.messaging.view_unassigned_conversation %}<form method="post" action="{% url 'messaging:take' conversation.pk %}">{% csrf_token %}<button class="btn btn-primary btn-sm" type="submit">{% translate "Take this chat" %}</button></form>{% endif %}
+      {% if assignable %}
+      <form class="inbox__assign-form" method="post" action="{% url 'messaging:assign' conversation.pk %}">{% csrf_token %}
+        <label class="inbox__sub" for="assign-user">{% translate "Assigned to" %}</label>
+        <select class="form-select form-select-sm" id="assign-user" name="user">{% for u in assignable %}<option value="{{ u.pk }}"{% if owner and u.pk == owner.pk %} selected{% endif %}>{{ u }}</option>{% endfor %}</select>
+        <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Assign" %}</button>
+      </form>
+      {% elif owner %}<span class="inbox__sub">{% translate "Assigned to" %} <strong>{{ owner }}</strong></span>{% endif %}
+    </div>
+  </header>
+
+  <div class="mf-pane__body inbox__thread" data-thread>
+    {% if has_earlier %}<div class="text-center mb-2"><a class="btn btn-sm btn-outline-secondary" href="?before={{ items.0.pk }}{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}">{% translate "Load earlier messages" %}</a></div>{% endif %}
+    <ol class="msg-list" data-message-list>
+      {% for m in items %}
+        {% ifchanged m.occurred_at|date:"Ymd" %}<li class="msg-day"><span>{{ m.occurred_at|chat_day }}</span></li>{% endifchanged %}
+        {% include "messaging/includes/message.html" with in_chat=True %}
+      {% empty %}<li class="msg-day js-empty"><span>{% translate "No messages yet." %}</span></li>{% endfor %}
+    </ol>
+    <p class="inbox__presence js-presence" aria-live="polite" hidden></p>
+    <p class="small text-danger text-center js-error" hidden>{% translate "Could not refresh. Retrying shortly." %}</p>
+  </div>
+
+  {% if can_reply %}
+  <footer class="inbox__composer">
+    <form method="post" action="{% url 'messaging:reply' conversation.pk %}" enctype="multipart/form-data" data-reply-form>
+      {% csrf_token %}
+      {% if window_open %}
+      <div class="composer">
+        <label class="mf-icon-btn composer__attach" title="{% translate 'Attach a file' %}">
+          <i class="bi bi-paperclip" aria-hidden="true"></i>
+          <span class="visually-hidden">{% translate "Attach a file (PDF, JPEG, PNG; up to 16 MB)" %}</span>
+          <input class="visually-hidden" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-attach>
+        </label>
+        <label class="visually-hidden" for="reply-text">{% translate "Reply" %}</label>
+        <textarea class="form-control composer__input" id="reply-text" name="text" rows="1" placeholder="{% blocktranslate with ch=conversation.channel_account.get_channel_display name=conversation.display_name %}Reply on {{ ch }} to {{ name }}{% endblocktranslate %}"></textarea>
+        <button class="btn btn-primary composer__send" type="submit"><i class="bi bi-send-fill" aria-hidden="true"></i><span class="visually-hidden">{% translate "Send" %}</span></button>
       </div>
-    </section>
-    {% if can_reply %}
-    <section class="card mf-card">
-      <div class="card-body">
-        <p class="small mb-2" data-window>
-          {% if window_open %}<i class="bi bi-clock" aria-hidden="true"></i> {% blocktranslate with t=window_ends|date:"d M, H:i" %}Free-reply window open until {{ t }}.{% endblocktranslate %}
-          {% elif conversation.channel_account.channel == "WHATSAPP" %}<span class="text-danger">{% translate "The 24-hour reply window has closed. Only approved WhatsApp templates can be sent until the customer writes again." %}</span>
-          {% else %}<span class="text-danger">{% translate "The 24-hour reply window has closed. Messenger does not allow free text now — call the customer or send a WhatsApp template." %}</span>{% endif %}
-        </p>
-        <form method="post" action="{% url 'messaging:reply' conversation.pk %}" enctype="multipart/form-data" data-reply-form>
-          {% csrf_token %}
-          {% if window_open %}{% include "includes/form_field.html" with field=reply_form.text %}{% include "includes/form_field.html" with field=reply_form.file %}{% endif %}
-          {% if conversation.channel_account.channel == "WHATSAPP" %}{% include "includes/form_field.html" with field=reply_form.template_key %}{% endif %}
-          <p class="small text-danger js-reply-error" role="alert" hidden></p>
-          <button class="btn btn-primary" type="submit"{% if not window_open and conversation.channel_account.channel != "WHATSAPP" %} disabled{% endif %}><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send" %}</button>
-        </form>
-        <hr>
+      <p class="composer__file small" data-attach-name hidden></p>
+      {% if channel == "WHATSAPP" %}
+      <details class="composer__more">
+        <summary>{% translate "Or send an approved template" %}</summary>
+        <label class="visually-hidden" for="reply-template">{% translate "Approved template" %}</label>
+        <select class="form-select form-select-sm" id="reply-template" name="template_key">{% for v, l in reply_form.fields.template_key.choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      </details>
+      {% endif %}
+      {% elif channel == "WHATSAPP" %}
+      <div class="composer">
+        <label class="visually-hidden" for="reply-template">{% translate "Approved template" %}</label>
+        <select class="form-select composer__input" id="reply-template" name="template_key">{% for v, l in reply_form.fields.template_key.choices %}<option value="{{ v }}">{% if not v %}{% translate "Choose an approved template" %}{% else %}{{ l }}{% endif %}</option>{% endfor %}</select>
+        <button class="btn btn-primary composer__send" type="submit"><i class="bi bi-send-fill" aria-hidden="true"></i><span class="visually-hidden">{% translate "Send" %}</span></button>
+      </div>
+      {% endif %}
+      <p class="small text-danger mb-0 js-reply-error" role="alert" hidden></p>
+    </form>
+    <div class="composer__foot">
+      <p class="composer__window{% if not window_open %} composer__window--closed{% endif %}" data-window>
+        {% if window_open %}<i class="bi bi-clock" aria-hidden="true"></i> {% blocktranslate with t=window_ends|date:"d M, H:i" %}Free-reply window open until {{ t }}.{% endblocktranslate %}
+        {% elif channel == "WHATSAPP" %}<i class="bi bi-lock" aria-hidden="true"></i> {% translate "The 24-hour reply window has closed. Only approved WhatsApp templates can be sent until the customer writes again." %}
+        {% else %}<i class="bi bi-lock" aria-hidden="true"></i> {% translate "The 24-hour reply window has closed. Messenger does not allow free text now — call the customer or send a WhatsApp template." %}{% endif %}
+      </p>
+      <details class="composer__note">
+        <summary><i class="bi bi-sticky" aria-hidden="true"></i> {% translate "Add internal note" %}</summary>
         <form method="post" action="{% url 'messaging:note' conversation.pk %}">{% csrf_token %}
-          {% include "includes/form_field.html" with field=note_form.text %}
-          <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Add internal note" %}</button>
+          <label class="visually-hidden" for="{{ note_form.text.id_for_label }}">{% translate "Internal note" %}</label>
+          <textarea class="form-control" id="{{ note_form.text.id_for_label }}" name="{{ note_form.text.html_name }}" rows="2" placeholder="{% translate 'Only your team sees this' %}" required></textarea>
+          <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Save note" %}</button>
         </form>
+      </details>
+    </div>
+  </footer>
+  {% endif %}
+</section>
+
+<aside class="mf-pane inbox__side" aria-label="{% translate 'Lead and customer' %}">
+  <div class="mf-pane__body inbox__side-body">
+    <section class="mf-section">
+      <h2 class="inbox__side-title">{% translate "Lead" %}</h2>
+      {% if lead %}
+      <div class="inbox__lead-head">
+        <a class="inbox__lead-name" href="{% url 'crm:lead-detail' lead.pk %}"><i class="bi bi-{{ lead.service|service_icon }}" aria-hidden="true"></i> {{ lead.get_service_display }}</a>
+        {% if lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% endif %}
       </div>
+      <dl class="mf-facts">
+        <div><dt>{% translate "Stage" %}</dt><dd>{{ lead.get_stage_display }}</dd></div>
+        <div><dt>{% translate "Budget" %}</dt><dd>{% if lead.budget %}{{ lead.budget|bdt:0 }}{% else %}—{% endif %}</dd></div>
+        <div><dt>{% translate "Destination" %}</dt><dd>{{ lead.destination|default:"—" }}</dd></div>
+        <div><dt>{% translate "Travel" %}</dt><dd>{{ lead.travel_date|date:"d M Y"|default:"—" }}</dd></div>
+        <div class="mf-facts__full"><dt>{% translate "Owner" %}</dt><dd><strong>{{ lead.owner|default:_("Unassigned") }}</strong></dd></div>
+      </dl>
+      <div class="mf-actions-stack mt-3">
+        {% if perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}?lead={{ lead.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
+        <a class="btn btn-outline-secondary" href="{% url 'crm:lead-detail' lead.pk %}">{% translate "Open lead" %}</a>
+      </div>
+      {% else %}<p class="mf-hint">{% translate "No open lead for this contact yet." %}</p>{% endif %}
+    </section>
+    {% if conversation.customer %}
+    <section class="mf-section">
+      <h2 class="inbox__side-title">{% translate "Customer" %}</h2>
+      <dl class="mf-facts">
+        <div class="mf-facts__full"><dt>{% translate "Name" %}</dt><dd><strong>{{ conversation.customer }}</strong></dd></div>
+        <div><dt>{% translate "Phone" %}</dt><dd class="mono">{{ conversation.customer.primary_phone|default:"—" }}</dd></div>
+        {% if balance is not None %}<div><dt>{% translate "Balance due" %}</dt><dd>{{ balance|bdt }}</dd></div>{% endif %}
+      </dl>
+      <a class="btn btn-outline-secondary w-100 mt-3" href="{% url 'customers:detail' conversation.customer.pk %}">{% translate "Open customer profile" %}</a>
     </section>
     {% endif %}
+    <section class="mf-section">
+      <span class="mf-label">{% translate "How sync works" %}</span>
+      <p class="mf-hint">{% translate "New WhatsApp and Messenger chats create a lead automatically. Every message, photo and file is stored against the lead, so anyone on the team can pick up the conversation." %}</p>
+    </section>
   </div>
-  <div class="col-lg-4">
-    <section class="card mf-card"><div class="card-body">
-      <h2 class="h6">{% translate "Customer" %}</h2>
-      {% if conversation.customer %}
-      <dl class="mf-dl">
-        <dt>{% translate "Name" %}</dt><dd><a href="{% url 'customers:detail' conversation.customer.pk %}">{{ conversation.customer }}</a></dd>
-        <dt>{% translate "Phone" %}</dt><dd class="mono">{{ conversation.customer.primary_phone|default:"—" }}</dd>
-        <dt>{% translate "Owner" %}</dt><dd>{{ owner|default:_("Unassigned") }}</dd>
-        {% if balance is not None %}<dt>{% translate "Balance due" %}</dt><dd>{{ balance|bdt }}</dd>{% endif %}
-      </dl>
-      {% endif %}
-      {% if lead %}
-      <h2 class="h6 mt-3">{% translate "Lead" %}</h2>
-      <dl class="mf-dl">
-        <dt>{% translate "Service" %}</dt><dd><a href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.get_service_display }}</a></dd>
-        <dt>{% translate "Stage" %}</dt><dd>{% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}</dd>
-        <dt>{% translate "Score" %}</dt><dd>{{ lead.get_score_display|default:"—" }}</dd>
-      </dl>
-      {% endif %}
-    </div></section>
-  </div>
+</aside>
+{% endwith %}
 </div>
 {% endblock %}

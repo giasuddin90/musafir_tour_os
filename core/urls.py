@@ -39,4 +39,8 @@ urlpatterns = [
     path("", include("vendors.urls")),
     path("", include("sales.urls")),
     path("", include("finance.urls")),
+    path("", include("hr.urls")),
+    path("", include("operations.urls")),
+    path("", include("reports.urls")),
+    path("", include("investments.urls")),
 ]

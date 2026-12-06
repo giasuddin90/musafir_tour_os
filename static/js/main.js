@@ -9,6 +9,7 @@ const KNOWN_MODULES = new Set([
   "timeline",
   "inbox",
   "expense",
+  "sidebar",
 ]);
 
 const requested = new Set();

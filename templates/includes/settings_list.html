@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_meta %}{% translate "Settings" %}{% endblock %}
+{% block page_actions %}{% if create_url %}<a class="btn btn-primary" href="{{ create_url }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-page-head">
-  <div><p class="mf-page-head__eyebrow">{% translate "Settings" %}</p><h1 class="mf-page-head__title">{{ title }}</h1></div>
-  {% if create_url %}<div class="mf-page-head__actions"><a class="btn btn-primary" href="{{ create_url }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add" %}</a></div>{% endif %}
-</div>
 {% if searchable %}
 <form class="mf-filter-bar" method="get" role="search">
   <div class="mf-field"><label class="form-label" for="q">{% translate "Search" %}</label><input class="form-control" id="q" name="q" value="{{ request.GET.q }}"></div>

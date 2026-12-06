@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{% translate "Refund" %}{% endblock %}
+{% block page_title %}{% translate "Refund" %}: {{ line.description }}{% endblock %}
+{% block page_meta %}{{ line.invoice }}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ line.invoice }}</p><h1 class="mf-page-head__title">{% translate "Refund" %}: {{ line.description }}</h1></div></div>
 <div class="row g-3" data-module="line-actions" data-kind="refund" data-preview-url="{% url 'sales:api-refund-preview' line.invoice_id line.pk %}">
   <div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
     {% csrf_token %}{% include "includes/form_fields.html" %}

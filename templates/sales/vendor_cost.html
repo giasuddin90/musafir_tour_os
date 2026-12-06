@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Vendor cost" %}{% endblock %}
+{% block page_title %}{% translate "Vendor cost" %}: {{ line.description }}{% endblock %}
+{% block page_meta %}{{ line.invoice }}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ line.invoice }}</p><h1 class="mf-page-head__title">{% translate "Vendor cost" %}: {{ line.description }}</h1></div></div>
 <div class="row"><div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
   {% csrf_token %}{% include "includes/form_fields.html" %}
   <p class="small text-body-secondary">{% translate "Every change is in the audit trail; vendor ledgers and the profit & loss use the new value." %}</p>

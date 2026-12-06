@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load i18n money %}
 {% block title %}{% translate "Vendor payment" %}{% endblock %}
+{% block page_title %}{% translate "Record vendor payment" %}{% endblock %}
+{% block page_meta %}{{ vendor }}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><div><p class="mf-page-head__eyebrow">{{ vendor }}</p><h1 class="mf-page-head__title">{% translate "Record vendor payment" %}</h1></div></div>
 <form method="post" class="row g-3">{% csrf_token %}
   <div class="col-lg-6"><div class="card mf-card"><div class="card-body">{% include "includes/form_fields.html" %}<button class="btn btn-primary" type="submit">{% translate "Save payment" %}</button></div></div></div>
   <div class="col-lg-6"><div class="card mf-card"><div class="card-body">

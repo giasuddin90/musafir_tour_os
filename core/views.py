@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET
 
 
@@ -39,4 +39,6 @@ def home(request: HttpRequest) -> HttpResponse:
     """Staff dashboard: a short summary of the signed-in user's work."""
     from core.dashboard import dashboard_context
 
+    if hasattr(request.user, "investor") and not request.user.get_all_permissions():
+        return redirect("investments:portal")  # investors only ever see their own portal (FR-061a)
     return render(request, "core/home.html", dashboard_context(request.user))

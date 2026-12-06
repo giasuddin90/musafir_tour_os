@@ -1,5 +1,6 @@
-// Invoice screen: add lines from a <template>, show only the detail fields of each line's type,
-// fill defaults from the service list, live totals via invoice-price. Payment form: duplicate check.
+// Invoice screen (prototype "New invoice"): item rows added from a <template>, a details row per item
+// showing only its type's fields, defaults from the service list, live totals, margin and balance
+// via invoice-price, and the payment method picker. Payment form: duplicate check.
 import { fetchJSON } from "../utils/api.js";
 import { debounce, formatBDT } from "../utils/dom.js";
 
@@ -26,6 +27,14 @@ function initPaymentForm(root) {
   method.addEventListener("change", check);
 }
 
+const REFERENCE_HINTS = {
+  CASH: ["Receipt no.", "MR-0000"],
+  BANK_TRANSFER: ["Bank reference", "Bank / cheque no."],
+  BKASH: ["bKash TrxID", "9KD27XQ1"],
+  NAGAD: ["Nagad TxnID", "72HF0P3K"],
+  CARD: ["Card slip no.", "Last 4 digits / slip"],
+};
+
 export function init(root) {
   if (root.dataset.mode === "payment") {
     initPaymentForm(root);
@@ -38,6 +47,19 @@ export function init(root) {
   const errorBox = root.querySelector(".js-error");
   const servicesNode = document.getElementById("service-list");
   const catalogue = servicesNode ? JSON.parse(servicesNode.textContent) : [];
+  const payAmount = root.querySelector("[name=pay_amount]");
+  const payButton = root.querySelector("[data-pay-button]");
+  const payReference = root.querySelector("[name=pay_reference]");
+  const payReferenceLabel = payReference ? root.querySelector(`label[for="${payReference.id}"]`) : null;
+  const payButtonText = payButton ? payButton.textContent.trim() : "";
+  let grandTotal = null;
+
+  const set = (selector, text) => {
+    const node = root.querySelector(selector);
+    if (node) node.textContent = text;
+  };
+  const isRemoved = (line) => Boolean(line.querySelector("[name$=DELETE]")?.checked);
+  const activeLines = () => Array.from(list.querySelectorAll("[data-line]")).filter((l) => !isRemoved(l));
 
   function syncType(line) {
     const type = line.querySelector("select[name$=service_type]").value;
@@ -52,6 +74,13 @@ export function init(root) {
     });
   }
 
+  function setDetails(line, open) {
+    const details = line.querySelector("[data-line-details]");
+    const toggle = line.querySelector("[data-toggle-details]");
+    details.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+
   function lineData(line) {
     const value = (suffix) => line.querySelector(`[name$="-${suffix}"]`)?.value || "";
     return {
@@ -64,8 +93,40 @@ export function init(root) {
     };
   }
 
+  function updateBalance() {
+    const received = Number(payAmount?.value || 0);
+    set("[data-received]", formatBDT(received));
+    set("[data-balance]", grandTotal === null ? "—" : formatBDT(grandTotal - received));
+    if (payButton) {
+      const method = root.querySelector("[name=pay_method]:checked");
+      const label = method ? root.querySelector(`label[for="${method.id}"]`).textContent.trim() : "";
+      payButton.textContent = received > 0 ? `Issue and record ${formatBDT(received)} by ${label}` : payButtonText;
+    }
+  }
+
+  function updateMargin(lines, rows) {
+    if (!root.querySelector("[data-margin]")) return;
+    let cost = 0;
+    let profit = 0;
+    let sales = 0;
+    let counted = 0;
+    rows.forEach((row, i) => {
+      if (row.profit === undefined || row.profit === null) return;
+      const lineTotal = Number(row.line_total);
+      counted += 1;
+      sales += lineTotal;
+      profit += Number(row.profit);
+      cost += lineTotal - Number(row.profit);
+      const label = lines[i].querySelector("[data-line-profit]");
+      if (label) label.textContent = `Profit on this item: ${formatBDT(row.profit)}`;
+    });
+    set("[data-margin=cost]", counted ? formatBDT(cost) : "—");
+    set("[data-margin=profit]", counted ? formatBDT(profit) : "—");
+    set("[data-margin=pct]", counted && sales > 0 ? `${((profit / sales) * 100).toFixed(1)}%` : "—");
+  }
+
   const reprice = debounce(async () => {
-    const lines = Array.from(list.querySelectorAll("[data-line]")).filter((l) => !l.querySelector("[name$=DELETE]")?.checked);
+    const lines = activeLines();
     try {
       const data = await fetchJSON(root.dataset.priceUrl, {
         method: "POST",
@@ -73,13 +134,19 @@ export function init(root) {
       });
       errorBox.hidden = true;
       ["subtotal", "discount_total", "vat_amount", "total"].forEach((key) => {
-        root.querySelector(`[data-total="${key}"]`).textContent = formatBDT(data[key]);
+        set(`[data-total="${key}"]`, formatBDT(data[key]));
       });
+      const rate = Number(data.vat_rate || 0);
+      root.querySelector("[data-vat-switch]")?.classList.toggle("is-on", Boolean(data.vat_applies));
+      set("[data-vat-label]", data.vat_applies ? `VAT ${rate % 1 ? rate : rate.toFixed(0)}%` : "VAT off");
       lines.forEach((line, i) => {
-        const row = data.lines[i];
-        const label = line.querySelector("[data-line-total]");
-        label.textContent = `Line: ${formatBDT(row.line_total)}${row.profit !== undefined && row.profit !== null ? ` · Profit ${formatBDT(row.profit)}` : ""}`;
+        line.querySelector("[data-line-total]").textContent = formatBDT(data.lines[i].line_total);
+        const profit = line.querySelector("[data-line-profit]");
+        if (profit) profit.textContent = "";
       });
+      updateMargin(lines, data.lines);
+      grandTotal = Number(data.total);
+      updateBalance();
       if (data.warnings.length) {
         errorBox.textContent = "A traveller's passport expires within the warning window.";
         errorBox.hidden = false;
@@ -90,12 +157,19 @@ export function init(root) {
     }
   }, 300);
 
-  function wire(line) {
+  function wire(line, { open = false } = {}) {
     syncType(line);
+    const toggle = line.querySelector("[data-toggle-details]");
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => setDetails(line, toggle.getAttribute("aria-expanded") !== "true"));
+    setDetails(line, open || line.classList.contains("inv-item--error"));
     line.querySelector("select[name$=service_type]").addEventListener("change", () => {
       syncType(line);
       reprice();
     });
+    const remove = line.querySelector("[name$=DELETE]");
+    remove?.addEventListener("change", () => line.classList.toggle("inv-item--removed", remove.checked));
+    if (remove?.checked) line.classList.add("inv-item--removed");
     const item = line.querySelector("select[name$=service_item]");
     item?.addEventListener("change", () => {
       const found = catalogue.find((s) => String(s.id) === item.value);
@@ -115,7 +189,7 @@ export function init(root) {
     line.addEventListener("change", reprice);
   }
 
-  list.querySelectorAll("[data-line]").forEach(wire);
+  list.querySelectorAll("[data-line]").forEach((line) => wire(line));
   if (template && total && addButton) {
     addButton.hidden = false;
     addButton.addEventListener("click", () => {
@@ -129,5 +203,19 @@ export function init(root) {
       line.querySelector("select")?.focus();
     });
   }
+
+  root.querySelectorAll("[name=pay_method]").forEach((radio) =>
+    radio.addEventListener("change", () => {
+      const hint = REFERENCE_HINTS[radio.value];
+      if (hint && payReference) {
+        payReference.placeholder = hint[1];
+        if (payReferenceLabel) payReferenceLabel.textContent = hint[0];
+      }
+      updateBalance();
+    }),
+  );
+  const checked = root.querySelector("[name=pay_method]:checked");
+  if (checked && payReference) payReference.placeholder = REFERENCE_HINTS[checked.value]?.[1] || "";
+  payAmount?.addEventListener("input", updateBalance);
   reprice();
 }

@@ -31,6 +31,8 @@ from sales.forms import (
 from sales.line_details import detail_rows
 from sales.models import Invoice, InvoiceLine
 
+PICK_LIMIT = 20  # customers shown on the "Bill to" step
+
 
 def scoped_invoice(request: HttpRequest, pk: Any) -> Invoice:
     """An invoice inside the user's data level, else 404."""
@@ -170,8 +172,27 @@ class InvoiceFormView(ModulePermissionRequiredMixin, View):
             },
         )
 
+    def _pick_customer(self, request: HttpRequest) -> HttpResponse:
+        """Bill to: the first step of a new invoice when no customer or lead is given."""
+        from customers.models import Customer
+        from customers.views import search_customers
+
+        q = request.GET.get("q", "").strip()
+        qs = Customer.objects.visible_to(request.user)
+        if q:
+            qs = search_customers(qs, q)
+        else:
+            qs = qs.order_by("-updated_at")  # recently active customers first
+        return render(
+            request,
+            "sales/invoice_pick_customer.html",
+            {"q": q, "customers": list(qs[:PICK_LIMIT])},
+        )
+
     def get(self, request: HttpRequest, pk: Any = None) -> HttpResponse:
         """Empty screen or the draft."""
+        if pk is None and not (request.GET.get("customer") or request.GET.get("lead")):
+            return self._pick_customer(request)
         invoice = scoped_invoice(request, pk) if pk else None
         if invoice is not None and invoice.state != InvoiceState.DRAFT:
             raise Http404

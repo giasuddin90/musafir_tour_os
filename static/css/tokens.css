@@ -1,8 +1,10 @@
-/* Design tokens: the only place colours, spacing, radii and fonts are defined (Constitution III). */
+/* Design tokens: the only place colours, spacing, radii and fonts are defined (Constitution III).
+   Values follow "prd and design/Musafir ERP Prototype.html". */
 :root {
   --mf-font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mf-font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
+  /* Surfaces and ink */
   --mf-bg: #f6f4f0;
   --mf-surface: #ffffff;
   --mf-surface-alt: #faf8f5;
@@ -11,16 +13,23 @@
   --mf-ink-2: #4a4d57;
   --mf-ink-3: #8a8e99;
   --mf-on-dark: #ffffff;
+  --mf-on-dark-soft: #f6f4f0;
   --mf-on-dark-muted: #d8d3c9;
   --mf-border: #e5e1d9;
   --mf-border-strong: #d8d3c9;
+  --mf-row-line: #f0ede7;
 
+  /* Brand orange */
   --mf-accent: #f47b20;
-  --mf-accent-hover: #c75a0b;
+  --mf-accent-hover: #e06d15;
   --mf-accent-ink: #c75a0b;
   --mf-accent-soft: #fdf0e4;
   --mf-accent-line: #f6cda6;
+  --mf-accent-light: #f9a566;
+  --mf-accent-pale: #f6dfc6;
+  --mf-on-accent: #17181c;
 
+  /* Status tones: soft background, ink, line */
   --mf-success: #1f7a5c;
   --mf-success-soft: #e8f5ef;
   --mf-success-line: #bfe3d2;
@@ -35,29 +44,58 @@
   --mf-warning-line: #ebd9a0;
   --mf-orange-ink: #9a4706;
 
+  /* Dark sidebar */
   --mf-sidebar-bg: #17181c;
-  --mf-sidebar-hover: #2a2c33;
-  --mf-sidebar-width: 15rem;
+  --mf-sidebar-line: rgba(255, 255, 255, 0.08);
+  --mf-sidebar-hover: rgba(255, 255, 255, 0.06);
+  --mf-sidebar-ink: rgba(255, 255, 255, 0.72);
+  --mf-sidebar-ink-soft: rgba(255, 255, 255, 0.55);
+  --mf-sidebar-label: rgba(255, 255, 255, 0.45);
+  --mf-sidebar-pill: rgba(255, 255, 255, 0.1);
+  --mf-sidebar-pill-ink: rgba(255, 255, 255, 0.8);
+  --mf-sidebar-chip: rgba(255, 255, 255, 0.12);
+  --mf-sidebar-width: 14.75rem;
+  --mf-sidebar-collapsed-width: 4rem;
   --mf-topbar-height: 3.75rem;
 
+  /* Radii */
+  --mf-radius-xs: 0.3125rem;
   --mf-radius-sm: 0.375rem;
   --mf-radius: 0.5rem;
-  --mf-radius-lg: 0.75rem;
+  --mf-radius-md: 0.5625rem;
+  --mf-radius-lg: 0.625rem;
+  --mf-radius-pill: 999px;
+
+  /* Spacing */
   --mf-space-1: 0.25rem;
   --mf-space-2: 0.5rem;
   --mf-space-3: 0.75rem;
   --mf-space-4: 1rem;
   --mf-space-5: 1.5rem;
   --mf-space-6: 2rem;
-  --mf-shadow: 0 1px 2px rgba(23, 24, 28, 0.06), 0 4px 12px rgba(23, 24, 28, 0.04);
-  --mf-focus: 0 0 0 0.2rem rgba(244, 123, 32, 0.35);
+  --mf-space-7: 3rem;
+
+  /* Control sizes */
+  --mf-control-height: 2.5rem;
+  --mf-control-height-sm: 2rem;
+  --mf-control-height-lg: 2.75rem;
+
+  --mf-shadow: none;
+  --mf-shadow-seg: 0 1px 2px rgba(23, 24, 28, 0.12);
+  --mf-shadow-pop: 0 8px 24px rgba(23, 24, 28, 0.12);
+  --mf-focus: 0 0 0 0.2rem rgba(244, 123, 32, 0.3);
 
   /* Bootstrap overrides */
   --bs-body-font-family: var(--mf-font);
   --bs-body-font-size: 0.875rem;
+  --bs-body-line-height: 1.5;
   --bs-body-color: var(--mf-ink);
   --bs-body-bg: var(--mf-bg);
-  --bs-secondary-color: var(--mf-ink-3);
+  --bs-emphasis-color: var(--mf-ink);
+  --bs-secondary-color: var(--mf-ink-2);
+  --bs-tertiary-color: var(--mf-ink-3);
+  --bs-secondary-bg: var(--mf-surface-muted);
+  --bs-tertiary-bg: var(--mf-surface-alt);
   --bs-border-color: var(--mf-border);
   --bs-border-radius: var(--mf-radius);
   --bs-border-radius-sm: var(--mf-radius-sm);
@@ -69,6 +107,10 @@
   --bs-primary: var(--mf-accent);
   --bs-primary-rgb: 244, 123, 32;
   --bs-success: var(--mf-success);
+  --bs-success-rgb: 31, 122, 92;
   --bs-danger: var(--mf-danger);
-  --bs-focus-ring-color: rgba(244, 123, 32, 0.35);
+  --bs-danger-rgb: 168, 48, 31;
+  --bs-info-rgb: 42, 95, 168;
+  --bs-warning-rgb: 110, 83, 0;
+  --bs-focus-ring-color: rgba(244, 123, 32, 0.3);
 }

@@ -1,10 +1,24 @@
-{% load i18n %}<form class="mf-filter-bar" method="get" role="search">
-  <div class="mf-field flex-grow-1"><label class="form-label" for="f-q">{% translate "Search" %}</label><input class="form-control" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, phone, destination' %}"></div>
-  {% if not hide_stage %}<div class="mf-field"><label class="form-label" for="f-stage">{% translate "Stage" %}</label><select class="form-select" id="f-stage" name="stage"><option value="">{% translate "Any" %}</option>{% for v, l in stages %}<option value="{{ v }}"{% if request.GET.stage == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>{% endif %}
-  <div class="mf-field"><label class="form-label" for="f-score">{% translate "Score" %}</label><select class="form-select" id="f-score" name="score"><option value="">{% translate "Any" %}</option>{% for v, l in scores %}<option value="{{ v }}"{% if request.GET.score == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-  <div class="mf-field"><label class="form-label" for="f-source">{% translate "Source" %}</label><select class="form-select" id="f-source" name="source"><option value="">{% translate "Any" %}</option>{% for v, l in sources %}<option value="{{ v }}"{% if request.GET.source == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-  <div class="mf-field"><label class="form-label" for="f-service">{% translate "Service" %}</label><select class="form-select" id="f-service" name="service"><option value="">{% translate "Any" %}</option>{% for v, l in services %}<option value="{{ v }}"{% if request.GET.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-  <div class="mf-field"><label class="form-label" for="f-owner">{% translate "Owner" %}</label><select class="form-select" id="f-owner" name="owner"><option value="">{% translate "Anyone" %}</option><option value="me"{% if request.GET.owner == "me" %} selected{% endif %}>{% translate "Me" %}</option><option value="none"{% if request.GET.owner == "none" %} selected{% endif %}>{% translate "Unassigned" %}</option>{% for u in owners %}<option value="{{ u.pk }}"{% if request.GET.owner == u.pk|stringformat:"s" %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
-  <div class="mf-field form-check align-self-end"><input class="form-check-input" type="checkbox" id="f-overdue" name="overdue" value="1"{% if request.GET.overdue %} checked{% endif %}><label class="form-check-label" for="f-overdue">{% translate "Overdue follow-up" %}</label></div>
-  <button class="btn btn-outline-secondary" type="submit">{% translate "Filter" %}</button>
-</form>
+{% load i18n %}<div class="crm-toolbar">
+  <nav class="mf-seg" aria-label="{% translate 'Lead score' %}">
+    {% for t in score_tabs %}<a class="mf-seg__item" href="{{ request.path }}{% if t.query %}?{{ t.query }}{% endif %}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }} <span class="mf-seg__count">{{ t.count }}</span></a>{% endfor %}
+  </nav>
+  <form class="crm-toolbar__form" method="get" role="search">
+    {% if request.GET.score %}<input type="hidden" name="score" value="{{ request.GET.score }}">{% endif %}
+    <label class="mf-search crm-toolbar__search">
+      <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+      <span class="visually-hidden">{% translate "Search leads" %}</span>
+      <input class="form-control form-control-sm" type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, phone or destination' %}">
+    </label>
+    <label class="crm-toolbar__field"><span>{% translate "Channel" %}</span>
+      <select class="form-select form-select-sm" name="source"><option value="">{% translate "All channels" %}</option>{% for v, l in sources %}<option value="{{ v }}"{% if request.GET.source == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="crm-toolbar__field"><span>{% translate "Service" %}</span>
+      <select class="form-select form-select-sm" name="service"><option value="">{% translate "All services" %}</option>{% for v, l in services %}<option value="{{ v }}"{% if request.GET.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    {% if not hide_stage %}<label class="crm-toolbar__field"><span>{% translate "Stage" %}</span>
+      <select class="form-select form-select-sm" name="stage"><option value="">{% translate "Any stage" %}</option>{% for v, l in stages %}<option value="{{ v }}"{% if request.GET.stage == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="crm-toolbar__field"><span>{% translate "Owner" %}</span>
+      <select class="form-select form-select-sm" name="owner"><option value="">{% translate "Whole team" %}</option><option value="me"{% if request.GET.owner == "me" %} selected{% endif %}>{% translate "Me" %}</option><option value="none"{% if request.GET.owner == "none" %} selected{% endif %}>{% translate "Unassigned" %}</option>{% for u in owners %}<option value="{{ u.pk }}"{% if request.GET.owner == u.pk|stringformat:"s" %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+    <div class="form-check crm-toolbar__check"><input class="form-check-input" type="checkbox" id="f-overdue" name="overdue" value="1"{% if request.GET.overdue %} checked{% endif %}><label class="form-check-label" for="f-overdue">{% translate "Overdue follow-up" %}</label></div>
+    <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Filter" %}</button>
+    {% if filter_qs %}<a class="crm-toolbar__clear" href="{{ request.path }}">{% translate "Clear" %}</a>{% endif %}
+  </form>
+</div>

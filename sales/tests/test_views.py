@@ -271,3 +271,36 @@ def test_out_of_scope_invoice_404(client, make_user, customer, seller):
     client.force_login(other)
     assert client.get(f"/invoices/{inv.pk}/").status_code == 404
     assert client.get("/invoices/").status_code == 200
+
+
+def test_new_invoice_without_customer_shows_bill_to_step(client, seller, customer):
+    """Prototype flow: New invoice opens on a "Bill to" customer picker."""
+    client.force_login(seller)
+    resp = client.get("/invoices/new/")
+    assert resp.status_code == 200
+    assert b"Bill to" in resp.content
+    assert f"?customer={customer.pk}".encode() in resp.content
+
+
+def test_bill_to_search_filters_customers(client, seller, customer):
+    client.force_login(seller)
+    hit = client.get("/invoices/new/", {"q": customer.name[:4]})
+    assert f"?customer={customer.pk}".encode() in hit.content
+    miss = client.get("/invoices/new/", {"q": "zzzz-no-such-customer"})
+    assert f"?customer={customer.pk}".encode() not in miss.content
+
+
+def test_invoice_list_has_new_invoice_button(client, seller):
+    client.force_login(seller)
+    resp = client.get("/invoices/")
+    assert b'href="/invoices/new/"' in resp.content
+
+
+def test_invoice_screen_follows_prototype_layout(client, seller, customer):
+    """Bill to, Items table, Margin, Summary and payment-method buttons (prototype "New invoice")."""
+    client.force_login(seller)
+    page = client.get(f"/invoices/new/?customer={customer.pk}").content.decode()
+    for heading in ("Bill to", "Items", "Margin on this invoice", "Summary", "Record a payment"):
+        assert heading in page
+    assert 'type="radio" class="btn-check" name="pay_method"' in page
+    assert 'value="CASH" checked' in page

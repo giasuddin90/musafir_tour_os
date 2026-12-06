@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Possible duplicates" %}{% endblock %}
+{% block page_title %}{% translate "Possible duplicates" %}{% endblock %}
 {% block content %}
-<div class="mf-page-head"><h1 class="mf-page-head__title">{% translate "Possible duplicates" %}</h1></div>
 <p class="text-body-secondary">{% translate "Nothing is merged automatically. Choose which record to keep; everything from the other moves to it." %}</p>
 {% for flag in flags %}
 <section class="card mf-card"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">

@@ -49,4 +49,4 @@ class TimelineEntryView(ModulePermissionRequiredMixin, View):
                 messages.success(request, _("Saved to the timeline."))
         except DomainError as err:
             messages.error(request, err.message)
-        return redirect(f"/customers/{customer.pk}/#timeline")
+        return redirect(f"/customers/{customer.pk}/?tab=timeline")
