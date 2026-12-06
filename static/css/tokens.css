@@ -75,10 +75,14 @@
   --mf-space-6: 2rem;
   --mf-space-7: 3rem;
 
-  /* Control sizes */
-  --mf-control-height: 2.5rem;
-  --mf-control-height-sm: 2rem;
+  /* Control sizes. Mobile first: 44px tap targets; desktop sizes in the media block below. */
+  --mf-control-height: 2.75rem;
+  --mf-control-height-sm: 2.75rem;
   --mf-control-height-lg: 2.75rem;
+
+  /* Input text. Mobile first: 16px, so phones don't zoom into a field on focus. */
+  --mf-input-font-size: 1rem;
+  --mf-input-font-size-sm: 1rem;
 
   --mf-shadow: none;
   --mf-shadow-seg: 0 1px 2px rgba(23, 24, 28, 0.12);
@@ -88,7 +92,7 @@
 
   /* Bootstrap overrides */
   --bs-body-font-family: var(--mf-font);
-  --bs-body-font-size: 0.875rem;
+  --bs-body-font-size: 1rem;
   --bs-body-line-height: 1.5;
   --bs-body-color: var(--mf-ink);
   --bs-body-bg: var(--mf-bg);
@@ -114,4 +118,15 @@
   --bs-info-rgb: 42, 95, 168;
   --bs-warning-rgb: 110, 83, 0;
   --bs-focus-ring-color: rgba(244, 123, 32, 0.3);
+}
+
+/* Desktop density from the sm breakpoint up: 14px body text, 40px controls (CLAUDE.md). */
+@media (min-width: 576px) {
+  :root {
+    --mf-control-height: 2.5rem;
+    --mf-control-height-sm: 2rem;
+    --mf-input-font-size: 0.875rem;
+    --mf-input-font-size-sm: 0.8125rem;
+    --bs-body-font-size: 0.875rem;
+  }
 }

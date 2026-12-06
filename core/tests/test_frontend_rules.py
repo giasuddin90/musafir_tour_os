@@ -67,6 +67,32 @@ def test_brand_tokens_match_guideline():
     assert actual == BRAND_TOKENS
 
 
+def _rem(value: str) -> float:
+    return float(value.strip().removesuffix("rem"))
+
+
+def test_mobile_sizes_meet_guideline():
+    """Mobile first: 16px body and inputs, 44px controls; desktop sizes only from 576px up."""
+    text = (ROOT / "static/css/tokens.css").read_text()
+    base, _, rest = text.partition("@media (min-width: 576px)")
+    mobile = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", base))
+    desktop = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", rest))
+    assert _rem(mobile["--bs-body-font-size"]) >= 1
+    assert _rem(mobile["--mf-input-font-size"]) >= 1
+    assert _rem(mobile["--mf-input-font-size-sm"]) >= 1
+    for name in ("--mf-control-height", "--mf-control-height-sm", "--mf-control-height-lg"):
+        assert _rem(mobile[name]) >= 2.75, name
+    assert _rem(desktop["--bs-body-font-size"]) == 0.875
+    assert _rem(desktop["--mf-control-height"]) == 2.5
+    # The shared CSS reads the tokens instead of fixing its own sizes.
+    css = (ROOT / "static/css/base.css").read_text() + (
+        ROOT / "static/css/components.css"
+    ).read_text()
+    assert "font-size: var(--bs-body-font-size)" in css
+    assert "font-size: var(--mf-input-font-size)" in css
+    assert "font-size: var(--mf-input-font-size-sm)" in css
+
+
 def test_brand_assets_exist():
     """Every logo, favicon and font the guideline names is in static/, and templates only link real ones."""
     for rel in (

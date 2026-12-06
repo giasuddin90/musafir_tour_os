@@ -23,7 +23,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-family: var(--mf-font);
-  font-size: 0.875rem;
+  font-size: var(--bs-body-font-size);
   line-height: 1.5;
   color: var(--mf-ink);
   background: var(--mf-bg);

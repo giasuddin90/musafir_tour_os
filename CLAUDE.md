@@ -221,7 +221,8 @@ PostgreSQL-only fields or lookups.
   `settings_form`, …). Settings pages use the generic views in `core/views_generic.py`.
 - Bootstrap components and utilities first, then our own classes.
 - All colours, spacing, radii and fonts are CSS variables (`--mf-*`) in the one `:root` block in
-  `static/css/tokens.css`, which also overrides Bootstrap's `--bs-*`. No hex values anywhere else.
+  `static/css/tokens.css`, which also overrides Bootstrap's `--bs-*`. No hex values anywhere else. The
+  only other block there is the `@media (min-width: 576px)` one that switches sizes to desktop density.
 - No inline `style=""`, no ID selectors in CSS, no `!important`.
 - CSS is split by purpose under `static/css/`, linked from `base.html` in this order: `tokens.css`, `base.css`,
   `components.css`, `layout.css`, then a page file in `pages/` only when needed (`pages/invoice.css`).
@@ -332,7 +333,8 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
   numbers in tables, document numbers (INV-…, RCP-…), PNRs, passport numbers, dates in tables.
 - Both are self-hosted variable fonts in `static/vendor/fonts/`, declared once in `base.css` and preloaded in
   `base.html`. No other fonts, no Google Fonts or CDN links. Bangla text falls back to the system font.
-- Body text 14px on desktop (`--bs-body-font-size`); on mobile follow the Mobile-first rule below (16px).
+- Body text 14px from 576px up and 16px below it (`--bs-body-font-size`, mobile first in `tokens.css`); inputs
+  follow `--mf-input-font-size`, controls `--mf-control-height*` (44px on mobile).
   Headings weight 700 with slight negative letter-spacing; body 400; labels 500.
 - Sentence case in buttons, headings, labels and messages ("Add payment", not "ADD PAYMENT"). Uppercase is
   only for small eyebrow labels (stat labels, table group labels), done in CSS with `text-transform` and
@@ -388,6 +390,36 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
 - Coverage stays at 80% or more overall and **100% branch coverage on money code** (`sales/services.py`,
   `sales/amounts.py`, `sales/querysets.py`, `vendors/services.py`, `finance/services.py`,
   `finance/reports.py`). Keep new money, payroll and investment code fully covered too.
+
+### Test sub-agents (run automatically)
+
+- A **Stop hook** (`.claude/settings.json`) runs `scripts/change_scope.py --hook` when Claude finishes a turn.
+  If changed files haven't been checked yet, it asks Claude to run the sub-agents below with the right scope.
+- **`test-runner`** (`.claude/agents/test-runner.md`) runs only the affected tests: one test file → that file;
+  app code → that app's tests; an app's `services`/`models`/`querysets`/`constants`/test factories → also the
+  apps that import it; `core`/`users`/`audit`/`pyproject.toml`/`requirements.txt` → full suite; money files →
+  plus 100% branch coverage; migrations/models → plus `makemigrations --check`; templates/CSS/JS → front-end
+  rule tests and view tests. Changed `.py` files also get black, flake8 and mypy.
+- **`responsive-checker`** (`.claude/agents/responsive-checker.md`) runs only when templates, CSS or JS change.
+  It opens the affected pages with Playwright at 360, 768 and 1280px (plus print preview for print pages).
+  Start the `musafir-dev` preview before calling it.
+- Both agents only report. After a clean run they call `change_scope.py --mark-verified tests|responsive`,
+  which stores a fingerprint in `.claude/state/` (git-ignored), so the hook stays quiet until the files
+  change again. Docs and Markdown changes trigger nothing.
+- **`e2e-tester`** (`.claude/agents/e2e-tester.md`, Sonnet) runs **only when asked** ("run the e2e tests",
+  "e2e test the invoice flow"); the hook never calls it. Through the Playwright MCP it signs in as demo
+  staff and walks whole flows (smoke, access/404, customer, lead, invoice → payment → share link, refund,
+  expense, vendor, operations, HR, inbox). It snapshots `db.sqlite3` first and restores it afterwards, uses
+  only console providers, and saves screenshots to `.claude/state/e2e/`. Start the `musafir-dev` preview first.
+- **`code-reviewer`** (`.claude/agents/code-reviewer.md`, Sonnet) reviews the uncommitted diff (or a named
+  commit, branch or path) against this file and reports blockers, should-fix items and nits. It runs only
+  when the user asks for it; the Stop hook never starts it. It never edits code.
+- **`code-explainer`** (`.claude/agents/code-explainer.md`, Sonnet) explains a file, symbol, URL, business
+  flow or diff in plain language, tracing it from URL to view, service, model and template. It runs only
+  when the user asks for it; the Stop hook never starts it. It never edits code.
+- See the scope by hand: `.venv/bin/python scripts/change_scope.py`. When you change the routing rules,
+  update `core/tests/test_change_scope.py` too. `scripts/check_quality.sh` is still the full gate for
+  "Done means".
 
 ## Done means
 

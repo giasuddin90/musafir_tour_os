@@ -725,7 +725,7 @@ a.mf-kpi:hover {
   border-color: var(--mf-border);
   background-color: var(--mf-surface);
   color: var(--mf-ink);
-  font-size: 0.875rem;
+  font-size: var(--mf-input-font-size);
 }
 
 .form-control {
@@ -739,7 +739,7 @@ a.mf-kpi:hover {
 .form-control-sm,
 .form-select-sm {
   min-height: var(--mf-control-height-sm);
-  font-size: 0.8125rem;
+  font-size: var(--mf-input-font-size-sm);
 }
 
 .form-control-lg {

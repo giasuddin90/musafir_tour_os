@@ -27,3 +27,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+# Claude Code (local state and personal settings)
+.claude/state/
+.claude/settings.local.json
+.playwright-mcp/

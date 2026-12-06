@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && .venv/bin/python scripts/change_scope.py --hook",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
