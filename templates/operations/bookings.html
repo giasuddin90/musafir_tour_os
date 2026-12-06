@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% load i18n static money core_tags %}
+{% block title %}{% translate "Bookings & tickets" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
+{% block page_title %}{% translate "Bookings & tickets" %}{% endblock %}
+{% block page_meta %}OP-02 · {% translate "air · hotel · tours" %}{% endblock %}
+{% block page_actions %}
+<form method="get" role="search" class="d-flex gap-2">
+  <input type="hidden" name="service" value="{{ service }}">
+  <label class="visually-hidden" for="bk-q">{% translate "Search bookings" %}</label>
+  <input class="form-control" type="search" id="bk-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'PNR, ticket number or passenger' %}">
+</form>
+{% if perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New booking" %}</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="mf-stack">
+  <p class="mf-intro__lead mb-0">{% translate "Hold a PNR, issue before the time limit, and handle reissues and refunds from one place." %}</p>
+
+  <div class="mf-kpis">
+    {% for k in stats %}
+    <div class="mf-kpi">
+      <span class="mf-kpi__label">{{ k.label }}</span>
+      <span class="mf-kpi__value">{{ k.value }}</span>
+      <span class="mf-chip mf-chip--{{ k.tone }}">{{ k.note }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="ops-toolbar">
+    <nav class="mf-seg" aria-label="{% translate 'Ticket status' %}">
+      {% for key, label, count in filters %}
+      <a class="mf-seg__item d-inline-flex align-items-center gap-1" href="?service={{ service }}&filter={{ key }}{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}"{% if key == current_filter %} aria-current="page"{% endif %}>{% translate label %} <span class="text-body-secondary">{{ count }}</span></a>
+      {% endfor %}
+    </nav>
+    <form method="get">
+      <input type="hidden" name="filter" value="{{ current_filter }}">
+      <label class="form-label mb-0" for="bk-s">{% translate "Service" %}</label>
+      <select class="form-select" id="bk-s" name="service">{% for value, label in services %}<option value="{{ value }}"{% if value == service %} selected{% endif %}>{% translate label %}</option>{% endfor %}</select>
+      <button type="submit" class="btn btn-outline-secondary">{% translate "Show" %}</button>
+    </form>
+  </div>
+
+  <div class="ops-split">
+    <section class="card mf-card ops-split__main" aria-label="{% translate 'Tickets' %}">
+      <div class="table-responsive">
+        <table class="table mf-table table-hover align-middle mb-0">
+          <thead><tr><th scope="col">{% if service == "AIR_TICKET" %}{% translate "PNR" %}{% else %}{% translate "Booking" %}{% endif %}</th><th scope="col">{% translate "Passenger" %}</th><th scope="col">{% translate "Route" %}</th><th scope="col">{% translate "Departs" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col" class="num">{% translate "Fare" %}</th></tr></thead>
+          <tbody>
+          {% for r in rows %}
+            <tr class="{% if sel and sel.case.pk == r.case.pk %}ops-row--selected{% endif %}">
+              <td><a class="ops-pnr" href="?service={{ service }}&filter={{ current_filter }}&selected={{ r.case.pk }}{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}{% if page_obj.number > 1 %}&page={{ page_obj.number }}{% endif %}"{% if sel and sel.case.pk == r.case.pk %} aria-current="true"{% endif %}>{{ r.pnr }}</a></td>
+              <td><span class="fw-semibold">{{ r.pax }}</span><span class="ops-sub">{{ r.pax_note }}</span></td>
+              <td><span>{{ r.route }}</span>{% if r.flight %}<span class="ops-sub">{{ r.flight }}</span>{% endif %}</td>
+              <td class="text-nowrap">{% if r.departs %}{{ r.departs|date:"j M Y" }}{% else %}—{% endif %}</td>
+              <td><span class="mf-chip mf-chip--{{ r.tone }}">{{ r.label }}</span>{% if r.reissue_count %} <span class="mf-chip mf-chip--info">{% blocktranslate count n=r.reissue_count %}Reissued{% plural %}Reissued ×{{ n }}{% endblocktranslate %}</span>{% endif %}</td>
+              <td class="num">{{ r.fare|bdt:0 }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6">{% include "includes/empty_state.html" with icon="airplane" text=_("No bookings match. Bookings appear here when an invoice with a ticket, tour, hotel or Umrah line is confirmed.") %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if paginator.num_pages > 1 %}<div class="p-3">{% include "includes/pagination.html" %}</div>{% endif %}
+    </section>
+
+    {% if sel %}{% with case=sel.case line=sel.case.invoice_line %}
+    <aside class="card mf-card ops-split__side ops-panel" aria-labelledby="tk-h">
+      <div class="ops-panel__section">
+        <div class="ops-panel__title">
+          <h2 id="tk-h">{{ sel.pnr }}</h2>
+          <span class="mf-chip mf-chip--{{ sel.tone }}">{{ sel.label }}</span>
+        </div>
+        <span class="small text-body-secondary">{{ sel.pax }}{% if sel.pax_note %} · {{ sel.pax_note }}{% endif %} · {% translate "Sold by" %} {{ case.owner }}</span>
+        {% if case.stage == "HOLD" and case.time_limit %}
+        <div class="ops-limit{% if time_left.total_seconds < 0 %} ops-limit--late{% endif %}"><i class="bi bi-clock" aria-hidden="true"></i>
+          {% translate "Time limit" %} {{ case.time_limit|date:"j M, H:i" }} · {% if time_left.total_seconds < 0 %}{% translate "passed" %}{% else %}{{ case.time_limit|timeuntil }} {% translate "left" %}{% endif %}
+        </div>
+        {% elif case.stage == "HOLD" %}
+        <div class="ops-limit"><i class="bi bi-clock" aria-hidden="true"></i> {% translate "No time limit recorded yet" %}</div>
+        {% endif %}
+      </div>
+
+      {% if case.service_type == "AIR_TICKET" %}
+      <div class="ops-panel__section">
+        <span class="ops-eyebrow">{% translate "Itinerary" %}</span>
+        {% for s in sel.segments %}
+        <div class="ops-seg">
+          <span class="ops-seg__end"><span class="ops-seg__code">{{ s.origin }}</span><span class="ops-sub">{{ s.departs_at|date:"j M, H:i" }}</span></span>
+          <span class="ops-seg__mid"><span>{{ s.flight_no }}</span><span class="ops-seg__line" aria-hidden="true"></span>{% if can_change and perms.operations.delete_flightsegment and case.stage == 'HOLD' and case.is_open %}<form method="post" action="{% url 'operations:booking-action' case.pk 'segment-delete' %}">{% csrf_token %}<input type="hidden" name="segment" value="{{ s.pk }}"><button type="submit" class="btn btn-link btn-sm p-0 text-body-secondary">{% translate "remove" %}</button></form>{% endif %}</span>
+          <span class="ops-seg__end ops-seg__end--to"><span class="ops-seg__code">{{ s.destination }}</span><span class="ops-sub">{% if s.arrives_at %}{{ s.arrives_at|date:"j M, H:i" }}{% else %}—{% endif %}</span></span>
+        </div>
+        {% empty %}
+        <p class="small text-body-secondary mb-0">{{ line.details.route|default:_("No flights recorded yet.") }}{% if line.details.airline %} · {{ line.details.airline }}{% endif %}</p>
+        {% endfor %}
+        {% if line.ticket_no %}<span class="small">{% translate "E-ticket" %} <span class="ops-pnr">{{ line.ticket_no }}</span></span>{% endif %}
+        {% if can_change and case.is_open and perms.operations.add_flightsegment %}
+        <details><summary class="small">{% translate "Add a flight" %}</summary>
+          <form method="post" action="{% url 'operations:booking-action' case.pk 'segment' %}" class="ops-inline-form mt-2">{% csrf_token %}
+            {% for field in segment_form %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endfor %}
+            <button type="submit" class="btn btn-outline-secondary">{% translate "Add" %}</button>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="ops-panel__section">
+        <dl class="ops-figures">
+          {% if can_cost and line.vendor_cost is not None %}
+          <dt>{% translate "Base fare + taxes (vendor net)" %}</dt><dd>{{ sel.amounts.current_vendor_cost|bdt:0 }}</dd>
+          <dt>{% translate "Markup & service charge" %}</dt><dd>+ {{ sel.markup|bdt:0 }}</dd>
+          {% endif %}
+          <dt class="ops-figures__total">{% translate "Selling fare" %}</dt><dd class="ops-figures__total">{{ sel.amounts.current_total|bdt:0 }}</dd>
+          {% if can_cost and line.vendor %}<dt>{% translate "Vendor" %}</dt><dd>{{ line.vendor.get_vendor_type_display }} · {{ line.vendor }}</dd>{% endif %}
+          <dt>{% translate "Invoice" %}</dt><dd><a href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice.number }}</a></dd>
+        </dl>
+      </div>
+
+      {% if reissues %}
+      <div class="ops-panel__section">
+        {% for r in reissues %}
+        <div class="ops-change">
+          <span class="fw-semibold">{% translate "Reissue" %} · {{ r.reissued_on|date:"j M Y" }}{% if r.new_travel_date %} · {% translate "new date" %} {{ r.new_travel_date|date:"j M Y" }}{% endif %}</span>
+          {% if can_cost %}<div class="ops-change__row"><span>{% translate "Airline charge (vendor)" %}</span><span>{{ r.vendor_cost|bdt:0 }}</span></div>{% endif %}
+          <div class="ops-change__row"><span>{% translate "Collected from customer" %}</span><span class="fw-semibold">{{ r.customer_charge|bdt:0 }}</span></div>
+          <span class="small text-body-secondary">{{ r.reason }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if refund %}
+      <div class="ops-panel__section">
+        <div class="ops-change ops-change--danger">
+          <span class="fw-semibold">{% translate "Refund" %} · {% translate "reason" %}: {{ refund.reason }}</span>
+          <div class="ops-change__row"><span>{% translate "Fare paid" %}</span><span>{{ refund.paid_for_line|bdt:0 }}</span></div>
+          <div class="ops-change__row"><span>{% translate "Our service charge" %}</span><span>− {{ refund.refund_charge|bdt:0 }}</span></div>
+          <div class="ops-change__row"><span>{% translate "Refund to customer" %}</span><span class="fw-semibold">{{ refund.customer_refund_amount|bdt:0 }}</span></div>
+          {% if can_cost %}<span class="small">{% blocktranslate with a=refund.vendor_refund_amount|bdt:0 %}Expected back from the airline: {{ a }}.{% endblocktranslate %}</span>{% endif %}
+          <span class="small">{{ refund.get_status_display }}{% if refund.status == "REQUESTED" %} · {% translate "Needs Sales Manager approval." %}{% endif %}</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="ops-panel__section">
+        {% if case.service_type != "AIR_TICKET" %}
+          <a class="btn btn-dark" href="{% url 'operations:case-detail' case.pk %}">{% translate "Open case" %} · {{ case.stage_label }}</a>
+        {% elif sel.status == "HOLD" and can_change %}
+          <form method="post" action="{% url 'operations:booking-action' case.pk 'issue' %}" class="ops-inline-form">{% csrf_token %}
+            <div class="mf-field">{{ issue_form.ticket_no.label_tag }}{{ issue_form.ticket_no }}</div>
+            <button type="submit" class="btn btn-primary">{% translate "Issue ticket" %}</button>
+          </form>
+          <form method="post" action="{% url 'operations:booking-action' case.pk 'release' %}" class="ops-actions">{% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary">{% translate "Release hold" %}</button>
+          </form>
+          <details><summary class="small">{% translate "PNR and time limit" %}</summary>
+            <form method="post" action="{% url 'operations:booking-action' case.pk 'details' %}" class="ops-inline-form mt-2">{% csrf_token %}
+              {% for field in details_form %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endfor %}
+              <button type="submit" class="btn btn-outline-secondary">{% translate "Save" %}</button>
+            </form>
+          </details>
+        {% elif sel.status == "ISSUED" %}
+          <div class="ops-actions">
+            {% if perms.sales.reissue_invoiceline %}<a class="btn btn-outline-secondary" href="{% url 'sales:line-reissue' line.invoice_id line.pk %}">{% translate "Reissue" %}</a>{% endif %}
+            {% if perms.sales.request_refund %}<a class="btn btn-outline-danger" href="{% url 'sales:line-refund' line.invoice_id line.pk %}">{% translate "Refund" %}</a>{% endif %}
+          </div>
+        {% elif sel.status == "REFUND_REQUESTED" and pending_refund and perms.sales.approve_refund %}
+          <div class="ops-actions">
+            <form method="post" action="{% url 'sales:refund-approve' pending_refund.pk %}">{% csrf_token %}<button type="submit" class="btn btn-primary">{% translate "Approve refund" %}</button></form>
+            <a class="btn btn-outline-secondary" href="{% url 'sales:refund-list' %}">{% translate "Review or reject" %}</a>
+          </div>
+        {% elif sel.status == "REFUNDED" %}
+          <span class="small text-body-secondary">{% blocktranslate with a=refund.customer_refund_amount|bdt:0 %}Refund approved. Accounts will settle {{ a }} with the customer.{% endblocktranslate %}</span>
+        {% elif sel.status == "RELEASED" %}
+          <span class="small text-body-secondary">{% translate "Seats released back to the airline." %}</span>
+        {% endif %}
+      </div>
+    </aside>
+    {% endwith %}{% endif %}
+  </div>
+</div>
+{% endblock %}

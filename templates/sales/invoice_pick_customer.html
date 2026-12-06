@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "New invoice" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}{% translate "New invoice" %}{% endblock %}
+{% block page_meta %}{% translate "Step 1 of 2" %}{% endblock %}
+{% block page_actions %}{% if perms.customers.add_customer %}<a class="btn btn-outline-secondary" href="{% url 'customers:new' %}"><i class="bi bi-person-plus" aria-hidden="true"></i> {% translate "Add new customer" %}</a>{% endif %}{% endblock %}
+{% block content %}
+<p class="mf-intro__lead mb-4">{% translate "Choose who you are billing, then add the services you are selling." %}</p>
+<section class="card mf-card inv-billto" aria-labelledby="bill-h">
+  <div class="card-body">
+    <h2 class="h6" id="bill-h">{% translate "Bill to" %}</h2>
+    <form method="get" role="search" class="d-flex flex-wrap gap-2 mb-3">
+      <label class="visually-hidden" for="bill-q">{% translate "Customer name, phone, email or passport" %}</label>
+      <input class="form-control flex-grow-1 inv-billto__search" id="bill-q" name="q" value="{{ q }}" placeholder="{% translate 'Customer name, phone, email or passport' %}" autofocus>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> {% translate "Find" %}</button>
+    </form>
+    <p class="small text-body-secondary">{% if q %}{% blocktranslate %}Customers matching “{{ q }}”{% endblocktranslate %}{% else %}{% translate "Recent customers" %}{% endif %}</p>
+    <ul class="list-group list-group-flush inv-billto__list">
+      {% for c in customers %}
+      <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 px-0">
+        <span><strong>{{ c.name }}</strong> <span class="small text-body-secondary">{{ c.primary_phone }}{% if c.email %} · {{ c.email }}{% endif %} · {{ c.get_customer_type_display }}</span></span>
+        <a class="btn btn-sm btn-primary" href="{% url 'sales:invoice-new' %}?customer={{ c.pk }}">{% translate "Bill to this customer" %}</a>
+      </li>
+      {% empty %}
+      <li class="list-group-item px-0">{% translate "No customers found. Try another search or add a new customer." as none_text %}{% url 'customers:new' as new_url %}{% if perms.customers.add_customer %}{% include "includes/empty_state.html" with icon="people" text=none_text action_url=new_url action_label=_("Add new customer") %}{% else %}{% include "includes/empty_state.html" with icon="people" text=none_text %}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

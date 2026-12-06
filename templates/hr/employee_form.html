@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load i18n core_tags %}
+{% block title %}{% if is_new %}{% translate "Add employee" %}{% else %}{{ employee }}{% endif %}{% endblock %}
+{% block page_title %}{% if is_new %}{% translate "Add employee" %}{% else %}{% blocktranslate with n=employee %}Edit {{ n }}{% endblocktranslate %}{% endif %}{% endblock %}
+{% block page_meta %}{% translate "HR & payroll" %}{% endblock %}
+{% block content %}
+<form method="post" class="mf-stack" novalidate>{% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <section class="card mf-card h-100 mb-0"><div class="card-body">
+        <h2 class="mf-card__title mb-3">{% translate "Profile" %}</h2>
+        {% for name in "code full_name designation branch reports_to mobile email user"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
+      </div></section>
+    </div>
+    <div class="col-lg-6 d-flex flex-column gap-3">
+      <section class="card mf-card mb-0"><div class="card-body">
+        <h2 class="mf-card__title mb-3">{% translate "Employment and schedule" %}</h2>
+        {% for name in "joined_on status left_on shift_start shift_end"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
+      </div></section>
+      {% if "basic_salary" in form.fields %}
+      <section class="card mf-card mb-0"><div class="card-body">
+        <h2 class="mf-card__title mb-1">{% translate "Salary structure" %}</h2>
+        <p class="small text-body-secondary">{% translate "Only HR and management can see these figures." %}</p>
+        {% for name in "basic_salary allowances fixed_deduction commission_percent bank_account"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
+      </div></section>
+      {% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+    <a class="btn btn-outline-secondary" href="{% if employee %}{% url 'hr:employee-detail' employee.pk %}{% else %}{% url 'hr:employee-list' %}{% endif %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock %}

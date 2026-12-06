@@ -1,0 +1,1 @@
+{% load i18n %}{% for a in channel_accounts %}<span class="mf-chip mf-chip--pill mf-chip--{% if a.channel == 'WHATSAPP' %}success{% else %}info{% endif %}"><span class="mf-chip__dot" aria-hidden="true"></span>{{ a.display_name }}</span>{% endfor %}

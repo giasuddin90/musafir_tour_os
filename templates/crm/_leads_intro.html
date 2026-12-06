@@ -1,0 +1,7 @@
+{% load i18n %}<div class="crm-intro">
+  <p class="mf-lede">{% translate "WhatsApp and Messenger enquiries arrive here automatically. Set each lead hot, warm or cold after the first call." %}</p>
+  <nav class="mf-seg" aria-label="{% translate 'View' %}">
+    <a class="mf-seg__item" href="{% url 'crm:lead-board' %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"{% if view_mode == "board" %} aria-current="page"{% endif %}><i class="bi bi-kanban" aria-hidden="true"></i> {% translate "Board" %}</a>
+    <a class="mf-seg__item" href="{% url 'crm:lead-list' %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"{% if view_mode == "list" %} aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i> {% translate "List" %}</a>
+  </nav>
+</div>

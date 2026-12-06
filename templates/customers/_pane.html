@@ -1,0 +1,33 @@
+{% load i18n core_tags %}<aside class="mf-pane crm-split__list" aria-label="{% translate 'Customer list' %}">
+  <div class="mf-pane__head">
+    <form method="get" action="{% url 'customers:list' %}" role="search">
+      {% if request.GET.type %}<input type="hidden" name="type" value="{{ request.GET.type }}">{% endif %}
+      <label class="mf-search">
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <span class="visually-hidden">{% translate "Search customers" %}</span>
+        <input class="form-control" type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, phone, email or passport' %}">
+      </label>
+    </form>
+    <nav class="mf-seg mf-seg--block" aria-label="{% translate 'Customer type' %}">
+      {% for t in type_tabs %}<a class="mf-seg__item" href="{% url 'customers:list' %}{% if t.query %}?{{ t.query }}{% endif %}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
+    </nav>
+  </div>
+  <div class="mf-pane__body">
+    <ul class="mf-rows">
+      {% for c in rows %}
+      <li>
+        <a class="mf-row{% if customer and c.pk == customer.pk %} mf-row--active{% endif %}" href="{% url 'customers:detail' c.pk %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"{% if customer and c.pk == customer.pk %} aria-current="page"{% endif %}>
+          <span class="mf-avatar mf-avatar--{% if c.customer_type == 'CORPORATE' %}info{% elif c.customer_type == 'FAMILY' %}success{% else %}soft{% endif %}" aria-hidden="true">{{ c.name|initials }}</span>
+          <span class="mf-row__main">
+            <span class="mf-row__name">{{ c.name }}</span>
+            <span class="mf-row__sub">{{ c.get_customer_type_display }}{% if c.city %} · {{ c.city }}{% endif %}</span>
+          </span>
+          <span class="mf-row__aside">{{ c.branch.code }}</span>
+        </a>
+      </li>
+      {% empty %}<li>{% include "includes/empty_state.html" with icon="people" text=_("No customers match.") %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% if paginate and page_obj.has_other_pages %}<div class="mf-pane__foot">{% include "includes/pagination.html" %}</div>
+  {% elif not paginate %}<div class="mf-pane__foot text-center"><a class="small fw-semibold" href="{% url 'customers:list' %}{% if filter_qs %}?{{ filter_qs }}{% endif %}">{% translate "Browse all customers" %}</a></div>{% endif %}
+</aside>

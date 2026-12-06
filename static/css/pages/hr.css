@@ -1,0 +1,146 @@
+/* HR & payroll (prototype HR-01): KPI tiles with a chip note, leave rows, payroll summary. */
+
+.hr-person {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.hr-person__avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-success-soft);
+  color: var(--mf-success);
+  font-weight: 700;
+  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hr-person__name {
+  font-weight: 600;
+}
+
+.hr-person__sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.hr-leave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.hr-leave__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hr-leave__title {
+  font-weight: 600;
+}
+
+.hr-leave__meta {
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.hr-leave__actions {
+  display: flex;
+  gap: var(--mf-space-2);
+}
+
+.hr-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.hr-pay__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+}
+
+.hr-pay__row > span:first-child {
+  color: var(--mf-ink-2);
+}
+
+.hr-pay__row > span:last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hr-pay__minus {
+  color: var(--mf-danger);
+}
+
+.hr-pay__total {
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--mf-border);
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+
+.hr-pay__total > span:first-child {
+  color: var(--mf-ink);
+}
+
+.hr-pay__note {
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.hr-pay__cta {
+  height: 2.875rem;
+  margin-top: 0.375rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  width: 100%;
+}
+
+.hr-pay__done {
+  background: var(--mf-accent-soft);
+  color: var(--mf-ink);
+  border: 0;
+}
+
+.hr-time {
+  min-width: 8.75rem;
+}
+
+.hr-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hr-check__time {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.hr-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+}
+
+.hr-num {
+  font-variant-numeric: tabular-nums;
+}

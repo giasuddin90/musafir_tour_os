@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Record loan" %}{% endblock %}
+{% block page_title %}{% translate "Record loan" %}{% endblock %}
+{% block page_meta %}{% translate "Loans" %}{% endblock %}
+{% block content %}
+<div class="row"><div class="col-lg-7">
+  <form method="post" class="card mf-card"><div class="card-body">
+    {% csrf_token %}{% include "includes/form_errors.html" %}
+    <div class="row g-2">{% for field in form %}<div class="col-md-6">{% include "includes/form_field.html" %}</div>{% endfor %}</div>
+    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save and build schedule" %}</button><a class="btn btn-outline-secondary" href="{% url 'investments:loan-list' %}">{% translate "Cancel" %}</a></div>
+  </div></form>
+</div><div class="col-lg-5"><div class="mf-note small">
+  <p class="fw-semibold text-body mb-1">{% translate "How the schedule works" %}</p>
+  <p>{% translate "Equal monthly instalments on the reducing balance. Without interest, the amount is split evenly. The first instalment defaults to one month after the loan date." %}</p>
+  <p class="mb-0">{% translate "When you record an instalment of a loan taken, its interest is booked as a “Loan interest” expense, so it appears in the profit & loss. The principal is not an expense." %}</p>
+</div></div></div>
+{% endblock %}

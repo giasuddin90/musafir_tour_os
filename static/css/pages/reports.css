@@ -1,0 +1,169 @@
+/* Reports (prototype RP-01): report list beside the report panel. */
+
+.rp-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-4);
+  align-items: flex-start;
+}
+
+.rp-list {
+  flex: 1 1 15rem;
+  max-width: 20rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  padding: 0.5rem;
+}
+
+@media (max-width: 767.98px) {
+  .rp-list {
+    max-width: none;
+  }
+}
+
+.rp-list__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--mf-radius);
+  border: 1px solid transparent;
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.rp-list__item:hover {
+  background: var(--mf-surface-alt);
+  color: var(--mf-ink);
+}
+
+.rp-list__item[aria-current="page"] {
+  background: var(--mf-accent-soft);
+  border-color: var(--mf-accent);
+}
+
+.rp-list__name {
+  font-weight: 600;
+}
+
+.rp-list__desc {
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.rp-panel {
+  flex: 999 1 34rem;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.rp-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-3);
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.rp-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.rp-sub {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--mf-ink-3);
+}
+
+.rp-filters {
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--mf-border);
+  background: var(--mf-surface-alt);
+}
+
+.rp-filters .mf-filter-bar {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.rp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--mf-space-3);
+  padding: 1rem 1.5rem;
+}
+
+.rp-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface-muted);
+}
+
+.rp-tile__label {
+  font-size: 0.75rem;
+  color: var(--mf-ink-2);
+  font-weight: 500;
+}
+
+.rp-tile__value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.rp-chart {
+  padding: 0.25rem 1.5rem 1.25rem;
+}
+
+.rp-chart h3 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mf-ink-3);
+  margin-bottom: 0.75rem;
+}
+
+.rp-chart .mf-bars__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.rp-table th:first-child,
+.rp-table td:first-child {
+  padding-left: 1.5rem;
+}
+
+.rp-table th:last-child,
+.rp-table td:last-child {
+  padding-right: 1.5rem;
+}
+
+.rp-table td:first-child {
+  font-weight: 600;
+}
+
+.rp-total td {
+  font-weight: 700;
+  border-top: 2px solid var(--mf-border-strong);
+}
+
+.rp-notes {
+  padding: 0.75rem 1.5rem 1rem;
+  font-size: 0.8125rem;
+  color: var(--mf-ink-2);
+}

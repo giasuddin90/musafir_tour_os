@@ -1,0 +1,255 @@
+/* Investor portal (prototype "Investor portal") and investments / loans pages. */
+
+.ip-body {
+  background: var(--mf-bg);
+  min-height: 100vh;
+}
+
+.ip-header {
+  background: var(--mf-sidebar-bg);
+  color: var(--mf-on-dark);
+}
+
+.ip-header__inner {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 0.875rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ip-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ip-brand img {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--mf-radius);
+}
+
+.ip-brand__name {
+  display: block;
+  font-weight: 700;
+}
+
+.ip-brand__tag {
+  display: block;
+  font-family: var(--mf-font-mono);
+  font-size: 0.75rem;
+  color: var(--mf-accent);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ip-user {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.ip-user__name {
+  display: block;
+  font-weight: 600;
+  text-align: right;
+}
+
+.ip-user__code {
+  display: block;
+  font-family: var(--mf-font-mono);
+  font-size: 0.75rem;
+  color: var(--mf-sidebar-ink-soft);
+  text-align: right;
+}
+
+.ip-signout {
+  color: var(--mf-on-dark);
+  border: 1px solid var(--mf-sidebar-line);
+  background: transparent;
+  border-radius: var(--mf-radius);
+  padding: 0.375rem 0.75rem;
+  font-weight: 600;
+}
+
+.ip-signout:hover {
+  background: var(--mf-sidebar-hover);
+  color: var(--mf-on-dark);
+}
+
+.ip-main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.ip-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ip-lead {
+  margin: 0.25rem 0 0;
+  color: var(--mf-ink-2);
+}
+
+.ip-kpi-note {
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.ip-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-4);
+  align-items: stretch;
+}
+
+.ip-split > .mf-card {
+  margin-bottom: 0;
+}
+
+.ip-chart {
+  flex: 3 1 28rem;
+  min-width: 0;
+}
+
+.ip-statements {
+  flex: 2 1 18rem;
+  min-width: 0;
+}
+
+.ip-columns {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  height: 11rem;
+  padding: 1rem 0 0;
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.ip-column {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  height: 100%;
+  min-width: 0;
+}
+
+.ip-column__value {
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ip-column__bar {
+  display: block;
+  width: 100%;
+  max-width: 3.5rem;
+  min-height: 2px;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: var(--mf-ink);
+}
+
+.ip-column--top .ip-column__bar {
+  background: var(--mf-accent);
+}
+
+.ip-h-0 {
+  height: 0%;
+}
+
+.ip-h-1 {
+  height: 10%;
+}
+
+.ip-h-2 {
+  height: 20%;
+}
+
+.ip-h-3 {
+  height: 30%;
+}
+
+.ip-h-4 {
+  height: 40%;
+}
+
+.ip-h-5 {
+  height: 50%;
+}
+
+.ip-h-6 {
+  height: 60%;
+}
+
+.ip-h-7 {
+  height: 70%;
+}
+
+.ip-h-8 {
+  height: 80%;
+}
+
+.ip-h-9 {
+  height: 90%;
+}
+
+.ip-h-10 {
+  height: 100%;
+}
+
+.ip-labels {
+  display: flex;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.ip-labels span {
+  flex: 1 1 0;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+  min-width: 0;
+}
+
+.ip-statement {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.ip-statement__name {
+  display: block;
+  font-weight: 600;
+}
+
+.ip-statement__note {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+.inv-schedule-row--paid td {
+  color: var(--mf-ink-3);
+}
+
+.inv-schedule-row--due td {
+  background: var(--mf-accent-soft);
+}

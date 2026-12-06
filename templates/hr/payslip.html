@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load i18n static money %}
+{% block title %}{% translate "Payslip" %} · {{ slip.employee }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}">{% endblock %}
+{% block body_class %}print-body{% endblock %}
+{% block shell %}<main id="main" class="print-page">
+  <div class="print-actions"><a href="{% if perms.hr.view_salary %}{% url 'hr:payroll-detail' run.pk %}{% else %}{% url 'hr:me' %}{% endif %}">{% translate "Back" %}</a> · {% translate "Use your browser's Print command." %}</div>
+  {% include "includes/company_header.html" with doc_title=_("Payslip") doc_number=run.month|date:"F Y" branch=slip.branch %}
+  <div class="row mb-3">
+    <div class="col-sm-6"><strong>{{ slip.employee.full_name }}</strong><br>{{ slip.designation }}<br>{% translate "Employee ID" %}: {{ slip.employee.code }}<br>{{ slip.branch }}</div>
+    <div class="col-sm-6 text-sm-end">{% translate "Present days" %}: {{ slip.present_days }}<br>{% translate "Late days" %}: {{ slip.late_days }}<br>{% translate "Paid leave" %}: {{ slip.paid_leave_days }} · {% translate "Unpaid days" %}: {{ slip.unpaid_leave_days }}{% if slip.employee.bank_account %}<br>{% translate "Bank account" %}: {{ slip.employee.bank_account }}{% endif %}</div>
+  </div>
+  <div class="row g-3">
+    <div class="col-sm-6"><table class="print-table">
+      <thead><tr><th scope="col">{% translate "Earnings" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+      <tbody>
+        <tr><td>{% translate "Basic salary" %}</td><td class="num">{{ slip.basic|bdt }}</td></tr>
+        <tr><td>{% translate "Allowances" %}</td><td class="num">{{ slip.allowances|bdt }}</td></tr>
+        <tr><td>{% translate "Sales commission" %}{% if slip.commission %}<div class="small">{{ slip.commission_percent }}% {% translate "of" %} {{ slip.sales_total|bdt }}</div>{% endif %}</td><td class="num">{{ slip.commission|bdt }}</td></tr>
+        <tr><th scope="row">{% translate "Gross" %}</th><td class="num"><strong>{{ slip.gross|bdt }}</strong></td></tr>
+      </tbody>
+    </table></div>
+    <div class="col-sm-6"><table class="print-table">
+      <thead><tr><th scope="col">{% translate "Deductions" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+      <tbody>
+        <tr><td>{% blocktranslate count n=slip.unpaid_leave_days %}Unpaid leave / absence ({{ n }} day){% plural %}Unpaid leave / absence ({{ n }} days){% endblocktranslate %}</td><td class="num">{{ slip.unpaid_leave_deduction|bdt }}</td></tr>
+        <tr><td>{% translate "Late arrivals" %}</td><td class="num">{{ slip.late_deduction|bdt }}</td></tr>
+        <tr><td>{% translate "Salary advance recovery" %}</td><td class="num">{{ slip.advance_recovery|bdt }}</td></tr>
+        <tr><td>{% translate "Tax, PF and other" %}</td><td class="num">{{ slip.fixed_deduction|bdt }}</td></tr>
+        <tr><th scope="row">{% translate "Total deductions" %}</th><td class="num"><strong>{{ slip.total_deductions|bdt }}</strong></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <table class="print-table print-totals"><tr><th scope="row">{% translate "Net pay" %}</th><td class="num"><strong>{{ slip.net|bdt }}</strong></td></tr></table>
+  <p class="small">{% if run.paid_at %}{% blocktranslate with d=run.paid_at|date:"d M Y" %}Paid on {{ d }}{% endblocktranslate %}{% if run.paid_from %} · {{ run.paid_from }}{% endif %}.{% else %}{% translate "Not paid yet." %}{% endif %}</p>
+</main>{% endblock %}

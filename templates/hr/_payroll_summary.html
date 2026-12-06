@@ -1,0 +1,8 @@
+{% load i18n money %}<div class="hr-pay__row"><span>{% blocktranslate count n=totals.n %}{{ n }} employee · gross salary{% plural %}{{ n }} employees · gross salary{% endblocktranslate %}</span><span>{{ totals.salary|bdt:0 }}</span></div>
+<div class="hr-pay__row"><span>{% translate "Sales commission" %}</span><span>{{ totals.commission|bdt:0 }}</span></div>
+{% if totals.advance_recovery %}<div class="hr-pay__row"><span>{% translate "Salary advances recovered" %}</span><span class="hr-pay__minus">− {{ totals.advance_recovery|bdt:0 }}</span></div>{% endif %}
+{% if totals.unpaid_leave_deduction %}<div class="hr-pay__row"><span>{% translate "Unpaid leave and absence" %}</span><span class="hr-pay__minus">− {{ totals.unpaid_leave_deduction|bdt:0 }}</span></div>{% endif %}
+{% if totals.late_deduction %}<div class="hr-pay__row"><span>{% translate "Late arrivals" %}</span><span class="hr-pay__minus">− {{ totals.late_deduction|bdt:0 }}</span></div>{% endif %}
+{% if totals.fixed_deduction %}<div class="hr-pay__row"><span>{% translate "Tax, PF and other deductions" %}</span><span class="hr-pay__minus">− {{ totals.fixed_deduction|bdt:0 }}</span></div>{% endif %}
+<div class="hr-pay__row hr-pay__total"><span>{% translate "Net to pay" %}</span><span>{{ totals.net|bdt:0 }}</span></div>
+<span class="hr-pay__note">{% if run.paid_from %}{% blocktranslate with a=run.paid_from %}Paid from {{ a }}.{% endblocktranslate %} {% endif %}{% translate "Commission comes from issued, fully paid invoices only. Approving books the salaries as “Salaries & wages” expenses." %}</span>

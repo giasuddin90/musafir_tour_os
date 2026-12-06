@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Import attendance" %}{% endblock %}
+{% block page_title %}{% translate "Import attendance" %}{% endblock %}
+{% block page_meta %}{% translate "Biometric device export" %}{% endblock %}
+{% block content %}
+<div class="row g-3"><div class="col-lg-6">
+  <form method="post" enctype="multipart/form-data" class="card mf-card"><div class="card-body">
+    {% csrf_token %}{% include "includes/form_errors.html" %}
+    {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
+    <div class="d-flex gap-2 mt-2"><button type="submit" class="btn btn-primary">{% translate "Import" %}</button><a class="btn btn-outline-secondary" href="{% url 'hr:attendance' %}">{% translate "Back to attendance" %}</a></div>
+  </div></form>
+  {% if result %}
+  <section class="card mf-card" aria-labelledby="imp-h"><div class="card-body">
+    <h2 id="imp-h" class="mf-card__title mb-2">{% blocktranslate count n=result.saved %}{{ n }} day imported{% plural %}{{ n }} days imported{% endblocktranslate %}</h2>
+    {% if result.errors %}<div class="mf-warning-box"><p class="mb-1 fw-semibold">{% translate "Skipped rows" %}</p><ul class="mb-0 small">{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  </div></section>
+  {% endif %}
+</div>
+<div class="col-lg-6"><div class="mf-note small">
+  <p class="fw-semibold text-body mb-1">{% translate "File format" %}</p>
+  <p>{% translate "Export punches from the device as CSV with one row per punch. The employee ID must match the ID on the employee profile." %}</p>
+  <pre class="mb-2">employee_id,date,time
+MT-003,2026-11-24,09:48
+MT-003,2026-11-24,18:20</pre>
+  <p class="mb-0">{% translate "The first punch of a day is the check-in and the last is the check-out. Importing the same day again replaces it." %}</p>
+</div></div></div>
+{% endblock %}

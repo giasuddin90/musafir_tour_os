@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load i18n static money core_tags %}
+{% block title %}{% translate "My HR" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{% block page_title %}{% translate "My HR" %}{% endblock %}
+{% block page_meta %}{% if employee %}{{ employee.code }} · {{ employee.designation }}{% endif %}{% endblock %}
+{% block content %}
+{% if not employee %}
+  {% include "includes/empty_state.html" with icon="person-vcard" text=_("Your sign-in is not linked to an employee profile yet. Ask HR to link it.") %}
+{% else %}
+<div class="mf-split mf-split--top">
+  <div class="mf-split__main d-flex flex-column gap-3">
+    <section class="card mf-card mb-0" aria-labelledby="ck-h"><div class="card-body hr-check">
+      <div>
+        <h2 id="ck-h" class="mf-card__title mb-1">{{ today|date:"l, j F" }}</h2>
+        <p class="mb-0 text-body-secondary">{% blocktranslate with s=employee.shift_start|time:"H:i" e=employee.shift_end|time:"H:i" %}Your shift: {{ s }}–{{ e }}{% endblocktranslate %}</p>
+        {% if record %}<p class="mb-0 mt-1">{% if record.check_in %}{% translate "In" %} <strong>{{ record.check_in|time:"H:i" }}</strong>{% endif %}{% if record.check_out %} · {% translate "Out" %} <strong>{{ record.check_out|time:"H:i" }}</strong>{% endif %} <span class="mf-chip mf-chip--{{ tones|get_item:record.status }}">{{ record.get_status_display }}</span></p>{% endif %}
+      </div>
+      <form method="post" action="{% url 'hr:me-check' %}">{% csrf_token %}
+        {% if not record or not record.check_in %}
+          <button type="submit" name="action" value="in" class="btn btn-primary btn-lg"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> {% translate "Check in" %}</button>
+        {% elif not record.check_out %}
+          <button type="submit" name="action" value="out" class="btn btn-dark btn-lg"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> {% translate "Check out" %}</button>
+        {% else %}
+          <span class="mf-chip mf-chip--success">{% translate "Done for today" %}</span>
+        {% endif %}
+      </form>
+    </div></section>
+
+    <section class="card mf-card mb-0" aria-labelledby="rq-h"><div class="card-body">
+      <h2 id="rq-h" class="mf-card__title mb-2">{% translate "My leave requests" %}</h2>
+      {% for l in leaves %}
+      <div class="hr-leave">
+        <span class="hr-leave__body"><span class="hr-leave__title">{{ l.leave_type }}</span><span class="hr-leave__meta">{% include "hr/_leave_dates.html" with leave=l %}{% if l.reason %} · {{ l.reason }}{% endif %}</span></span>
+        <span class="d-flex gap-2 align-items-center"><span class="mf-chip mf-chip--{{ tones|get_item:l.status }}">{{ l.get_status_display }}</span>
+        {% if l.status == "PENDING" or l.status == "APPROVED" %}{% if l.start_date > today %}<form method="post" action="{% url 'hr:me-leave-cancel' l.pk %}">{% csrf_token %}<button type="submit" class="btn btn-link btn-sm p-0">{% translate "Cancel" %}</button></form>{% endif %}{% endif %}</span>
+      </div>
+      {% empty %}<p class="text-body-secondary mb-0">{% translate "No leave requested yet." %}</p>{% endfor %}
+    </div></section>
+
+    {% if team_requests %}
+    <section class="card mf-card mb-0" aria-labelledby="tm-h"><div class="card-body">
+      <h2 id="tm-h" class="mf-card__title mb-2">{% translate "My team's requests" %}</h2>
+      {% for l in team_requests %}
+      <div class="hr-leave">
+        <span class="hr-leave__body"><span class="hr-leave__title">{{ l.employee }} · {{ l.leave_type }}</span><span class="hr-leave__meta">{% include "hr/_leave_dates.html" with leave=l %}{% if l.reason %} · {{ l.reason }}{% endif %}</span></span>
+        <form method="post" action="{% url 'hr:leave-decide' l.pk %}" class="hr-leave__actions">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" name="decision" value="approve" class="btn btn-primary btn-sm">{% translate "Approve" %}</button>
+          <button type="submit" name="decision" value="decline" class="btn btn-outline-secondary btn-sm">{% translate "Decline" %}</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div></section>
+    {% endif %}
+
+    <section class="card mf-card mb-0" aria-labelledby="mp-h"><div class="card-body">
+      <h2 id="mp-h" class="mf-card__title mb-2">{% translate "My payslips" %}</h2>
+      {% for p in payslips %}<div class="hr-pay__row py-1"><a href="{% url 'hr:me-payslip' p.pk %}">{{ p.run.month|date:"F Y" }}</a><span>{{ p.net|bdt:0 }}</span></div>
+      {% empty %}<p class="text-body-secondary mb-0">{% translate "Payslips appear here once a payroll is paid." %}</p>{% endfor %}
+    </div></section>
+  </div>
+
+  <div class="mf-split__side">
+    <section class="card mf-card" aria-labelledby="bl-h"><div class="card-body">
+      <h2 id="bl-h" class="mf-card__title mb-2">{% blocktranslate with y=today.year %}Leave balance {{ y }}{% endblocktranslate %}</h2>
+      <dl class="mf-dl">{% for b in balances %}<dt>{{ b.type }}</dt><dd>{% if b.remaining is None %}{% blocktranslate with t=b.taken %}{{ t }} taken{% endblocktranslate %}{% else %}{% blocktranslate with r=b.remaining a=b.allowed %}{{ r }} of {{ a }} days left{% endblocktranslate %}{% endif %}</dd>{% endfor %}</dl>
+    </div></section>
+    <section class="card mf-card" aria-labelledby="nl-h"><div class="card-body">
+      <h2 id="nl-h" class="mf-card__title mb-2">{% translate "Request leave" %}</h2>
+      <form method="post" action="{% url 'hr:me-leave' %}">{% csrf_token %}
+        {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
+        <button type="submit" class="btn btn-primary">{% translate "Send request" %}</button>
+      </form>
+    </div></section>
+    {% if progress %}
+    <section class="card mf-card" aria-labelledby="mt-h"><div class="card-body hr-progress">
+      <h2 id="mt-h" class="mf-card__title mb-1">{% translate "My sales target" %}</h2>
+      <div class="d-flex justify-content-between"><span>{{ progress.achieved|bdt:0 }} {% translate "of" %} {{ progress.target|bdt:0 }}</span><strong>{{ progress.percent }}%</strong></div>
+      <progress class="mf-bar mf-bar--accent" value="{{ progress.achieved }}" max="{{ progress.target }}" aria-label="{% translate 'Target achieved' %}">{{ progress.percent }}%</progress>
+    </div></section>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

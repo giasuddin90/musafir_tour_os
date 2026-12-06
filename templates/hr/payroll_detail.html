@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load i18n static money core_tags %}
+{% block title %}{{ run }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{% block page_title %}{{ run }}{% endblock %}
+{% block page_meta %}{{ run.get_status_display }}{% if run.approved_at %} · {% translate "approved" %} {{ run.approved_at|date:"d M Y" }}{% endif %}{% if run.paid_at %} · {% translate "paid" %} {{ run.paid_at|date:"d M Y" }}{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'hr:payroll-list' %}">{% translate "All payrolls" %}</a>{% endblock %}
+{% block content %}
+<div class="mf-split mf-split--top">
+  <section class="card mf-card mf-split__main" aria-labelledby="sl-h">
+    <header class="card-header mf-card__head"><h2 id="sl-h" class="mf-card__title">{% translate "Payslips" %}</h2><span class="small text-body-secondary">{% translate "Unpaid days include absences without approved leave." %}</span></header>
+    <div class="table-responsive"><table class="table mf-table table-hover align-middle mb-0">
+      <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col" class="num">{% translate "Salary" %}</th><th scope="col" class="num">{% translate "Commission" %}</th><th scope="col" class="num">{% translate "Late / unpaid days" %}</th><th scope="col" class="num">{% translate "Deductions" %}</th><th scope="col" class="num">{% translate "Net" %}</th></tr></thead>
+      <tbody>{% for p in payslips %}<tr>
+        <td><a class="fw-semibold" href="{% url 'hr:payslip' run.pk p.pk %}">{{ p.employee }}</a><div class="small text-body-secondary">{{ p.designation }} · {{ p.branch.code }}</div></td>
+        <td class="num">{{ p.basic|bdt:0 }}{% if p.allowances %}<div class="small text-body-secondary">+ {{ p.allowances|bdt:0 }}</div>{% endif %}</td>
+        <td class="num">{% if p.commission %}{{ p.commission|bdt:0 }}<div class="small text-body-secondary">{{ p.commission_percent }}% · {{ p.sales_total|bdt:0 }}</div>{% else %}—{% endif %}</td>
+        <td class="num">{{ p.late_days }} / {{ p.unpaid_leave_days }}</td>
+        <td class="num">{% if p.total_deductions %}<span class="hr-pay__minus">− {{ p.total_deductions|bdt:0 }}</span>{% else %}—{% endif %}</td>
+        <td class="num fw-semibold">{{ p.net|bdt:0 }}</td>
+      </tr>{% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="people" text=_("No employees were on the payroll this month.") %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <div class="mf-split__side">
+    <section class="card mf-card" aria-labelledby="sum-h"><div class="card-body hr-pay">
+      <div class="mf-card__head p-0 border-0"><h2 id="sum-h" class="mf-card__title">{% translate "Summary" %}</h2><span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span></div>
+      {% include "hr/_payroll_summary.html" %}
+      {% if run.status == "DRAFT" %}
+        {% if perms.hr.add_payrollrun %}
+        <form method="post" action="{% url 'hr:payroll-prepare' %}">{% csrf_token %}<input type="hidden" name="month" value="{{ run.month|date:'Y-m' }}"><button type="submit" class="btn btn-outline-secondary w-100">{% translate "Recalculate" %}</button></form>
+        {% endif %}
+        {% if can_approve %}
+        <form method="post" action="{% url 'hr:payroll-approve' run.pk %}" class="d-flex flex-column gap-2">{% csrf_token %}
+          <label class="form-label mb-0" for="pay-from">{% translate "Pay from" %}</label>
+          <select class="form-select" id="pay-from" name="paid_from" required><option value="">{% translate "Choose account" %}</option>{% for a in accounts %}<option value="{{ a.pk }}">{{ a }}</option>{% endfor %}</select>
+          <button type="submit" class="btn btn-dark hr-pay__cta">{% translate "Approve payroll" %}</button>
+        </form>{% endif %}
+      {% elif run.status == "APPROVED" and can_approve %}
+        <form method="post" action="{% url 'hr:payroll-paid' run.pk %}">{% csrf_token %}<button type="submit" class="btn btn-dark hr-pay__cta">{% translate "Mark paid & send payslips" %}</button></form>
+      {% elif run.status == "PAID" %}
+        <button type="button" class="btn hr-pay__cta hr-pay__done" disabled>{% blocktranslate count n=totals.n %}Payslip sent to {{ n }} employee{% plural %}Payslips sent to {{ n }} employees{% endblocktranslate %}</button>
+      {% endif %}
+    </div></section>
+    {% if expenses %}
+    <section class="card mf-card" aria-labelledby="ex-h"><div class="card-body">
+      <h2 id="ex-h" class="mf-card__title mb-2">{% translate "Booked to Accounts" %}</h2>
+      {% for e in expenses %}<div class="hr-pay__row small"><span>{% if perms.finance.view_expense %}<a href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a>{% else %}{{ e.number }}{% endif %} · {{ e.branch }}</span><span>{{ e.amount|bdt:0 }}</span></div>{% endfor %}
+    </div></section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

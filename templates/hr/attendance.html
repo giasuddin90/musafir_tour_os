@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n static core_tags %}
+{% block title %}{% translate "Attendance" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{% block page_title %}{% translate "Attendance" %}{% endblock %}
+{% block page_meta %}{{ day|date:"l, j F Y" }}{% endblock %}
+{% block page_actions %}{% if perms.hr.add_attendancerecord %}<a class="btn btn-outline-secondary" href="{% url 'hr:attendance-import' %}"><i class="bi bi-fingerprint" aria-hidden="true"></i> {% translate "Import from device" %}</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="mf-stack">
+  <form class="mf-filter-bar" method="get">
+    <a class="btn btn-outline-secondary" href="?date={{ prev_day|date:'Y-m-d' }}{% if branch %}&branch={{ branch }}{% endif %}" aria-label="{% translate 'Previous day' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+    <div class="mf-field"><label class="form-label" for="at-d">{% translate "Date" %}</label><input class="form-control" type="date" id="at-d" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+    <div class="mf-field"><label class="form-label" for="at-b">{% translate "Branch" %}</label><select class="form-select" id="at-b" name="branch"><option value="">{% translate "All" %}</option>{% for b in branches %}<option value="{{ b.pk }}"{% if branch == b.pk|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
+    <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
+    {% if day < today %}<a class="btn btn-outline-secondary" href="?date={{ next_day|date:'Y-m-d' }}{% if branch %}&branch={{ branch }}{% endif %}" aria-label="{% translate 'Next day' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+  </form>
+
+  <div class="d-flex flex-wrap gap-2">
+    <span class="mf-chip mf-chip--success">{% translate "Present" %} {{ counts.present }}</span>
+    <span class="mf-chip mf-chip--warning">{% translate "Late" %} {{ counts.late }}</span>
+    <span class="mf-chip mf-chip--info">{% translate "On leave" %} {{ counts.leave }}</span>
+    <span class="mf-chip mf-chip--danger">{% translate "Absent" %} {{ counts.absent }}</span>
+  </div>
+
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+    <div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
+      <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "Shift" %}</th><th scope="col">{% translate "In" %}</th><th scope="col">{% translate "Out" %}</th><th scope="col">{% translate "Status" %}</th>{% if can_edit %}<th scope="col">{% translate "Mark as" %}</th><th scope="col">{% translate "Note" %}</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for row in board %}{% with e=row.employee r=row.record %}
+        <tr>
+          <td><span class="hr-person"><span class="hr-person__avatar" aria-hidden="true">{{ e.full_name|initials }}</span><span><a class="hr-person__name text-reset" href="{% url 'hr:employee-detail' e.pk %}">{{ e.full_name }}</a><span class="hr-person__sub">{{ e.designation }}</span></span></span></td>
+          <td class="text-nowrap small text-body-secondary">{{ e.shift_start|time:"H:i" }}–{{ e.shift_end|time:"H:i" }}</td>
+          {% if can_edit %}
+          <td><input class="form-control form-control-sm hr-time" type="time" name="in_{{ e.pk }}" value="{{ r.check_in|time:'H:i' }}" aria-label="{% blocktranslate %}Check-in for {{ e }}{% endblocktranslate %}"></td>
+          <td><input class="form-control form-control-sm hr-time" type="time" name="out_{{ e.pk }}" value="{{ r.check_out|time:'H:i' }}" aria-label="{% blocktranslate %}Check-out for {{ e }}{% endblocktranslate %}"></td>
+          {% else %}
+          <td>{{ r.check_in|time:"H:i"|default:"—" }}</td>
+          <td>{{ r.check_out|time:"H:i"|default:"—" }}</td>
+          {% endif %}
+          <td><span class="mf-chip mf-chip--{{ row.tone }}">{{ row.label }}</span>{% if r.left_early %} <span class="mf-chip mf-chip--warning">{% translate "Left early" %}</span>{% endif %}{% if r.source == "BIOMETRIC" %} <i class="bi bi-fingerprint text-body-secondary" role="img" aria-label="{% translate 'From device' %}"></i>{% elif r.source == "MOBILE" %} <i class="bi bi-phone text-body-secondary" role="img" aria-label="{% translate 'Mobile check-in' %}"></i>{% endif %}</td>
+          {% if can_edit %}
+          <td><select class="form-select form-select-sm" name="status_{{ e.pk }}" aria-label="{% blocktranslate %}Mark {{ e }} as{% endblocktranslate %}">{% for value, label in row_statuses %}<option value="{{ value }}"{% if value and r.status == value and not r.check_in %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+          <td><input class="form-control form-control-sm" name="note_{{ e.pk }}" value="{{ r.note }}" maxlength="200" aria-label="{% blocktranslate %}Note for {{ e }}{% endblocktranslate %}"></td>
+          {% endif %}
+        </tr>
+      {% endwith %}{% empty %}
+        <tr><td colspan="7">{% include "includes/empty_state.html" with icon="calendar-check" text=_("No employees were on the payroll that day.") %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if can_edit and board %}<div class="d-flex flex-wrap gap-2 align-items-center mt-3"><button type="submit" class="btn btn-primary">{% translate "Save attendance" %}</button><span class="small text-body-secondary">{% translate "Late and early departures are worked out from each employee's shift." %}</span></div>{% endif %}
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% if investor %}{{ investor }}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
+{% block page_title %}{% if investor %}{% blocktranslate with n=investor %}Edit {{ n }}{% endblocktranslate %}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
+{% block page_meta %}{% translate "Investors" %}{% endblock %}
+{% block content %}
+<div class="row"><div class="col-lg-7">
+  <form method="post" class="card mf-card"><div class="card-body">
+    {% csrf_token %}{% include "includes/form_errors.html" %}
+    {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
+    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% if investor %}{% url 'investments:investor-detail' investor.pk %}{% else %}{% url 'investments:investor-list' %}{% endif %}">{% translate "Cancel" %}</a></div>
+  </div></form>
+</div><div class="col-lg-5"><div class="mf-note small">{% translate "An investor's sign-in only opens their own read-only portal: their investments, profit payments and statements. It must not have any staff role." %}</div></div></div>
+{% endblock %}

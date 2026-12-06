@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Record leave" %}{% endblock %}
+{% block page_title %}{% translate "Record leave" %}{% endblock %}
+{% block page_meta %}{% translate "HR & payroll" %}{% endblock %}
+{% block content %}
+<div class="row"><div class="col-lg-6">
+  <form method="post" class="card mf-card"><div class="card-body">
+    {% csrf_token %}{% include "includes/form_errors.html" %}
+    {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
+    <p class="small text-body-secondary">{% translate "Weekly days off are not counted. The request waits for approval and is checked against the leave balance." %}</p>
+    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save request" %}</button><a class="btn btn-outline-secondary" href="{% url 'hr:leave-list' %}">{% translate "Cancel" %}</a></div>
+  </div></form>
+</div></div>
+{% endblock %}

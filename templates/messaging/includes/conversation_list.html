@@ -1,0 +1,48 @@
+{% load i18n core_tags %}<aside class="mf-pane inbox__list" aria-label="{% translate 'Conversations' %}" data-module="inbox" data-mode="list" data-poll-url="{% url 'messaging:api-inbox' %}" data-since="{{ now|date:'c' }}" data-active="{{ conversation.pk|default:'' }}" data-filter-qs="{{ filter_qs }}">
+  <div class="mf-pane__head">
+    <form class="inbox__search" method="get" action="{% url 'messaging:inbox' %}" role="search">
+      {% if request.GET.channel %}<input type="hidden" name="channel" value="{{ request.GET.channel }}">{% endif %}
+      {% if request.GET.unread %}<input type="hidden" name="unread" value="1">{% endif %}
+      <label class="mf-search">
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <span class="visually-hidden">{% translate "Search conversations" %}</span>
+        <input class="form-control" type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, phone or message' %}">
+      </label>
+      <details class="inbox__more"{% if more_filters %} open{% endif %}>
+        <summary>{% translate "More filters" %}</summary>
+        <div class="inbox__more-body">
+          <label class="visually-hidden" for="i-stage">{% translate "Lead stage" %}</label>
+          <select class="form-select form-select-sm" id="i-stage" name="stage"><option value="">{% translate "Any lead stage" %}</option>{% for v, l in stages %}<option value="{{ v }}"{% if request.GET.stage == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="i-mine" name="mine" value="1"{% if request.GET.mine %} checked{% endif %}><label class="form-check-label" for="i-mine">{% translate "Assigned to me" %}</label></div>
+          {% if perms.messaging.view_unassigned_conversation %}<div class="form-check"><input class="form-check-input" type="checkbox" id="i-un" name="unassigned" value="1"{% if request.GET.unassigned %} checked{% endif %}><label class="form-check-label" for="i-un">{% translate "Unassigned" %}</label></div>{% endif %}
+          <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Apply" %}</button>
+        </div>
+      </details>
+    </form>
+    <nav class="mf-seg mf-seg--block" aria-label="{% translate 'Channel' %}">
+      {% for t in tabs %}<a class="mf-seg__item" href="{% url 'messaging:inbox' %}{% if t.query %}?{{ t.query }}{% endif %}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
+    </nav>
+  </div>
+  <div class="mf-pane__body">
+    <p class="small text-danger px-3 pt-2 mb-0 js-error" hidden>{% translate "Could not refresh. Retrying shortly." %}</p>
+    <ul class="mf-rows inbox-list" data-inbox-list>
+      {% for c in page_obj %}
+      <li class="inbox-row" data-conversation="{{ c.pk }}">
+        <a class="mf-row{% if c.unread_count %} inbox-row--unread{% endif %}{% if conversation and c.pk == conversation.pk %} mf-row--active{% endif %}" href="{% url 'messaging:conversation' c.pk %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"{% if conversation and c.pk == conversation.pk %} aria-current="page"{% endif %}>
+          <span class="mf-avatar mf-avatar--{% if c.channel_account.channel == 'WHATSAPP' %}success{% else %}info{% endif %}" aria-hidden="true">{{ c.display_name|initials }}</span>
+          <span class="mf-row__main">
+            <span class="mf-row__top"><span class="mf-row__name">{{ c.display_name }}</span><time class="mf-row__aside" datetime="{{ c.last_message_at|date:'c' }}">{{ c.last_message_at|chat_time }}</time></span>
+            <span class="mf-row__top"><span class="mf-row__sub">{{ c.last_message_preview|default:_("Attachment") }}</span>{% if c.unread_count %}<span class="inbox-row__count" data-unread><span class="visually-hidden">{% translate "Unread" %}: </span>{{ c.unread_count }}</span>{% endif %}</span>
+            <span class="mf-row__tags">
+              <span class="mf-chip mf-chip--{% if c.channel_account.channel == 'WHATSAPP' %}success{% else %}info{% endif %}"><i class="bi bi-{{ c.channel_account.channel|channel_icon }}" aria-hidden="true"></i>{{ c.channel_account.get_channel_display }}</span>
+              {% if c.lead_stage %}<span>{{ c.lead_stage|humanize_choice }}</span>{% else %}<span>{% translate "No lead yet" %}</span>{% endif %}
+              {% if not c.derived_owner_id %}<span class="mf-chip mf-chip--warning">{% translate "Unassigned" %}</span>{% endif %}
+            </span>
+          </span>
+        </a>
+      </li>
+      {% empty %}<li class="js-empty">{% include "includes/empty_state.html" with icon="chat-dots" text=_("No conversations match.") %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% if page_obj.has_other_pages %}<div class="mf-pane__foot">{% include "includes/pagination.html" %}</div>{% endif %}
+</aside>

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% load i18n static money core_tags %}
+{% block title %}{{ employee }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{% block page_title %}{{ employee.full_name }}{% endblock %}
+{% block page_meta %}{{ employee.code }} · {{ employee.designation }}{% endblock %}
+{% block page_actions %}{% if perms.hr.add_leaverequest %}<a class="btn btn-outline-secondary" href="{% url 'hr:leave-new' %}?employee={{ employee.pk }}">{% translate "Record leave" %}</a>{% endif %}{% if perms.hr.change_employee %}<a class="btn btn-primary" href="{% url 'hr:employee-edit' employee.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="mf-stack">
+  <div class="mf-split mf-split--top">
+    <div class="mf-split__main d-flex flex-column gap-3">
+      <section class="card mf-card mb-0" aria-labelledby="pf-h">
+        <header class="card-header mf-card__head">
+          <h2 id="pf-h" class="mf-card__title">{% translate "Profile" %}</h2>
+          <span class="mf-chip mf-chip--{{ tones|get_item:employee.status }}">{{ employee.get_status_display }}</span>
+        </header>
+        <div class="card-body">
+          <dl class="mf-dl">
+            <dt>{% translate "Branch" %}</dt><dd>{{ employee.branch }}</dd>
+            <dt>{% translate "Reports to" %}</dt><dd>{% if employee.reports_to %}<a href="{% url 'hr:employee-detail' employee.reports_to.pk %}">{{ employee.reports_to }}</a>{% else %}—{% endif %}</dd>
+            <dt>{% translate "Team" %}</dt><dd>{% for r in reports %}<a href="{% url 'hr:employee-detail' r.pk %}">{{ r }}</a>{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</dd>
+            <dt>{% translate "Mobile" %}</dt><dd>{{ employee.mobile|default:"—" }}</dd>
+            <dt>{% translate "Email" %}</dt><dd>{{ employee.email|default:"—" }}</dd>
+            <dt>{% translate "Sign-in" %}</dt><dd>{% if employee.user %}{{ employee.user.email }}{% else %}{% translate "Not linked" %}{% endif %}</dd>
+            <dt>{% translate "Joined" %}</dt><dd>{{ employee.joined_on|date:"d M Y" }}{% if employee.left_on %} · {% translate "left" %} {{ employee.left_on|date:"d M Y" }}{% endif %}</dd>
+            <dt>{% translate "Shift" %}</dt><dd>{{ employee.shift_start|time:"H:i" }}–{{ employee.shift_end|time:"H:i" }}</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section class="card mf-card mb-0" aria-labelledby="at-h">
+        <header class="card-header mf-card__head">
+          <h2 id="at-h" class="mf-card__title">{% blocktranslate with m=today|date:"F Y" %}Attendance · {{ m }}{% endblocktranslate %}</h2>
+          <a class="mf-card__link" href="{% url 'hr:attendance' %}">{% translate "Attendance sheet" %}</a>
+        </header>
+        <div class="table-responsive">
+          <table class="table mf-table align-middle mb-0">
+            <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "In" %}</th><th scope="col">{% translate "Out" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col">{% translate "Source" %}</th></tr></thead>
+            <tbody>{% for a in attendance %}<tr>
+              <td class="text-nowrap">{{ a.date|date:"D d M" }}</td>
+              <td>{{ a.check_in|time:"H:i"|default:"—" }}</td>
+              <td>{{ a.check_out|time:"H:i"|default:"—" }}{% if a.left_early %} <span class="mf-chip mf-chip--warning">{% translate "Left early" %}</span>{% endif %}</td>
+              <td><span class="mf-chip mf-chip--{{ tones|get_item:a.status }}">{{ a.get_status_display }}</span></td>
+              <td class="small text-body-secondary">{{ a.get_source_display }}</td>
+            </tr>{% empty %}<tr><td colspan="5"><p class="text-body-secondary mb-0 py-2">{% translate "No attendance recorded this month." %}</p></td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </section>
+
+      {% if can_salary %}
+      <section class="card mf-card mb-0" aria-labelledby="ps-h">
+        <header class="card-header mf-card__head"><h2 id="ps-h" class="mf-card__title">{% translate "Payslips" %}</h2></header>
+        <div class="table-responsive">
+          <table class="table mf-table align-middle mb-0">
+            <thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col" class="num">{% translate "Gross" %}</th><th scope="col" class="num">{% translate "Deductions" %}</th><th scope="col" class="num">{% translate "Net" %}</th><th scope="col">{% translate "Payroll" %}</th></tr></thead>
+            <tbody>{% for p in payslips %}<tr>
+              <td><a href="{% url 'hr:payslip' p.run_id p.pk %}">{{ p.run.month|date:"F Y" }}</a></td>
+              <td class="num">{{ p.gross|bdt:0 }}</td><td class="num">{{ p.total_deductions|bdt:0 }}</td><td class="num fw-semibold">{{ p.net|bdt:0 }}</td>
+              <td><span class="mf-chip mf-chip--{{ tones|get_item:p.run.status }}">{{ p.run.get_status_display }}</span></td>
+            </tr>{% empty %}<tr><td colspan="5"><p class="text-body-secondary mb-0 py-2">{% translate "No payslips yet." %}</p></td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
+    </div>
+
+    <div class="mf-split__side">
+      <section class="card mf-card" aria-labelledby="lb-h"><div class="card-body">
+        <h2 id="lb-h" class="mf-card__title mb-2">{% blocktranslate with y=today.year %}Leave balance {{ y }}{% endblocktranslate %}</h2>
+        <dl class="mf-dl">{% for b in balances %}<dt>{{ b.type }}</dt><dd>{% if b.remaining is None %}{% blocktranslate with t=b.taken %}{{ t }} taken{% endblocktranslate %}{% else %}{% blocktranslate with r=b.remaining a=b.allowed %}{{ r }} of {{ a }} days left{% endblocktranslate %}{% endif %}</dd>{% empty %}<dt>{% translate "No leave types" %}</dt><dd></dd>{% endfor %}</dl>
+        {% if leaves %}<h3 class="h6 mt-3 mb-1">{% translate "Recent requests" %}</h3>
+        {% for l in leaves %}<div class="hr-leave"><span class="hr-leave__body"><span class="hr-leave__title">{{ l.leave_type }}</span><span class="hr-leave__meta">{% include "hr/_leave_dates.html" with leave=l %}</span></span><span class="mf-chip mf-chip--{{ tones|get_item:l.status }}">{{ l.get_status_display }}</span></div>{% endfor %}{% endif %}
+      </div></section>
+
+      {% if progress or can_salary %}
+      <section class="card mf-card" aria-labelledby="tg-h"><div class="card-body d-flex flex-column gap-2">
+        <h2 id="tg-h" class="mf-card__title">{% translate "Sales target" %}</h2>
+        {% if progress %}
+        <div class="hr-progress">
+          <div class="d-flex justify-content-between"><span>{{ progress.month|date:"F" }}: {{ progress.achieved|bdt:0 }} {% translate "of" %} {{ progress.target|bdt:0 }}</span><strong>{{ progress.percent }}%</strong></div>
+          <progress class="mf-bar mf-bar--accent" value="{{ progress.achieved }}" max="{{ progress.target }}" aria-label="{% translate 'Target achieved' %}">{{ progress.percent }}%</progress>
+        </div>
+        {% else %}<p class="small text-body-secondary mb-0">{% translate "No target for this month." %}</p>{% endif %}
+        {% if can_salary and perms.hr.add_salestarget %}
+        <form method="post" action="{% url 'hr:target-new' employee.pk %}" class="d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}
+          {% for field in target_form %}<div class="mf-field flex-grow-1 mb-0">{{ field.label_tag }}{{ field }}</div>{% endfor %}
+          <button type="submit" class="btn btn-outline-secondary">{% translate "Set" %}</button>
+        </form>{% endif %}
+      </div></section>
+      {% endif %}
+
+      {% if can_salary %}
+      <section class="card mf-card" aria-labelledby="sal-h"><div class="card-body hr-pay">
+        <h2 id="sal-h" class="mf-card__title">{% translate "Salary" %}</h2>
+        <div class="hr-pay__row"><span>{% translate "Basic" %}</span><span>{{ employee.basic_salary|bdt:0 }}</span></div>
+        <div class="hr-pay__row"><span>{% translate "Allowances" %}</span><span>{{ employee.allowances|bdt:0 }}</span></div>
+        {% if employee.fixed_deduction %}<div class="hr-pay__row"><span>{% translate "Fixed deduction" %}</span><span class="hr-pay__minus">− {{ employee.fixed_deduction|bdt:0 }}</span></div>{% endif %}
+        <div class="hr-pay__row"><span>{% translate "Sales commission" %}</span><span>{{ employee.commission_percent }}%</span></div>
+        <div class="hr-pay__row hr-pay__total"><span>{% translate "Gross per month" %}</span><span>{{ employee.gross_salary|bdt:0 }}</span></div>
+        {% if employee.bank_account %}<span class="hr-pay__note">{% translate "Bank account" %}: {{ employee.bank_account }}</span>{% endif %}
+      </div></section>
+
+      <section class="card mf-card" aria-labelledby="adv-h"><div class="card-body d-flex flex-column gap-2">
+        <div class="mf-card__head p-0 border-0"><h2 id="adv-h" class="mf-card__title">{% translate "Salary advances" %}</h2><span class="mf-chip{% if advance_outstanding %} mf-chip--warning{% endif %}">{% translate "Outstanding" %} {{ advance_outstanding|bdt:0 }}</span></div>
+        {% for a in advances %}<div class="hr-pay__row small"><span>{{ a.given_on|date:"d M Y" }}{% if a.note %} · {{ a.note }}{% endif %}</span><span>{{ a.amount|bdt:0 }} <span class="text-body-secondary">({{ a.monthly_recovery|bdt:0 }}/{% translate "mo" %})</span></span></div>{% endfor %}
+        {% if perms.hr.add_salaryadvance %}
+        <details><summary class="small">{% translate "Record an advance" %}</summary>
+          <form method="post" action="{% url 'hr:advance-new' employee.pk %}" class="mt-2">{% csrf_token %}
+            {% for field in advance_form %}{% include "includes/form_field.html" %}{% endfor %}
+            <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Save advance" %}</button>
+          </form>
+        </details>{% endif %}
+      </div></section>
+      {% endif %}
+
+      <section class="card mf-card" aria-labelledby="doc-h"><div class="card-body d-flex flex-column gap-2">
+        <h2 id="doc-h" class="mf-card__title">{% translate "Documents" %}</h2>
+        {% for d in documents %}<a href="{% url 'hr:employee-document' employee.pk d.pk %}"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ d.title }}</a>{% empty %}<p class="small text-body-secondary mb-0">{% translate "No documents yet." %}</p>{% endfor %}
+        {% if perms.hr.change_employee %}
+        <details><summary class="small">{% translate "Upload a document" %}</summary>
+          <form method="post" enctype="multipart/form-data" action="{% url 'hr:employee-document-new' employee.pk %}" class="mt-2">{% csrf_token %}
+            {% for field in doc_form %}{% include "includes/form_field.html" %}{% endfor %}
+            <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Upload" %}</button>
+          </form>
+        </details>{% endif %}
+      </div></section>
+    </div>
+  </div>
+</div>
+{% endblock %}

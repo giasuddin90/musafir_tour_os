@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n money core_tags %}
+{% block title %}{{ run }}{% endblock %}
+{% block page_title %}{{ run }}{% endblock %}
+{% block page_meta %}{{ run.period_start|date:"j M Y" }} – {{ run.period_end|date:"j M Y" }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'investments:distribution-list' %}">{% translate "All distributions" %}</a>{% endblock %}
+{% block content %}
+<div class="mf-split mf-split--top">
+  <section class="card mf-card mf-split__main" aria-labelledby="sh-h">
+    <header class="card-header mf-card__head"><h2 id="sh-h" class="mf-card__title">{% translate "Shares" %}</h2><span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span></header>
+    <div class="table-responsive"><table class="table mf-table align-middle mb-0">
+      <thead><tr><th scope="col">{% translate "Investor" %}</th><th scope="col">{% translate "Investment" %}</th><th scope="col" class="num">{% translate "Share" %}</th><th scope="col" class="num">{% translate "Days" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+      <tbody>{% for d in rows %}<tr>
+        <td><a class="fw-semibold" href="{% url 'investments:statement' d.investor.pk run.pk %}">{{ d.investor }}</a></td>
+        <td><span class="mf-id">{{ d.investment.number }}</span><div class="small text-body-secondary">{{ d.investment.amount|bdt:0 }}</div></td>
+        <td class="num">{{ d.share_percent|floatformat:"-2" }}%</td><td class="num">{{ d.days_invested }} / {{ d.period_days }}</td><td class="num fw-semibold">{{ d.amount|bdt }}</td>
+      </tr>{% empty %}<tr><td colspan="5"><p class="text-body-secondary mb-0 py-2">{% translate "No investment was active in this period." %}</p></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <div class="mf-split__side">
+    <section class="card mf-card" aria-labelledby="sm-h"><div class="card-body d-flex flex-column gap-2">
+      <h2 id="sm-h" class="mf-card__title">{% translate "Summary" %}</h2>
+      <dl class="mf-dl">
+        <dt>{% translate "Company net profit" %}</dt><dd>{{ run.net_profit|bdt }}</dd>
+        <dt>{% translate "To investors" %}</dt><dd>{{ total|bdt }}</dd>
+        {% if run.approved_by %}<dt>{% translate "Approved" %}</dt><dd>{{ run.approved_by }} · {{ run.approved_at|date:"j M Y" }}</dd>{% endif %}
+        {% if run.paid_on %}<dt>{% translate "Paid" %}</dt><dd>{{ run.paid_on|date:"j M Y" }} · {{ run.paid_from }}</dd>{% endif %}
+      </dl>
+      {% if run.net_profit <= 0 %}<div class="mf-warning-box small">{% translate "The period made no profit, so nothing is distributed (except to agreements that share losses)." %}</div>{% endif %}
+      {% if perms.investments.change_distributionrun %}
+        {% if run.status == "DRAFT" %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="recalculate"><button type="submit" class="btn btn-outline-secondary w-100">{% translate "Recalculate from the P&L" %}</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><button type="submit" class="btn btn-dark w-100">{% translate "Approve and publish statements" %}</button></form>
+        {% elif run.status == "APPROVED" %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="paid">
+          {% for field in paid_form %}{% if field.name != "reference" %}{% include "includes/form_field.html" %}{% endif %}{% endfor %}
+          <button type="submit" class="btn btn-dark w-100">{% translate "Mark paid" %}</button>
+        </form>
+        {% endif %}
+      {% endif %}
+      <p class="small text-body-secondary mb-0">{% translate "Profit shares are paid out of profit; they are not expenses and do not change the profit & loss." %}</p>
+    </div></section>
+  </div>
+</div>
+{% endblock %}

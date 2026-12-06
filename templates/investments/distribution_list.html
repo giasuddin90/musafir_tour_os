@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n money core_tags %}
+{% block title %}{% translate "Profit distribution" %}{% endblock %}
+{% block page_title %}{% translate "Profit distribution" %}{% endblock %}
+{% block page_meta %}IL-02 · {% translate "from the profit & loss" %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'investments:investor-list' %}">{% translate "Investors" %}</a>{% endblock %}
+{% block content %}
+<div class="mf-stack">
+  {% if perms.investments.add_distributionrun %}
+  <form method="post" class="mf-filter-bar">{% csrf_token %}
+    {% for field in form %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endfor %}
+    <button type="submit" class="btn btn-primary">{% translate "Calculate shares" %}</button>
+  </form>
+  <p class="small text-body-secondary mb-0">{% translate "Each investment gets its share of the period's net profit, pro rata for the days its capital was invested. A loss gives nothing to distribute unless the agreement shares losses." %}</p>
+  {% endif %}
+  <div class="table-responsive mf-table-wrap"><table class="table mf-table table-hover align-middle mb-0">
+    <thead><tr><th scope="col">{% translate "Period" %}</th><th scope="col">{% translate "Dates" %}</th><th scope="col" class="num">{% translate "Net profit" %}</th><th scope="col" class="num">{% translate "To investors" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+    <tbody>{% for run in runs %}<tr>
+      <td><a class="fw-semibold" href="{% url 'investments:distribution-detail' run.pk %}">{{ run.label }}</a></td>
+      <td class="text-nowrap">{{ run.period_start|date:"j M Y" }} – {{ run.period_end|date:"j M Y" }}</td>
+      <td class="num">{{ run.net_profit|bdt:0 }}</td><td class="num">{{ run.total|default:0|bdt:0 }}</td>
+      <td><span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span></td>
+    </tr>{% empty %}<tr><td colspan="5">{% include "includes/empty_state.html" with icon="pie-chart" text=_("No distributions yet.") %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

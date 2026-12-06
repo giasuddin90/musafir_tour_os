@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Travel calendar" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
+{% block page_title %}{% translate "Travel calendar" %}{% endblock %}
+{% block page_meta %}{{ start|date:"j M" }} – {{ end|date:"j M Y" }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="?start={{ prev|date:'Y-m-d' }}" aria-label="{% translate 'Previous two weeks' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>{% if start != today %}<a class="btn btn-outline-secondary" href="?">{% translate "Today" %}</a>{% endif %}<a class="btn btn-outline-secondary" href="?start={{ next|date:'Y-m-d' }}" aria-label="{% translate 'Next two weeks' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endblock %}
+{% block content %}
+<div class="mf-stack">
+  <div class="d-flex flex-wrap gap-2">
+    <span class="mf-chip mf-chip--info">{% translate "Departure / travel" %}</span>
+    <span class="mf-chip mf-chip--warning">{% translate "Appointment" %}</span>
+    <span class="mf-chip mf-chip--danger">{% translate "Ticket time limit" %}</span>
+    <span class="mf-chip">{% translate "Task" %}</span>
+  </div>
+  <section class="card mf-card" aria-label="{% translate 'Agenda' %}">
+    {% for day, entries in days %}
+    <div class="ops-day">
+      <h2 class="ops-day__head h6 mb-0">{{ day|date:"l, j F" }}{% if day == today %} <span class="mf-chip mf-chip--warning">{% translate "Today" %}</span>{% endif %}</h2>
+      {% for e in entries %}
+      <a class="ops-day__item text-reset" href="{{ e.url }}">
+        <span class="ops-time">{% if e.has_time %}{{ e.at|time:"H:i" }}{% else %}—{% endif %}</span>
+        <span><span class="mf-chip mf-chip--{{ e.tone }}">{{ e.kind }}</span></span>
+        <span><span class="fw-semibold">{{ e.title }}</span><span class="ops-sub">{{ e.detail }}</span></span>
+      </a>
+      {% endfor %}
+    </div>
+    {% empty %}
+    <div class="card-body">{% include "includes/empty_state.html" with icon="calendar3" text=_("Nothing scheduled in these two weeks.") %}</div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

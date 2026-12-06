@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load i18n money core_tags %}
+{% block title %}{% translate "Payroll" %}{% endblock %}
+{% block page_title %}{% translate "Payroll" %}{% endblock %}
+{% block page_meta %}{% translate "Monthly salary runs" %}{% endblock %}
+{% block content %}
+<div class="mf-stack">
+  {% if perms.hr.add_payrollrun %}
+  <form method="post" action="{% url 'hr:payroll-prepare' %}" class="mf-filter-bar">{% csrf_token %}
+    {% for field in form %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endfor %}
+    <button type="submit" class="btn btn-primary">{% translate "Calculate payroll" %}</button>
+    <span class="small text-body-secondary align-self-center">{% translate "A draft can be recalculated as often as needed until it is approved." %}</span>
+  </form>
+  {% endif %}
+  <div class="table-responsive mf-table-wrap"><table class="table mf-table table-hover align-middle mb-0">
+    <thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col" class="num">{% translate "Employees" %}</th><th scope="col" class="num">{% translate "Gross" %}</th><th scope="col" class="num">{% translate "Deductions" %}</th><th scope="col" class="num">{% translate "Net to pay" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+    <tbody>{% for run, t in rows %}<tr>
+      <td><a class="fw-semibold" href="{% url 'hr:payroll-detail' run.pk %}">{{ run.month|date:"F Y" }}</a></td>
+      <td class="num">{{ t.n }}</td><td class="num">{{ t.gross|bdt:0 }}</td>
+      <td class="num">{{ t.deductions|bdt:0 }}</td>
+      <td class="num fw-semibold">{{ t.net|bdt:0 }}</td>
+      <td><span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span></td>
+    </tr>{% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="cash-stack" text=_("No payroll has been run yet.") %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div>{% include "includes/pagination.html" %}</div>
+</div>
+{% endblock %}

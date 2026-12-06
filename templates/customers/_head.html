@@ -1,0 +1,1 @@
+{% load i18n %}{% if perms.customers.add_customer %}<a class="btn btn-primary" href="{% url 'customers:new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New customer" %}</a>{% endif %}

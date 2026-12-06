@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load i18n static money %}
+{% block title %}{{ loan.number }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
+{% block page_title %}{{ loan.number }} · {{ loan.counterparty }}{% endblock %}
+{% block page_meta %}{{ loan.get_direction_display }} · {{ loan.get_status_display }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'investments:loan-list' %}">{% translate "All loans" %}</a>{% endblock %}
+{% block content %}
+<div class="mf-stack">
+  <div class="mf-kpis">
+    <div class="mf-kpi"><span class="mf-kpi__label">{% translate "Amount" %}</span><span class="mf-kpi__value">{{ loan.principal|bdt:0 }}</span><span class="mf-chip">{{ loan.annual_interest_percent|floatformat:"-2" }}% {% translate "a year" %} · {{ loan.instalments }} {% translate "months" %}</span></div>
+    <div class="mf-kpi"><span class="mf-kpi__label">{% translate "Outstanding principal" %}</span><span class="mf-kpi__value">{{ outstanding|bdt:0 }}</span><span class="mf-chip mf-chip--warning">{% if loan.direction == "TAKEN" %}{% translate "We owe" %}{% else %}{% translate "Owed to us" %}{% endif %}</span></div>
+    <div class="mf-kpi"><span class="mf-kpi__label">{% if loan.direction == "TAKEN" %}{% translate "Interest paid" %}{% else %}{% translate "Interest received" %}{% endif %}</span><span class="mf-kpi__value">{{ paid_interest|bdt:0 }}</span><span class="mf-chip">{% if loan.direction == "TAKEN" %}{% translate "Booked as expenses" %}{% else %}{% translate "Not part of the P&L" %}{% endif %}</span></div>
+    <div class="mf-kpi"><span class="mf-kpi__label">{% translate "Next instalment" %}</span><span class="mf-kpi__value">{% if next %}{{ next.amount|bdt:0 }}{% else %}—{% endif %}</span><span class="mf-chip {% if next and next.due_date < today %}mf-chip--danger{% else %}mf-chip--info{% endif %}">{% if next %}{{ next.due_date|date:"j M Y" }}{% else %}{% translate "Fully repaid" %}{% endif %}</span></div>
+  </div>
+  <div class="mf-split mf-split--top">
+    <section class="card mf-card mf-split__main" aria-labelledby="sc-h">
+      <header class="card-header mf-card__head"><h2 id="sc-h" class="mf-card__title">{% translate "Repayment schedule" %}</h2><span class="small text-body-secondary">{{ loan.account }} · {{ loan.branch }}</span></header>
+      <div class="table-responsive"><table class="table mf-table align-middle mb-0">
+        <thead><tr><th scope="col">#</th><th scope="col">{% translate "Due" %}</th><th scope="col" class="num">{% translate "Principal" %}</th><th scope="col" class="num">{% translate "Interest" %}</th><th scope="col" class="num">{% translate "Instalment" %}</th><th scope="col">{% if loan.direction == "TAKEN" %}{% translate "Paid" %}{% else %}{% translate "Received" %}{% endif %}</th></tr></thead>
+        <tbody>{% for i in schedule %}<tr class="{% if i.is_paid %}inv-schedule-row--paid{% elif next and i.pk == next.pk %}inv-schedule-row--due{% endif %}">
+          <td>{{ i.number }}</td><td class="text-nowrap">{{ i.due_date|date:"j M Y" }}</td><td class="num">{{ i.principal_part|bdt }}</td><td class="num">{{ i.interest_part|bdt }}</td><td class="num fw-semibold">{{ i.amount|bdt }}</td>
+          <td>{% if i.is_paid %}<span class="mf-chip mf-chip--success">{{ i.paid_on|date:"j M Y" }}</span>{% if i.interest_expense %} <a class="small" href="{% url 'finance:expense-detail' i.interest_expense.pk %}">{{ i.interest_expense.number }}</a>{% endif %}{% elif i.due_date < today %}<span class="mf-chip mf-chip--danger">{% translate "Overdue" %}</span>{% else %}—{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+    <div class="mf-split__side">
+      {% if next and perms.investments.change_loaninstalment %}
+      <section class="card mf-card" aria-labelledby="pay-h"><div class="card-body">
+        <h2 id="pay-h" class="mf-card__title mb-1">{% if loan.direction == "TAKEN" %}{% blocktranslate with n=next.number %}Pay instalment #{{ n }}{% endblocktranslate %}{% else %}{% blocktranslate with n=next.number %}Receive instalment #{{ n }}{% endblocktranslate %}{% endif %}</h2>
+        <p class="small text-body-secondary">{{ next.amount|bdt }} {% translate "due" %} {{ next.due_date|date:"j M Y" }}{% if loan.direction == "TAKEN" and next.interest_part %} · {% blocktranslate with i=next.interest_part|bdt %}{{ i }} interest becomes an expense{% endblocktranslate %}{% endif %}</p>
+        <form method="post">{% csrf_token %}<input type="hidden" name="instalment" value="{{ next.pk }}">
+          {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
+          <button type="submit" class="btn btn-primary w-100">{% translate "Record instalment" %}</button>
+        </form>
+      </div></section>
+      {% endif %}
+      {% if loan.note %}<div class="mf-note small">{{ loan.note }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n static money %}
+{% block title %}{{ run.label }} · {{ investor }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}">{% endblock %}
+{% block body_class %}print-body{% endblock %}
+{% block shell %}<main id="main" class="print-page">
+  <div class="print-actions"><a href="{{ back }}">{% translate "Back" %}</a> · {% translate "Use your browser's Print command and choose “Save as PDF”." %}</div>
+  {% include "includes/company_header.html" with doc_title=_("Investor statement") doc_number=run.label %}
+  <div class="row mb-3">
+    <div class="col-sm-6"><strong>{{ investor.name }}</strong><br>{% translate "Investor" %} {{ investor.code }}{% if investor.phone %}<br>{{ investor.phone }}{% endif %}</div>
+    <div class="col-sm-6 text-sm-end">{% translate "Period" %}: {{ run.period_start|date:"d M Y" }} – {{ run.period_end|date:"d M Y" }}<br>{% translate "Company net profit for the period" %}: <strong>{{ run.net_profit|bdt }}</strong><br>{% translate "Status" %}: {{ run.get_status_display }}{% if run.paid_on %} · {{ run.paid_on|date:"d M Y" }}{% endif %}</div>
+  </div>
+  <table class="print-table">
+    <thead><tr><th scope="col">{% translate "Investment" %}</th><th scope="col" class="num">{% translate "Capital" %}</th><th scope="col" class="num">{% translate "Share" %}</th><th scope="col" class="num">{% translate "Days in period" %}</th><th scope="col" class="num">{% translate "Your profit" %}</th></tr></thead>
+    <tbody>
+    {% for d in rows %}<tr><td>{{ d.investment.number }}<div class="small">{% translate "since" %} {{ d.investment.invested_on|date:"d M Y" }}</div></td><td class="num">{{ d.investment.amount|bdt }}</td><td class="num">{{ d.share_percent|floatformat:"-2" }}%</td><td class="num">{{ d.days_invested }} / {{ d.period_days }}</td><td class="num">{{ d.amount|bdt }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <table class="print-table print-totals"><tr><th scope="row">{% translate "Total profit share" %}</th><td class="num"><strong>{{ total|bdt }}</strong></td></tr></table>
+  {% if run.net_profit <= 0 %}<p class="small">{% translate "The company made no profit in this period, so there is nothing to distribute." %}</p>{% endif %}
+  <p class="small">{% translate "Profit share = net profit × your share × days your capital was invested ÷ days in the period. Net profit is taken from the company's profit & loss statement." %}</p>
+</main>{% endblock %}

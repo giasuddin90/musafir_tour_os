@@ -1,0 +1,451 @@
+/* CRM & Leads (prototype CRM-01) and Customers (CU-01): toolbar, master–detail split,
+   lead panel, score buttons. */
+
+/* ---------- Intro + toolbar ---------- */
+.crm-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  margin-bottom: var(--mf-space-4);
+}
+
+.crm-intro .mf-lede {
+  margin: 0;
+}
+
+.crm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-3);
+  margin-bottom: var(--mf-space-4);
+}
+
+.crm-toolbar__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+  flex: 1 1 30rem;
+}
+
+.crm-toolbar__search {
+  flex: 1 1 13rem;
+  max-width: 20rem;
+}
+
+.crm-toolbar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--mf-ink-2);
+}
+
+.crm-toolbar__field .form-select {
+  width: auto;
+  min-width: 8.5rem;
+}
+
+.crm-toolbar__check {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.crm-toolbar__clear {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.crm-footnote {
+  margin: var(--mf-space-3) 0 0;
+  font-size: 0.75rem;
+  color: var(--mf-ink-3);
+}
+
+/* ---------- Master–detail split ---------- */
+.crm-split {
+  display: grid;
+  gap: var(--mf-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 992px) {
+  .crm-split {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+  }
+
+  .crm-split__detail {
+    position: sticky;
+    top: calc(var(--mf-topbar-height) + var(--mf-space-4));
+    max-height: calc(100vh - var(--mf-topbar-height) - 2.5rem);
+  }
+}
+
+@media (max-width: 991.98px) {
+  /* A row the user picked shows its panel first on small screens. */
+  .crm-split--picked .crm-split__detail {
+    order: -1;
+  }
+}
+
+.crm-split__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-3) var(--mf-space-4);
+}
+
+.crm-split__actions .btn {
+  flex: 1 1 8rem;
+}
+
+/* Customers use a narrow list on the left and the profile on the right. */
+.crm-split--list-left {
+  align-items: start;
+}
+
+@media (min-width: 992px) {
+  .crm-split--list-left {
+    grid-template-columns: 20rem minmax(0, 1fr);
+  }
+
+  .crm-split--list-left .crm-split__list {
+    position: sticky;
+    top: calc(var(--mf-topbar-height) + var(--mf-space-4));
+    max-height: calc(100vh - var(--mf-topbar-height) - 2.5rem);
+  }
+}
+
+@media (max-width: 991.98px) {
+  .crm-split--list-left.crm-split--picked .crm-split__list {
+    display: none;
+  }
+}
+
+/* ---------- Lead rows ---------- */
+.lead-row {
+  align-items: center;
+}
+
+.lead-row__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+.lead-row__chips {
+  display: flex;
+  gap: 0.375rem;
+}
+
+@media (max-width: 575.98px) {
+  .lead-row {
+    flex-wrap: wrap;
+  }
+
+  .lead-row__side {
+    align-items: flex-start;
+    flex-basis: 100%;
+    padding-left: 3rem;
+  }
+}
+
+/* ---------- Lead panel ---------- */
+.lead-panel {
+  padding: var(--mf-space-4);
+}
+
+.lead-panel__head,
+.lead-hero__top {
+  display: flex;
+  gap: var(--mf-space-3);
+  align-items: center;
+  margin-bottom: var(--mf-space-4);
+}
+
+.lead-panel__head .mf-avatar--lg {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 0.9375rem;
+}
+
+.lead-panel__who,
+.lead-hero__who {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lead-panel__name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.lead-panel__sub {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--mf-ink-2);
+}
+
+.lead-panel__sub a {
+  font-weight: 600;
+}
+
+.lead-panel__time {
+  font-size: 0.71875rem;
+  color: var(--mf-ink-3);
+}
+
+/* Hot / Warm / Cold buttons (prototype "Lead score (set manually)") */
+.lead-score {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mf-space-2);
+}
+
+.lead-score__btn {
+  min-height: var(--mf-control-height-sm);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface);
+  color: var(--mf-ink);
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+.lead-score__btn:hover {
+  background: var(--mf-surface-alt);
+  border-color: var(--mf-border-strong);
+}
+
+.lead-score__btn:focus-visible {
+  outline: 0;
+  box-shadow: var(--mf-focus);
+}
+
+.lead-score__btn--hot[aria-pressed="true"] {
+  background: var(--mf-accent);
+  border-color: var(--mf-accent);
+  color: var(--mf-on-dark);
+}
+
+.lead-score__btn--warm[aria-pressed="true"] {
+  background: var(--mf-warning-soft);
+  border-color: var(--mf-warning-line);
+  color: var(--mf-warning);
+}
+
+.lead-score__btn--cold[aria-pressed="true"] {
+  background: var(--mf-info-soft);
+  border-color: var(--mf-info-line);
+  color: var(--mf-info);
+}
+
+/* ---------- Lead detail ---------- */
+.lead-hero__top {
+  flex-wrap: wrap;
+}
+
+.lead-hero__name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 0.125rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.lead-hero__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.lead-hero__loss {
+  margin: var(--mf-space-3) 0 0;
+  color: var(--mf-danger);
+  font-weight: 500;
+}
+
+.lead-hero__move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-3);
+  margin-top: var(--mf-space-4);
+  padding-top: var(--mf-space-4);
+  border-top: 1px solid var(--mf-border);
+}
+
+.lead-hero__move .mf-field {
+  margin: 0;
+  flex: 1 1 10rem;
+}
+
+.lead-followup-form {
+  margin-top: var(--mf-space-3);
+  padding-top: var(--mf-space-3);
+  border-top: 1px solid var(--mf-border);
+}
+
+.lead-followup-form .mf-field {
+  margin-bottom: 0;
+}
+
+.lead-thread {
+  background: var(--mf-surface-alt);
+  max-height: 32rem;
+  overflow-y: auto;
+  border-radius: 0 0 var(--mf-radius-lg) var(--mf-radius-lg);
+}
+
+.lead-assign .mf-field {
+  margin-bottom: var(--mf-space-2);
+}
+
+/* ---------- Customers ---------- */
+.cust-row__due {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mf-accent-ink);
+}
+
+.cust-row__due small {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--mf-ink-3);
+}
+
+.cust-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-4);
+}
+
+.cust-hero__who {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.cust-hero__name {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.cust-hero__sub {
+  margin: 0.125rem 0 var(--mf-space-2);
+  color: var(--mf-ink-2);
+  font-size: 0.8125rem;
+}
+
+.cust-hero__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cust-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+}
+
+.cust-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--mf-space-4);
+  margin-bottom: var(--mf-space-4);
+}
+
+.cust-figures .mf-figure__value--accent {
+  color: var(--mf-accent-ink);
+}
+
+.cust-figures .mf-figure__value--mono {
+  font-family: var(--mf-font-mono);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.cust-tabs {
+  border-bottom: 1px solid var(--mf-border);
+  padding: 0 var(--mf-space-4);
+}
+
+.cust-tabs .nav-link {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.cust-tabs__count {
+  color: var(--mf-ink-3);
+  font-weight: 500;
+}
+
+.cust-tab-body {
+  padding: var(--mf-space-4);
+}
+
+.cust-tab-body--flush {
+  padding: 0;
+}
+
+.cust-side-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--mf-space-4);
+}
+
+.cust-side-grid .mf-card {
+  margin-bottom: 0;
+}
+
+.lead-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+}
+
+.cust-placeholder {
+  justify-content: center;
+  min-height: 24rem;
+}
+
+@media (max-width: 991.98px) {
+  .cust-placeholder {
+    display: none;
+  }
+}
+
+.cust-main {
+  min-width: 0;
+}
+
+.cust-tabs-card .mf-label.mt-4 {
+  display: block;
+}
+
+.cust-hero .inbox__back {
+  width: var(--mf-control-height-sm);
+  height: var(--mf-control-height-sm);
+}

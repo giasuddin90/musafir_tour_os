@@ -1,0 +1,1 @@
+{% load i18n %}{% if leave.start_date == leave.end_date %}{{ leave.start_date|date:"j M" }}{% if leave.start_date == today %} ({% translate "today" %}){% endif %}{% else %}{{ leave.start_date|date:"j M" }}–{{ leave.end_date|date:"j M" }}{% endif %} ({% blocktranslate count n=leave.days %}{{ n }} day{% plural %}{{ n }} days{% endblocktranslate %})
