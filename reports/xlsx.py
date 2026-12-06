@@ -65,8 +65,8 @@ def _cell(ref: str, value: Any, bold: bool) -> str:
             style = 1
         return f'<c r="{ref}" s="{style}"><v>{value}</v></c>'
     text = escape(str(value))
-    style = ' s="1"' if bold else ""
-    return f'<c r="{ref}" t="inlineStr"{style}><is><t xml:space="preserve">{text}</t></is></c>'
+    style_attr = ' s="1"' if bold else ""
+    return f'<c r="{ref}" t="inlineStr"{style_attr}><is><t xml:space="preserve">{text}</t></is></c>'
 
 
 def workbook(

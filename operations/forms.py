@@ -55,7 +55,7 @@ class CaseDetailsForm(BootstrapModelForm):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.fields["assigned_to"].queryset = staff_choices()
+        self.fields["assigned_to"].queryset = staff_choices()  # type: ignore[attr-defined]
 
 
 class DocumentUploadForm(BootstrapForm):
@@ -87,7 +87,7 @@ class TaskForm(BootstrapForm):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.fields["assigned_to"].queryset = staff_choices()
+        self.fields["assigned_to"].queryset = staff_choices()  # type: ignore[attr-defined]
 
 
 class ChecklistTemplateForm(BootstrapModelForm):

@@ -78,8 +78,10 @@ class EmployeeForm(BootstrapModelForm):
         linked = Employee.objects.exclude(user=None)
         if self.instance.pk:
             linked = linked.exclude(pk=self.instance.pk)
-            self.fields["reports_to"].queryset = Employee.objects.exclude(pk=self.instance.pk)
-        self.fields["user"].queryset = (
+            self.fields["reports_to"].queryset = Employee.objects.exclude(  # type: ignore[attr-defined]
+                pk=self.instance.pk
+            )
+        self.fields["user"].queryset = (  # type: ignore[attr-defined]
             get_user_model().objects.filter(is_active=True).exclude(pk__in=linked.values("user"))
         )
         self.fields["user"].help_text = _(
@@ -88,7 +90,7 @@ class EmployeeForm(BootstrapModelForm):
 
     def clean(self) -> dict[str, Any]:
         """Leaving needs a date; the reporting line cannot loop."""
-        data = super().clean()
+        data = super().clean() or {}
         if data.get("status") == "LEFT" and not data.get("left_on"):
             self.add_error("left_on", _("Enter the last working day."))
         manager = data.get("reports_to")
@@ -155,11 +157,11 @@ class LeaveRequestForm(BootstrapForm):
         else:
             from hr.services import active_employees
 
-            self.fields["employee"].queryset = active_employees()
+            self.fields["employee"].queryset = active_employees()  # type: ignore[attr-defined]
 
     def clean(self) -> dict[str, Any]:
         """Dates in order."""
-        data = super().clean()
+        data = super().clean() or {}
         if (
             data.get("start_date")
             and data.get("end_date")

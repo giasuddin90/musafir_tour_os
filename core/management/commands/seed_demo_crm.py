@@ -394,7 +394,7 @@ class Command(BaseCommand):
         for row in LEADS:
             name, source, service, dest, days, pax, budget, stage, score, owner, hours = row
             customer = customers.get(name) if name else None
-            contact, phone = (name, "") if customer else next(prospects)
+            contact, phone = (name or "", "") if customer else next(prospects)
             created = now - dt.timedelta(hours=hours)
             lead = Lead.objects.create(
                 customer=customer,

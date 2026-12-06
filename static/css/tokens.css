@@ -1,5 +1,5 @@
-/* Design tokens: the only place colours, spacing, radii and fonts are defined (Constitution III).
-   Values follow "prd and design/Musafir ERP Prototype.html". */
+/* Design tokens: the only place colours, spacing, radii and fonts are defined.
+   Values follow the "Brand guideline" in CLAUDE.md; change both together. */
 :root {
   --mf-font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mf-font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -82,6 +82,7 @@
 
   --mf-shadow: none;
   --mf-shadow-seg: 0 1px 2px rgba(23, 24, 28, 0.12);
+  --mf-shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.25);
   --mf-shadow-pop: 0 8px 24px rgba(23, 24, 28, 0.12);
   --mf-focus: 0 0 0 0.2rem rgba(244, 123, 32, 0.3);
 

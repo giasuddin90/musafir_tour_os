@@ -70,7 +70,7 @@ def customer_pane_context(request: HttpRequest) -> dict[str, Any]:
             del params[key]
     current = params.get("type", "")
     tabs = []
-    short = {CustomerType.FAMILY: _("Family")}
+    short: dict[str, Any] = {CustomerType.FAMILY: _("Family")}
     for value, label in [("", _("All")), *CustomerType.choices]:
         label = short.get(value, label)
         query = params.copy()

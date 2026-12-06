@@ -33,7 +33,62 @@ def test_css_rules():
             offenders.append((path.name, "id selector"))
         if path.name != "tokens.css" and re.search(r"#[0-9a-fA-F]{3,8}\b", text):
             offenders.append((path.name, "hex colour"))
+        if path.name != "tokens.css" and re.search(r"\b(rgba?|hsla?)\(", text):
+            offenders.append((path.name, "rgb/hsl colour"))
     assert offenders == []
+
+
+# Core brand tokens as written in CLAUDE.md ("Brand guideline"). Change both together.
+BRAND_TOKENS = {
+    "--mf-accent": "#f47b20",
+    "--mf-accent-hover": "#e06d15",
+    "--mf-accent-ink": "#c75a0b",
+    "--mf-orange-ink": "#9a4706",
+    "--mf-on-accent": "#17181c",
+    "--mf-ink": "#17181c",
+    "--mf-ink-2": "#4a4d57",
+    "--mf-ink-3": "#8a8e99",
+    "--mf-bg": "#f6f4f0",
+    "--mf-surface": "#ffffff",
+    "--mf-sidebar-bg": "#17181c",
+    "--mf-success": "#1f7a5c",
+    "--mf-danger": "#a8301f",
+    "--mf-info": "#2a5fa8",
+    "--mf-warning": "#6e5300",
+}
+
+
+def test_brand_tokens_match_guideline():
+    """The core colours in tokens.css match the brand guideline in CLAUDE.md."""
+    tokens = dict(
+        re.findall(r"(--mf-[\w-]+):\s*([^;]+);", (ROOT / "static/css/tokens.css").read_text())
+    )
+    actual = {name: tokens.get(name, "").strip().lower() for name in BRAND_TOKENS}
+    assert actual == BRAND_TOKENS
+
+
+def test_brand_assets_exist():
+    """Every logo, favicon and font the guideline names is in static/, and templates only link real ones."""
+    for rel in (
+        "logo/musafir-logo-colour.jpg",
+        "img/musafir-logo.png",
+        "img/favicon.svg",
+        "vendor/fonts/instrument-sans-latin-var.woff2",
+        "vendor/fonts/geist-mono-latin-var.woff2",
+    ):
+        assert (ROOT / "static" / rel).is_file(), rel
+    for path in TEMPLATES:
+        for rel in re.findall(r"\{% static '((?:img|logo)/[^']+)' %\}", path.read_text()):
+            assert (ROOT / "static" / rel).is_file(), (path.name, rel)
+
+
+def test_only_brand_fonts():
+    """No font family other than the two brand fonts is declared or loaded from outside."""
+    for path in CSS + TEMPLATES:
+        text = path.read_text()
+        assert "fonts.googleapis" not in text and "fonts.gstatic" not in text, path.name
+        for family in re.findall(r"font-family:\s*\"([^\"]+)\"", text):
+            assert family in {"Instrument Sans", "Geist Mono"}, (path.name, family)
 
 
 def test_js_uses_api_helper_for_fetch():

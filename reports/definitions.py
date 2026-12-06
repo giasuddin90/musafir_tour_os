@@ -323,22 +323,23 @@ def receivables_ageing(user: Any, f: Filters) -> Result:
     )
     if f.service:
         invoices = invoices.filter(lines__service_type=f.service).distinct()
-    buckets = {label: [0, ZERO] for label, _lo, _hi in AGE_BUCKETS}
+    counts = {label: 0 for label, _lo, _hi in AGE_BUCKETS}
+    amounts = {label: ZERO for label, _lo, _hi in AGE_BUCKETS}
     for inv in invoices.only("pk", "due_date"):
         late = (as_of - inv.due_date).days
         for label, lo, hi in AGE_BUCKETS:
             if (lo is None and late <= hi) or (
                 lo is not None and late >= lo and (hi is None or late <= hi)
             ):
-                buckets[label][0] += 1
-                buckets[label][1] += inv.balance_due
+                counts[label] += 1
+                amounts[label] += inv.balance_due
                 break
     rows = [
         Row(
-            [label, n, to_money(amount)],
+            [label, counts[label], to_money(amounts[label])],
             "/invoices/?" + ("status=UNPAID" if lo is None else "overdue=1"),
         )
-        for (label, lo, _hi), (n, amount) in zip(AGE_BUCKETS, buckets.values(), strict=True)
+        for label, lo, _hi in AGE_BUCKETS
     ]
     total = ["Total", _sum(rows, 1), _sum(rows, 2)]
     late_amount = total[2] - rows[0].cells[2]
@@ -681,8 +682,9 @@ def money_flow(user: Any, f: Filters) -> Result:
                 ]
             )
         )
-    total = ["Total", *(_sum(rows, i) if rows else ZERO for i in range(1, 6))]
-    out = total[2] + total[3] + total[4]
+    sums = [_sum(rows, i) if rows else ZERO for i in range(1, 6)]
+    total = ["Total", *sums]
+    out = sums[1] + sums[2] + sums[3]
     tiles = [
         ("Money in", total[1], "money"),
         ("Money out", out, "money"),

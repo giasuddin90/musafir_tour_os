@@ -6,7 +6,7 @@ from decimal import Decimal as D
 import pytest
 
 from company.tests.factories import BranchFactory
-from finance.reports import profit_and_loss, to_csv
+from finance.reports import company_net_profit, profit_and_loss, to_csv
 from finance.services import record_expense
 from sales.services import (
     approve_refund,
@@ -76,6 +76,15 @@ def test_independent_test(story6, accountant):
     ) == (D("89500"), D("77000"), D("12500"), D("7500"), D("5000"))
     assert c.sales == {"AIR_TICKET": D("86500"), "VISA": D("3000")}
     assert c.vat_note == 0 and not pl.is_loss
+
+
+def test_company_net_profit_matches_the_pl(story6, accountant):
+    """Investor shares use the same net profit the P&L shows."""
+    assert (
+        company_net_profit(*NOV)
+        == profit_and_loss(*NOV, accountant).current.net_profit
+        == D("5000")
+    )
 
 
 def test_refund_in_same_month(accountant, approver, seller, customer, abc, cash, time_machine):

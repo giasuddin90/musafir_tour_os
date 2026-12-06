@@ -167,7 +167,7 @@ class DistributionListView(ModulePermissionRequiredMixin, View):
             request,
             "investments/distribution_list.html",
             {
-                "runs": DistributionRun.objects.annotate(total=Sum("distributions__amount")),
+                "runs": DistributionRun.objects.annotate(distributed=Sum("distributions__amount")),
                 "form": DistributionForm(
                     initial={"period_start": start, "period_end": end, "label": label}
                 ),

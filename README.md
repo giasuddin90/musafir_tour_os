@@ -42,7 +42,7 @@ and 100% branch coverage on the money code (`sales` services/amounts/querysets, 
 `finance` services/reports). Run the suite on PostgreSQL too:
 
 ```sh
-DATABASE_URL=postgres://musafir:musafir@localhost:5432/musafir .venv/bin/pytest -o addopts="" --create-db
+DB_NAME=musafir DB_USER=musafir DB_PASSWORD=musafir .venv/bin/pytest -o addopts="" --create-db
 ```
 
 ## Layout

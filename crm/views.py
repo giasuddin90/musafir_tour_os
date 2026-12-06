@@ -298,7 +298,8 @@ def stage_steps(lead: Lead) -> list[dict[str, Any]]:
     A won lead shows every step done; a lost lead keeps the steps it reached and ends in "Lost".
     """
     path = [*OPEN_STAGES, LeadStage.LOST if lead.stage == LeadStage.LOST else LeadStage.WON]
-    current = path.index(lead.stage) if lead.stage in path else 0
+    values = [stage.value for stage in path]
+    current = values.index(lead.stage) if lead.stage in values else 0
     return [
         {
             "value": stage.value,

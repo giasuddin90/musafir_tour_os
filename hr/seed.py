@@ -114,14 +114,14 @@ def _demo(stdout: Any) -> None:
         )
     now = timezone.localtime().time()
     for email, (_c, _b, _a, _p, today_value) in DEMO_EMPLOYEES.items():
-        employee = by_email.get(email)
-        if employee is None or today_value == "LEAVE":
+        member = by_email.get(email)
+        if member is None or today_value == "LEAVE":
             continue
         if today_value == "ABSENT":
-            if now >= employee.shift_end:
-                services.record_attendance(employee, today, status=AttendanceStatus.ABSENT)
+            if now >= member.shift_end:
+                services.record_attendance(member, today, status=AttendanceStatus.ABSENT)
             continue
         check_in = dt.time.fromisoformat(today_value)
         if check_in <= now:
-            services.record_attendance(employee, today, check_in=check_in)
+            services.record_attendance(member, today, check_in=check_in)
     stdout.write("Demo employees, attendance and leave requests ready.")

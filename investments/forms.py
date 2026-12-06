@@ -42,7 +42,7 @@ class InvestorForm(BootstrapModelForm):
         taken = Investor.objects.exclude(user=None)
         if self.instance.pk:
             taken = taken.exclude(pk=self.instance.pk)
-        self.fields["user"].queryset = (
+        self.fields["user"].queryset = (  # type: ignore[attr-defined]
             get_user_model()
             .objects.filter(is_active=True, is_staff=False, is_superuser=False)
             .filter(Q(role__name="Investor") | Q(role__isnull=True))
@@ -67,7 +67,7 @@ class InvestmentForm(BootstrapForm):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         kwargs.setdefault("initial", {"invested_on": timezone.localdate()})
         super().__init__(*args, **kwargs)
-        self.fields["received_into"].queryset = _accounts()
+        self.fields["received_into"].queryset = _accounts()  # type: ignore[attr-defined]
 
 
 class DistributionForm(BootstrapForm):
@@ -88,7 +88,7 @@ class PaidForm(BootstrapForm):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         kwargs.setdefault("initial", {"paid_on": timezone.localdate()})
         super().__init__(*args, **kwargs)
-        self.fields["account"].queryset = _accounts()
+        self.fields["account"].queryset = _accounts()  # type: ignore[attr-defined]
 
 
 class LoanForm(BootstrapForm):
@@ -111,4 +111,4 @@ class LoanForm(BootstrapForm):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         kwargs.setdefault("initial", {"start_date": timezone.localdate()})
         super().__init__(*args, **kwargs)
-        self.fields["account"].queryset = _accounts()
+        self.fields["account"].queryset = _accounts()  # type: ignore[attr-defined]

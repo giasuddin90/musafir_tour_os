@@ -282,7 +282,7 @@ class EmployeeDocumentUploadView(ModulePermissionRequiredMixin, View):
         else:
             for errors in form.errors.values():
                 for error in errors:
-                    messages.error(request, error)
+                    messages.error(request, str(error))
         return redirect("hr:employee-detail", pk=employee.pk)
 
 
@@ -291,7 +291,7 @@ class EmployeeDocumentDownloadView(ModulePermissionRequiredMixin, View):
 
     permission_required = "hr.view_employee"
 
-    def get(self, request: HttpRequest, pk: Any, doc: int) -> HttpResponse:
+    def get(self, request: HttpRequest, pk: Any, doc: int) -> FileResponse:
         """Stream the file."""
         document = get_object_or_404(EmployeeDocument, pk=doc, employee_id=pk)
         try:
@@ -769,7 +769,7 @@ class MyLeaveRequestView(LoginRequiredMixin, View):
         else:
             for errors in form.errors.values():
                 for error in errors:
-                    messages.error(request, error)
+                    messages.error(request, str(error))
         return redirect("hr:me")
 
 

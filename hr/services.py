@@ -140,6 +140,7 @@ def record_attendance(
         raise DomainError("CHECK_OUT_BEFORE_IN", "Check-out must be after check-in.")
     pol = policy()
     late, early = _late_and_early(employee, check_in, check_out, pol)
+    final_status: str
     if check_in:
         final_status = AttendanceStatus.LATE if late else AttendanceStatus.PRESENT
     elif status in (AttendanceStatus.ABSENT, AttendanceStatus.ON_LEAVE, AttendanceStatus.HOLIDAY):
@@ -280,10 +281,10 @@ def attendance_board(day: dt.date, branch: Any = None) -> list[DayRow]:
         r.employee_id: r for r in AttendanceRecord.objects.filter(date=day, employee__in=employees)
     }
     leaves: dict[Any, LeaveRequest] = {}
-    for leave in LeaveRequest.objects.filter(
+    for approved in LeaveRequest.objects.filter(
         status=LeaveStatus.APPROVED, start_date__lte=day, end_date__gte=day, employee__in=employees
     ).select_related("leave_type"):
-        leaves[leave.employee_id] = leave
+        leaves[approved.employee_id] = approved
     now = timezone.localtime()
     is_today = day == now.date()
     off_day = day.weekday() in weekend_days()

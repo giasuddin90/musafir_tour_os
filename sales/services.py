@@ -334,12 +334,9 @@ def confirm_invoice(
 
         on_invoice_confirmed(invoice.lead_id)
     _notify_cost_missing(invoice)
-    from django.apps import apps
+    from operations.services import open_cases_for_invoice
 
-    if apps.is_installed("operations"):
-        from operations.services import open_cases_for_invoice
-
-        open_cases_for_invoice(invoice, by_user)  # Story 7: every confirmed booking gets a case
+    open_cases_for_invoice(invoice, by_user)  # every confirmed booking gets an operations case
     received = None
     if payment:
         amount = to_money(payment.get("amount"))

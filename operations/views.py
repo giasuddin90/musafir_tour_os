@@ -118,7 +118,7 @@ def _booking_row(case: ServiceCase) -> dict[str, Any]:
     departs = segments[0].departs_at if segments else case.travel_date
     if case.service_type == ServiceType.AIR_TICKET:
         status = services.booking_status(case)
-        label, tone = BookingStatus(status).label, BOOKING_TONE[status]
+        label, tone = str(BookingStatus(status).label), BOOKING_TONE[BookingStatus(status)]
     else:
         status = "closed" if not case.is_open else "open"
         label, tone = case.stage_label if case.is_open else _("Closed"), (
@@ -332,10 +332,10 @@ class BookingActionView(ModulePermissionRequiredMixin, View):
         back = f"{reverse('operations:bookings')}?selected={case.pk}"
         try:
             if action == "issue":
-                form = IssueTicketForm(request.POST)
-                if not form.is_valid():
+                ticket_form = IssueTicketForm(request.POST)
+                if not ticket_form.is_valid():
                     raise DomainError("TICKET_NO_REQUIRED", _("Enter the e-ticket number."))
-                services.issue_ticket(case, form.cleaned_data["ticket_no"], request.user)
+                services.issue_ticket(case, ticket_form.cleaned_data["ticket_no"], request.user)
                 messages.success(request, _("Ticket issued."))
             elif action == "release":
                 services.release_hold(case, request.user)
@@ -346,22 +346,23 @@ class BookingActionView(ModulePermissionRequiredMixin, View):
                     ),
                 )
             elif action == "details":
-                form = BookingDetailsForm(request.POST)
-                if not form.is_valid():
+                details_form = BookingDetailsForm(request.POST)
+                if not details_form.is_valid():
                     raise DomainError("INVALID", _("Check the PNR and time limit."))
+                details = details_form.cleaned_data
                 services.set_booking_details(
-                    case, form.cleaned_data["pnr"], form.cleaned_data["time_limit"], request.user
+                    case, details["pnr"], details["time_limit"], request.user
                 )
                 messages.success(request, _("Booking updated."))
             elif action == "segment":
                 if not request.user.has_perm("operations.add_flightsegment"):
                     raise Http404
-                form = SegmentForm(request.POST)
-                if not form.is_valid():
+                segment_form = SegmentForm(request.POST)
+                if not segment_form.is_valid():
                     raise DomainError(
                         "INVALID", _("Enter from, to, flight number and departure time.")
                     )
-                services.add_segment(case, form.cleaned_data, request.user)
+                services.add_segment(case, segment_form.cleaned_data, request.user)
                 messages.success(request, _("Flight added."))
             elif action == "segment-delete":
                 if not request.user.has_perm("operations.delete_flightsegment"):
@@ -580,18 +581,18 @@ class CaseActionView(ModulePermissionRequiredMixin, View):
                 added = services.attach_checklist(case, template, request.user)
                 messages.success(request, _("%(n)s document(s) added.") % {"n": added})
             elif action == "add-document":
-                form = AddDocumentForm(request.POST)
-                if not form.is_valid():
+                document_form = AddDocumentForm(request.POST)
+                if not document_form.is_valid():
                     raise DomainError("INVALID", _("Name the document."))
-                d = form.cleaned_data
+                d = document_form.cleaned_data
                 services.add_document(case, d["name"], d["rule"], d["is_mandatory"], request.user)
             elif action == "task":
                 if not request.user.has_perm("operations.add_task"):
                     raise Http404
-                form = TaskForm(request.POST)
-                if not form.is_valid():
+                task_form = TaskForm(request.POST)
+                if not task_form.is_valid():
                     raise DomainError("INVALID", _("Give the task a title, due time and person."))
-                services.create_task({**form.cleaned_data, "case": case}, request.user)
+                services.create_task({**task_form.cleaned_data, "case": case}, request.user)
                 messages.success(request, _("Task added."))
             else:
                 raise Http404
@@ -614,7 +615,8 @@ class DocumentActionView(ModulePermissionRequiredMixin, View):
                 form = DocumentUploadForm(request.POST, request.FILES)
                 if not form.is_valid():
                     raise DomainError(
-                        "INVALID", "; ".join(form.errors.get("file", [_("Choose a file.")]))
+                        "INVALID",
+                        "; ".join(str(e) for e in form.errors.get("file", [_("Choose a file.")])),
                     )
                 services.upload_document(document, form.cleaned_data["file"], request.user)
             elif action == "verify":
@@ -631,7 +633,7 @@ class DocumentFileView(ModulePermissionRequiredMixin, View):
 
     permission_required = "operations.view_casedocument"
 
-    def get(self, request: HttpRequest, pk: Any, doc: int) -> HttpResponse:
+    def get(self, request: HttpRequest, pk: Any, doc: int) -> FileResponse:
         """Stream the file."""
         case = scoped_case(request, pk)
         document = get_object_or_404(CaseDocument, pk=doc, case=case)
