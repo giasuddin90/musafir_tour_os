@@ -1,0 +1,88 @@
+# Deploy main to the production server over SSH:
+# git pull → pip install → migrate → collectstatic → (optional) restart.
+#
+# Repository settings → Secrets and variables → Actions:
+#   Secrets
+#     DEPLOY_SSH_KEY       private key whose public half is in root's ~/.ssh/authorized_keys on the server
+#     DEPLOY_KNOWN_HOSTS   output of `ssh-keyscan -t ed25519 159.223.55.90` (pins the server's host key)
+#   Variables (optional)
+#     DEPLOY_HOST          server address (default 159.223.55.90)
+#     DEPLOY_PATH          checkout of this repo on the server (default /root/musafir_tour_os)
+#     DEPLOY_RESTART_CMD   command that reloads the app, e.g. "systemctl restart gunicorn celery"
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deploys at once; a newer push waits for the running one to finish.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '159.223.55.90' }}
+      DEPLOY_USER: root
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/root/musafir_tour_os' }}
+      DEPLOY_RESTART_CMD: ${{ vars.DEPLOY_RESTART_CMD }}
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::error::Set the DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS repository secrets."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Pull, migrate and collect static on the server
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash -s -- "$DEPLOY_PATH" "$DEPLOY_RESTART_CMD" <<'REMOTE'
+          set -euo pipefail
+          APP_DIR="$1"
+          RESTART_CMD="${2:-}"
+
+          cd "$APP_DIR"
+          echo "==> git pull (main)"
+          git fetch --prune origin main
+          git checkout main
+          # Fast-forward only: stops the deploy instead of merging if the server has local commits.
+          git pull --ff-only origin main
+          git log -1 --oneline
+
+          echo "==> pip install"
+          .venv/bin/pip install --quiet -r requirements.txt
+
+          echo "==> migrate"
+          .venv/bin/python manage.py migrate --noinput
+
+          echo "==> collectstatic"
+          .venv/bin/python manage.py collectstatic --noinput
+
+          if [ -n "$RESTART_CMD" ]; then
+            echo "==> restart: $RESTART_CMD"
+            bash -c "$RESTART_CMD"
+          else
+            echo "==> DEPLOY_RESTART_CMD not set; app processes were not restarted"
+          fi
+          REMOTE
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

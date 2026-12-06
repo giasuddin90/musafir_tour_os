@@ -60,6 +60,26 @@ Tasks are acknowledged late and redelivered if a worker dies; every task is safe
 2. `python manage.py check --deploy` with the production environment.
 3. `docker compose build && docker compose run --rm web python manage.py migrate && docker compose up -d`.
 
+### Automatic deploy (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs on every push to `main` (or by hand from the Actions tab). It connects
+to the server as `root` over SSH and, in the checkout at `DEPLOY_PATH`, runs `git pull --ff-only origin main`,
+`.venv/bin/pip install -r requirements.txt`, `manage.py migrate --noinput` and `manage.py collectstatic
+--noinput`, then `DEPLOY_RESTART_CMD` if it is set. Only one deploy runs at a time.
+
+Set these in GitHub → Settings → Secrets and variables → Actions:
+
+| Name | Kind | Value |
+|---|---|---|
+| `DEPLOY_SSH_KEY` | secret | Private key of a deploy key pair; its public key goes in `/root/.ssh/authorized_keys` |
+| `DEPLOY_KNOWN_HOSTS` | secret | Output of `ssh-keyscan -t ed25519 159.223.55.90`, checked against the server's real host key |
+| `DEPLOY_HOST` | variable | Server address (default `159.223.55.90`) |
+| `DEPLOY_PATH` | variable | The repo checkout on the server (default `/root/musafir_tour_os`) |
+| `DEPLOY_RESTART_CMD` | variable | Command that reloads the app, e.g. `systemctl restart gunicorn celery` |
+
+The server checkout needs a `.venv`, a production `.env`, and read access to this GitHub repository (a
+read-only deploy key on the server), so `git pull` works without a password.
+
 ## Passwords
 
 There is no self-service reset. The super admin resets staff passwords in Settings → Staff. If the super
