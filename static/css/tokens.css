@@ -12,6 +12,7 @@
   --mf-ink: #17181c;
   --mf-ink-2: #4a4d57;
   --mf-ink-3: #8a8e99;
+  --mf-ink-deep: #0c0d10;
   --mf-on-dark: #ffffff;
   --mf-on-dark-soft: #f6f4f0;
   --mf-on-dark-muted: #d8d3c9;
@@ -28,6 +29,7 @@
   --mf-accent-light: #f9a566;
   --mf-accent-pale: #f6dfc6;
   --mf-on-accent: #17181c;
+  --mf-accent-glow: rgba(244, 123, 32, 0.22);
 
   /* Status tones: soft background, ink, line */
   --mf-success: #1f7a5c;

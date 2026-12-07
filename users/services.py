@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from audit.constants import AuditAction
 from audit.services import record
@@ -113,6 +114,16 @@ def is_sign_in_locked(email: str, ip: str | None) -> bool:
 def clear_failed_sign_ins(email: str, ip: str | None) -> None:
     """Forget failures after a successful sign-in."""
     cache.delete(_lock_key(email, ip))
+
+
+def sign_in_greeting() -> str:
+    """Greeting for the sign-in page by local (Asia/Dhaka) time: morning 05-12, afternoon 12-17."""
+    hour = timezone.localtime().hour
+    if 5 <= hour < 12:
+        return _("Good morning")
+    if 12 <= hour < 17:
+        return _("Good afternoon")
+    return _("Good evening")
 
 
 def end_sessions(user: Any, keep_session_key: str | None = None) -> int:

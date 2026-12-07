@@ -23,6 +23,14 @@
   width: auto;
 }
 
+/* The Musafir logo fallback: never below its 120px minimum width (CLAUDE.md, Logo). */
+.print-logo--brand {
+  max-height: none;
+  width: 7.5rem;
+  height: auto;
+  margin-bottom: var(--mf-space-2);
+}
+
 .print-company {
   font-size: 0.8125rem;
   color: var(--mf-ink-2);

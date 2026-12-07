@@ -259,19 +259,22 @@ Sources: the logo files below and `prd and design/Musafir ERP Prototype.html` (h
 
 | File | What it is | Use it on |
 |---|---|---|
-| `static/logo/musafir-logo-colour.jpg` | Full-colour master: globe + "M" emblem, plane, sun, palm, navy "MUSAFIR", orange "TOURS" (447×447, white background) | Light backgrounds only: sign-in page, printed documents, share pages, marketing |
-| `static/img/musafir-logo.png` | Single-colour mark with "BORN TO TRAVEL" (150×149, transparent) | App chrome: sidebar, investor portal, small sizes |
-| `static/img/favicon.svg` | Orange rounded square with white arrow | Browser tab only |
+| `static/logo/musafir-logo-colour.jpg` | Full-colour master: globe + "M" emblem, plane, sun, palm, navy "MUSAFIR", orange "TOURS" (447×447, white background) | Source file only: the PNGs below are made from it. Don't link it from pages |
+| `static/logo/musafir-logo.png` | The full-colour logo with the white background removed (284×300, transparent) | The main logo on light backgrounds: sign-in card, printed documents, share pages, marketing |
+| `static/logo/musafir-logo-dark.png` | The same logo for dark backgrounds: only the navy parts (wordmark, ring, plane, TM, lines) drawn in off-white (284×300, transparent) | The full logo on dark surfaces and dark marketing artwork |
+| `static/img/musafir-emblem-dark.png` | The dark-background emblem without the wordmark (192×192, transparent) | Small sizes on dark surfaces where the name is written beside it: sidebar, sign-in hero, investor portal |
+| `static/img/favicon.png` | The emblem (navy version) at 64×64 | Browser tab only |
 
 - Name: **Musafir Tours** (company), **Musafir Travel OS** (this system). Tagline: **Born to Travel**. Keep the
   "TM" mark on the full-colour logo.
 - Never recolour, stretch, rotate, crop, outline, add shadows to, or put text over the logo. Scale it only
   with its aspect ratio (`width` and `height` set, `img-fluid` where it can shrink).
 - Clear space around the logo is at least the height of the "M" in "MUSAFIR". Minimum width: 120px for the
-  full-colour logo, 32px for the mark.
-- The full-colour JPEG has a white background, so never place it on the dark sidebar or a coloured panel.
-  A transparent PNG/SVG of the colour logo (and a white version for dark backgrounds) is still needed from
-  the designer; until then the dark sidebar uses `static/img/musafir-logo.png`.
+  full-colour logo, 32px for the emblem. The emblem is the only allowed crop, and only with the name next
+  to it.
+- Light backgrounds use the navy version; dark backgrounds use the `-dark` version, placed straight on the
+  dark surface (no white tile). The `-dark` files are the only allowed recolour. All PNGs are made from the
+  colour master; an SVG from the designer would still be sharper.
 - Logo `<img>` tags get `alt=""` when the company name is written next to them, otherwise `alt="Musafir Tours"`.
 - Logos live in `static/` (`static/logo/`, `static/img/`), never in `media/`. The company logo uploaded in
   settings is a separate, per-company file served through its view.
@@ -305,9 +308,11 @@ JS, emails). The test pins the core values below, so changing one means changing
 | Orange text | `#C75A0B` | `--mf-accent-ink` | Links (also `--bs-link-color`) |
 | Small orange text | `#9A4706` | `--mf-orange-ink` | Orange labels/badges at body size (6.4:1 on white) |
 | Accent tints | `#FDF0E4` / `#F6CDA6` | `--mf-accent-soft` / `--mf-accent-line` | Selected rows, highlight panels, their borders |
+| Accent glow | `rgba(244,123,32,0.22)` | `--mf-accent-glow` | Soft orange glows on the dark sign-in hero only (corners, cursor spotlight) |
 | Ink | `#17181C` | `--mf-ink` | Body text, headings |
 | Ink 2 | `#4A4D57` | `--mf-ink-2` | Secondary text, labels |
 | Ink 3 | `#8A8E99` | `--mf-ink-3` | Hints, placeholders, meta only (3.3:1: not for content people must read) |
+| Ink deep | `#0C0D10` | `--mf-ink-deep` | Sign-in hero background (darker than the sidebar) |
 | Background | `#F6F4F0` | `--mf-bg` | Page background (warm off-white) |
 | Surface | `#FFFFFF` | `--mf-surface` | Cards, tables, panels, modals |
 | Surface alt / muted | `#FAF8F5` / `#F0EDE7` | `--mf-surface-alt` / `--mf-surface-muted` | Table heads, zebra rows, wells |
@@ -355,12 +360,14 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
 - Icons: Bootstrap Icons only (vendored), outline style, sized with the text. An icon-only button has a
   visible tooltip or an `aria-label`.
 - No stock photos or illustrations in the app. Travel imagery belongs to marketing, not the back office.
+  One exception: the sign-in hero has a small decorative flight-route line drawing (inline SVG, token
+  colours only, `aria-hidden`, still when `prefers-reduced-motion` is set). Don't add others.
 - Layout: dark collapsible sidebar + top bar + content, as in the prototype. Pages use `includes/page_header`,
   cards and tables from `templates/includes/`.
 
 ### Customer-facing documents (invoice, receipt, refund note, payslip, share pages)
 
-- Header: the company logo (from settings, else `static/logo/musafir-logo-colour.jpg`) top-left, company
+- Header: the company logo (from settings, else `static/logo/musafir-logo.png`) top-left, company
   name, address, phone and branch on the right; document type and number in Geist Mono.
 - Black/ink text on white, orange only for the document title rule and totals highlight, so they print well
   in greyscale. Use `pages/print.css`; check print preview.

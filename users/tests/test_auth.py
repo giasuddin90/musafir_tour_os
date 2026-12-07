@@ -2,6 +2,7 @@
 
 import pytest
 from django.urls import NoReverseMatch, reverse
+from pytest_django.asserts import assertTemplateUsed
 
 pytestmark = pytest.mark.django_db
 
@@ -74,3 +75,44 @@ def test_pages_require_sign_in(client):
     response = client.get("/")
     assert response.status_code == 302
     assert "/auth/sign-in/" in response["Location"]
+
+
+@pytest.mark.parametrize(
+    ("moment", "expected"),
+    [
+        ("2026-11-24 05:00 +06:00", "Good morning"),
+        ("2026-11-24 11:59 +06:00", "Good morning"),
+        ("2026-11-24 12:00 +06:00", "Good afternoon"),
+        ("2026-11-24 17:00 +06:00", "Good evening"),
+        ("2026-11-24 23:30 +06:00", "Good evening"),
+        ("2026-11-24 03:00 +06:00", "Good evening"),
+    ],
+)
+def test_greeting_follows_dhaka_time(time_machine, moment, expected):
+    from users.services import sign_in_greeting
+
+    time_machine.move_to(moment)
+    assert sign_in_greeting() == expected
+
+
+def test_sign_in_page_renders_enhanced_form(client, time_machine):
+    time_machine.move_to("2026-11-24 09:00 +06:00")
+    response = client.get("/auth/sign-in/")
+    assert response.status_code == 200
+    assertTemplateUsed(response, "users/sign_in.html")
+    html = response.content.decode()
+    assert "Good morning" in html
+    assert 'data-module="sign-in"' in html
+    assert 'data-module="cursor-glow"' in html
+    assert "data-password-toggle" in html
+    assert 'autocomplete="current-password"' in html
+    assert "autofocus" not in html  # staff pick the field they fill first
+    assert "logo/musafir-logo.png" in html
+    assert "img/musafir-emblem-dark.png" in html
+    assert "css/pages/auth.css" in html
+
+
+def test_signed_in_user_is_sent_home(client, make_user):
+    client.force_login(make_user())
+    response = client.get("/auth/sign-in/")
+    assert response.status_code == 302

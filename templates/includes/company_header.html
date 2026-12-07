@@ -1,8 +1,8 @@
-{% load i18n %}<header class="print-header">
+{% load i18n static %}<header class="print-header">
   <div>
-    {% if company.logo %}<img class="print-logo" src="{% url 'core:company-logo' %}" alt="{{ company.name }}" width="160" height="64">{% else %}<p class="h4 mb-1">{{ company.name }}</p>{% endif %}
+    {% if company.logo %}<img class="print-logo" src="{% url 'core:company-logo' %}" alt="" width="160" height="64">{% else %}<img class="print-logo print-logo--brand" src="{% static 'logo/musafir-logo.png' %}" alt="" width="120" height="127">{% endif %}
     <div class="print-company">
-      {% if company.logo %}<strong>{{ company.name }}</strong><br>{% endif %}
+      <strong>{{ company.name }}</strong><br>
       {% if branch %}{{ branch.printed_address|linebreaksbr }}{% else %}{{ company.address|linebreaksbr }}{% endif %}<br>
       {% if branch.phone %}{{ branch.phone }}{% else %}{{ company.phone }}{% endif %}{% if company.email %} · {{ company.email }}{% endif %}<br>
       {% if company.trade_licence_no %}{% translate "Trade licence" %}: {{ company.trade_licence_no }}{% endif %}

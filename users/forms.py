@@ -32,7 +32,7 @@ class SignInForm(BootstrapForm):
 
     email = forms.EmailField(
         label=_("Email"),
-        widget=forms.EmailInput(attrs={"autocomplete": "username", "autofocus": True}),
+        widget=forms.EmailInput(attrs={"autocomplete": "username"}),
     )
     password = forms.CharField(
         label=_("Password"), widget=forms.PasswordInput(attrs={"autocomplete": "current-password"})

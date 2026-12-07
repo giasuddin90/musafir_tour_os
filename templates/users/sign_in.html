@@ -1,43 +1,138 @@
 {% extends "base.html" %}
 {% load static i18n %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/auth.css' %}">{% endblock %}
 {% block shell %}
 <div class="auth-shell">
-  <section class="auth-hero" aria-label="{% translate 'About Musafir' %}">
+  <section class="auth-hero" aria-labelledby="auth-hero-title" data-module="cursor-glow">
+    <div class="auth-hero__cursor" aria-hidden="true"></div>
     <div class="auth-hero__brand">
-      <img class="app-sidebar__logo-img" src="{% static 'img/musafir-logo.png' %}" alt="" width="44" height="44">
+      <img class="app-sidebar__logo-img" src="{% static 'img/musafir-emblem-dark.png' %}" alt="" width="44" height="44">
       <span>
         <span class="auth-hero__name">{% translate "Musafir Tours" %}</span>
-        <span class="app-sidebar__tag">{% translate "Born to travel" %}</span>
+        <span class="auth-hero__tag">{% translate "Born to travel" %}</span>
       </span>
     </div>
-    <div>
-      <p class="auth-hero__title">{% translate "Every customer, booking and taka in one place." %}</p>
+
+    {% comment %}Decorative flight route Dhaka to Jeddah. The plane flies with SVG animateMotion;
+    auth.css hides it when the user asks for reduced motion.{% endcomment %}
+    <figure class="auth-route" aria-hidden="true">
+      <svg class="auth-route__svg" viewBox="0 0 400 190" focusable="false">
+        <defs>
+          <symbol id="auth-plane" viewBox="-10 -10 20 20" overflow="visible">
+            <path d="M 9 0 C 9 -0.9 8.2 -1.4 7 -1.4 L 2 -1.4 L -2 -8 L -4 -8 L -1.5 -1.4 L -5.5 -1.4 L -7 -4 L -8.5 -4 L -7.6 0 L -8.5 4 L -7 4 L -5.5 1.4 L -1.5 1.4 L -4 8 L -2 8 L 2 1.4 L 7 1.4 C 8.2 1.4 9 0.9 9 0 Z"></path>
+          </symbol>
+        </defs>
+        <path class="auth-route__trail" d="M 32 140 C 120 10, 280 10, 368 140"></path>
+        <path id="auth-route-jed" class="auth-route__line" d="M 32 140 C 120 10, 280 10, 368 140"></path>
+        <circle class="auth-route__origin" cx="32" cy="140" r="6"></circle>
+        <circle class="auth-route__pulse" cx="368" cy="140" r="6"></circle>
+        <circle class="auth-route__dest" cx="368" cy="140" r="6"></circle>
+        <g class="auth-route__plane" opacity="0">
+          <use href="#auth-plane" x="-9" y="-9" width="18" height="18"></use>
+          <animateMotion dur="7s" begin="0s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines="0.45 0 0.25 1"><mpath href="#auth-route-jed"></mpath></animateMotion>
+          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.88;1" dur="7s" begin="0s" repeatCount="indefinite"></animate>
+        </g>
+        <text class="auth-route__code" x="32" y="168" text-anchor="middle">DAC</text>
+        <text class="auth-route__city" x="32" y="184" text-anchor="middle">{% translate "Dhaka" %}</text>
+        <text class="auth-route__code" x="368" y="168" text-anchor="middle">JED</text>
+        <text class="auth-route__city" x="368" y="184" text-anchor="middle">{% translate "Jeddah" %}</text>
+      </svg>
+    </figure>
+
+    <div class="auth-hero__copy">
+      <h2 id="auth-hero-title" class="auth-hero__title">
+        {% translate "Every customer, booking and taka" %}
+        <span class="auth-hero__accent">{% translate "in one place." %}</span>
+      </h2>
       <p class="auth-hero__lead">{% translate "Leads, tickets, visas, Umrah, invoices, vendors and payroll, for the whole team." %}</p>
     </div>
-    <ul class="auth-hero__list">
-      <li>{% translate "Air ticketing" %}</li>
-      <li>{% translate "Hajj & Umrah" %}</li>
-      <li>{% translate "Visa processing" %}</li>
-      <li>{% translate "Tour packages" %}</li>
-      <li>{% translate "Medical tourism" %}</li>
-      <li>{% translate "Study abroad" %}</li>
+
+    <ul class="auth-chips" aria-label="{% translate 'Services' %}">
+      <li class="auth-chip"><i class="bi bi-airplane" aria-hidden="true"></i>{% translate "Air ticketing" %}</li>
+      <li class="auth-chip"><i class="bi bi-moon-stars" aria-hidden="true"></i>{% translate "Hajj & Umrah" %}</li>
+      <li class="auth-chip"><i class="bi bi-passport" aria-hidden="true"></i>{% translate "Visa processing" %}</li>
+      <li class="auth-chip"><i class="bi bi-suitcase-lg" aria-hidden="true"></i>{% translate "Tour packages" %}</li>
+      <li class="auth-chip"><i class="bi bi-building" aria-hidden="true"></i>{% translate "Hotels" %}</li>
+      <li class="auth-chip"><i class="bi bi-heart-pulse" aria-hidden="true"></i>{% translate "Medical travel" %}</li>
+      <li class="auth-chip"><i class="bi bi-mortarboard" aria-hidden="true"></i>{% translate "Study abroad" %}</li>
     </ul>
+
+    <p class="auth-hero__foot">&copy; {% now "Y" %} {% translate "Musafir Tours" %} · {% translate "Born to travel" %}</p>
   </section>
 
   <main id="main" class="auth-panel" tabindex="-1">
-    <div class="auth-card">
-      <div>
-        <h1 class="auth-card__title">{% translate "Sign in" %}</h1>
-        <p class="text-body-secondary mb-0">{% translate "Use the work email and password your admin gave you." %}</p>
+    <div class="auth-card" data-module="sign-in">
+      <img class="auth-card__logo img-fluid" src="{% static 'logo/musafir-logo.png' %}" alt="{% translate 'Musafir Tours' %}" width="120" height="127">
+
+      <div class="auth-card__intro">
+        <p class="auth-card__greeting">{{ greeting }}</p>
+        <h1 class="auth-card__title">{% translate "Sign in to Musafir Travel OS" %}</h1>
+        <p class="auth-card__lead">{% translate "Use the work email and password your admin gave you." %}</p>
       </div>
-      <form method="post" novalidate>
-        {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+
+      <form method="post" class="auth-form{% if error or form.errors %} auth-form--error{% endif %}" novalidate data-sign-in-form>
         {% csrf_token %}
-        {% include "includes/form_fields.html" %}
-        <button type="submit" class="btn btn-primary btn-lg w-100">{% translate "Sign in" %}</button>
+        {% if error %}
+          <div class="alert alert-danger auth-alert" role="alert">
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+            <span>{{ error }}</span>
+          </div>
+        {% endif %}
+        {% include "includes/form_errors.html" %}
+
+        {% with field=form.email %}
+        <div class="mf-field{% if field.errors %} mf-field--error{% endif %}">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          <div class="auth-input">
+            <i class="bi bi-envelope auth-input__icon" aria-hidden="true"></i>
+            {{ field }}
+          </div>
+          {% for err in field.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+        {% endwith %}
+
+        {% with field=form.password %}
+        <div class="mf-field{% if field.errors %} mf-field--error{% endif %}">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          <div class="auth-input auth-input--action">
+            <i class="bi bi-lock auth-input__icon" aria-hidden="true"></i>
+            {{ field }}
+            {# Shown by sign-in.js; without JavaScript the field stays a plain password field. #}
+            <button type="button" class="auth-input__action" hidden data-password-toggle
+                    aria-controls="{{ field.id_for_label }}" aria-pressed="false"
+                    aria-label="{% translate 'Show password' %}"
+                    data-label-show="{% translate 'Show password' %}"
+                    data-label-hide="{% translate 'Hide password' %}">
+              <i class="bi bi-eye" aria-hidden="true"></i>
+            </button>
+          </div>
+          {% for err in field.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+          <div class="auth-caps" role="status" aria-live="polite" data-caps-warning hidden>
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            {% translate "Caps Lock is on." %}
+          </div>
+        </div>
+        {% endwith %}
+
+        <button type="submit" class="btn btn-primary btn-lg w-100 auth-submit" data-sign-in-submit>
+          <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden data-sign-in-spinner></span>
+          <span data-sign-in-label data-busy-label="{% translate 'Signing in…' %}">{% translate "Sign in" %}</span>
+          <i class="bi bi-arrow-right auth-submit__icon" aria-hidden="true"></i>
+        </button>
       </form>
-      <p class="mf-note">{% translate "Forgot your password? Ask the super admin to set a new one." %}</p>
+
+      <div class="auth-card__notes">
+        <p class="auth-card__note">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          {% translate "Forgot your password? Ask the super admin to set a new one." %}
+        </p>
+        <p class="auth-card__note">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          {% translate "For Musafir staff only." %}
+        </p>
+      </div>
     </div>
   </main>
 </div>

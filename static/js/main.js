@@ -10,6 +10,8 @@ const KNOWN_MODULES = new Set([
   "inbox",
   "expense",
   "sidebar",
+  "sign-in",
+  "cursor-glow",
 ]);
 
 const requested = new Set();

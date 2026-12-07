@@ -30,7 +30,6 @@
 .ip-brand img {
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: var(--mf-radius);
 }
 
 .ip-brand__name {

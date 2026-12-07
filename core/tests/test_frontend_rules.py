@@ -97,8 +97,10 @@ def test_brand_assets_exist():
     """Every logo, favicon and font the guideline names is in static/, and templates only link real ones."""
     for rel in (
         "logo/musafir-logo-colour.jpg",
-        "img/musafir-logo.png",
-        "img/favicon.svg",
+        "logo/musafir-logo.png",
+        "logo/musafir-logo-dark.png",
+        "img/musafir-emblem-dark.png",
+        "img/favicon.png",
         "vendor/fonts/instrument-sans-latin-var.woff2",
         "vendor/fonts/geist-mono-latin-var.woff2",
     ):

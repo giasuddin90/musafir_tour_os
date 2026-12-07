@@ -49,7 +49,8 @@ def sign_in(request: HttpRequest) -> HttpResponse:
                 ):
                     target = ""
                 return redirect(target or "core:home")
-    return render(request, "users/sign_in.html", {"form": form, "error": error}, status=200)
+    context = {"form": form, "error": error, "greeting": services.sign_in_greeting()}
+    return render(request, "users/sign_in.html", context, status=200)
 
 
 @require_POST
