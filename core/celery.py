@@ -52,6 +52,10 @@ app.conf.beat_schedule = {
         "task": "investments.tasks.alert_loan_dues",
         "schedule": crontab(hour=8, minute=30),
     },
+    "hr-silent-attendance-devices": {
+        "task": "hr.tasks.alert_silent_devices",
+        "schedule": crontab(minute=0, hour="10-18"),
+    },
     "vendors-due-alerts": {
         "task": "vendors.tasks.alert_vendor_dues",
         "schedule": crontab(hour=8, minute=15),

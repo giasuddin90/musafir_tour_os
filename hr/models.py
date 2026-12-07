@@ -15,6 +15,9 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.translation import gettext
 
 from audit.mixins import AuditedModel
 from company.models import SingletonModel
@@ -29,6 +32,13 @@ from hr.constants import (
 )
 
 ZERO = Decimal("0.00")
+
+
+def _when(moment: dt.datetime | None) -> str:
+    """A local date and time for device lists, or "Never"."""
+    if moment is None:
+        return str(gettext("Never"))
+    return date_format(timezone.localtime(moment), "j M Y, H:i")
 
 
 class HRPolicy(SingletonModel, TimeStampedModel, AuditedModel):
@@ -185,6 +195,80 @@ class AttendanceRecord(TimeStampedModel, AuditedModel):
 
     def __str__(self) -> str:
         return f"{self.employee} {self.date}: {self.status}"
+
+
+class BiometricDevice(TimeStampedModel, AuditedModel):
+    """A fingerprint terminal (ZKTeco F22) that pushes punches to `/iclock/` over ADMS.
+
+    The serial number is the only thing the device sends to identify itself, so only registered,
+    active serials are accepted; `allowed_ip` can pin the device to the office's public address.
+    """
+
+    name = models.CharField(max_length=80)
+    serial_number = models.CharField(
+        max_length=40, unique=True, help_text="Shown on the device under System info › Device info."
+    )
+    branch = models.ForeignKey(
+        "company.Branch", on_delete=models.PROTECT, related_name="biometric_devices"
+    )
+    allowed_ip = models.GenericIPAddressField(
+        null=True,
+        blank=True,
+        help_text="Optional. Accept this device only from the office's public IP address.",
+    )
+    is_active = models.BooleanField(default=True)
+    # Connection state, written by the push endpoint with queryset.update() (not audited: it
+    # changes every few seconds and is not a business fact).
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    last_ip = models.GenericIPAddressField(null=True, blank=True)
+    attlog_stamp = models.CharField(
+        max_length=20, blank=True, help_text="Last attendance-log stamp the device reported."
+    )
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def last_seen_label(self) -> str:
+        """When the device last called in, or "Never"."""
+        return _when(self.last_seen_at)
+
+    @property
+    def last_punch_label(self) -> str:
+        """Newest punch; needs the `last_punch` annotation from the device list."""
+        return _when(getattr(self, "last_punch", None))
+
+
+class AttendancePunch(TimeStampedModel):
+    """One raw fingerprint punch as the device sent it.
+
+    Kept so a day can be rebuilt from all its punches (first = check-in, last = check-out) however
+    and in whatever order they arrive. Append-only device data, so not audited: the attendance day
+    it produces is. `employee_code` is the device user ID, matched to `Employee.code` when the day
+    is built; it is not a foreign key because a person can be enrolled on the device before (or
+    without) an employee profile.
+    """
+
+    device = models.ForeignKey(BiometricDevice, on_delete=models.PROTECT, related_name="punches")
+    employee_code = models.CharField(max_length=20)
+    punched_at = models.DateTimeField()
+    state = models.PositiveSmallIntegerField(default=0, help_text="Device state key (0 = in).")
+    verify = models.PositiveSmallIntegerField(default=0, help_text="1 = fingerprint, 15 = face…")
+
+    class Meta:
+        ordering = ["-punched_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["device", "employee_code", "punched_at"], name="hr_punch_once_per_device"
+            )
+        ]
+        indexes = [models.Index(fields=["employee_code", "punched_at"], name="hr_punch_code_time")]
+
+    def __str__(self) -> str:
+        return f"{self.employee_code} {self.punched_at:%Y-%m-%d %H:%M:%S}"
 
 
 class LeaveType(TimeStampedModel, AuditedModel):

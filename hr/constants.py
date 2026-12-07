@@ -65,3 +65,7 @@ STATUS_TONE: dict[str, str] = {
 }
 
 SALARY_EXPENSE_CATEGORY = "Salaries & wages"
+
+# Biometric terminals (ZKTeco ADMS push). A device polls the server every few seconds while it is
+# online, so one that has not called in for this long is reported as offline to HR.
+DEVICE_SILENT_AFTER_MINUTES = 30

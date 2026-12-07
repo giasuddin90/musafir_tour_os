@@ -129,6 +129,9 @@ Reuse these. Don't write a second version of any of them.
   SQL unless it is parameterised and there's a written reason.
 - **Webhooks** verify the provider's signature before doing anything, store the event, and process it in a
   Celery task.
+  The one exception is the ZKTeco fingerprint push (`/iclock/`, `hr/views_device.py`): the protocol has no
+  signature, so only registered, active device serials (optionally pinned to an IP) are accepted
+  (`docs/biometric-f22.md`).
 - Never use `|safe` on user input. Run `manage.py check --deploy` before a production release.
 
 ## Uploads (media folder)

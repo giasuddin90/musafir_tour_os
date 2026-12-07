@@ -203,6 +203,9 @@ if PRODUCTION:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    # Fingerprint terminals (ZKTeco ADMS) often can only speak plain HTTP and do not follow
+    # redirects, so their push path is answered on HTTP too (see docs/biometric-f22.md).
+    SECURE_REDIRECT_EXEMPT = [r"^iclock/"]
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True

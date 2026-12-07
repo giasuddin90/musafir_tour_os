@@ -6,10 +6,10 @@
 |---|---|
 | `web` | Django on Gunicorn (`core.wsgi`) |
 | `worker` | Celery worker: outbound messages, webhook processing, media downloads |
-| `beat` | Celery beat: SLA reassignment, follow-up reminders, overdue alerts, passport alerts, greetings, vendor dues |
+| `beat` | Celery beat: SLA reassignment, follow-up reminders, overdue alerts, passport alerts, greetings, vendor dues, offline attendance devices |
 | `db` | PostgreSQL 16 |
 | `redis` | Redis 7 (Celery broker and Django cache: sign-in lockout, presence, settings cache) |
-| `nginx` | Serves `/static/` only; `/media/` is never served (private files go through permission-checked views) |
+| `nginx` | Serves `/static/` only; `/media/` is never served (private files go through permission-checked views). Proxies `/iclock/` on plain HTTP for fingerprint devices ([biometric-f22.md](biometric-f22.md)) |
 
 Health: `GET /healthz` → `{"db": "ok", "redis": "ok"}` (200) or 503.
 
@@ -23,6 +23,7 @@ Health: `GET /healthz` → `{"db": "ok", "redis": "ok"}` (200) or 503.
 | `customers.tasks.passport_expiry_alerts` | daily 08:00 |
 | `vendors.tasks.alert_vendor_dues` | daily 08:15 |
 | `messaging.tasks.send_occasion_greetings` | daily 09:00 |
+| `hr.tasks.alert_silent_devices` (attendance devices silent for 30 minutes; skips weekly days off) | hourly 10:00–18:00 |
 
 All jobs only notify staff (and send consenting birthday/anniversary greetings); there are no automatic
 customer reminders.
@@ -91,3 +92,8 @@ Each channel account (Settings → Channels) has an env prefix such as `WA_MAIN`
 `<PREFIX>_ACCESS_TOKEN`, `<PREFIX>_APP_SECRET` and `<PREFIX>_VERIFY_TOKEN` in `.env`, set
 `MESSAGING_PROVIDER=meta`, and register the webhook URL `https://<host>/webhooks/whatsapp/<account id>/`
 (or `/webhooks/messenger/<account id>/`) with the verify token in the Meta app dashboard.
+
+## Fingerprint attendance devices
+
+ZKTeco F22 terminals push punches to `/iclock/` (ADMS). Device, server (Nginx on plain HTTP) and HR
+setup, troubleshooting and security notes: [biometric-f22.md](biometric-f22.md).

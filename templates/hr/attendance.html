@@ -4,7 +4,7 @@
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Attendance" %}{% endblock %}
 {% block page_meta %}{{ day|date:"l, j F Y" }}{% endblock %}
-{% block page_actions %}{% if perms.hr.add_attendancerecord %}<a class="btn btn-outline-secondary" href="{% url 'hr:attendance-import' %}"><i class="bi bi-fingerprint" aria-hidden="true"></i> {% translate "Import from device" %}</a>{% endif %}{% endblock %}
+{% block page_actions %}{% if perms.hr.view_biometricdevice %}<a class="btn btn-outline-secondary" href="{% url 'hr:device-list' %}"><i class="bi bi-hdd-network" aria-hidden="true"></i> {% translate "Devices" %}</a>{% endif %}{% if perms.hr.add_attendancerecord %}<a class="btn btn-outline-secondary" href="{% url 'hr:attendance-import' %}"><i class="bi bi-fingerprint" aria-hidden="true"></i> {% translate "Import from device" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
   <form class="mf-filter-bar" method="get">

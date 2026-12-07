@@ -1,8 +1,8 @@
 """HR & payroll routes."""
 
-from django.urls import path
+from django.urls import path, re_path
 
-from hr import views
+from hr import views, views_device
 
 app_name = "hr"
 urlpatterns = [
@@ -51,4 +51,13 @@ urlpatterns = [
         name="leavetype-edit",
     ),
     path("settings/hr-policy/", views.HRPolicyView.as_view(), name="policy"),
+    path("hr/devices/", views.DeviceListView.as_view(), name="device-list"),
+    path("hr/devices/new/", views.DeviceCreateView.as_view(), name="device-new"),
+    path("hr/devices/<int:pk>/", views.DeviceUpdateView.as_view(), name="device-edit"),
+    # ZKTeco ADMS push. The device builds these paths itself: no trailing slash, and some firmware
+    # adds ".aspx".
+    re_path(r"^iclock/cdata(?:\.aspx)?$", views_device.cdata, name="adms-cdata"),
+    re_path(
+        r"^iclock/(?:getrequest|devicecmd|ping)(?:\.aspx)?$", views_device.poll, name="adms-poll"
+    ),
 ]

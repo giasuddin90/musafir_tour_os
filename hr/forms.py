@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from core.forms import BootstrapForm, BootstrapModelForm, DateInput
 from core.validators import validate_document
 from hr.constants import AttendanceStatus
-from hr.models import Employee, HRPolicy, LeaveType
+from hr.models import BiometricDevice, Employee, HRPolicy, LeaveType
 from hr.services import WEEKDAY_CODES
 
 
@@ -178,6 +178,22 @@ class LeaveTypeForm(BootstrapModelForm):
         model = LeaveType
         fields = ["name", "days_per_year", "is_paid", "is_active"]
         help_texts = {"days_per_year": _("0 = no yearly limit (for example unpaid leave).")}
+
+
+class BiometricDeviceForm(BootstrapModelForm):
+    """Register a fingerprint terminal that pushes attendance (ADMS)."""
+
+    class Meta:
+        model = BiometricDevice
+        fields = ["name", "serial_number", "branch", "allowed_ip", "is_active"]
+        labels = {"allowed_ip": _("Allowed IP")}
+        help_texts = {
+            "name": _('Where the device is, for example "Dhaka front desk".'),
+        }
+
+    def clean_serial_number(self) -> str:
+        """Serial numbers are compared in capitals, without spaces."""
+        return str(self.cleaned_data["serial_number"]).strip().upper()
 
 
 class HRPolicyForm(BootstrapModelForm):

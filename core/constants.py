@@ -73,6 +73,7 @@ class NotificationKind(models.TextChoices):
     TICKET_TIME_LIMIT = "TICKET_TIME_LIMIT", _("Ticket time limit")
     INVESTOR_STATEMENT = "INVESTOR_STATEMENT", _("Investor statement ready")
     LOAN_INSTALMENT_DUE = "LOAN_INSTALMENT_DUE", _("Loan instalment due")
+    DEVICE_OFFLINE = "DEVICE_OFFLINE", _("Attendance device offline")
 
 
 class DocType(models.TextChoices):

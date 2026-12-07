@@ -11,7 +11,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -29,6 +29,7 @@ from hr.constants import STATUS_TONE, AttendanceStatus, EmploymentStatus, LeaveS
 from hr.forms import (
     ROW_STATUSES,
     AdvanceForm,
+    BiometricDeviceForm,
     BiometricImportForm,
     EmployeeDocumentForm,
     EmployeeForm,
@@ -40,6 +41,7 @@ from hr.forms import (
 )
 from hr.models import (
     AttendanceRecord,
+    BiometricDevice,
     Employee,
     EmployeeDocument,
     HRPolicy,
@@ -846,6 +848,55 @@ class LeaveTypeUpdateView(SettingsUpdateView):
     permission_required = "hr.change_leavetype"
     title = _("Leave type")
     list_url_name = "hr:leavetype-list"
+
+
+class DeviceListView(SettingsListView):
+    """Fingerprint terminals that push attendance, with their connection state."""
+
+    model = BiometricDevice
+    permission_required = "hr.view_biometricdevice"
+    title = _("Attendance devices")
+    columns = [
+        (_("Name"), "name"),
+        (_("Serial number"), "serial_number"),
+        (_("Branch"), "branch"),
+        (_("Last connected"), "last_seen_label"),
+        (_("Last punch"), "last_punch_label"),
+        (_("Active"), "is_active"),
+    ]
+    create_url_name = "hr:device-new"
+    create_perm = "hr.add_biometricdevice"
+    edit_url_name = "hr:device-edit"
+
+    def get_queryset(self) -> Any:
+        """With the branch and newest punch."""
+        return (
+            super()
+            .get_queryset()
+            .select_related("branch")
+            .annotate(last_punch=Max("punches__punched_at"))
+            .order_by("name")
+        )
+
+
+class DeviceCreateView(SettingsCreateView):
+    """Register a device."""
+
+    model = BiometricDevice
+    form_class = BiometricDeviceForm
+    permission_required = "hr.add_biometricdevice"
+    title = _("New attendance device")
+    list_url_name = "hr:device-list"
+
+
+class DeviceUpdateView(SettingsUpdateView):
+    """Edit a device."""
+
+    model = BiometricDevice
+    form_class = BiometricDeviceForm
+    permission_required = "hr.change_biometricdevice"
+    title = _("Attendance device")
+    list_url_name = "hr:device-list"
 
 
 class HRPolicyView(ModulePermissionRequiredMixin, View):

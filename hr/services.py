@@ -20,7 +20,9 @@ from django.utils import timezone
 from core.dates import month_bounds
 from core.exceptions import DomainError
 from core.money import ZERO, percent_of, to_money
+from hr.adms import RawPunch
 from hr.constants import (
+    DEVICE_SILENT_AFTER_MINUTES,
     SALARY_EXPENSE_CATEGORY,
     AttendanceSource,
     AttendanceStatus,
@@ -29,7 +31,9 @@ from hr.constants import (
     PayrollStatus,
 )
 from hr.models import (
+    AttendancePunch,
     AttendanceRecord,
+    BiometricDevice,
     Employee,
     HRPolicy,
     LeaveRequest,
@@ -256,6 +260,120 @@ def import_biometric_csv(raw: bytes, by_user: Any) -> ImportResult:
             else:
                 result.saved += 1
     return result
+
+
+# --------------------------------------------------------------------------- biometric push (ADMS)
+
+
+def device_for_push(serial: str, ip: str | None) -> BiometricDevice | None:
+    """The registered, active device with this serial number, if the request may speak for it.
+
+    The push protocol has no signature, so the serial is checked against the register and, when the
+    device is pinned to an address, so is the caller's IP.
+    """
+    serial = serial.strip().upper()
+    if not serial:
+        return None
+    device = BiometricDevice.objects.filter(serial_number=serial, is_active=True).first()
+    if device is None or (device.allowed_ip and device.allowed_ip != ip):
+        return None
+    return device
+
+
+def mark_device_seen(device: BiometricDevice, ip: str | None, stamp: str = "") -> None:
+    """Record that the device called in (a plain update: connection state is not audited)."""
+    changes: dict[str, Any] = {"last_seen_at": timezone.now(), "last_ip": ip}
+    if stamp.isdigit():
+        changes["attlog_stamp"] = stamp[:20]
+    BiometricDevice.objects.filter(pk=device.pk).update(**changes)
+
+
+def store_punches(device: BiometricDevice, punches: list[RawPunch]) -> list[tuple[str, dt.date]]:
+    """Save the device's punches (repeats are ignored) and return the employee-days they touch."""
+    tz = timezone.get_current_timezone()
+    rows = [
+        AttendancePunch(
+            device=device,
+            employee_code=p.code,
+            punched_at=timezone.make_aware(p.punched_at, tz),
+            state=p.state,
+            verify=p.verify,
+        )
+        for p in punches
+    ]
+    AttendancePunch.objects.bulk_create(rows, ignore_conflicts=True)
+    return sorted({(p.code, p.punched_at.date()) for p in punches})
+
+
+def rebuild_attendance_from_punches(days: list[tuple[str, dt.date]]) -> int:
+    """Rebuild each employee-day from all its punches: first = check-in, last = check-out.
+
+    Punches arrive one by one and from several devices, so the whole day is worked out again each
+    time. A day HR entered by hand is left alone, and punches for unknown IDs, future days or days
+    before joining are kept but not counted. Returns how many days were saved.
+    """
+    tz = timezone.get_current_timezone()
+    employees = {e.code: e for e in Employee.objects.filter(code__in={code for code, _d in days})}
+    saved = 0
+    for code, day in days:
+        employee = employees.get(code)
+        if employee is None:
+            continue
+        existing = AttendanceRecord.objects.filter(employee=employee, date=day).first()
+        if existing is not None and existing.source == AttendanceSource.MANUAL:
+            continue
+        start = timezone.make_aware(dt.datetime.combine(day, dt.time.min), tz)
+        stamps = AttendancePunch.objects.filter(
+            employee_code=code, punched_at__gte=start, punched_at__lt=start + dt.timedelta(days=1)
+        ).values_list("punched_at", flat=True)
+        times = sorted({timezone.localtime(stamp, tz).time() for stamp in stamps})
+        if not times:
+            continue
+        try:
+            record_attendance(
+                employee,
+                day,
+                check_in=times[0],
+                check_out=times[-1] if len(times) > 1 else None,
+                source=AttendanceSource.BIOMETRIC,
+            )
+        except DomainError:
+            continue
+        saved += 1
+    return saved
+
+
+def alert_silent_devices() -> int:
+    """Tell HR about active devices that stopped calling in (working days only, once a day each)."""
+    from django.urls import reverse
+
+    from core.constants import NotificationKind
+    from core.models import Notification
+    from core.services import notify_many
+    from users.services import active_users_with_perm
+
+    now = timezone.now()
+    today = timezone.localdate()
+    if today.weekday() in weekend_days():
+        return 0
+    cutoff = now - dt.timedelta(minutes=DEVICE_SILENT_AFTER_MINUTES)
+    silent = BiometricDevice.objects.filter(is_active=True).filter(
+        Q(last_seen_at__isnull=True) | Q(last_seen_at__lt=cutoff)
+    )
+    users = active_users_with_perm("hr.change_biometricdevice")
+    reported = 0
+    for device in silent:
+        key = f"device-offline:{device.pk}:{today}"
+        if Notification.objects.filter(dedupe_key=key).exists():
+            continue
+        if device.last_seen_at is None:
+            text = f"{device.name} has never connected. Check its cloud server setting."
+        else:
+            seen = timezone.localtime(device.last_seen_at)
+            text = f"{device.name} has not connected since {seen:%d %b %H:%M}. Check power and network."
+        notify_many(users, NotificationKind.DEVICE_OFFLINE, text, reverse("hr:device-list"), key)
+        reported += 1
+    return reported
 
 
 @dataclass
