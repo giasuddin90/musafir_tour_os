@@ -63,6 +63,11 @@
   </section>
 
   <main id="main" class="auth-panel" tabindex="-1">
+    {# Decorative plane leaving a dashed trail, top right; reuses the hero's plane symbol. #}
+    <svg class="auth-panel__plane" viewBox="0 0 120 140" aria-hidden="true" focusable="false">
+      <path class="auth-panel__trail" d="M 4 136 C 70 120, 96 80, 86 30"></path>
+      <use class="auth-panel__plane-icon" href="#auth-plane" x="68" y="-4" width="44" height="44" transform="rotate(-35 90 18)"></use>
+    </svg>
     <div class="auth-card" data-module="sign-in">
       <img class="auth-card__logo img-fluid" src="{% static 'logo/musafir-logo.png' %}" alt="{% translate 'Musafir Tours' %}" width="120" height="127">
 
@@ -125,11 +130,11 @@
 
       <div class="auth-card__notes">
         <p class="auth-card__note">
-          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          <i class="bi bi-question-circle" aria-hidden="true"></i>
           {% translate "Forgot your password? Ask the super admin to set a new one." %}
         </p>
         <p class="auth-card__note">
-          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
           {% translate "For Musafir staff only." %}
         </p>
       </div>

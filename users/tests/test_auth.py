@@ -110,6 +110,8 @@ def test_sign_in_page_renders_enhanced_form(client, time_machine):
     assert "logo/musafir-logo.png" in html
     assert "img/musafir-emblem-dark.png" in html
     assert "css/pages/auth.css" in html
+    assert 'placeholder="Enter your email"' in html
+    assert 'placeholder="Enter your password"' in html
 
 
 def test_signed_in_user_is_sent_home(client, make_user):

@@ -221,6 +221,34 @@
   align-items: center;
   justify-content: center;
   padding: var(--mf-space-5) var(--mf-space-4) var(--mf-space-6);
+  background:
+    radial-gradient(circle at 100% 0%, var(--mf-accent-soft), transparent 45%),
+    radial-gradient(circle at 100% 100%, var(--mf-accent-soft), transparent 45%),
+    var(--mf-bg);
+}
+
+/* Small plane with a dashed trail in the top-right corner, from 992px. */
+.auth-panel__plane {
+  position: absolute;
+  top: var(--mf-space-6);
+  right: var(--mf-space-6);
+  display: none;
+  width: 9rem;
+  height: auto;
+  pointer-events: none;
+  animation: auth-plane-float 6s ease-in-out infinite;
+}
+
+.auth-panel__trail {
+  fill: none;
+  stroke: var(--mf-border-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 4 6;
+}
+
+.auth-panel__plane-icon {
+  fill: var(--mf-ink-3);
 }
 
 .auth-card {
@@ -238,7 +266,7 @@
 
 .auth-card__logo {
   display: none;
-  width: 7.5rem;
+  width: 8.5rem;
   height: auto;
 }
 
@@ -246,7 +274,7 @@
   margin: 0 0 var(--mf-space-1);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--mf-orange-ink);
 }
@@ -342,6 +370,15 @@
   justify-content: center;
   gap: var(--mf-space-2);
   margin-top: var(--mf-space-1);
+  border: 0;
+  font-weight: 600;
+  background-image: linear-gradient(90deg, var(--mf-accent-hover), var(--mf-accent));
+  transition: filter 0.15s ease;
+}
+
+.auth-submit:hover,
+.auth-submit:focus-visible {
+  filter: brightness(0.95);
 }
 
 .auth-submit__icon {
@@ -374,8 +411,9 @@
 }
 
 .auth-card__note .bi {
-  margin-top: 0.125rem;
-  color: var(--mf-ink-3);
+  margin-top: 0.0625rem;
+  font-size: 1rem;
+  color: var(--mf-accent-ink);
 }
 
 /* ---------- Motion ---------- */
@@ -394,6 +432,17 @@
   100% {
     opacity: 0;
     transform: scale(3);
+  }
+}
+
+@keyframes auth-plane-float {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  50% {
+    transform: translate(0.25rem, -0.375rem);
   }
 }
 
@@ -430,7 +479,8 @@
   .auth-card,
   .auth-form--error,
   .auth-route__line,
-  .auth-route__pulse {
+  .auth-route__pulse,
+  .auth-panel__plane {
     animation: none;
   }
 
@@ -492,6 +542,12 @@
   }
 
   .auth-panel {
+    position: relative;
+    overflow: hidden;
     padding: var(--mf-space-7) var(--mf-space-6);
+  }
+
+  .auth-panel__plane {
+    display: block;
   }
 }

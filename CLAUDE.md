@@ -361,8 +361,9 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
 - Icons: Bootstrap Icons only (vendored), outline style, sized with the text. An icon-only button has a
   visible tooltip or an `aria-label`.
 - No stock photos or illustrations in the app. Travel imagery belongs to marketing, not the back office.
-  One exception: the sign-in hero has a small decorative flight-route line drawing (inline SVG, token
-  colours only, `aria-hidden`, still when `prefers-reduced-motion` is set). Don't add others.
+  One exception: the sign-in page has a small decorative flight-route line drawing in the hero and a
+  plane with a dashed trail in the form side's corner (inline SVG, token colours only, `aria-hidden`,
+  still when `prefers-reduced-motion` is set). Don't add others.
 - Layout: dark collapsible sidebar + top bar + content, as in the prototype. Pages use `includes/page_header`,
   cards and tables from `templates/includes/`.
 
