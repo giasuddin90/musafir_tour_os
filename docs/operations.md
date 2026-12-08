@@ -60,6 +60,14 @@ Tasks are acknowledged late and redelivered if a worker dies; every task is safe
 2. `python manage.py check --deploy` with the production environment.
 3. `docker compose build && docker compose run --rm web python manage.py migrate && docker compose up -d`.
 
+## Demo data
+
+`manage.py seed_demo` adds months of made-up business data for demos. It is **not** a scheduled
+job and nothing calls it: not migrations, signals, Celery beat or other seed commands. Never run it on
+the production database. It refuses when `DEBUG` is off unless `--allow-non-debug` is passed, so use
+that flag only on a staging or demo server. It only adds rows and runs in one transaction. The demo
+customers use `@demo.musafir.test` addresses.
+
 ## Passwords
 
 There is no self-service reset. The super admin resets staff passwords in Settings → Staff. If the super

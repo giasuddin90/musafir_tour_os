@@ -38,6 +38,7 @@ Use the virtualenv: `.venv/bin/python`, not bare `python`.
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py seed_release1 --demo     # roles, templates, categories + demo company; writes .env.demo
+.venv/bin/python manage.py seed_demo --months 12   # manual only: a year of demo business; adds, never replaces
 .venv/bin/python manage.py runserver
 .venv/bin/python manage.py makemigrations && .venv/bin/python manage.py migrate
 .venv/bin/pytest                                     # tests (pytest-django; not manage.py test)
