@@ -1,0 +1,58 @@
+/* Branded error pages (403, 404, 500): a centred card on the page background, no app shell. */
+.mf-error-body {
+  background: var(--mf-bg);
+}
+
+.mf-error {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mf-space-5) var(--mf-space-4);
+}
+
+.mf-error__card {
+  width: 100%;
+  max-width: 28rem;
+  padding: var(--mf-space-6) var(--mf-space-5);
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  text-align: center;
+}
+
+.mf-error__logo {
+  display: block;
+  margin: 0 auto var(--mf-space-5);
+}
+
+.mf-error__code {
+  margin-bottom: var(--mf-space-2);
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mf-orange-ink);
+}
+
+.mf-error__title {
+  margin-bottom: var(--mf-space-3);
+  font-size: var(--mf-text-2xl);
+  line-height: var(--mf-leading-tight);
+}
+
+.mf-error__text {
+  margin-bottom: var(--mf-space-3);
+  color: var(--mf-ink-2);
+}
+
+.mf-error__hint {
+  margin-bottom: var(--mf-space-3);
+  font-size: var(--mf-text-sm);
+  color: var(--mf-ink-2);
+}
+
+.mf-error__card .btn {
+  margin-top: var(--mf-space-2);
+}

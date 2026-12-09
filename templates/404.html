@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static i18n %}
+{# Shown for missing pages and for pages a role may not see (both answer 404 on purpose). #}
+{% block title %}{% translate "Page not found" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/error.css' %}">{% endblock %}
+{% block body_class %}mf-error-body{% endblock %}
+{% block shell %}
+  {% translate "Page not found" as title %}
+  {% if user.is_authenticated %}
+    {% translate "This page doesn't exist, or your role can't open it. Check the address, or go back to the dashboard." as text %}
+    {% include "includes/error_card.html" with code=404 title=title text=text home=True %}
+  {% else %}
+    {% translate "This link doesn't work any more, or the address is wrong." as text %}
+    {% translate "If someone sent you this link, ask them for a new one." as hint %}
+    {% include "includes/error_card.html" with code=404 title=title text=text hint=hint %}
+  {% endif %}
+{% endblock %}

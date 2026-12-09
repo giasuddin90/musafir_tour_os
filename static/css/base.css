@@ -24,7 +24,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   font-family: var(--mf-font);
   font-size: var(--bs-body-font-size);
-  line-height: 1.5;
+  line-height: var(--mf-leading-normal);
   color: var(--mf-ink);
   background: var(--mf-bg);
 }
@@ -48,12 +48,12 @@ h6,
 
 .h5,
 h5 {
-  font-size: 1.0625rem;
+  font-size: var(--mf-text-lg);
 }
 
 .h6,
 h6 {
-  font-size: 0.9375rem;
+  font-size: var(--mf-text-md);
 }
 
 a {
@@ -81,7 +81,7 @@ textarea {
   position: absolute;
   left: var(--mf-space-3);
   top: var(--mf-space-3);
-  z-index: 2000;
+  z-index: var(--mf-z-skip-link);
   background: var(--mf-surface);
   padding: var(--mf-space-2) var(--mf-space-3);
   border-radius: var(--mf-radius);
@@ -90,7 +90,7 @@ textarea {
 .mono,
 code {
   font-family: var(--mf-font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 code {
@@ -108,5 +108,5 @@ code {
 
 .small,
 small {
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }

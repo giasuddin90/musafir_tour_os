@@ -1,0 +1,22 @@
+{% load static i18n %}<!doctype html>
+{# Django renders this with an empty context and no request, so it doesn't extend base.html: #}
+{# it must still work when the base template or a context processor is what failed. #}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% translate "Something went wrong" %} · {% translate "Musafir Travel OS" %}</title>
+  <link rel="icon" href="{% static 'img/favicon.png' %}" type="image/png">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.8/css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pages/error.css' %}">
+</head>
+<body class="mf-error-body">
+  {% translate "Something went wrong on our side" as title %}
+  {% translate "The error has been logged. Try again in a minute; if it keeps happening, tell an admin what you were doing." as text %}
+  {% include "includes/error_card.html" with code=500 title=title text=text home=True %}
+</body>
+</html>

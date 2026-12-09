@@ -1,0 +1,11 @@
+{% load static i18n %}{# Branded error card: 403, 404 and 500. Params: code, title, text, hint, home (bool). #}
+<main id="main" class="mf-error" tabindex="-1">
+  <div class="mf-error__card">
+    <img class="mf-error__logo img-fluid" src="{% static 'logo/musafir-logo.png' %}" alt="{% translate 'Musafir Tours' %}" width="120" height="127">
+    <p class="mf-error__code">{% blocktranslate %}Error {{ code }}{% endblocktranslate %}</p>
+    <h1 class="mf-error__title">{{ title }}</h1>
+    <p class="mf-error__text">{{ text }}</p>
+    {% if hint %}<p class="mf-error__hint">{{ hint }}</p>{% endif %}
+    {% if home %}<a class="btn btn-primary" href="{% url 'core:home' %}">{% translate "Back to dashboard" %}</a>{% endif %}
+  </div>
+</main>

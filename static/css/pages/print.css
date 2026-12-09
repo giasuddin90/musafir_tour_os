@@ -31,14 +31,14 @@
 
 .print-company {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-style: normal;
   color: var(--mf-ink-2);
 }
 
 .print-company-name {
   display: block;
-  font-size: 1rem;
+  font-size: var(--mf-text-md);
   color: var(--mf-ink);
 }
 
@@ -62,13 +62,13 @@
 
 .print-doc-type {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--mf-text-2xl);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .print-doc-number {
-  font-size: 1rem;
+  font-size: var(--mf-text-md);
   color: var(--mf-ink);
 }
 
@@ -145,7 +145,7 @@
   display: block;
   margin: 0 0 var(--mf-space-1);
   color: var(--mf-ink-2);
-  font-size: 0.6875rem;
+  font-size: var(--mf-text-2xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-align: left;
@@ -168,7 +168,7 @@
 }
 
 .doc-party__name {
-  font-size: 1.0625rem;
+  font-size: var(--mf-text-lg);
   font-weight: 700;
 }
 
@@ -185,7 +185,7 @@
 
 .doc-facts dt {
   color: var(--mf-ink-2);
-  font-size: 0.6875rem;
+  font-size: var(--mf-text-2xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -198,7 +198,7 @@
 
 .doc-lines thead th {
   color: var(--mf-ink-2);
-  font-size: 0.6875rem;
+  font-size: var(--mf-text-2xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -226,7 +226,7 @@
 .doc-line__meta {
   display: block;
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 400;
 }
 
@@ -236,7 +236,7 @@
   gap: 0 var(--mf-space-3);
   margin-top: var(--mf-space-1);
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .doc-bottom {
@@ -247,7 +247,7 @@
 
 .doc-notes p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 .doc-balance th,
@@ -268,7 +268,7 @@
 
 .doc-amount__value {
   font-family: var(--mf-font-mono);
-  font-size: 1.75rem;
+  font-size: var(--mf-text-3xl);
   letter-spacing: -0.02em;
 }
 
@@ -277,13 +277,13 @@
   padding-top: var(--mf-space-3);
   border-top: 1px solid var(--mf-border);
   color: var(--mf-ink-2);
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 .doc-private {
   margin: var(--mf-space-4) 0 0;
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 @media (min-width: 576px) {
@@ -304,7 +304,7 @@
   }
 
   .doc-amount__value {
-    font-size: 2.25rem;
+    font-size: var(--mf-text-4xl);
   }
 }
 

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load static i18n %}
+{% block title %}{% translate "You can't do that" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/error.css' %}">{% endblock %}
+{% block body_class %}mf-error-body{% endblock %}
+{% block shell %}
+  {% translate "You can't do that" as title %}
+  {% translate "Your role doesn't allow this action. If you need it for your work, ask an admin to change your role." as text %}
+  {% include "includes/error_card.html" with code=403 title=title text=text home=user.is_authenticated %}
+{% endblock %}

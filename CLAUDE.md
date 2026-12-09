@@ -221,9 +221,10 @@ PostgreSQL-only fields or lookups.
   `form_errors`, `pagination`, `empty_state`, `status_badge`, `money`, `history_timeline`, `settings_list`,
   `settings_form`, …). Settings pages use the generic views in `core/views_generic.py`.
 - Bootstrap components and utilities first, then our own classes.
-- All colours, spacing, radii and fonts are CSS variables (`--mf-*`) in the one `:root` block in
-  `static/css/tokens.css`, which also overrides Bootstrap's `--bs-*`. No hex values anywhere else. The
-  only other block there is the `@media (min-width: 576px)` one that switches sizes to desktop density.
+- All colours, spacing, radii, fonts, font sizes, line heights, motion and layers are CSS variables
+  (`--mf-*`) in the one `:root` block in `static/css/tokens.css`, which also overrides Bootstrap's
+  `--bs-*`. No hex values anywhere else. The only other blocks there are the `@media (min-width: 576px)`
+  one that switches sizes to desktop density and the `prefers-reduced-motion` one that zeroes durations.
 - No inline `style=""`, no ID selectors in CSS, no `!important`.
 - CSS is split by purpose under `static/css/`, linked from `base.html` in this order: `tokens.css`, `base.css`,
   `components.css`, `layout.css`, then a page file in `pages/` only when needed (`pages/invoice.css`).
@@ -342,6 +343,13 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
 - Body text 14px from 576px up and 16px below it (`--bs-body-font-size`, mobile first in `tokens.css`); inputs
   follow `--mf-input-font-size`, controls `--mf-control-height*` (44px on mobile).
   Headings weight 700 with slight negative letter-spacing; body 400; labels 500.
+- **Type ramp.** Every `font-size` is a step of the ramp, never a raw value: `--mf-text-2xs` 11px (eyebrows,
+  tags), `xs` 12px (meta, badges), `sm` 13px (secondary text, dense tables, mono), `base` 14px, `md` 16px
+  (h6, icons in controls), `lg` 18px (card titles, h5), `xl` 20px (top bar, section titles), `2xl` 24px
+  (page titles, figures), `3xl` 28px (intro titles), `4xl` 36px (the one big amount on a document), and
+  `--mf-text-display` for the sign-in hero only. Line heights use `--mf-leading-none|tight|snug|normal`.
+  Need a size that isn't there? Use the nearest step; adding a step means changing this list, `tokens.css`
+  and `test_frontend_rules.py::TYPE_RAMP` together.
 - Sentence case in buttons, headings, labels and messages ("Add payment", not "ADD PAYMENT"). Uppercase is
   only for small eyebrow labels (stat labels, table group labels), done in CSS with `text-transform` and
   letter-spacing, never typed in capitals.
@@ -355,6 +363,12 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
   (dropdowns, popovers, modals: `--mf-shadow-pop`) and small raised controls (`--mf-shadow-seg`,
   `--mf-shadow-knob`).
 - Focus is always visible: `--mf-focus` (orange ring). Never remove an outline without replacing it.
+- Motion is short and quiet: transitions use `--mf-duration-fast` (150ms), `--mf-duration` (200ms) or
+  `--mf-duration-slow` (400ms) with `--mf-ease`, only on colour, background, border, opacity and transform.
+  The tokens drop to 0 under `prefers-reduced-motion`, so a transition that reads them needs no extra rule.
+  No entrance animations in the app (the sign-in hero is the one exception).
+- Layers: `z-index` uses `--mf-z-topbar`, `--mf-z-sticky` or `--mf-z-skip-link` (slotted between
+  Bootstrap's own), never a raw number. `-1` inside a component is fine.
 
 ### Icons, imagery and layout
 
@@ -366,6 +380,10 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
   still when `prefers-reduced-motion` is set). Don't add others.
 - Layout: dark collapsible sidebar + top bar + content, as in the prototype. Pages use `includes/page_header`,
   cards and tables from `templates/includes/`.
+- Error pages (`templates/404.html`, `403.html`, `500.html`) share `includes/error_card.html` and
+  `pages/error.css`: logo, code, title, what to do next, no app shell. Signed-out visitors (e.g. an old
+  share link) get no staff links. `500.html` doesn't extend `base.html`, because Django renders it with no
+  context.
 
 ### Customer-facing documents (invoice, receipt, refund note, payslip, share pages)
 

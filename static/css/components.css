@@ -139,7 +139,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.0625rem;
+  font-size: var(--mf-text-lg);
 }
 
 .mf-icon-btn:hover {
@@ -185,7 +185,7 @@
 .mf-card__title,
 .mf-card h2.h6,
 .mf-card .card-body > h2.h6:first-child {
-  font-size: 1.0625rem;
+  font-size: var(--mf-text-lg);
   font-weight: 700;
   margin: 0;
 }
@@ -197,7 +197,7 @@
 
 .mf-card__link {
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 /* Dark highlight card (prototype "Musafir AI suggests") */
@@ -250,7 +250,7 @@ a.mf-stat:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.0625rem;
+  font-size: var(--mf-text-lg);
   background: var(--mf-surface-muted);
   color: var(--mf-ink-2);
 }
@@ -278,7 +278,7 @@ a.mf-stat:hover {
 
 .mf-stat__label {
   color: var(--mf-ink-3);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -286,10 +286,10 @@ a.mf-stat:hover {
 }
 
 .mf-stat__value {
-  font-size: 1.75rem;
+  font-size: var(--mf-text-3xl);
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: var(--mf-leading-tight);
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
@@ -324,7 +324,7 @@ a.mf-kpi:hover {
 }
 
 .mf-kpi__label {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 500;
   color: var(--mf-ink-3);
   letter-spacing: 0.04em;
@@ -332,16 +332,16 @@ a.mf-kpi:hover {
 }
 
 .mf-kpi__value {
-  font-size: 1.625rem;
+  font-size: var(--mf-text-2xl);
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: var(--mf-leading-tight);
 }
 
 .mf-kpi .mf-chip {
   align-self: flex-start;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
 }
 
 /* Compact figure tile (prototype customer summary) */
@@ -360,13 +360,13 @@ a.mf-kpi:hover {
 }
 
 .mf-figure__value {
-  font-size: 1.375rem;
+  font-size: var(--mf-text-2xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .mf-figure__note {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -377,7 +377,7 @@ a.mf-kpi:hover {
   --bs-badge-font-size: 0.6875rem;
   --bs-badge-font-weight: 600;
   --bs-badge-border-radius: var(--mf-radius-xs);
-  line-height: 1;
+  line-height: var(--mf-leading-none);
   letter-spacing: 0;
 }
 
@@ -422,9 +422,9 @@ a.mf-kpi:hover {
   display: inline-flex;
   align-items: center;
   gap: var(--mf-space-1);
-  font-size: 0.6875rem;
+  font-size: var(--mf-text-2xs);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--mf-leading-none);
   padding: 0.1875rem 0.4375rem;
   border-radius: var(--mf-radius-xs);
   white-space: nowrap;
@@ -459,7 +459,7 @@ a.mf-kpi:hover {
 
 .mf-chip--mono {
   font-family: var(--mf-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   padding: 0.1875rem 0.5rem;
   border-radius: var(--mf-radius-sm);
   border-color: transparent;
@@ -538,7 +538,7 @@ a.mf-kpi:hover {
   background: transparent;
   color: var(--mf-ink-2);
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -600,7 +600,7 @@ a.mf-kpi:hover {
 
 .nav-pills .nav-link {
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   padding: 0.375rem 0.875rem;
 }
 
@@ -718,7 +718,7 @@ a.mf-kpi:hover {
 
 .form-text {
   color: var(--mf-ink-3);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
 }
 
 .form-control,
@@ -747,7 +747,7 @@ a.mf-kpi:hover {
 
 .form-control-lg {
   min-height: var(--mf-control-height-lg);
-  font-size: 1rem;
+  font-size: var(--mf-text-md);
 }
 
 .form-control::placeholder {
@@ -809,7 +809,7 @@ textarea.form-control {
   left: 0.875rem;
   color: var(--mf-ink-3);
   pointer-events: none;
-  font-size: 0.9375rem;
+  font-size: var(--mf-text-md);
 }
 
 .mf-search .form-control {
@@ -834,14 +834,14 @@ textarea.form-control {
   --bs-table-hover-bg: var(--mf-surface-alt);
   --bs-table-striped-bg: var(--mf-surface-alt);
   --bs-table-border-color: var(--mf-row-line);
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
   margin-bottom: 0;
 }
 
 .mf-table thead th,
 .mf-card .table thead th {
   color: var(--mf-ink-2);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -895,7 +895,7 @@ textarea.form-control {
 .mf-table td > a.mono {
   font-family: var(--mf-font-mono);
   font-weight: 500;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   color: var(--mf-accent-ink);
   white-space: nowrap;
 }
@@ -956,7 +956,7 @@ textarea.form-control {
 
 .mf-timeline__time {
   color: var(--mf-ink-3);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1012,7 +1012,7 @@ textarea.form-control {
   flex-wrap: wrap;
   gap: var(--mf-space-2);
   align-items: center;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -1085,7 +1085,7 @@ textarea.form-control {
   border-radius: var(--mf-radius-lg);
   background: var(--mf-surface-muted);
   color: var(--mf-ink-3);
-  font-size: 1.375rem;
+  font-size: var(--mf-text-2xl);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1130,7 +1130,7 @@ textarea.form-control {
 }
 
 .mf-filter-bar .form-label {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-2);
   margin-bottom: var(--mf-space-1);
 }
@@ -1192,7 +1192,7 @@ textarea.form-control {
   padding: 0.625rem var(--mf-space-4);
   border-bottom: 1px solid var(--mf-row-line);
   color: var(--mf-ink);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .notif-item:hover {
@@ -1216,7 +1216,7 @@ textarea.form-control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -1244,13 +1244,13 @@ textarea.form-control {
 .mf-avatar--sm {
   width: 1.375rem;
   height: 1.375rem;
-  font-size: 0.5625rem;
+  font-size: var(--mf-text-2xs);
 }
 
 .mf-avatar--lg {
   width: 3.5rem;
   height: 3.5rem;
-  font-size: 1.125rem;
+  font-size: var(--mf-text-lg);
 }
 
 /* Page intro sentence under the header bar (prototype "Every WhatsApp and Messenger chat…") */
@@ -1263,7 +1263,7 @@ textarea.form-control {
 .mf-chip--pill {
   border-radius: var(--mf-radius-pill);
   padding: 0.3125rem 0.625rem;
-  font-size: 0.71875rem;
+  font-size: var(--mf-text-xs);
 }
 
 .mf-chip__dot {
@@ -1297,7 +1297,7 @@ textarea.form-control {
 .mf-chip--cold {
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 0.625rem;
+  font-size: var(--mf-text-2xs);
 }
 
 /* Full-width segmented control (list pane tabs) */
@@ -1397,7 +1397,7 @@ textarea.form-control {
 
 .mf-row__sub {
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1405,7 +1405,7 @@ textarea.form-control {
 
 .mf-row__aside {
   flex-shrink: 0;
-  font-size: 0.71875rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -1416,7 +1416,7 @@ textarea.form-control {
   gap: 0.375rem;
   align-items: center;
   margin-top: 0.25rem;
-  font-size: 0.71875rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -1442,7 +1442,7 @@ textarea.form-control {
 }
 
 .mf-facts dt {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 500;
   color: var(--mf-ink-3);
 }
@@ -1465,7 +1465,7 @@ textarea.form-control {
 /* Small uppercase section label inside a panel (prototype "LEAD SCORE", "STAGE", "ACTIVITY") */
 .mf-label {
   display: block;
-  font-size: 0.6875rem;
+  font-size: var(--mf-text-2xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1484,7 +1484,7 @@ textarea.form-control {
 }
 
 .mf-steps__item {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 600;
   padding: 0.3125rem 0.625rem;
   border-radius: var(--mf-radius-sm);
@@ -1525,7 +1525,7 @@ textarea.form-control {
 
 /* Small grey hint paragraph */
 .mf-hint {
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   color: var(--mf-ink-2);
   margin: 0;
 }
@@ -1548,7 +1548,7 @@ textarea.form-control {
   position: absolute;
   right: 0;
   top: calc(100% + var(--mf-space-1));
-  z-index: 1020;
+  z-index: var(--mf-z-sticky);
   min-width: 13rem;
   padding: var(--mf-space-1);
   background: var(--mf-surface);

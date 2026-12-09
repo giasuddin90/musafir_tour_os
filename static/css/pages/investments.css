@@ -40,7 +40,7 @@
 .ip-brand__tag {
   display: block;
   font-family: var(--mf-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-accent);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -61,7 +61,7 @@
 .ip-user__code {
   display: block;
   font-family: var(--mf-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-sidebar-ink-soft);
   text-align: right;
 }
@@ -91,7 +91,7 @@
 
 .ip-title {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: var(--mf-text-3xl);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -102,7 +102,7 @@
 }
 
 .ip-kpi-note {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -148,7 +148,7 @@
 }
 
 .ip-column__value {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -220,7 +220,7 @@
 .ip-labels span {
   flex: 1 1 0;
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
   min-width: 0;
 }
@@ -241,7 +241,7 @@
 
 .ip-statement__note {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 

@@ -51,7 +51,7 @@
 
 .ops-sub {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -82,12 +82,12 @@
 .ops-panel__title h2 {
   margin: 0;
   font-family: var(--mf-font-mono);
-  font-size: 1.25rem;
+  font-size: var(--mf-text-xl);
   font-weight: 700;
 }
 
 .ops-eyebrow {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -104,7 +104,7 @@
   border: 1px solid var(--mf-accent-line);
   color: var(--mf-orange-ink);
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 .ops-limit--late {
@@ -136,7 +136,7 @@
 
 .ops-seg__code {
   font-family: var(--mf-font-mono);
-  font-size: 1.125rem;
+  font-size: var(--mf-text-lg);
   font-weight: 700;
 }
 
@@ -145,7 +145,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -188,7 +188,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 .ops-change--danger {
@@ -265,7 +265,7 @@
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   background: var(--mf-surface);
   color: var(--mf-ink-3);
   border: 2px solid var(--mf-border-strong);
@@ -307,7 +307,7 @@
 .ops-step__label {
   font-weight: 600;
   color: var(--mf-ink-2);
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 .ops-step--current .ops-step__label,
@@ -321,7 +321,7 @@
 
 .ops-step__note {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
   font-weight: 500;
 }
@@ -390,7 +390,7 @@
 
 .ops-doc__file {
   font-family: var(--mf-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-2);
   max-width: 14rem;
   overflow: hidden;
@@ -412,7 +412,7 @@
   width: 100%;
   min-height: 2.75rem;
   font-weight: 700;
-  font-size: 0.9375rem;
+  font-size: var(--mf-text-md);
 }
 
 .ops-day {

@@ -32,7 +32,7 @@
 
 .inv-head__customer {
   color: var(--mf-ink);
-  font-size: 1.125rem;
+  font-size: var(--mf-text-lg);
   font-weight: 700;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -57,7 +57,7 @@
   flex-wrap: wrap;
   gap: 0 var(--mf-space-3);
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   overflow-wrap: anywhere;
 }
 
@@ -73,7 +73,7 @@
 .inv-line__facts dt,
 .inv-line__money dt {
   color: var(--mf-ink-3);
-  font-size: 0.6875rem;
+  font-size: var(--mf-text-2xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -98,7 +98,7 @@
 
 .inv-kpi__value {
   font-family: var(--mf-font-mono);
-  font-size: 1.125rem;
+  font-size: var(--mf-text-lg);
   font-weight: 600;
   letter-spacing: -0.03em;
   white-space: nowrap;
@@ -106,7 +106,7 @@
 
 .inv-kpi__note {
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .inv-kpi__progress {
@@ -130,7 +130,7 @@
 }
 
 .inv-kpi--balance .inv-kpi__value {
-  font-size: 1.5rem;
+  font-size: var(--mf-text-2xl);
 }
 
 .inv-kpi--balance .inv-kpi__note .bi {
@@ -173,12 +173,12 @@
 .inv-line__type {
   margin: 0;
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .inv-line__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--mf-text-md);
   font-weight: 700;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
@@ -216,7 +216,7 @@
 .inv-line__vendor {
   margin: 0;
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .inv-line__foot {
@@ -245,7 +245,7 @@
   display: inline-flex;
   align-items: center;
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -266,7 +266,7 @@
 .inv-count {
   color: var(--mf-ink-3);
   font-family: var(--mf-font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .inv-pay {
@@ -279,7 +279,7 @@
 }
 
 .inv-pay__no {
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 .inv-pay__amount {
@@ -294,7 +294,7 @@
 .inv-hint {
   margin: 0;
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .inv-empty {
@@ -376,7 +376,7 @@
 }
 
 .inv-strip .mf-chip--mono {
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
   font-weight: 600;
   padding: 0.25rem 0.625rem;
   border-color: var(--mf-border);
@@ -442,7 +442,7 @@
 
 .inv-sec legend.form-label {
   float: none;
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
   margin-bottom: 0.5rem;
 }
 
@@ -482,7 +482,7 @@
 
 .inv-customer__change {
   flex-shrink: 0;
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 600;
 }
 
@@ -491,7 +491,7 @@
   flex-wrap: wrap;
   gap: var(--mf-space-2) 1.25rem;
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .inv-meta__ref {
@@ -500,7 +500,7 @@
 }
 
 .inv-more summary {
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 600;
   color: var(--mf-ink-2);
 }
@@ -532,7 +532,7 @@
 .inv-table thead th {
   background: var(--mf-surface-muted);
   color: var(--mf-ink-2);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -722,13 +722,13 @@
 }
 
 .inv-margin__intro h2.h6 {
-  font-size: 0.9375rem;
+  font-size: var(--mf-text-md);
   margin: 0;
 }
 
 .inv-margin__intro span,
 .inv-stat span {
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   color: var(--mf-ink-3);
 }
 
@@ -791,7 +791,7 @@
 }
 
 .inv-sum__vat small {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -814,7 +814,7 @@
   border-radius: var(--mf-radius-pill);
   background: var(--mf-surface);
   box-shadow: var(--mf-shadow-knob);
-  transition: left 0.15s ease;
+  transition: left var(--mf-duration-fast) var(--mf-ease);
 }
 
 .inv-switch.is-on {
@@ -828,7 +828,7 @@
 .inv-sum__total {
   padding-top: var(--mf-space-3);
   border-top: 1px solid var(--mf-border);
-  font-size: 1.125rem;
+  font-size: var(--mf-text-lg);
   font-weight: 700;
 }
 
@@ -856,7 +856,7 @@
 }
 
 .inv-sum__balance dd {
-  font-size: 1.25rem;
+  font-size: var(--mf-text-xl);
   font-weight: 700;
 }
 
@@ -877,7 +877,7 @@
   border-radius: var(--mf-radius);
   background: var(--mf-surface);
   color: var(--mf-ink);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -971,8 +971,12 @@
   border-radius: var(--mf-radius-pill);
   background: var(--mf-ink);
   color: var(--mf-on-dark);
-  font-size: 0.6875rem;
-  line-height: 1.25rem;
+  font-size: var(--mf-text-2xs);
+  line-height: var(--mf-leading-none);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.25rem;
 }
 
 .inv-filter__panel {
@@ -991,7 +995,7 @@
 }
 
 .inv-filter__panel .form-label {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-2);
   margin-bottom: var(--mf-space-1);
 }
@@ -1027,7 +1031,7 @@
   border-radius: var(--mf-radius-pill);
   background: var(--mf-accent-soft);
   color: var(--mf-orange-ink);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 500;
   text-decoration: none;
 }
@@ -1038,12 +1042,12 @@
 }
 
 .inv-chips__clear {
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   font-weight: 500;
 }
 
 .inv-list .mf-id {
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 /* The invoice number's link covers the whole row, so the row is the tap target. */
@@ -1062,7 +1066,7 @@
 
 .inv-list__sub {
   color: var(--mf-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
 }
 
 .inv-list__late {
@@ -1135,7 +1139,7 @@
     display: block;
     color: var(--mf-ink-3);
     font-family: var(--mf-font);
-    font-size: 0.6875rem;
+    font-size: var(--mf-text-2xs);
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1162,7 +1166,7 @@
   .inv-filter__panel {
     position: absolute;
     right: 0;
-    z-index: 1020;
+    z-index: var(--mf-z-sticky);
     width: min(40rem, calc(100vw - 2rem));
     box-shadow: var(--mf-shadow-pop);
   }
@@ -1170,7 +1174,7 @@
 
 @media (min-width: 1200px) {
   .inv-kpi__value {
-    font-size: 1.375rem;
+    font-size: var(--mf-text-2xl);
   }
 }
 
@@ -1178,7 +1182,7 @@
 
 .pay-ref {
   font-family: var(--mf-font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--mf-text-sm);
   overflow-wrap: anywhere;
 }
 
@@ -1194,7 +1198,7 @@
 }
 
 .inv-list .mf-chip {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
 }
 
 /* The receipt amount: the one figure the page is about. */
@@ -1212,10 +1216,10 @@
 .pay-hero__amount {
   margin: 0;
   font-family: var(--mf-font-mono);
-  font-size: 1.75rem;
+  font-size: var(--mf-text-3xl);
   font-weight: 600;
   letter-spacing: -0.03em;
-  line-height: 1.1;
+  line-height: var(--mf-leading-tight);
 }
 
 .pay-methods {
@@ -1284,7 +1288,7 @@
   }
 
   .pay-hero__amount {
-    font-size: 2.25rem;
+    font-size: var(--mf-text-4xl);
   }
 }
 
@@ -1379,7 +1383,7 @@
 }
 
 .inv-head__change {
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
   font-weight: 500;
 }
 
@@ -1438,7 +1442,7 @@
   margin-bottom: var(--mf-space-1);
   color: var(--mf-ink-3);
   font-family: var(--mf-font);
-  font-size: 0.6875rem;
+  font-size: var(--mf-text-2xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-align: left;
@@ -1496,14 +1500,14 @@
 
 .inv-ctx__type {
   color: var(--mf-ink-3);
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .inv-ctx__title {
-  font-size: 1.0625rem;
+  font-size: var(--mf-text-lg);
   font-weight: 700;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
@@ -1638,7 +1642,7 @@
   margin: 0;
   padding-left: 1.1rem;
   color: var(--mf-ink-2);
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }
 
 /* ---------- Sales panel on the lead page ---------- */
@@ -1676,5 +1680,5 @@
   margin: 0;
   padding: 0 var(--mf-space-4) var(--mf-space-4);
   color: var(--mf-ink-2);
-  font-size: 0.875rem;
+  font-size: var(--mf-text-base);
 }

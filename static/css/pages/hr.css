@@ -14,7 +14,7 @@
   background: var(--mf-success-soft);
   color: var(--mf-success);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27,7 +27,7 @@
 
 .hr-person__sub {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -52,7 +52,7 @@
 }
 
 .hr-leave__meta {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -90,7 +90,7 @@
   padding-top: 0.625rem;
   border-top: 1px solid var(--mf-border);
   font-weight: 700;
-  font-size: 1.125rem;
+  font-size: var(--mf-text-lg);
 }
 
 .hr-pay__total > span:first-child {
@@ -98,7 +98,7 @@
 }
 
 .hr-pay__note {
-  font-size: 0.75rem;
+  font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
@@ -106,7 +106,7 @@
   height: 2.875rem;
   margin-top: 0.375rem;
   font-weight: 700;
-  font-size: 0.9375rem;
+  font-size: var(--mf-text-md);
   width: 100%;
 }
 
@@ -129,7 +129,7 @@
 }
 
 .hr-check__time {
-  font-size: 1.75rem;
+  font-size: var(--mf-text-3xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;

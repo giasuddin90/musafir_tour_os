@@ -139,3 +139,76 @@ def test_every_page_extends_base():
         text = path.read_text()
         if "{% extends" in text:
             assert '{% extends "base.html" %}' in text, rel
+
+
+# The type ramp in tokens.css (CLAUDE.md "Typography"). Pages pick a step, never their own size.
+TYPE_RAMP = {
+    "--mf-text-2xs": "0.6875rem",
+    "--mf-text-xs": "0.75rem",
+    "--mf-text-sm": "0.8125rem",
+    "--mf-text-base": "0.875rem",
+    "--mf-text-md": "1rem",
+    "--mf-text-lg": "1.125rem",
+    "--mf-text-xl": "1.25rem",
+    "--mf-text-2xl": "1.5rem",
+    "--mf-text-3xl": "1.75rem",
+    "--mf-text-4xl": "2.25rem",
+}
+# SVG text in the sign-in hero is sized in the drawing's own units, not the page's.
+SVG_TEXT_SELECTORS = {".auth-route__code", ".auth-route__city"}
+
+
+def _declarations(prop: str) -> list[tuple[str, str, str]]:
+    """Every `prop: value` in the CSS outside tokens.css, as (file, selector, value)."""
+    found = []
+    for path in CSS:
+        if path.name == "tokens.css":
+            continue
+        text = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+            for value in re.findall(rf"(?<![\w-]){prop}:\s*([^;]+);", body):
+                found.append((path.name, selector.strip(), value.strip()))
+    return found
+
+
+def test_type_ramp_tokens():
+    """tokens.css defines the type ramp, line heights, motion and layer tokens."""
+    tokens = dict(
+        re.findall(r"(--mf-[\w-]+):\s*([^;]+);", (ROOT / "static/css/tokens.css").read_text())
+    )
+    assert {name: tokens.get(name) for name in TYPE_RAMP} == TYPE_RAMP
+    for name in (
+        "--mf-text-display",
+        "--mf-leading-none",
+        "--mf-leading-tight",
+        "--mf-leading-snug",
+        "--mf-leading-normal",
+        "--mf-duration-fast",
+        "--mf-duration",
+        "--mf-duration-slow",
+        "--mf-ease",
+        "--mf-z-topbar",
+        "--mf-z-sticky",
+        "--mf-z-skip-link",
+    ):
+        assert name in tokens, name
+
+
+def test_css_uses_type_motion_and_layer_tokens():
+    """Font sizes, line heights, transitions and z-index read tokens instead of raw values."""
+    offenders = []
+    for name, selector, value in _declarations("font-size"):
+        if selector in SVG_TEXT_SELECTORS or value in {"inherit", "0"}:
+            continue
+        if not value.startswith("var(--"):
+            offenders.append((name, selector, "font-size", value))
+    for name, selector, value in _declarations("line-height"):
+        if not value.startswith("var(--"):
+            offenders.append((name, selector, "line-height", value))
+    for name, selector, value in _declarations("transition"):
+        if value != "none" and re.search(r"\d(m?s)\b", value):
+            offenders.append((name, selector, "transition", value))
+    for name, selector, value in _declarations("z-index"):
+        if value != "-1" and not value.startswith("var(--"):
+            offenders.append((name, selector, "z-index", value))
+    assert offenders == []

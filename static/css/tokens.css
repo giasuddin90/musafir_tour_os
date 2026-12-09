@@ -1,4 +1,4 @@
-/* Design tokens: the only place colours, spacing, radii and fonts are defined.
+/* Design tokens: the only place colours, spacing, radii, type, motion and layers are defined.
    Values follow the "Brand guideline" in CLAUDE.md; change both together. */
 :root {
   --mf-font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -86,6 +86,37 @@
   --mf-input-font-size: 1rem;
   --mf-input-font-size-sm: 1rem;
 
+  /* Type ramp: the only font sizes pages use (CLAUDE.md "Typography"). Body text itself is
+     --bs-body-font-size (16px mobile, 14px desktop). */
+  --mf-text-2xs: 0.6875rem; /* 11px: eyebrows, tags, tiny chips */
+  --mf-text-xs: 0.75rem; /* 12px: meta, badges, table group labels */
+  --mf-text-sm: 0.8125rem; /* 13px: secondary text, dense tables, mono */
+  --mf-text-base: 0.875rem; /* 14px: desktop body, buttons */
+  --mf-text-md: 1rem; /* 16px: small headings (h6), icons in controls */
+  --mf-text-lg: 1.125rem; /* 18px: card titles, h5, names in panels */
+  --mf-text-xl: 1.25rem; /* 20px: top bar title, section titles */
+  --mf-text-2xl: 1.5rem; /* 24px: page titles, figures and KPI values */
+  --mf-text-3xl: 1.75rem; /* 28px: intro titles, hero figures */
+  --mf-text-4xl: 2.25rem; /* 36px: the one big amount on a document */
+  --mf-text-display: clamp(2.25rem, 3.2vw, 2.75rem); /* sign-in hero only */
+
+  /* Line heights */
+  --mf-leading-none: 1;
+  --mf-leading-tight: 1.15;
+  --mf-leading-snug: 1.3;
+  --mf-leading-normal: 1.5;
+
+  /* Motion: short, on colour, opacity and transform only. Zeroed for reduced motion below. */
+  --mf-duration-fast: 0.15s;
+  --mf-duration: 0.2s;
+  --mf-duration-slow: 0.4s;
+  --mf-ease: ease;
+
+  /* Layers, slotted between Bootstrap's (dropdown 1000, sticky 1020, fixed 1030, modal 1055) */
+  --mf-z-topbar: 1010;
+  --mf-z-sticky: 1020;
+  --mf-z-skip-link: 2000;
+
   --mf-shadow: none;
   --mf-shadow-seg: 0 1px 2px rgba(23, 24, 28, 0.12);
   --mf-shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.25);
@@ -130,5 +161,14 @@
     --mf-input-font-size: 0.875rem;
     --mf-input-font-size-sm: 0.8125rem;
     --bs-body-font-size: 0.875rem;
+  }
+}
+
+/* Reduced motion: every transition that reads the duration tokens stops animating. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mf-duration-fast: 0s;
+    --mf-duration: 0s;
+    --mf-duration-slow: 0s;
   }
 }
