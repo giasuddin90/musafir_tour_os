@@ -1,6 +1,7 @@
 # Prompt: UI polish (senior product-design pass, any module)
 
-Generalised from `sales-ui-redesign.md` and `crm-ui-redesign.md`. Use it for any module or feature.
+Use it for any module or page. It replaces the earlier `sales-ui-redesign.md` and
+`crm-ui-redesign.md` prompts (still in git history, commit `f6979ad`).
 
 How to use: in a fresh Claude Code session, say "Run docs/prompts/ui-polish.md for <module or page>",
 e.g. "for Vendors" or "for hr/payslip.html". That's all you need to give. Claude fills in the module brief
