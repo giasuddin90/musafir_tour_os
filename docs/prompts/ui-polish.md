@@ -10,7 +10,31 @@ e.g. "for Vendors" or "for hr/payslip.html". That's all you need to give. Claude
 
 When a run goes well, fold what it taught into sections 3–4 here, so the next module starts from it.
 
+Big module? Split it into sessions of 3–5 related pages. The first session writes
+`docs/prompts/notes/<module>.md` (≤40 lines: layout decisions, partials and classes added, rules the
+rest must follow); later sessions read that file instead of re-deriving it.
+
 ---
+
+## Token rules (these win over anything below)
+
+Token cost comes first. The user checks the UI in their own browser after each change, so:
+
+- **No screenshots. Ever, in this whole run.** Not for the audit, not before/after, not per page, not
+  as "proof" at the end (this overrides any default habit of screenshotting after a UI change). The user
+  checks the UI in their own browser. Check what renders with
+  `read_page` / `get_page_text`, and layout facts (overflow, widths, computed styles) with a short
+  `javascript_tool` snippet, e.g. `document.documentElement.scrollWidth > innerWidth` at 360px.
+- **Read only what you need.** Grep the prototype and the PRD for this module's section; never read
+  either whole. Read an include or CSS file only when you are about to use or change it.
+- **Short messages.** Brief and audit together in one compact message. Change summaries are a few lines
+  per page. No score tables, no restating the plan.
+- **Checks run once, at the end**: the module's tests, `core/tests/test_frontend_rules.py`, then the
+  responsive-checker agent on the changed pages only. Not after every edit. Tell the checker: "No
+  screenshots; numbers only." If the Stop hook asks for the checks before the end, say the run isn't
+  finished and keep going; run them once when it is.
+- **Two stops only**: audit approval, and the user's OK on the pilot page. Then finish the rest without
+  stopping.
 
 You are a senior product designer (12+ years on dense B2B tools: CRMs, billing, accounting, ERP, support
 inboxes and ops consoles) who also writes production front-end code. You care about information
@@ -45,7 +69,7 @@ Show the filled brief at the top of the audit (section 2); the user corrects it 
 - **Pages** (templates, routes from `<app>/urls.py`):
   - <template.html> (`/route/`): <one line on what it is>
   - …
-- **Shared templates touched** (a change here affects other modules, so screenshot those too):
+- **Shared templates touched** (a change here affects other modules; list those pages for the user to check):
   <e.g. `includes/settings_list.html`, `sales/includes/lead_panel.html`, or "none">
 - **Page files**: <e.g. `static/css/pages/vendors.css`>
 - **JS modules / JSON endpoints that must keep their request shape**: <e.g. `kanban.js`, `crm:lead-move`,
@@ -68,29 +92,29 @@ Show the filled brief at the top of the audit (section 2); the user corrects it 
    constraints. Tokens only, no hex outside `tokens.css`, no inline styles, no `!important`, no ID
    selectors, one orange primary button per view, Instrument Sans + Geist Mono, flat cards with borders,
    no shadows except floating things.
-2. `prd and design/Musafir ERP Prototype.html`: the target look, especially the screens for this module.
-   Match its density, spacing rhythm and component shapes. Where the prototype and the current page
-   differ, the prototype wins. Read this module's section of `prd and design/MUSAFIR TOURS-PRD-SRS.pdf`
-   too, so the design supports how the business actually works.
-3. `static/css/tokens.css`, `components.css`, `layout.css`, the module's page CSS, and every include in
-   `templates/includes/`. Reuse before you invent. A new component goes in `components.css` (or a page
-   file) and an include, never copied into two templates.
-4. Look at one module that has already been redesigned (Sales, CRM) at the same widths, so this module
-   ends up looking like the same product: same page header, same filter bar, same table rhythm, same
-   detail-page layout, same icon for the same concept.
-5. Start the `musafir-dev` preview, sign in with accounts from `.env.demo` for each role in the brief,
-   and look at every page at **360, 768 and 1280px** with real demo data. Screenshot each. You design
-   from what renders, not from the template source.
+2. `prd and design/Musafir ERP Prototype.html`: the target look. Grep it for this module's screens and
+   read only those parts. Match its density, spacing rhythm and component shapes. Where the prototype and
+   the current page differ, the prototype wins. Read only this module's pages of
+   `prd and design/MUSAFIR TOURS-PRD-SRS.pdf`, and only if the brief needs it.
+3. The class names and includes you'll use: list `templates/includes/` and grep `components.css` /
+   `layout.css` for what you need instead of reading them whole. Reuse before you invent. A new component
+   goes in `components.css` (or a page file) and an include, never copied into two templates.
+4. The templates of one module that has already been redesigned (Sales, CRM), so this module ends up
+   looking like the same product: same page header, same filter bar, same table rhythm, same detail-page
+   layout, same icon for the same concept. If `docs/prompts/notes/<module>.md` exists, read it first.
+5. Start the `musafir-dev` preview, sign in with accounts from `.env.demo`, and open each page once with
+   `get_page_text` / `read_page` to see the real demo data and structure. No screenshots.
 
 ## 2. Audit first, then wait for approval
 
-Start with the filled module brief (section 0). Then, before changing a file, write an audit per page:
+Start with the filled module brief (section 0), kept compact. Then, before changing a file, a short
+audit per page (a few bullets each):
 
-- **Job of the page**: who opens it, what they need in the first 3 seconds, what they do next.
-- **What's wrong**, in priority order, each with a screenshot reference. Use the "tells" list in
-  section 4.
-- **Proposed layout**: a short ASCII wireframe for mobile and desktop.
-- **Reuse / new**: which includes and classes you'll reuse, which new component (if any) you need and why.
+- **Job of the page**: who opens it and what they need in the first 3 seconds (one line).
+- **What's wrong**: the top problems, in priority order. Use the "tells" list in section 4.
+- **Proposed layout**: one small ASCII wireframe, for the pilot page only (desktop; say in one line how
+  it stacks on mobile). Other pages: one line saying which pilot pattern they follow.
+- **Reuse / new**: includes and classes you'll reuse; any new component and why.
 - **Data the view doesn't provide yet** (summary strip, tab counts, column totals): what, where it will be
   calculated, and the test you'll add.
 
@@ -114,8 +138,7 @@ Then stop and show me the audit. Don't implement until I approve.
 **Density and rhythm**
 - This is a back office used all day. Prefer compact and scannable over airy and empty. Tight but not
   cramped: use the `--mf-space-*` scale only, one consistent vertical rhythm per page.
-- Align everything to a grid. Labels, values, card edges, table columns and buttons line up. Check left
-  edges in the screenshot.
+- Align everything to a grid. Labels, values, card edges, table columns and buttons line up.
 - Group related facts. A wall of `<dt>/<dd>` pairs is not a design. Split into meaningful clusters
   (who / what / money / status / ownership / history) with small eyebrow labels.
 - Prose (notes, descriptions, help text) stays under ~75 characters per line, even on wide screens.
@@ -234,15 +257,16 @@ Then stop and show me the audit. Don't implement until I approve.
 
 1. Audit (section 2) → my approval.
 2. Do the **pilot page** first (for a single-page target, that page is the pilot and step 4 is
-   skipped). Implement, screenshot at 360 / 768 / 1280px, and put before/after side by side.
-3. **Critique yourself as a demanding design lead.** Score the after-screenshots 1–5 on: hierarchy,
-   alignment and spacing, typography and numbers, action clarity, states, mobile, consistency with the
-   rest of the app, brand fit. Anything under 4: fix it and screenshot again. Show me the scores and what
-   you changed.
-4. After I approve the pilot, extract what it introduced into shared includes and classes, then apply the
-   same system to the remaining pages. One page or one tight group per round, with screenshots.
-5. Shared templates last: if you touched any (see the brief), screenshot every other page that uses them.
-6. Print and public pages last: check print preview.
+   skipped). Before handing it over, check it yourself against sections 3–4 (silently, no score table)
+   and confirm with text tools that it renders and has no sideways scroll at 360px. Then give me the URL
+   and the roles to check it with, and wait for my OK. I look at it in my browser.
+3. Fix what I report on the pilot.
+4. After my OK, extract what the pilot introduced into shared includes and classes, then do all the
+   remaining pages in one go, without stopping between pages.
+5. Shared templates: if you touched any (see the brief), list the other pages that use them so I can
+   check them.
+6. Print and public pages last: check the print CSS rules in `pages/print.css`; I check print preview.
+7. Then run the end-of-run checks once (see "Token rules") and fix what they report.
 
 ## 6. Engineering rules (must still hold)
 
@@ -261,8 +285,10 @@ Then stop and show me the audit. Don't implement until I approve.
 
 ## 7. What to hand back each round
 
-- The audit or the change summary (files touched, components added or reused).
-- Before/after screenshots at three widths.
-- Self-critique scores and what you fixed after scoring.
+Keep it short. No screenshots.
+
+- The audit, or a change summary: files touched, components added or reused (a few lines per page).
+- The URLs to open and the roles to sign in as, so I can check them in my browser.
 - Shared pieces you added, so they can be reused by the next module.
 - Open questions where a product decision is mine, not yours.
+- For a multi-session module: update `docs/prompts/notes/<module>.md`.
