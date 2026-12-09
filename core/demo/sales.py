@@ -23,6 +23,7 @@ def raise_invoice(ctx: DemoContext, story: Story) -> None:
     today = ctx.timeline.now.date() if ctx.timeline.now else ctx.start
     raw_lines = [
         {
+            "service_item": ctx.services.get(line.service_type),
             "service_type": line.service_type,
             "description": line.description,
             "details": line.details,

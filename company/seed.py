@@ -46,6 +46,33 @@ DEMO_USERS = [
 ]
 
 
+# SAMPLE company details for the demo: every number, address and contact here is made up.
+DEMO_PROFILE = {
+    "name": "Musafir Tours",
+    "address": "House 12, Road 5, Gulshan-1, Dhaka 1212 (sample address)",
+    "phone": "+8801711000000",
+    "email": "info@musafir.test",
+    "website": "https://musafir.test",
+    "trade_licence_no": "TL-SAMPLE-DNCC-012345",
+    "iata_code": "IATA-SAMPLE-4231",
+    "atab_no": "ATAB-SAMPLE-1234",
+}
+DEMO_BRANCHES = {
+    "DHK": {
+        "name": "Dhaka (Gulshan)",
+        "address": DEMO_PROFILE["address"],
+        "phone": "+8801711000001",
+        "email": "dhaka@musafir.test",
+    },
+    "CTG": {
+        "name": "Chattogram (Agrabad)",
+        "address": "Agrabad C/A, Chattogram (sample address)",
+        "phone": "+8801811000001",
+        "email": "ctg@musafir.test",
+    },
+}
+
+
 def seed(context: dict[str, Any], stdout: Any) -> None:
     """Profile and settings always; branches, users and money accounts with --demo."""
     CompanyProfile.load()
@@ -57,32 +84,20 @@ def seed(context: dict[str, Any], stdout: Any) -> None:
     from users.models import StaffProfile, User
 
     profile = CompanyProfile.load()
-    profile.name = "Musafir Tours"
-    profile.address = "House 12, Road 5, Gulshan-1, Dhaka 1212"
-    profile.phone = "+8801711000000"
-    profile.email = "info@musafir.test"
-    profile.trade_licence_no = "TRAD/DNCC/012345/2024"
-    profile.iata_code = "42-3 1234 5"
-    profile.atab_no = "ATAB-1234"
-    profile.save()
-    dhk, _ = Branch.objects.get_or_create(
-        code="DHK",
-        defaults={"name": "Dhaka (Gulshan)", "address": profile.address, "phone": "+8801711000001"},
-    )
-    ctg, _ = Branch.objects.get_or_create(
-        code="CTG",
-        defaults={
-            "name": "Chattogram (Agrabad)",
-            "address": "Agrabad C/A, Chattogram",
-            "phone": "+8801811000001",
-        },
-    )
+    blanks = {k: v for k, v in DEMO_PROFILE.items() if not getattr(profile, k)}
+    if blanks:  # seeds only add: fields someone already filled in are left alone
+        for field, value in blanks.items():
+            setattr(profile, field, value)
+        profile.save()
+    branches = {}
+    for code, defaults in DEMO_BRANCHES.items():
+        branches[code], _ = Branch.objects.get_or_create(code=code, defaults=defaults)
+    dhk, ctg = branches["DHK"], branches["CTG"]
     hours = {d: ["09:30", "19:00"] for d in ["sat", "sun", "mon", "tue", "wed", "thu"]}
     for branch in (dhk, ctg):
         if not branch.working_hours:
             branch.working_hours = hours
             branch.save()
-    branches = {"DHK": dhk, "CTG": ctg}
 
     if not User.objects.filter(email="admin@musafir.test").exists():
         password = new_password()

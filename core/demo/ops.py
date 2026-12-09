@@ -79,12 +79,15 @@ def _step(ctx: DemoContext, line: Any) -> Any:
 
     def action() -> None:
         from operations import services
-        from operations.constants import DECISION, DOCUMENTS, VERIFICATION
+        from operations.constants import DECISION, DOCUMENTS, VERIFICATION, VOUCHER_TITLES
 
         officer = ctx.users["operations"]
         case = _case_for(line)
         if case is None or not case.is_open:
             return
+        if case.service_type in VOUCHER_TITLES and not case.reference:
+            # A made-up confirmation number, so the demo vouchers show one.
+            services.update_case(case, {"reference": f"SAMPLE-CONF-{case.number[-5:]}"}, officer)
         if case.stage in (DOCUMENTS, VERIFICATION):
             for document in case.documents.filter(is_mandatory=True).order_by("position", "name"):
                 if document.status != "VERIFIED":

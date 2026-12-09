@@ -124,6 +124,30 @@ def _vendors(ctx: DemoContext) -> None:
             )
             ctx.counts["vendors"] += 1
         ctx.vendors[key] = vendor
+    _service_list(ctx)
+
+
+def _service_list(ctx: DemoContext) -> None:
+    """The demo price list, so every demo invoice line comes from a service (missing items only)."""
+    from sales.seed import ensure_service_list
+
+    ctx.services = ensure_service_list(ctx.vendors)
+    _crm_lists(ctx)
+    _checklists()
+
+
+def _crm_lists(ctx: DemoContext) -> None:
+    """The demo lead sources and campaign tags (missing rows only)."""
+    from crm.seed import ensure_demo_lists
+
+    ctx.sources, ctx.campaign_tags = ensure_demo_lists()
+
+
+def _checklists() -> None:
+    """The sample visa checklists, so demo visa cases load a country checklist (missing only)."""
+    from operations.seed import ensure_demo_checklists
+
+    ensure_demo_checklists()
 
 
 def generate(ctx: DemoContext) -> Counter[str]:

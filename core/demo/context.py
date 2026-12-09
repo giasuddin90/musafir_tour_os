@@ -88,6 +88,9 @@ class DemoContext:
     leave_types: dict[str, Any]
     weekend: set[int]
     vendors: dict[str, Any] = field(default_factory=dict)
+    services: dict[str, Any] = field(default_factory=dict)
+    sources: dict[str, Any] = field(default_factory=dict)
+    campaign_tags: list[Any] = field(default_factory=list)
     customers: list[Any] = field(default_factory=list)
     counts: Counter[str] = field(default_factory=Counter)
 

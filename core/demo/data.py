@@ -137,7 +137,11 @@ SOURCES = [
     ("INSTAGRAM", 10),
     ("EMAIL", 8),
     ("OTHER", 6),
+    ("FACEBOOK_AD", 8),
+    ("TRAVEL_FAIR", 4),
 ]
+# A share of tour, Umrah and visa leads carry one of these campaign tags.
+CAMPAIGN_SHARE = 0.3
 SERVICES = [
     (ServiceType.AIR_TICKET, 34),
     (ServiceType.VISA, 18),
@@ -193,6 +197,19 @@ VENDORS = {
     "study": ("Campus Link Education", "UNIVERSITY", 30),
 }
 
+# The demo price list (Feature Scope 002): one item per service type with a default price and
+# vendor. SAMPLE prices in BDT, made up for the demo; they are not real fares or fees.
+# (name, service type, default price, key in VENDORS)
+SERVICE_LIST: list[tuple[str, str, Decimal, str]] = [
+    ("Air ticket", ServiceType.AIR_TICKET, Decimal("45000"), "air"),
+    ("Visa processing fee", ServiceType.VISA, Decimal("3000"), "visa"),
+    ("Tour package", ServiceType.TOUR, Decimal("55000"), "tour"),
+    ("Hotel booking", ServiceType.HOTEL, Decimal("6500"), "hotel"),
+    ("Umrah package", ServiceType.HAJJ_UMRAH, Decimal("185000"), "umrah"),
+    ("Medical travel package", ServiceType.MEDICAL, Decimal("35000"), "medical"),
+    ("Study abroad admission", ServiceType.STUDY, Decimal("80000"), "study"),
+]
+
 AIR_ROUTES = [
     ("Emirates", "DAC–DXB", 42000, 68000),
     ("Qatar Airways", "DAC–DOH", 45000, 72000),
@@ -210,8 +227,10 @@ VISAS = [
     ("Malaysia", "Tourist", 5500, 8000),
     ("Singapore", "Tourist", 7500, 10000),
     ("United Arab Emirates", "Tourist", 14000, 19000),
-    ("Schengen (Germany)", "Business", 16000, 24000),
+    ("Germany", "Business", 16000, 24000),
+    ("France", "Tourist", 15000, 22000),
     ("United Kingdom", "Visit", 26000, 34000),
+    ("United Kingdom", "Student", 30000, 40000),
     ("Canada", "Visit", 20000, 28000),
     ("India", "Medical", 3000, 4500),
 ]

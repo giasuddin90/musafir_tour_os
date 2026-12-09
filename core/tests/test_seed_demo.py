@@ -120,7 +120,7 @@ def test_adds_a_period_of_business_through_the_services(demo_company: None) -> N
     from hr.models import AttendanceRecord, PayrollRun
     from operations.models import ServiceCase
     from sales.constants import InvoiceState
-    from sales.models import Invoice, LineRefund, Payment
+    from sales.models import Invoice, InvoiceLine, LineRefund, Payment
     from vendors.models import VendorPayment
 
     audit_before = AuditEntry.objects.count()
@@ -136,6 +136,16 @@ def test_adds_a_period_of_business_through_the_services(demo_company: None) -> N
     assert LineRefund.objects.exists()
     assert VendorPayment.objects.exists()
     assert ServiceCase.objects.count() >= invoices.count()
+    # Every demo line comes from the price list (Feature Scope 002).
+    lines = InvoiceLine.objects.filter(invoice__in=invoices)
+    assert lines.exists() and not lines.filter(service_item__isnull=True).exists()
+    # Visa cases load a country checklist, not only the general one (Feature Scope 005).
+    visa_cases = ServiceCase.objects.filter(service_type="VISA", checklist__isnull=False)
+    assert visa_cases.exclude(checklist__name="General visa").exists()
+    # Hotel, tour and Umrah cases carry a sample confirmation number for the voucher (003).
+    assert ServiceCase.objects.filter(
+        service_type="HOTEL", reference__startswith="SAMPLE-CONF-"
+    ).exists()
     assert AttendanceRecord.objects.filter(date__lt=dt.date(2026, 7, 1)).count() > 100
     assert set(PayrollRun.objects.values_list("month", flat=True)) == {
         dt.date(2026, 4, 1),

@@ -117,6 +117,15 @@ def schedule_leads(ctx: DemoContext, on_won: Any) -> None:
         month = (last + dt.timedelta(days=1)).replace(day=1)
 
 
+def _campaign_tag(ctx: DemoContext, service: str) -> Any:
+    """Sometimes a campaign tag for tour, Umrah and visa leads (drawn every time, for a steady
+    random sequence)."""
+    roll, tag = ctx.rng.random(), ctx.rng.choice(ctx.campaign_tags) if ctx.campaign_tags else None
+    if service in {"TOUR", "HAJJ_UMRAH", "VISA"} and roll < data.CAMPAIGN_SHARE:
+        return tag
+    return None
+
+
 def _create_lead(ctx: DemoContext, story: Story, on_won: Any) -> Any:
     def action() -> None:
         from crm.services import create_manual_lead
@@ -128,7 +137,8 @@ def _create_lead(ctx: DemoContext, story: Story, on_won: Any) -> Any:
         story.lead = create_manual_lead(
             {
                 "customer": customer,
-                "source": data.pick(rng, data.SOURCES),
+                "source": ctx.sources[data.pick(rng, data.SOURCES)],
+                "campaign_tag": _campaign_tag(ctx, story.service),
                 "service": story.service,
                 "destination": story.lines[0].description[:120],
                 "travel_date": story.travel_date,
