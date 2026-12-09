@@ -2,115 +2,156 @@
 {% load i18n money static core_tags %}
 {% block title %}{{ lead.display_name }}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
-{% block page_title %}{{ lead.display_name }}{% endblock %}
-{% block page_meta %}<a href="{% url 'crm:lead-list' %}">{% translate "Leads" %}</a> · {{ lead.source }}{% if lead.campaign_tag %} · {{ lead.campaign_tag }}{% endif %}{% endblock %}
-{% block page_actions %}{% if perms.crm.change_lead %}<a class="btn btn-outline-secondary" href="{% url 'crm:lead-edit' lead.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}</a>{% endif %}
-{% include "sales/includes/lead_panel.html" with mode="actions" %}{% endblock %}
+{% block page_title %}{{ lead.display_name }} {% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}{% endblock %}
+{% block page_meta %}<a href="{% url 'crm:lead-list' %}">{% translate "Leads" %}</a>{% endblock %}
+{% block page_actions %}
+{% if perms.crm.change_lead %}<a class="btn btn-outline-secondary" href="{% url 'crm:lead-edit' lead.pk %}" aria-label="{% translate 'Edit lead' %}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Edit" %}</span></a>{% endif %}
+{% if lead.customer and perms.sales.add_invoice %}<a class="btn {% if lead.stage == 'WON' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'sales:invoice-new' %}?lead={{ lead.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
+{% if perms.crm.change_lead and next_stage %}<form method="post" action="{% url 'crm:lead-stage' lead.pk %}">{% csrf_token %}<input type="hidden" name="to_stage" value="{{ next_stage.value }}"><button class="btn btn-primary" type="submit"><i class="bi bi-arrow-right" aria-hidden="true"></i> {% blocktranslate with stage=next_stage.label %}Move to {{ stage }}{% endblocktranslate %}</button></form>{% endif %}
+{% endblock %}
 {% block content %}
 <div class="mf-split mf-split--top">
   <div class="mf-split__main lead-main">
-    <section class="card mf-card lead-hero" aria-labelledby="lead-name">
+
+    <section class="card mf-card lead-summary" aria-label="{% translate 'Lead summary' %}">
       <div class="card-body">
-        <div class="lead-hero__top">
+        <div class="lead-summary__top">
           <span class="mf-avatar mf-avatar--lg mf-avatar--soft" aria-hidden="true">{{ lead.display_name|initials }}</span>
-          <div class="lead-hero__who">
-            <h2 class="lead-hero__name" id="lead-name">{{ lead.display_name }} {% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}{% if lead.score %} <span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% endif %}</h2>
-            <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% if lead.contact_email %}{{ lead.contact_email }} · {% endif %}{% translate "via" %} {{ lead.source }} · {% blocktranslate with age=lead.created_at|short_age %}created {{ age }} ago{% endblocktranslate %}</p>
+          <div class="lead-summary__who">
+            {% with phone=lead.customer.primary_phone|default:lead.contact_phone %}
+            <p class="lead-summary__contact">{% if phone %}<span class="mono">{{ phone }}</span>{% endif %}{% if lead.contact_email %}<span>{{ lead.contact_email }}</span>{% endif %}</p>
+            <p class="lead-summary__meta"><span><i class="bi bi-{{ lead.source_id|channel_icon }}" aria-hidden="true"></i> {{ lead.source }}</span>{% if lead.campaign_tag %}<span>{{ lead.campaign_tag }}</span>{% endif %}<span>{% translate "Added" %} <time datetime="{{ lead.created_at|date:'c' }}">{{ lead.created_at|date:"j M Y" }}</time></span></p>
+            {% endwith %}
           </div>
-          <div class="lead-hero__contact">
-            {% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}
-            <a class="btn btn-outline-secondary btn-sm" href="tel:{{ phone }}"><i class="bi bi-telephone" aria-hidden="true"></i> {% translate "Call" %}</a>
-            {% endif %}{% endwith %}
+          <div class="lead-summary__contact-actions">
+            {% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<a class="btn btn-outline-secondary btn-sm" href="tel:{{ phone }}"><i class="bi bi-telephone" aria-hidden="true"></i> {% translate "Call" %}</a>{% endif %}{% endwith %}
             {% if conversation %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'messaging:conversation' conversation.pk %}"><i class="bi bi-chat-dots" aria-hidden="true"></i> {% translate "Open chat" %}</a>{% endif %}
             {% if lead.customer %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'customers:detail' lead.customer.pk %}"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Customer" %}</a>{% endif %}
           </div>
         </div>
-        <span class="mf-label">{% translate "Stage" %}</span>
-        <ol class="mf-steps">{% for s in stage_steps %}<li class="mf-steps__item mf-steps__item--{{ s.state }}{% if s.value == 'LOST' %} mf-steps__item--lost{% endif %}"{% if s.state == "current" %} aria-current="step"{% endif %}>{{ s.label }}</li>{% endfor %}</ol>
-        {% if lead.loss_reason %}<p class="lead-hero__loss"><i class="bi bi-x-circle" aria-hidden="true"></i> {% translate "Lost" %}: {{ lead.loss_reason }}{% if lead.loss_note %} — {{ lead.loss_note }}{% endif %}</p>{% endif %}
-        {% if perms.crm.change_lead %}
-          {% if lead.is_closed %}
-            {% if perms.crm.reopen_lead %}<form class="mt-3" method="post" action="{% url 'crm:lead-reopen' lead.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {% translate "Reopen lead" %}</button></form>{% else %}<p class="mf-hint mt-3">{% translate "Only a sales manager can reopen this lead." %}</p>{% endif %}
-          {% else %}
-          <form class="lead-hero__move" method="post" action="{% url 'crm:lead-stage' lead.pk %}">{% csrf_token %}
-            {% include "includes/form_field.html" with field=move_form.to_stage %}
-            {% include "includes/form_field.html" with field=move_form.loss_reason %}
-            {% include "includes/form_field.html" with field=move_form.loss_note %}
-            <button class="btn btn-primary" type="submit">{% translate "Update stage" %}</button>
-          </form>
+
+        <div class="lead-summary__row">
+          <span class="mf-label" id="stage-label">{% translate "Stage" %}</span>
+          <ol class="lead-pipeline" aria-labelledby="stage-label">{% for s in stage_steps %}<li class="lead-pipeline__step lead-pipeline__step--{{ s.state }}{% if s.value == 'LOST' %} lead-pipeline__step--lost{% endif %}"{% if s.state == "current" %} aria-current="step"{% endif %}><span>{{ s.label }}</span></li>{% endfor %}</ol>
+          {% if lead.loss_reason %}<p class="lead-summary__loss"><i class="bi bi-x-circle" aria-hidden="true"></i> {% blocktranslate with reason=lead.loss_reason %}Lost: {{ reason }}{% endblocktranslate %}{% if lead.loss_note %}<span class="lead-summary__loss-note">{{ lead.loss_note }}</span>{% endif %}</p>{% endif %}
+        </div>
+
+        <div class="lead-summary__controls">
+          <div class="lead-summary__score">
+            <span class="mf-label" id="score-label">{% translate "Lead score" %}</span>
+            {% if perms.crm.change_lead %}
+            <form class="mf-seg lead-score-seg" method="post" action="{% url 'crm:lead-score-set' lead.pk %}" aria-labelledby="score-label">{% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.path }}">
+              {% for v, l in scores %}<button class="mf-seg__item lead-score-seg__btn lead-score-seg__btn--{{ v|lower }}" type="submit" name="score" value="{{ v }}" aria-pressed="{% if lead.score == v %}true{% else %}false{% endif %}">{{ l }}</button>{% endfor %}
+            </form>
+            {% elif lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% else %}<span class="mf-hint">{% translate "Not scored yet." %}</span>{% endif %}
+          </div>
+          {% if perms.crm.change_lead %}
+          <div class="lead-summary__stage-actions">
+            {% if lead.is_closed %}
+              {% if perms.crm.reopen_lead %}<form method="post" action="{% url 'crm:lead-reopen' lead.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {% translate "Reopen lead" %}</button></form>{% else %}<p class="mf-hint">{% translate "Only a sales manager can reopen this lead." %}</p>{% endif %}
+            {% else %}
+            <details class="mf-menu" data-module="menu">
+              <summary class="btn btn-outline-secondary btn-sm">{% translate "Other stage" %} <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+              <form class="mf-menu__list lead-stage-form" method="post" action="{% url 'crm:lead-stage' lead.pk %}">{% csrf_token %}
+                <label class="form-label" for="other-stage">{% translate "Move to stage" %}</label>
+                <select class="form-select form-select-sm" id="other-stage" name="to_stage">{% for v, l in other_stages %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+                <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Move" %}</button>
+              </form>
+            </details>
+            <details class="mf-menu" data-module="menu">
+              <summary class="btn btn-outline-danger btn-sm">{% translate "Mark as lost" %}</summary>
+              <form class="mf-menu__list lead-stage-form" method="post" action="{% url 'crm:lead-lose' lead.pk %}">{% csrf_token %}
+                <label class="form-label" for="loss-reason">{% translate "Why was this lead lost?" %}</label>
+                <select class="form-select form-select-sm" id="loss-reason" name="loss_reason" required><option value="">{% translate "Choose a reason" %}</option>{% for r in loss_reasons %}<option value="{{ r.pk }}">{{ r.name }}</option>{% endfor %}</select>
+                <label class="form-label" for="loss-note">{% translate "Note (optional)" %}</label>
+                <textarea class="form-control form-control-sm" id="loss-note" name="loss_note" rows="2"></textarea>
+                <button class="btn btn-danger btn-sm" type="submit">{% translate "Mark as lost" %}</button>
+              </form>
+            </details>
+            {% endif %}
+          </div>
           {% endif %}
-        {% endif %}
+        </div>
       </div>
     </section>
 
     <section class="card mf-card" aria-labelledby="fu-title">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="fu-title">{% translate "Follow-ups" %}</h2></header>
-      <div class="card-body">
-        {% for f in follow_ups %}
-        <div class="mf-task">
-          <span class="mf-stat__icon{% if f.status == 'PENDING' and f.due_at < now %} mf-stat__icon--danger{% elif f.status == 'DONE' %} mf-stat__icon--success{% else %} mf-stat__icon--accent{% endif %}" aria-hidden="true"><i class="bi bi-{{ f.channel|channel_icon }}"></i></span>
-          <div class="mf-task__body">
-            <span class="mf-task__title">{{ f.note|default:f.get_channel_display }}</span>
-            <span class="mf-task__meta"><span class="mf-task__time">{{ f.due_at|date:"d M Y, H:i" }}</span><span>{{ f.get_channel_display }}</span><span>{{ f.assigned_to }}</span>
-              {% if f.status == "PENDING" and f.due_at < now %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=f.status label=f.get_status_display %}{% endif %}</span>
-          </div>
-          {% if f.status == "PENDING" and perms.crm.change_followup %}<form method="post" action="{% url 'crm:followup-done' f.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Done" %}</button></form>{% endif %}
-        </div>
-        {% empty %}<p class="mf-hint">{% translate "No follow-ups yet." %}</p>{% endfor %}
+      <header class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="fu-title">{% translate "Follow-ups" %}</h2>
         {% if perms.crm.add_followup %}
-        <form method="post" action="{% url 'crm:followup-new' %}" class="row g-2 align-items-end lead-followup-form">{% csrf_token %}<input type="hidden" name="lead" value="{{ lead.pk }}">
-          <div class="col-sm-4">{% include "includes/form_field.html" with field=follow_up_form.due_at %}</div>
-          <div class="col-sm-3">{% include "includes/form_field.html" with field=follow_up_form.channel %}</div>
-          <div class="col-sm-5">{% include "includes/form_field.html" with field=follow_up_form.note %}</div>
-          <input type="hidden" name="assigned_to" value="{{ request.user.pk }}">
-          <div class="col-12"><button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Schedule follow-up" %}</button></div>
-        </form>
+        <details class="mf-menu lead-fu-add" data-module="menu">
+          <summary class="btn btn-outline-secondary btn-sm"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Schedule" %}</summary>
+          <form class="mf-menu__list lead-stage-form lead-fu-add__form" method="post" action="{% url 'crm:followup-new' %}">{% csrf_token %}<input type="hidden" name="lead" value="{{ lead.pk }}"><input type="hidden" name="assigned_to" value="{{ request.user.pk }}">
+            {% include "includes/form_field.html" with field=follow_up_form.due_at %}
+            {% include "includes/form_field.html" with field=follow_up_form.channel %}
+            {% include "includes/form_field.html" with field=follow_up_form.note %}
+            <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Schedule follow-up" %}</button>
+          </form>
+        </details>
         {% endif %}
-      </div>
+      </header>
+      {% if follow_ups %}
+      <ul class="lead-fu">
+        {% for f in follow_ups %}
+        {% if forloop.first and f.status == "PENDING" %}{% include "crm/_followup_row.html" with is_next=True %}{% else %}{% include "crm/_followup_row.html" %}{% endif %}
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="lead-empty">{% translate "No follow-ups yet. Schedule one so this lead gets a call back on time." %}</p>
+      {% endif %}
     </section>
 
     <section class="card mf-card" aria-labelledby="tl-title">
       <header class="card-header mf-card__head"><h2 class="mf-card__title" id="tl-title">{% translate "Conversation" %}</h2>{% if lead.customer %}<a class="mf-card__link" href="{% url 'customers:detail' lead.customer.pk %}?tab=timeline">{% translate "Full customer timeline" %}</a>{% endif %}</header>
-      <div class="card-body lead-thread"><ol class="msg-list">{% for m in timeline reversed %}{% include "messaging/includes/message.html" %}{% empty %}<li class="mf-hint">{% translate "No messages yet." %}</li>{% endfor %}</ol></div>
+      {% if timeline %}
+      <div class="card-body lead-thread"><ol class="msg-list">{% for m in timeline reversed %}{% include "messaging/includes/message.html" %}{% endfor %}</ol></div>
+      {% else %}
+      <p class="lead-empty">{% translate "No messages yet. WhatsApp and Messenger messages from this contact appear here." %}</p>
+      {% endif %}
     </section>
 
     <section class="card mf-card" aria-labelledby="hist-title">
       <header class="card-header mf-card__head"><h2 class="mf-card__title" id="hist-title">{% translate "History" %}</h2></header>
-      <div class="card-body"><ol class="mf-timeline">
-        {% for c in history %}<li class="mf-timeline__item"><time class="mf-timeline__time" datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|date:"d M Y, H:i" }}</time><div class="mf-timeline__body">{% if c.from_stage != c.to_stage %}{{ c.get_from_stage_display|default:"—" }} → <strong>{{ c.get_to_stage_display }}</strong>{% endif %}{% if c.new_owner_id != c.previous_owner_id %} {% translate "Owner" %}: {{ c.previous_owner|default:"—" }} → <strong>{{ c.new_owner|default:"—" }}</strong>{% endif %}{% if c.reason %} <span class="small text-body-secondary">({{ c.reason|humanize_choice }})</span>{% endif %}<div class="small text-body-secondary">{{ c.changed_by|default:_("System") }}</div></div></li>{% empty %}<li class="mf-hint">{% translate "No changes yet." %}</li>{% endfor %}
+      <div class="card-body"><ol class="mf-dots lead-history">
+        {% for c in history %}<li class="mf-dots__item"><div>
+          <div class="lead-history__text">{% if c.from_stage != c.to_stage %}{% if c.from_stage %}{% blocktranslate with a=c.get_from_stage_display b=c.get_to_stage_display %}Moved from {{ a }} to <strong>{{ b }}</strong>{% endblocktranslate %}{% else %}{% blocktranslate with b=c.get_to_stage_display %}Created in <strong>{{ b }}</strong>{% endblocktranslate %}{% endif %}{% endif %}{% if c.new_owner_id != c.previous_owner_id %}{% if c.from_stage != c.to_stage %}. {% endif %}{% if c.new_owner %}{% blocktranslate with who=c.new_owner %}Assigned to <strong>{{ who }}</strong>{% endblocktranslate %}{% else %}{% translate "Unassigned" %}{% endif %}{% endif %}{% if c.reason and c.from_stage %} <span class="lead-history__reason">({{ c.reason|humanize_choice }})</span>{% endif %}</div>
+          <span class="lead-history__meta">{{ c.changed_by|default:_("System") }} · <time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|date:"d M Y, H:i" }}</time></span>
+        </div></li>{% empty %}<li class="mf-hint">{% translate "No changes yet." %}</li>{% endfor %}
       </ol></div>
     </section>
   </div>
 
-  <aside class="mf-split__side">
-    <section class="card mf-card"><div class="card-body">
-      <span class="mf-label" id="score-label">{% translate "Lead score (set manually)" %}</span>
-      {% if perms.crm.change_lead %}
-      <form class="lead-score" method="post" action="{% url 'crm:lead-score-set' lead.pk %}" aria-labelledby="score-label">{% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.path }}">
-        {% for v, l in scores %}<button class="lead-score__btn lead-score__btn--{{ v|lower }}" type="submit" name="score" value="{{ v }}" aria-pressed="{% if lead.score == v %}true{% else %}false{% endif %}">{{ l }}</button>{% endfor %}
-      </form>
-      {% elif lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% else %}<p class="mf-hint">{% translate "Not scored yet." %}</p>{% endif %}
-    </div></section>
-    <section class="card mf-card" aria-labelledby="req-title"><div class="card-body">
-      <h2 class="h6" id="req-title">{% translate "Requirement" %}</h2>
+  <aside class="mf-split__side lead-side">
+    <section class="card mf-card" aria-labelledby="trip-title"><div class="card-body">
+      <h2 class="mf-label" id="trip-title">{% translate "Trip" %}</h2>
       <dl class="mf-facts">
-        <div><dt>{% translate "Service line" %}</dt><dd><i class="bi bi-{{ lead.service|service_icon }}" aria-hidden="true"></i> {{ lead.get_service_display }}</dd></div>
-        <div><dt>{% translate "Travel" %}</dt><dd>{{ lead.travel_date|date:"d M Y"|default:"—" }}</dd></div>
-        <div><dt>{% translate "Travellers" %}</dt><dd>{{ lead.travellers_count|default:"—" }}</dd></div>
-        <div><dt>{% translate "Budget" %}</dt><dd>{% if lead.budget %}{{ lead.budget|bdt:0 }}{% else %}—{% endif %}</dd></div>
+        <div class="mf-facts__full"><dt>{% translate "Service" %}</dt><dd><i class="bi bi-{{ lead.service|service_icon }}" aria-hidden="true"></i> {{ lead.get_service_display }}</dd></div>
         <div class="mf-facts__full"><dt>{% translate "Destination" %}</dt><dd>{{ lead.destination|default:"—" }}</dd></div>
-        <div><dt>{% translate "Owner" %}</dt><dd>{{ lead.owner|default:_("Unassigned") }}</dd></div>
-        <div><dt>{% translate "Branch" %}</dt><dd>{{ lead.branch }}</dd></div>
+        <div><dt>{% translate "Travel date" %}</dt><dd class="mono">{{ lead.travel_date|date:"d M Y"|default:"—" }}</dd></div>
+        <div><dt>{% translate "Travellers" %}</dt><dd class="mono">{{ lead.travellers_count|default:"—" }}</dd></div>
+        <div class="mf-facts__full"><dt>{% translate "Budget" %}</dt><dd class="mono lead-side__money">{% if lead.budget %}{{ lead.budget|bdt:0 }}{% else %}—{% endif %}</dd></div>
       </dl>
-      {% if lead.customer and perms.customers.add_customerdocument %}<a class="btn btn-sm btn-outline-secondary mt-3" href="{% url 'customers:document-upload' lead.customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload document" %}</a>{% endif %}
     </div></section>
-    {% if perms.crm.assign_lead %}
-    <section class="card mf-card" aria-labelledby="assign-title"><div class="card-body">
-      <h2 class="h6" id="assign-title">{% translate "Assign" %}</h2>
-      <form class="lead-assign" method="post" action="{% url 'crm:lead-assign' lead.pk %}">{% csrf_token %}{% include "includes/form_field.html" with field=assign_form.user %}<button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Assign" %}</button></form>
+
+    <section class="card mf-card" aria-labelledby="own-title"><div class="card-body">
+      <h2 class="mf-label" id="own-title">{% translate "Ownership" %}</h2>
+      <dl class="mf-facts">
+        <div class="mf-facts__full"><dt>{% translate "Owner" %}</dt><dd>{% if lead.owner %}{{ lead.owner }}{% else %}<span class="mf-chip mf-chip--warning">{% translate "Unassigned" %}</span>{% endif %}</dd></div>
+        <div><dt>{% translate "Branch" %}</dt><dd>{{ lead.branch }}</dd></div>
+        <div><dt>{% translate "Source" %}</dt><dd>{{ lead.source }}</dd></div>
+        {% if lead.referral_by %}<div class="mf-facts__full"><dt>{% translate "Referred by" %}</dt><dd>{{ lead.referral_by }}</dd></div>{% endif %}
+      </dl>
+      {% if perms.crm.assign_lead %}
+      <form class="lead-assign" method="post" action="{% url 'crm:lead-assign' lead.pk %}">{% csrf_token %}
+        <label class="visually-hidden" for="{{ assign_form.user.id_for_label }}">{% translate "Assign to" %}</label>
+        {{ assign_form.user }}
+        <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Assign" %}</button>
+      </form>
+      {% endif %}
+      {% if lead.customer and perms.customers.add_customerdocument %}<a class="lead-side__link" href="{% url 'customers:document-upload' lead.customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload a document" %}</a>{% endif %}
     </div></section>
-    {% endif %}
+
     {% include "sales/includes/lead_panel.html" with mode="panel" %}
   </aside>
 </div>

@@ -1,0 +1,34 @@
+{% load i18n core_tags %}{% comment %}
+One follow-up row, shared by the lead page and the follow-ups page.
+  f         the FollowUp
+  now       current time (overdue check)
+  is_next   true for the next pending one on a lead (tinted, "Next follow-up" eyebrow)
+  show_for  true on the follow-ups page: the lead or customer name leads the row
+{% endcomment %}
+<li class="lead-fu__item{% if is_next %} lead-next{% endif %}{% if f.status != 'PENDING' %} lead-fu__item--closed{% endif %}">
+  <span class="lead-fu__icon{% if f.status == 'PENDING' and f.due_at < now %} lead-fu__icon--overdue{% endif %}" aria-hidden="true"><i class="bi bi-{{ f.channel|channel_icon }}"></i></span>
+  <div class="lead-fu__body">
+    {% if is_next %}<span class="mf-label lead-fu__eyebrow">{% translate "Next follow-up" %}</span>{% endif %}
+    {% if show_for %}
+    <span class="lead-fu__note">{% if f.lead %}<a href="{% url 'crm:lead-detail' f.lead.pk %}">{{ f.lead.display_name }}</a>{% elif f.customer %}<a href="{% url 'customers:detail' f.customer.pk %}">{{ f.customer }}</a>{% endif %}</span>
+    {% if f.note %}<span class="lead-fu__text">{{ f.note }}</span>{% endif %}
+    {% else %}
+    <span class="lead-fu__note">{{ f.note|default:f.get_channel_display }}</span>
+    {% endif %}
+    <span class="lead-fu__meta"><time class="mono" datetime="{{ f.due_at|date:'c' }}">{{ f.due_at|date:"d M Y, H:i" }}</time><span>{{ f.get_channel_display }}</span><span>{{ f.assigned_to }}</span></span>
+    {% if f.status != "PENDING" and f.outcome %}<span class="lead-fu__outcome"><span class="visually-hidden">{% translate "Outcome" %}: </span>{{ f.outcome }}</span>{% endif %}
+  </div>
+  <div class="lead-fu__side">
+    {% if f.status == "PENDING" and f.due_at < now %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% elif f.status != "PENDING" %}{% include "includes/status_badge.html" with status=f.status label=f.get_status_display %}{% endif %}
+    {% if f.status == "PENDING" and perms.crm.change_followup %}
+    <details class="mf-menu lead-fu-done" data-module="menu">
+      <summary class="btn btn-sm btn-outline-secondary"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Done" %}</summary>
+      <form class="mf-menu__list lead-stage-form lead-fu-done__form" method="post" action="{% url 'crm:followup-done' f.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="form-label" for="outcome-{{ f.pk }}">{% translate "Outcome (optional)" %}</label>
+        <textarea class="form-control" id="outcome-{{ f.pk }}" name="outcome" rows="2" placeholder="{% translate 'What did they say?' %}"></textarea>
+        <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Mark done" %}</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+</li>

@@ -53,7 +53,10 @@ class ManualLeadForm(BootstrapForm):
     )
     referral_by = forms.CharField(label=_("Referred by"), required=False)
     campaign_tag = forms.ModelChoiceField(
-        label=_("Campaign tag"), queryset=CampaignTag.objects.filter(is_active=True), required=False
+        label=_("Campaign tag"),
+        queryset=CampaignTag.objects.filter(is_active=True),
+        required=False,
+        empty_label=_("No campaign"),
     )
     auto_assign = forms.BooleanField(label=_("Assign by rule instead of to me"), required=False)
 
@@ -89,6 +92,7 @@ class LeadEditForm(BootstrapModelForm):
         self.fields["campaign_tag"].queryset = CampaignTag.objects.filter(  # type: ignore[attr-defined]  # noqa: E501
             Q(is_active=True) | current
         )
+        self.fields["campaign_tag"].empty_label = _("No campaign")  # type: ignore[attr-defined]
 
 
 class MoveStageForm(BootstrapForm):

@@ -8,12 +8,13 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views import View
 from django.views.generic import ListView
 
@@ -21,7 +22,7 @@ from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from crm import services
-from crm.constants import OPEN_STAGES, LeadScore, LeadService, LeadStage
+from crm.constants import OPEN_STAGES, FollowUpStatus, LeadScore, LeadService, LeadStage
 from crm.forms import (
     AssignForm,
     FollowUpDoneForm,
@@ -103,6 +104,38 @@ class LeadFilterContext:
             )
         return tabs
 
+    def active_filters(self) -> list[tuple[str, str]]:
+        """(label, link without that filter) for each filter in use, shown as removable chips.
+
+        The score has its own tabs, so it is not repeated as a chip.
+        """
+        g = self.request.GET
+        labels: list[tuple[str, str]] = []
+        if g.get("q"):
+            labels.append((f"“{g['q'].strip()}”", "q"))
+        if g.get("source"):
+            source = LeadSource.objects.filter(code=g["source"]).first()
+            labels.append((source.name if source else g["source"], "source"))
+        if g.get("service"):
+            labels.append(
+                (str(dict(LeadService.choices).get(g["service"], g["service"])), "service")
+            )
+        if g.get("stage"):
+            labels.append((str(dict(LeadStage.choices).get(g["stage"], g["stage"])), "stage"))
+        owner = g.get("owner")
+        if owner:
+            labels.append((owner_label(owner), "owner"))
+        if g.get("overdue"):
+            labels.append((_("Overdue follow-up"), "overdue"))
+        return [(label, self._without(key)) for label, key in labels]
+
+    def _without(self, key: str) -> str:
+        """This page's query string minus one filter (and the page and picked lead)."""
+        params = self.request.GET.copy()
+        for drop in (key, "page", "lead"):
+            params.pop(drop, None)
+        return f"?{params.urlencode()}"
+
     def filter_context(self) -> dict[str, Any]:
         """Choices for the filter bar."""
         from django.contrib.auth import get_user_model
@@ -112,6 +145,8 @@ class LeadFilterContext:
             params.pop(key, None)
         return {
             "score_tabs": self.score_tabs(),
+            "summary": lead_summary(self.request.user),
+            "active_filters": self.active_filters(),
             "filter_qs": params.urlencode(),
             "open_total": Lead.objects.visible_to(self.request.user)
             .filter(stage__in=OPEN_STAGES)
@@ -124,6 +159,39 @@ class LeadFilterContext:
             .objects.filter(is_active=True, owned_leads__isnull=False)
             .distinct(),
         }
+
+
+def owner_label(value: str) -> str:
+    """Chip text for the owner filter: me, unassigned or the person's name."""
+    if value == "me":
+        return _("Mine")
+    if value == "none":
+        return _("Unassigned")
+    from django.contrib.auth import get_user_model
+
+    user = get_user_model().objects.filter(pk=value).first() if value.isdigit() else None
+    return str(user) if user else value
+
+
+def lead_summary(user: Any) -> dict[str, int]:
+    """Counts for the strip above the leads: open, new today, unassigned, overdue follow-up.
+
+    Calculated on every request from the leads this user may see; never stored.
+    """
+    now = timezone.now()
+    start_of_day = timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
+    overdue = Q(follow_ups__status=FollowUpStatus.PENDING, follow_ups__due_at__lt=now)
+    counts = (
+        Lead.objects.visible_to(user)
+        .filter(stage__in=OPEN_STAGES)
+        .aggregate(
+            open=Count("pk", distinct=True),
+            new_today=Count("pk", filter=Q(created_at__gte=start_of_day), distinct=True),
+            unassigned=Count("pk", filter=Q(owner__isnull=True), distinct=True),
+            overdue=Count("pk", filter=overdue, distinct=True),
+        )
+    )
+    return {key: int(value or 0) for key, value in counts.items()}
 
 
 class LeadListView(ModulePermissionRequiredMixin, LeadFilterContext, ListView):
@@ -207,10 +275,16 @@ class LeadBoardView(ModulePermissionRequiredMixin, LeadFilterContext, View):
             request.GET,
             request.user,
         )
-        recent = timezone.now() - dt.timedelta(days=30)
-        qs = qs.filter(Q(stage__in=OPEN_STAGES) | Q(closed_at__gte=recent)).order_by("-created_at")[
-            :500
-        ]
+        now = timezone.now()
+        recent = now - dt.timedelta(days=30)
+        overdue = FollowUp.objects.filter(
+            lead=OuterRef("pk"), status=FollowUpStatus.PENDING, due_at__lt=now
+        )
+        qs = (
+            qs.filter(Q(stage__in=OPEN_STAGES) | Q(closed_at__gte=recent))
+            .annotate(has_overdue_follow_up=Exists(overdue))
+            .order_by("-created_at")[:500]
+        )
         columns: dict[str, list[Lead]] = {stage: [] for stage, _label in LeadStage.choices}
         for lead in qs:
             columns[lead.stage].append(lead)
@@ -277,10 +351,10 @@ class LeadDetailView(ModulePermissionRequiredMixin, View):
             "history": lead.stage_changes.select_related(
                 "changed_by", "previous_owner", "new_owner"
             )[:30],
-            "follow_ups": lead.follow_ups.select_related("assigned_to").order_by(
-                "status", "due_at"
-            ),
-            "move_form": MoveStageForm(initial={"to_stage": lead.stage}),
+            "follow_ups": follow_ups_for(lead),
+            "next_stage": next_stage(lead),
+            "other_stages": other_stages(lead),
+            "loss_reasons": LossReason.objects.filter(is_active=True),
             "assign_form": AssignForm(initial={"user": lead.owner_id}),
             "follow_up_form": FollowUpForm(initial={"assigned_to": request.user.pk}),
             "now": timezone.now(),
@@ -308,6 +382,40 @@ def stage_steps(lead: Lead) -> list[dict[str, Any]]:
         }
         for i, stage in enumerate(path)
     ]
+
+
+def next_stage(lead: Lead) -> LeadStage | None:
+    """The stage after the current one in the pipeline; None once the lead is closed."""
+    if lead.stage not in OPEN_STAGES:
+        return None
+    index = OPEN_STAGES.index(LeadStage(lead.stage))
+    return OPEN_STAGES[index + 1] if index + 1 < len(OPEN_STAGES) else LeadStage.WON
+
+
+def other_stages(lead: Lead) -> list[tuple[str, str]]:
+    """Stages a lead can jump to by hand: every open stage and Won, minus the current one.
+
+    Lost is left out because it has its own step that asks for the reason.
+    """
+    return [
+        (stage.value, stage.label)
+        for stage in [*OPEN_STAGES, LeadStage.WON]
+        if stage.value != lead.stage
+    ]
+
+
+def follow_ups_for(lead: Lead) -> list[FollowUp]:
+    """Pending follow-ups first (soonest due on top), then the rest, newest first."""
+    rows = list(lead.follow_ups.select_related("assigned_to"))
+    pending = sorted(
+        (f for f in rows if f.status == FollowUpStatus.PENDING), key=lambda f: f.due_at
+    )
+    others = sorted(
+        (f for f in rows if f.status != FollowUpStatus.PENDING),
+        key=lambda f: f.due_at,
+        reverse=True,
+    )
+    return [*pending, *others]
 
 
 def lead_panels(lead: Lead, user: Any) -> dict[str, Any]:
@@ -448,32 +556,87 @@ class LeadReopenView(ModulePermissionRequiredMixin, View):
         return redirect(lead_detail_url(lead))
 
 
+def followup_bucket(due_at: dt.datetime, now: dt.datetime) -> str:
+    """Which day group a pending follow-up falls in, by local (Dhaka) calendar day."""
+    if due_at < now:
+        return "overdue"
+    days = (timezone.localtime(due_at).date() - timezone.localtime(now).date()).days
+    if days == 0:
+        return "today"
+    if days == 1:
+        return "tomorrow"
+    return "week" if days < 7 else "later"
+
+
+BUCKET_LABELS = {
+    "overdue": gettext_lazy("Overdue"),
+    "today": gettext_lazy("Today"),
+    "tomorrow": gettext_lazy("Tomorrow"),
+    "week": gettext_lazy("This week"),
+    "later": gettext_lazy("Later"),
+}
+
+
+def followup_summary(qs: Any, now: dt.datetime) -> dict[str, int]:
+    """Counts for the summary tiles: overdue, rest of today, the next 7 days, done today."""
+    start = timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
+    tomorrow = start + dt.timedelta(days=1)
+    pending = Q(status=FollowUpStatus.PENDING)
+    counts = qs.aggregate(
+        overdue=Count("pk", filter=pending & Q(due_at__lt=now)),
+        today=Count("pk", filter=pending & Q(due_at__gte=now, due_at__lt=tomorrow)),
+        week=Count(
+            "pk", filter=pending & Q(due_at__gte=tomorrow, due_at__lt=start + dt.timedelta(days=7))
+        ),
+        done_today=Count("pk", filter=Q(status=FollowUpStatus.DONE, completed_at__gte=start)),
+    )
+    return {key: int(value or 0) for key, value in counts.items()}
+
+
 class FollowUpListView(ModulePermissionRequiredMixin, ListView):
-    """My / team follow-ups, overdue first."""
+    """My / team follow-ups grouped by day, overdue first."""
 
     permission_required = "crm.view_followup"
     template_name = "crm/followups.html"
     paginate_by = PAGE_SIZE
 
-    def get_queryset(self) -> Any:
-        """Pending first, overdue at the top."""
-        qs = FollowUp.objects.visible_to(self.request.user).select_related(
-            "lead__customer", "customer", "assigned_to"
-        )
+    def base_queryset(self) -> Any:
+        """Follow-ups the user may see, narrowed to their own with `?mine=1`."""
+        qs = FollowUp.objects.visible_to(self.request.user)
         if self.request.GET.get("mine"):
             qs = qs.filter(assigned_to=self.request.user)
-        status = self.request.GET.get("status", "PENDING")
+        return qs
+
+    def get_queryset(self) -> Any:
+        """Pending by due time; done by when it was done, latest first."""
+        qs = self.base_queryset().select_related("lead__customer", "customer", "assigned_to")
+        status = self.request.GET.get("status", FollowUpStatus.PENDING)
         if status:
             qs = qs.filter(status=status)
         if self.request.GET.get("overdue"):
             qs = qs.overdue(timezone.now())
+        if status == FollowUpStatus.DONE:
+            return qs.order_by("-completed_at", "-due_at")
         return qs.order_by("due_at")
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Now, for the overdue flag."""
+        """Day groups for the page, summary counts and the tab state."""
+        context = super().get_context_data(**kwargs)
+        now = timezone.now()
+        status = self.request.GET.get("status", FollowUpStatus.PENDING)
+        groups: list[tuple[str, str, list[FollowUp]]] = []
+        if status == FollowUpStatus.PENDING:
+            for follow_up in context["page_obj"]:
+                key = followup_bucket(follow_up.due_at, now)
+                if not groups or groups[-1][0] != key:
+                    groups.append((key, str(BUCKET_LABELS[key]), []))
+                groups[-1][2].append(follow_up)
         return {
-            **super().get_context_data(**kwargs),
-            "now": timezone.now(),
+            **context,
+            "now": now,
+            "status": status,
+            "groups": groups,
+            "summary": followup_summary(self.base_queryset(), now),
             "done_form": FollowUpDoneForm(),
         }
 

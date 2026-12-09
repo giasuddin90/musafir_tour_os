@@ -9,15 +9,15 @@
   <section class="mf-section">
     <span class="mf-label" id="score-label-{{ lead.pk }}">{% translate "Lead score (set manually)" %}</span>
     {% if perms.crm.change_lead %}
-    <form class="lead-score" method="post" action="{% url 'crm:lead-score-set' lead.pk %}" aria-labelledby="score-label-{{ lead.pk }}">{% csrf_token %}
+    <form class="mf-seg mf-seg--block lead-score-seg" method="post" action="{% url 'crm:lead-score-set' lead.pk %}" aria-labelledby="score-label-{{ lead.pk }}">{% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      {% for v, l in scores %}<button class="lead-score__btn lead-score__btn--{{ v|lower }}" type="submit" name="score" value="{{ v }}" aria-pressed="{% if lead.score == v %}true{% else %}false{% endif %}">{{ l }}</button>{% endfor %}
+      {% for v, l in scores %}<button class="mf-seg__item lead-score-seg__btn lead-score-seg__btn--{{ v|lower }}" type="submit" name="score" value="{{ v }}" aria-pressed="{% if lead.score == v %}true{% else %}false{% endif %}">{{ l }}</button>{% endfor %}
     </form>
     {% elif lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% else %}<span class="mf-hint">{% translate "Not scored yet." %}</span>{% endif %}
   </section>
   <section class="mf-section">
-    <span class="mf-label">{% translate "Stage" %}</span>
-    <ol class="mf-steps">{% for s in steps %}<li class="mf-steps__item mf-steps__item--{{ s.state }}{% if s.value == 'LOST' %} mf-steps__item--lost{% endif %}"{% if s.state == "current" %} aria-current="step"{% endif %}>{{ s.label }}</li>{% endfor %}</ol>
+    <span class="mf-label" id="stage-label-{{ lead.pk }}">{% translate "Stage" %}</span>
+    <ol class="lead-pipeline lead-pipeline--grid" aria-labelledby="stage-label-{{ lead.pk }}">{% for s in steps %}<li class="lead-pipeline__step lead-pipeline__step--{{ s.state }}{% if s.value == 'LOST' %} lead-pipeline__step--lost{% endif %}"{% if s.state == "current" %} aria-current="step"{% endif %}><span>{{ s.label }}</span></li>{% endfor %}</ol>
   </section>
   <section class="mf-section">
     <dl class="mf-facts">

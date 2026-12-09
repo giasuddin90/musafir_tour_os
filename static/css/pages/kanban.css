@@ -1,4 +1,40 @@
 /* Lead board (prototype CRM-01 board view). */
+/* Stage bar: every stage with its count; each links to its column, so a phone user can jump
+   straight to a stage instead of swiping through all eight. */
+.kanban-stages {
+  display: flex;
+  gap: var(--mf-space-1);
+  margin-bottom: var(--mf-space-3);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.kanban-stages__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--mf-control-height-sm);
+  padding: 0 var(--mf-space-3);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-surface);
+  color: var(--mf-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.kanban-stages__item:hover {
+  border-color: var(--mf-border-strong);
+  color: var(--mf-ink);
+}
+
+.kanban-stages__count {
+  color: var(--mf-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
 .kanban {
   display: grid;
   grid-auto-flow: column;
@@ -6,6 +42,13 @@
   gap: var(--mf-space-3);
   overflow-x: auto;
   padding-bottom: var(--mf-space-3);
+  scroll-snap-type: x proximity;
+  scroll-padding-left: var(--mf-space-1);
+}
+
+.kanban__col {
+  scroll-snap-align: start;
+  scroll-margin-top: calc(var(--mf-topbar-height) + var(--mf-space-4));
 }
 
 .kanban__error {
@@ -147,10 +190,77 @@
   color: var(--mf-ink-2);
 }
 
-.kanban__budget {
+.kanban__figures {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--mf-space-2);
   margin: 0.5rem 0 0;
-  font-weight: 700;
+}
+
+.kanban__budget {
+  font-family: var(--mf-font-mono);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.kanban__date {
+  font-family: var(--mf-font-mono);
+  font-size: 0.75rem;
+  color: var(--mf-ink-2);
+}
+
+/* An overdue follow-up is the one thing on a card that says "call now". */
+.kanban__card--overdue {
+  border-left: 3px solid var(--mf-danger);
+}
+
+.kanban__overdue,
+.kanban__lost {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.375rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.kanban__overdue {
+  color: var(--mf-danger);
+}
+
+.kanban__lost {
+  color: var(--mf-ink-2);
+  font-weight: 500;
+}
+
+.kanban__meta-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+/* Small "move" button on each card: the keyboard and no-JavaScript way to change the stage. */
+.kanban__move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-sm);
+  color: var(--mf-ink-2);
+  cursor: pointer;
+}
+
+.kanban__move-btn:hover {
+  border-color: var(--mf-border-strong);
+  color: var(--mf-ink);
+}
+
+.kanban__move-btn:focus-visible {
+  outline: 0;
+  box-shadow: var(--mf-focus);
 }
 
 .kanban__meta {
@@ -165,18 +275,30 @@
   color: var(--mf-ink-3);
 }
 
-.kanban__move {
-  display: grid;
-  gap: var(--mf-space-1);
-  margin-top: var(--mf-space-2);
+/* The menu spans the card, not the button, so it never runs past the column into the board's
+   scroll edge. */
+.kanban__card {
+  position: relative;
 }
 
-.kanban--enhanced .kanban__move {
-  display: none;
+.kanban__move-menu {
+  position: static;
 }
 
-.kanban--enhanced .kanban__card:focus-within .kanban__move {
-  display: grid;
+.kanban__move-menu .kanban__move {
+  left: 0;
+  right: 0;
+  top: calc(100% - var(--mf-space-2));
+  min-width: 0;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-3);
+}
+
+.kanban__move .form-label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--mf-ink-2);
 }
 
 .kanban__placeholder {
@@ -193,8 +315,22 @@
   display: block;
 }
 
+@media (min-width: 1200px) {
+  /* Won and lost are for reference, so they take less room than the working stages. */
+  .kanban {
+    grid-template-columns: repeat(6, minmax(15rem, 1fr)) repeat(2, minmax(12rem, 0.75fr));
+    grid-auto-flow: row;
+  }
+}
+
 @media (max-width: 575.98px) {
   .kanban {
     grid-auto-columns: 85%;
+    scroll-snap-type: x mandatory;
+  }
+
+  .kanban__move-btn {
+    width: var(--mf-control-height);
+    height: var(--mf-control-height);
   }
 }

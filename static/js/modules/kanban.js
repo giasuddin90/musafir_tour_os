@@ -14,7 +14,10 @@ export function init(root) {
 
   function updateCounts() {
     qsa(".kanban__col", root).forEach((col) => {
-      col.querySelector("[data-count]").textContent = col.querySelectorAll(".kanban__card").length;
+      const count = col.querySelectorAll(".kanban__card").length;
+      col.querySelector("[data-count]").textContent = count;
+      const barCount = document.querySelector(`[data-count-for="${col.dataset.stage}"]`);
+      if (barCount) barCount.textContent = count;
     });
   }
 
@@ -24,7 +27,10 @@ export function init(root) {
       const select = card.querySelector("select[name=loss_reason]");
       if (!select.value) {
         fromList.append(card);
-        showError("Select a loss reason in the card's menu, then press Move.");
+        showError("Choose a loss reason in the card's move menu, then press Move.");
+        const menu = card.querySelector("details");
+        if (menu) menu.open = true;
+        card.querySelector("select[name=to_stage]").value = "LOST";
         select.focus();
         return;
       }

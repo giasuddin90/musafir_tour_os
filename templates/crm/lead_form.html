@@ -1,30 +1,61 @@
 {% extends "base.html" %}
-{% load i18n core_tags %}
+{% load i18n static core_tags %}
 {% block title %}{% translate "New lead" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
 {% block page_title %}{% translate "New lead" %}{% endblock %}
 {% block content %}
-<form method="post" class="row" data-module="search" data-duplicate-url="{% url 'customers:api-duplicate-check' %}">
+<form method="post" class="crm-form" data-module="search" data-duplicate-url="{% url 'customers:api-duplicate-check' %}" novalidate>
   {% csrf_token %}
-  <div class="col-lg-8">
-    {% include "includes/form_errors.html" %}
-    <div class="card mf-card"><div class="card-body row">
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.contact_name %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.contact_phone %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.contact_email %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.passport %}</div>
-      <div class="col-12"><div class="mf-warning-box mb-3" data-duplicate-result hidden aria-live="polite"></div></div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.source %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.service %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.destination %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.travel_date %}</div>
-      <div class="col-md-4">{% include "includes/form_field.html" with field=form.travellers_count %}</div>
-      <div class="col-md-4">{% include "includes/form_field.html" with field=form.budget %}</div>
-      <div class="col-md-4">{% include "includes/form_field.html" with field=form.score %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.referral_by %}</div>
-      <div class="col-md-6">{% include "includes/form_field.html" with field=form.campaign_tag %}</div>
-      <div class="col-12">{% include "includes/form_field.html" with field=form.auto_assign %}</div>
-    </div></div>
-    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Create lead" %}</button><a class="btn btn-outline-secondary" href="{% url 'crm:lead-list' %}">{% translate "Cancel" %}</a></div>
+  <div class="crm-form__main">
+    {% include "crm/_form_problem.html" %}
+    <section class="card mf-card crm-form__sec" aria-labelledby="lead-contact-h"><div class="card-body">
+      <h2 class="crm-form__title" id="lead-contact-h">{% translate "Contact" %}</h2>
+      <p class="crm-form__hint crm-form__lead-in">{% translate "Add a phone number or an email so the team can reach them." %}</p>
+      <div class="crm-form__grid">
+        {% include "includes/form_field.html" with field=form.contact_name %}
+        {% include "includes/form_field.html" with field=form.contact_phone %}
+        {% include "includes/form_field.html" with field=form.contact_email %}
+        {% include "includes/form_field.html" with field=form.passport %}
+      </div>
+      <div class="mf-warning-box crm-form__dup" data-duplicate-result hidden aria-live="polite"></div>
+    </div></section>
+
+    <section class="card mf-card crm-form__sec" aria-labelledby="lead-enquiry-h"><div class="card-body">
+      <h2 class="crm-form__title" id="lead-enquiry-h">{% translate "Enquiry" %}</h2>
+      <div class="crm-form__grid">
+        {% include "includes/form_field.html" with field=form.source %}
+        {% include "includes/form_field.html" with field=form.service %}
+        <div class="crm-form__wide">{% include "includes/form_field.html" with field=form.destination %}</div>
+        {% include "includes/form_field.html" with field=form.travel_date %}
+        {% include "includes/form_field.html" with field=form.travellers_count %}
+        {% include "includes/form_field.html" with field=form.budget %}
+        {% include "includes/form_field.html" with field=form.score %}
+      </div>
+      <details class="crm-form__more"{% if form.referral_by.value or form.campaign_tag.value or form.referral_by.errors or form.campaign_tag.errors %} open{% endif %}>
+        <summary><i class="bi bi-chevron-right crm-form__chev" aria-hidden="true"></i> {% translate "Referral and campaign (optional)" %}</summary>
+        <div class="crm-form__grid">
+          {% include "includes/form_field.html" with field=form.referral_by %}
+          {% include "includes/form_field.html" with field=form.campaign_tag %}
+        </div>
+      </details>
+    </div></section>
+
+    <div class="crm-form__actions">
+      {% include "includes/form_field.html" with field=form.auto_assign %}
+      <div class="crm-form__buttons">
+        <a class="btn btn-outline-secondary" href="{% url 'crm:lead-list' %}">{% translate "Cancel" %}</a>
+        <button class="btn btn-primary" type="submit">{% translate "Create lead" %}</button>
+      </div>
+    </div>
   </div>
+
+  <aside class="crm-form__aside" aria-labelledby="lead-help-h">
+    <h2 class="crm-form__title" id="lead-help-h">{% translate "What happens next" %}</h2>
+    <ul class="crm-form__notes">
+      <li>{% translate "The lead starts in New and is assigned to you, unless you choose to assign it by rule." %}</li>
+      <li>{% translate "If the phone, email or passport matches a customer, you will see it under Contact before you save." %}</li>
+      <li>{% translate "WhatsApp and Messenger enquiries become leads on their own; add a lead here for calls, walk-ins and referrals." %}</li>
+    </ul>
+  </aside>
 </form>
 {% endblock %}

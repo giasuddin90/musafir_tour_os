@@ -1,11 +1,47 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Edit lead" %}{% endblock %}
-{% block page_title %}{{ lead.display_name }}{% endblock %}
-{% block page_meta %}{% translate "Lead" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_title %}{% translate "Edit lead" %}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-8"><form method="post" class="card mf-card"><div class="card-body">
-  {% csrf_token %}{% include "includes/form_fields.html" %}
-  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'crm:lead-detail' lead.pk %}">{% translate "Cancel" %}</a></div>
-</div></form></div></div>
+<p class="crm-form__for">{% translate "For" %} <a href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.display_name }}</a></p>
+<form method="post" class="crm-form" novalidate>
+  {% csrf_token %}
+  <div class="crm-form__main">
+    {% include "crm/_form_problem.html" %}
+    <section class="card mf-card crm-form__sec" aria-labelledby="lead-enquiry-h"><div class="card-body">
+      <h2 class="crm-form__title" id="lead-enquiry-h">{% translate "Enquiry" %}</h2>
+      <div class="crm-form__grid">
+        {% include "includes/form_field.html" with field=form.service %}
+        {% include "includes/form_field.html" with field=form.score %}
+        <div class="crm-form__wide">{% include "includes/form_field.html" with field=form.destination %}</div>
+        {% include "includes/form_field.html" with field=form.travel_date %}
+        {% include "includes/form_field.html" with field=form.travellers_count %}
+        {% include "includes/form_field.html" with field=form.budget %}
+      </div>
+    </div></section>
+    <section class="card mf-card crm-form__sec" aria-labelledby="lead-campaign-h"><div class="card-body">
+      <h2 class="crm-form__title" id="lead-campaign-h">{% translate "Referral and campaign" %}</h2>
+      <div class="crm-form__grid">
+        {% include "includes/form_field.html" with field=form.referral_by %}
+        {% include "includes/form_field.html" with field=form.campaign_tag %}
+      </div>
+    </div></section>
+    <div class="crm-form__actions">
+      <div class="crm-form__buttons">
+        <a class="btn btn-outline-secondary" href="{% url 'crm:lead-detail' lead.pk %}">{% translate "Cancel" %}</a>
+        <button class="btn btn-primary" type="submit">{% translate "Save changes" %}</button>
+      </div>
+    </div>
+  </div>
+  <aside class="crm-form__aside" aria-labelledby="lead-about-h">
+    <h2 class="crm-form__title" id="lead-about-h">{% translate "This lead" %}</h2>
+    <dl class="mf-facts crm-form__facts">
+      <div><dt>{% translate "Stage" %}</dt><dd>{{ lead.get_stage_display }}</dd></div>
+      <div><dt>{% translate "Source" %}</dt><dd>{{ lead.source }}</dd></div>
+      <div><dt>{% translate "Owner" %}</dt><dd>{{ lead.owner|default:_("Unassigned") }}</dd></div>
+    </dl>
+    <p class="crm-form__hint">{% translate "Stage, owner and follow-ups are changed on the lead page." %}</p>
+  </aside>
+</form>
 {% endblock %}

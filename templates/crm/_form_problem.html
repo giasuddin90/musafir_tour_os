@@ -1,0 +1,1 @@
+{% load i18n %}{% if form.errors %}<div class="alert alert-danger" role="alert">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}{% if form.errors|length > form.non_field_errors|length or not form.non_field_errors %}<div>{% translate "Check the highlighted fields, then save again." %}</div>{% endif %}</div>{% endif %}

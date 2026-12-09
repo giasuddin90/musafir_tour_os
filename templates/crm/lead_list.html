@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 {% load i18n static money core_tags %}
 {% block title %}{% translate "Leads" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
 {% block page_title %}{% translate "CRM & Leads" %}{% endblock %}
-{% block page_meta %}{% blocktranslate count n=open_total %}{{ n }} open lead{% plural %}{{ n }} open leads{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% if perms.crm.add_lead %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New lead" %}</a>{% endif %}{% endblock %}
 {% block content %}
-{% include "crm/_leads_intro.html" with view_mode="list" %}
-{% include "crm/_filters.html" %}
-<div class="crm-split{% if request.GET.lead %} crm-split--picked{% endif %}">
+{% include "crm/_leads_intro.html" %}
+{% include "crm/_filters.html" with view_mode="list" %}
+<div class="crm-split{% if selected %} crm-split--with-panel{% endif %}{% if request.GET.lead %} crm-split--picked{% endif %}">
   <section class="mf-pane crm-split__list" aria-label="{% translate 'Lead list' %}">
     <div class="mf-pane__body">
       <ul class="mf-rows">
@@ -26,7 +25,7 @@
             </span>
           </a>
         </li>
-        {% empty %}<li>{% include "includes/empty_state.html" with icon="funnel" text=_("No leads match these filters.") %}</li>{% endfor %}
+        {% empty %}<li>{% if active_filters or request.GET.score %}{% include "includes/empty_state.html" with icon="funnel" text=_("No leads match these filters.") %}<p class="crm-empty-action"><a class="btn btn-outline-secondary btn-sm" href="{{ request.path }}">{% translate "Clear filters" %}</a></p>{% else %}{% include "includes/empty_state.html" with icon="funnel" text=_("No leads yet. WhatsApp and Messenger enquiries appear here, or add one with New lead.") %}{% endif %}</li>{% endfor %}
       </ul>
     </div>
     {% if page_obj.has_other_pages %}<div class="mf-pane__foot">{% include "includes/pagination.html" %}</div>{% endif %}
@@ -37,7 +36,7 @@
       {% include "crm/_lead_panel.html" with lead=selected steps=selected_steps activity=selected_activity %}
     </div>
     <div class="mf-pane__foot crm-split__actions">
-      <a class="btn btn-primary" href="{% url 'crm:lead-detail' selected.pk %}">{% translate "Open lead" %}</a>
+      <a class="btn btn-outline-secondary" href="{% url 'crm:lead-detail' selected.pk %}">{% translate "Open lead" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       {% if selected.customer and perms.sales.add_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-new' %}?lead={{ selected.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
     </div>
   </aside>

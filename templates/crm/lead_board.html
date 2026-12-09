@@ -1,43 +1,54 @@
 {% extends "base.html" %}
 {% load i18n static money core_tags %}
 {% block title %}{% translate "Lead board" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}"><link rel="stylesheet" href="{% static 'css/pages/kanban.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}"><link rel="stylesheet" href="{% static 'css/pages/kanban.css' %}">{% endblock %}
 {% block page_title %}{% translate "CRM & Leads" %}{% endblock %}
-{% block page_meta %}{% blocktranslate count n=open_total %}{{ n }} open lead{% plural %}{{ n }} open leads{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% if perms.crm.add_lead %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New lead" %}</a>{% endif %}{% endblock %}
 {% block content %}
-{% include "crm/_leads_intro.html" with view_mode="board" %}
-{% include "crm/_filters.html" with hide_stage=True %}
+{% include "crm/_leads_intro.html" %}
+{% include "crm/_filters.html" with view_mode="board" hide_stage=True %}
+<nav class="kanban-stages" aria-label="{% translate 'Jump to a stage' %}">
+  {% for stage, label, leads, total in columns %}<a class="kanban-stages__item{% if stage == 'WON' or stage == 'LOST' %} kanban-stages__item--closed{% endif %}" href="#col-{{ stage }}"><span class="kanban__dot kanban__dot--{{ stage|lower }}" aria-hidden="true"></span>{{ label }} <span class="kanban-stages__count" data-count-for="{{ stage }}">{{ leads|length }}</span></a>{% endfor %}
+</nav>
 <div class="kanban" data-module="kanban">
   <div class="kanban__error alert alert-danger js-error" role="alert" hidden></div>
   {% for stage, label, leads, total in columns %}
-  <section class="kanban__col" data-stage="{{ stage }}" aria-labelledby="col-{{ stage }}">
+  <section class="kanban__col{% if stage == 'WON' or stage == 'LOST' %} kanban__col--closed{% endif %}" id="col-{{ stage }}" data-stage="{{ stage }}" aria-labelledby="col-title-{{ stage }}">
     <header class="kanban__head">
-      <h2 class="kanban__title" id="col-{{ stage }}"><span class="kanban__dot kanban__dot--{{ stage|lower }}" aria-hidden="true"></span>{{ label }}</h2>
+      <h2 class="kanban__title" id="col-title-{{ stage }}"><span class="kanban__dot kanban__dot--{{ stage|lower }}" aria-hidden="true"></span>{{ label }}</h2>
       <span class="kanban__count" data-count>{{ leads|length }}</span>
-      <span class="kanban__total">{{ total|bdt:0 }}</span>
+      <span class="kanban__total">{% if total %}{{ total|bdt:0 }}{% else %}{% translate "No budget yet" %}{% endif %}</span>
     </header>
     <ul class="kanban__list" data-dropzone="{{ stage }}">
       {% for lead in leads %}
-      <li class="kanban__card" draggable="true" data-lead="{{ lead.pk }}" data-move-url="{% url 'crm:lead-move' lead.pk %}">
+      <li class="kanban__card{% if lead.has_overdue_follow_up %} kanban__card--overdue{% endif %}" draggable="true" data-lead="{{ lead.pk }}" data-move-url="{% url 'crm:lead-move' lead.pk %}">
         <div class="kanban__card-top">
           <a class="kanban__name" href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.display_name }}</a>
           {% if lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% endif %}
         </div>
-        <p class="kanban__desc">{{ lead.get_service_display }}{% if lead.destination %} · {{ lead.destination }}{% endif %}{% if lead.travellers_count %}, {{ lead.travellers_count }} pax{% endif %}</p>
-        {% if lead.budget %}<p class="kanban__budget">{{ lead.budget|bdt:0 }}</p>{% endif %}
+        <p class="kanban__desc"><i class="bi bi-{{ lead.service|service_icon }}" aria-hidden="true"></i> {{ lead.get_service_display }}{% if lead.destination %} · {{ lead.destination }}{% endif %}{% if lead.travellers_count %}, {{ lead.travellers_count }} pax{% endif %}</p>
+        {% if lead.budget or lead.travel_date %}<p class="kanban__figures">{% if lead.budget %}<span class="kanban__budget">{{ lead.budget|bdt:0 }}</span>{% endif %}{% if lead.travel_date %}<span class="kanban__date"><span class="visually-hidden">{% translate "Travel" %} </span>{{ lead.travel_date|date:"d M" }}</span>{% endif %}</p>{% endif %}
+        {% if lead.has_overdue_follow_up %}<p class="kanban__overdue"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Follow-up overdue" %}</p>{% endif %}
+        {% if stage == "LOST" and lead.loss_reason %}<p class="kanban__lost">{{ lead.loss_reason }}</p>{% endif %}
         <div class="kanban__meta">
           <span><i class="bi bi-{{ lead.source_id|channel_icon }}" aria-hidden="true"></i> {{ lead.source }}</span>
-          {% if lead.owner %}<span class="mf-avatar mf-avatar--sm mf-avatar--success" title="{{ lead.owner }}">{{ lead.owner.full_name|default:lead.owner.email|initials }}<span class="visually-hidden">{% translate "Owner" %}: {{ lead.owner }}</span></span>{% else %}<span class="mf-chip mf-chip--warning">{% translate "Unassigned" %}</span>{% endif %}
+          <span class="kanban__meta-end">
+            {% if lead.owner %}<span class="mf-avatar mf-avatar--sm mf-avatar--success" title="{{ lead.owner }}">{{ lead.owner.full_name|default:lead.owner.email|initials }}<span class="visually-hidden">{% translate "Owner" %}: {{ lead.owner }}</span></span>{% else %}<span class="mf-chip mf-chip--warning">{% translate "Unassigned" %}</span>{% endif %}
+            {% if perms.crm.change_lead %}
+            <details class="mf-menu kanban__move-menu" data-module="menu">
+              <summary class="kanban__move-btn" aria-label="{% blocktranslate with name=lead.display_name %}Move {{ name }} to another stage{% endblocktranslate %}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></summary>
+              <form class="mf-menu__list kanban__move" method="post" action="{% url 'crm:lead-stage' lead.pk %}">
+                {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <label class="form-label" for="move-{{ lead.pk }}">{% translate "Move to stage" %}</label>
+                <select class="form-select form-select-sm" id="move-{{ lead.pk }}" name="to_stage">{% for s, l in stages %}<option value="{{ s }}"{% if s == lead.stage %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+                <label class="form-label" for="reason-{{ lead.pk }}">{% translate "Loss reason (only for Lost)" %}</label>
+                <select class="form-select form-select-sm" id="reason-{{ lead.pk }}" name="loss_reason"><option value="">{% translate "Choose a reason" %}</option>{% for r in loss_reasons %}<option value="{{ r.pk }}">{{ r.name }}</option>{% endfor %}</select>
+                <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Move" %}</button>
+              </form>
+            </details>
+            {% endif %}
+          </span>
         </div>
-        <form class="kanban__move" method="post" action="{% url 'crm:lead-stage' lead.pk %}">
-          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <label class="visually-hidden" for="move-{{ lead.pk }}">{% translate "Move to stage" %}</label>
-          <select class="form-select form-select-sm" id="move-{{ lead.pk }}" name="to_stage">{% for s, l in stages %}<option value="{{ s }}"{% if s == lead.stage %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-          <label class="visually-hidden" for="reason-{{ lead.pk }}">{% translate "Loss reason" %}</label>
-          <select class="form-select form-select-sm" id="reason-{{ lead.pk }}" name="loss_reason"><option value="">{% translate "Loss reason (for Lost)" %}</option>{% for r in loss_reasons %}<option value="{{ r.pk }}">{{ r.name }}</option>{% endfor %}</select>
-          <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Move" %}</button>
-        </form>
       </li>
       {% endfor %}
       <li class="kanban__placeholder" aria-hidden="true">{% translate "Drag a lead here" %}</li>
@@ -45,5 +56,5 @@
   </section>
   {% endfor %}
 </div>
-<p class="crm-footnote">{% translate "Drag a card to another column to change its stage, or tab to a card and use “Move to stage”." %} {% blocktranslate count n=shown %}Showing {{ n }} lead on the board.{% plural %}Showing {{ n }} leads on the board.{% endblocktranslate %}</p>
+<p class="crm-footnote">{% translate "Drag a card to another column to change its stage, or use the move button on the card." %} {% blocktranslate count n=shown %}Showing {{ n }} lead on the board.{% plural %}Showing {{ n }} leads on the board.{% endblocktranslate %} {% translate "Won and lost leads stay here for 30 days." %}</p>
 {% endblock %}
