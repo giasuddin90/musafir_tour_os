@@ -1,4 +1,457 @@
-/* Finance pages: expenses (list, detail, form). Shared list pieces come from components.css. */
+/* Finance pages: reports (profit & loss, expense report, print) and expenses (list, detail, form). Shared list pieces come from components.css. */
+
+/* ---------- Period picker: ready-made periods, then a custom range ---------- */
+.fin-period {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+.fin-period__form {
+  margin-bottom: 0;
+}
+
+/* From and To sit side by side even at 360px; the branch select takes its own row. */
+.fin-period__form .mf-field {
+  flex: 1 1 7.5rem;
+  min-width: 0;
+}
+
+/* Phone: the four periods as a 2 × 2 grid, so none hides off the edge. */
+@media (max-width: 575.98px) {
+  .fin-period .mf-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fin-period .mf-seg__item {
+    justify-content: center;
+  }
+}
+
+@media (min-width: 768px) {
+  .fin-period__form .mf-field {
+    flex: 0 1 11rem;
+  }
+}
+
+/* ---------- Summary strip: the net result is the focal tile ----------
+   Phone: net full width, then 2 × 2. Tablet: net full width, then 4 across. Desktop: one row of 5,
+   net twice as wide. Figures stay one step smaller than the net so it leads. */
+.fin-summary .mf-summary__value {
+  font-size: var(--mf-text-lg);
+}
+
+.fin-net {
+  border-color: var(--mf-border-strong);
+}
+
+.fin-summary .fin-net__value {
+  font-size: var(--mf-text-2xl);
+}
+
+@media (min-width: 768px) {
+  .fin-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fin-summary .fin-net {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1200px) {
+  .fin-summary {
+    grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
+  }
+
+  .fin-summary .fin-net {
+    grid-column: auto;
+  }
+}
+
+.fin-net__margin {
+  display: block;
+}
+
+/* A loss is feedback, so it uses the danger status colours, and the label says "Net loss" too. */
+.fin-net--loss {
+  background: var(--mf-danger-soft);
+  border-color: var(--mf-danger-line);
+}
+
+.fin-net--loss .mf-stat__label,
+.fin-net--loss .fin-net__value {
+  color: var(--mf-danger);
+}
+
+/* ---------- Statement table: grouped sections, subtotals, net result ---------- */
+.fin-statement th[scope="row"] {
+  font-weight: 400;
+}
+
+.fin-statement .num {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+}
+
+.fin-statement__dates {
+  display: block;
+  margin-top: var(--mf-space-1);
+  font-family: var(--mf-font-mono);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.fin-statement__prev {
+  color: var(--mf-ink-2);
+}
+
+.fin-statement__group th {
+  padding-top: var(--mf-space-4);
+  padding-bottom: var(--mf-space-1);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 0;
+}
+
+.mf-table > :not(caption) > * > .fin-statement__line {
+  padding-left: var(--mf-space-5);
+}
+
+/* Every line drills down, so the links read as text (ink) and show they are links on hover/focus;
+   a column of orange links would drown the figures. */
+.fin-statement__line a {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+/* The whole row is the drill-down target (stretched-link), so it meets 44px on a phone. */
+.fin-statement tbody tr {
+  position: relative;
+}
+
+/* The link inside the warning box: a full-height tap target. */
+.fin-alert-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+}
+
+.fin-statement__line a:hover,
+.fin-statement__line a:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
+/* Deductions carry a minus in front; the section heading ("Less …") says it in words. */
+.fin-statement__deduct tr:not(.fin-statement__group) td.num::before {
+  content: "− ";
+}
+
+.fin-statement__subtotal > * {
+  background: var(--mf-surface-alt);
+}
+
+.fin-statement__subtotal th[scope="row"],
+.fin-statement__subtotal td.num:not(.fin-statement__prev) {
+  font-weight: 600;
+}
+
+.fin-statement__result > *,
+.fin-statement__net > * {
+  border-top: 1px solid var(--mf-border-strong);
+}
+
+.fin-statement__result th[scope="row"],
+.fin-statement__result td.num:not(.fin-statement__prev) {
+  font-weight: 700;
+}
+
+.fin-statement__net > * {
+  border-top: 2px solid var(--mf-ink);
+  background: var(--mf-surface-muted);
+}
+
+.fin-statement__net th[scope="row"] {
+  font-size: var(--mf-text-md);
+  font-weight: 700;
+}
+
+.fin-statement__net td.num:not(.fin-statement__prev) {
+  font-size: var(--mf-text-md);
+  font-weight: 700;
+}
+
+.fin-statement__margin {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+  font-weight: 500;
+}
+
+.fin-note {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* Phone: three money columns don't fit 360px, so each row becomes two lines on the right:
+   this period, then the comparison underneath (smaller, muted). No sideways scrolling. */
+@media (max-width: 575.98px) {
+  .fin-statement thead tr,
+  .fin-statement tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--mf-space-3);
+  }
+
+  .fin-statement thead th:first-child,
+  .fin-statement tbody th[scope="row"] {
+    grid-row: span 2;
+  }
+
+  .fin-statement .fin-statement__group th {
+    grid-column: 1 / -1;
+  }
+
+  .fin-statement.mf-table > :not(caption) > * > * {
+    border-bottom: 0;
+  }
+
+  .fin-statement tbody tr {
+    border-bottom: 1px solid var(--mf-row-line);
+  }
+
+  .fin-statement.mf-table > :not(caption) > * > .num {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .fin-statement.mf-table > :not(caption) > * > .num:not(.fin-statement__prev) {
+    padding-top: var(--mf-space-2);
+  }
+
+  .fin-statement.mf-table > :not(caption) > * > .fin-statement__prev {
+    padding-bottom: var(--mf-space-2);
+    font-size: var(--mf-text-xs);
+  }
+
+  .fin-statement thead th.fin-statement__prev {
+    padding-bottom: var(--mf-space-2);
+  }
+
+  /* Fills and rules belong to the row here, so the column gap doesn't break them. */
+  .fin-statement thead tr,
+  .fin-statement .fin-statement__subtotal {
+    background: var(--mf-surface-muted);
+  }
+
+  .fin-statement .fin-statement__subtotal {
+    background: var(--mf-surface-alt);
+  }
+
+  .fin-statement .fin-statement__result > *,
+  .fin-statement .fin-statement__net > * {
+    border-top: 0;
+    background: transparent;
+  }
+
+  .fin-statement .fin-statement__result {
+    border-top: 1px solid var(--mf-border-strong);
+  }
+
+  .fin-statement .fin-statement__net {
+    border-top: 2px solid var(--mf-ink);
+    background: var(--mf-surface-muted);
+  }
+}
+
+/* ---------- Expense report ---------- */
+/* Phone: "Spent" full width, then two tiles. Desktop: one row, "Spent" twice as wide. */
+.fin-exp-summary .mf-summary__value {
+  font-size: var(--mf-text-lg);
+}
+
+.fin-exp-summary .fin-net__value {
+  font-size: var(--mf-text-2xl);
+}
+
+.fin-exp-summary .mf-chip {
+  margin-left: var(--mf-space-1);
+}
+
+/* A category name in a figure slot: body font, wraps rather than being cut. */
+.fin-summary .fin-text-value,
+.fin-exp-summary .fin-text-value {
+  font-family: var(--mf-font);
+  letter-spacing: -0.01em;
+  white-space: normal;
+}
+
+@media (min-width: 768px) {
+  .fin-exp-summary {
+    grid-template-columns: 2fr repeat(2, minmax(0, 1fr));
+  }
+
+  .fin-exp-summary .mf-summary__item--wide {
+    grid-column: auto;
+  }
+}
+
+/* Categories beside the 12-month bars from 992px; stacked below. */
+.fin-report-grid {
+  display: grid;
+  gap: var(--mf-space-5);
+}
+
+.fin-report-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .fin-report-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+    align-items: start;
+  }
+}
+
+.fin-cats th[scope="row"] {
+  font-weight: 500;
+}
+
+.fin-cats__prev {
+  color: var(--mf-ink-2);
+}
+
+.fin-cats .num.mono {
+  font-size: var(--mf-text-sm);
+}
+
+/* Phone: share and the previous period go; the change chip already says how it moved. */
+@media (max-width: 575.98px) {
+  .fin-cats .fin-cats__prev,
+  .fin-cats .fin-cats__share {
+    display: none;
+  }
+
+  .fin-cats.mf-table > :not(caption) > * > * {
+    padding-left: var(--mf-space-2);
+    padding-right: var(--mf-space-2);
+  }
+
+  .fin-cats.mf-table > :not(caption) > * > :first-child {
+    padding-left: var(--mf-space-3);
+  }
+}
+
+/* ---------- Drill-down rows: phone cards (record + amount, then date + kind) ---------- */
+.fin-rows__record a {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767.98px) {
+  .fin-rows tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "record amount"
+      "date kind";
+  }
+
+  .fin-rows__record { grid-area: record; }
+  .fin-rows__amount { grid-area: amount; }
+  .fin-rows__date { grid-area: date; }
+  .fin-rows__kind { grid-area: kind; text-align: right; }
+}
+
+/* Last 12 months: month, a bar scaled to the biggest month, the amount. */
+.fin-months {
+  list-style: none;
+  margin: 0;
+  padding: var(--mf-space-2) 0;
+}
+
+.fin-months__row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-1) var(--mf-space-4);
+}
+
+.fin-months__label {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.fin-months__bar {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+}
+
+.fin-months__track {
+  fill: var(--mf-surface-muted);
+}
+
+.fin-months__fill {
+  fill: var(--mf-ink-2);
+}
+
+.fin-months__row:last-child .fin-months__fill {
+  fill: var(--mf-accent);
+}
+
+.fin-months__value {
+  min-width: 6.5rem;
+  font-size: var(--mf-text-sm);
+  text-align: right;
+}
+
+/* ---------- Print (P&L and expense report on A4) ----------
+   print.css gives the header, title rule and the orange totals highlight; here the report tables
+   lose their screen frame and keep rows whole. Orange only on the title rule and the total row. */
+.fin-print-facts {
+  margin-bottom: var(--mf-space-4);
+}
+
+@media print {
+  .fin-statement,
+  .fin-cats,
+  .exp-list {
+    font-size: var(--mf-text-sm);
+  }
+
+  .mf-table-wrap {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .table-responsive {
+    overflow: visible;
+  }
+
+  .fin-statement tr,
+  .fin-cats tr,
+  .exp-list tr,
+  .fin-months__row {
+    break-inside: avoid;
+  }
+
+  .fin-months__row:last-child .fin-months__fill {
+    fill: var(--mf-ink-2);
+  }
+
+  .fin-report-grid,
+  section {
+    break-inside: auto;
+  }
+}
 
 /* ---------- Expense list ----------
    Summary strip, toolbar and phone cards come from components.css (mf-summary, mf-filter,
