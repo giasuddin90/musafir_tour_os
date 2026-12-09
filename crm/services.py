@@ -21,11 +21,12 @@ from crm.constants import (
     AssignmentStrategy,
     ChangeReason,
     FollowUpStatus,
+    DEFAULT_MANUAL_SOURCE,
     LeadService,
-    LeadSource,
     LeadStage,
+    SourceKind,
 )
-from crm.models import AssignmentRule, FollowUp, Lead, LeadStageChange
+from crm.models import AssignmentRule, FollowUp, Lead, LeadSource, LeadStageChange
 
 WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -166,7 +167,7 @@ def assign_lead(lead: Lead, by_user: Any = None, user: Any = None) -> Lead:
         return lead
     rule = matching_rule(lead)
     owner = _pick_from_rule(rule) if rule else None
-    if owner is None and lead.source not in AUTO_SOURCES:
+    if owner is None and lead.source_id not in AUTO_SOURCES:
         owner = by_user
     if owner is not None:
         _set_owner(lead, owner, by_user, ChangeReason.ASSIGNED)
@@ -181,7 +182,7 @@ def assign_lead(lead: Lead, by_user: Any = None, user: Any = None) -> Lead:
         notify_many(
             pickup_users(lead.branch),
             NotificationKind.UNASSIGNED_LEAD,
-            f"Unassigned {lead.get_source_display()} lead: {lead}",
+            f"Unassigned {lead.source} lead: {lead}",
             lead_url(lead),
             dedupe_key=f"unassigned-lead:{lead.pk}",
         )
@@ -231,8 +232,8 @@ def create_manual_lead(data: dict[str, Any], by_user: Any) -> Lead:
     """Quick manual entry for phone, walk-in and other sources; links or creates the customer (FR-018)."""
     from customers.services import ContactInfo, get_or_create_from_contact
 
-    source = data.get("source") or LeadSource.PHONE
-    if source in AUTO_SOURCES:
+    source = data.get("source") or LeadSource.objects.get(code=DEFAULT_MANUAL_SOURCE)
+    if source.kind != SourceKind.MANUAL:
         raise DomainError(
             "INVALID_SOURCE", "WhatsApp and Messenger leads are created automatically."
         )
@@ -262,7 +263,7 @@ def create_manual_lead(data: dict[str, Any], by_user: Any) -> Lead:
         contact_email=data.get("contact_email", ""),
         source=source,
         referral_by=data.get("referral_by", ""),
-        campaign_tag=data.get("campaign_tag", ""),
+        campaign_tag=data.get("campaign_tag") or None,
         service=service,
         destination=data.get("destination", ""),
         travel_date=data.get("travel_date"),
@@ -511,7 +512,9 @@ def ingest_inbound_message(msg: Any) -> Lead | None:
             customer=customer,
             contact_name=msg.sender_name or customer.name,
             contact_phone=msg.sender_phone or "",
-            source=LeadSource.WHATSAPP if account.channel == "WHATSAPP" else LeadSource.MESSENGER,
+            source_id=(
+                SourceKind.WHATSAPP if account.channel == "WHATSAPP" else SourceKind.MESSENGER
+            ),
             service=infer_service(text),
             branch=customer.branch,
         )

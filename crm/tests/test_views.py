@@ -47,7 +47,7 @@ def test_list_board_detail_and_filters(client, exec_, branch):
     client.force_login(exec_)
     lead = Lead.objects.create(
         contact_name="Rahim",
-        source="PHONE",
+        source_id="PHONE",
         service="VISA",
         owner=exec_,
         branch=branch,
@@ -55,7 +55,7 @@ def test_list_board_detail_and_filters(client, exec_, branch):
     )
     Lead.objects.create(
         contact_name="Zebulon",
-        source="PHONE",
+        source_id="PHONE",
         service="VISA",
         owner=exec_,
         branch=branch,
@@ -70,7 +70,7 @@ def test_list_board_detail_and_filters(client, exec_, branch):
 def test_lead_move_json(client, exec_, branch):
     client.force_login(exec_)
     lead = Lead.objects.create(
-        contact_name="R", source="PHONE", service="VISA", owner=exec_, branch=branch
+        contact_name="R", source_id="PHONE", service="VISA", owner=exec_, branch=branch
     )
     bad = client.post(
         f"/leads/{lead.pk}/move/", {"to_stage": "LOST"}, content_type="application/json"
@@ -92,7 +92,7 @@ def test_lead_move_json(client, exec_, branch):
 def test_lead_move_plain_form_without_js(client, exec_, branch):
     client.force_login(exec_)
     lead = Lead.objects.create(
-        contact_name="R", source="PHONE", service="VISA", owner=exec_, branch=branch
+        contact_name="R", source_id="PHONE", service="VISA", owner=exec_, branch=branch
     )
     client.post(f"/leads/{lead.pk}/stage/", {"to_stage": "QUALIFIED"})
     lead.refresh_from_db()
@@ -102,7 +102,7 @@ def test_lead_move_plain_form_without_js(client, exec_, branch):
 def test_lead_score_json(client, exec_, branch):
     client.force_login(exec_)
     lead = Lead.objects.create(
-        contact_name="R", source="PHONE", service="VISA", owner=exec_, branch=branch
+        contact_name="R", source_id="PHONE", service="VISA", owner=exec_, branch=branch
     )
     assert client.post(
         f"/leads/{lead.pk}/score/", {"score": "HOT"}, content_type="application/json"
@@ -111,7 +111,7 @@ def test_lead_score_json(client, exec_, branch):
 
 def test_out_of_scope_lead_404(client, exec_, make_user, branch):
     other = Lead.objects.create(
-        contact_name="R", source="PHONE", service="VISA", owner=make_user(), branch=branch
+        contact_name="R", source_id="PHONE", service="VISA", owner=make_user(), branch=branch
     )
     client.force_login(exec_)
     assert client.get(f"/leads/{other.pk}/").status_code == 404
@@ -135,7 +135,7 @@ def test_customer_search_and_duplicate_check(client, exec_, branch):
 def test_follow_up_create_and_done(client, exec_, branch):
     client.force_login(exec_)
     lead = Lead.objects.create(
-        contact_name="R", source="PHONE", service="VISA", owner=exec_, branch=branch
+        contact_name="R", source_id="PHONE", service="VISA", owner=exec_, branch=branch
     )
     response = client.post(
         "/follow-ups/new/",

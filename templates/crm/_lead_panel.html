@@ -3,7 +3,7 @@
     <span class="mf-avatar mf-avatar--lg mf-avatar--soft" aria-hidden="true">{{ lead.display_name|initials }}</span>
     <div class="lead-panel__who">
       <h2 class="lead-panel__name">{{ lead.display_name }}</h2>
-      <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% translate "via" %} {{ lead.get_source_display }}{% if lead.customer %}{% with conv=lead.customer.conversations.first %}{% if conv %} · <a href="{% url 'messaging:conversation' conv.pk %}">{% translate "Open chat" %}</a>{% endif %}{% endwith %}{% endif %}</p>
+      <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% translate "via" %} {{ lead.source }}{% if lead.customer %}{% with conv=lead.customer.conversations.first %}{% if conv %} · <a href="{% url 'messaging:conversation' conv.pk %}">{% translate "Open chat" %}</a>{% endif %}{% endwith %}{% endif %}</p>
     </div>
   </header>
   <section class="mf-section">

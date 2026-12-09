@@ -45,4 +45,34 @@ urlpatterns = [
         views_settings.LossReasonUpdateView.as_view(),
         name="lossreason-edit",
     ),
+    path(
+        "settings/lead-sources/",
+        views_settings.LeadSourceListView.as_view(),
+        name="leadsource-list",
+    ),
+    path(
+        "settings/lead-sources/new/",
+        views_settings.LeadSourceCreateView.as_view(),
+        name="leadsource-new",
+    ),
+    path(
+        "settings/lead-sources/<int:pk>/",
+        views_settings.LeadSourceUpdateView.as_view(),
+        name="leadsource-edit",
+    ),
+    path(
+        "settings/campaign-tags/",
+        views_settings.CampaignTagListView.as_view(),
+        name="campaigntag-list",
+    ),
+    path(
+        "settings/campaign-tags/new/",
+        views_settings.CampaignTagCreateView.as_view(),
+        name="campaigntag-new",
+    ),
+    path(
+        "settings/campaign-tags/<int:pk>/",
+        views_settings.CampaignTagUpdateView.as_view(),
+        name="campaigntag-edit",
+    ),
 ]

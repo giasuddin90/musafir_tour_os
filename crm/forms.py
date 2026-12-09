@@ -6,11 +6,12 @@ from typing import Any
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.forms import BootstrapForm, BootstrapModelForm, DateInput, DateTimeInput
-from crm.constants import MANUAL_SOURCES, LeadScore, LeadService, LeadSource, LeadStage
-from crm.models import AssignmentRule, FollowUp, Lead, LossReason
+from crm.constants import LeadScore, LeadService, LeadStage
+from crm.models import AssignmentRule, CampaignTag, FollowUp, Lead, LeadSource, LossReason
 
 
 class ManualLeadForm(BootstrapForm):
@@ -34,8 +35,11 @@ class ManualLeadForm(BootstrapForm):
         max_length=20,
         widget=forms.TextInput(attrs={"data-duplicate-check": "passport"}),
     )
-    source = forms.ChoiceField(
-        label=_("Source"), choices=[(c, LeadSource(c).label) for c in MANUAL_SOURCES]
+    source = forms.ModelChoiceField(
+        label=_("Source"),
+        queryset=LeadSource.objects.manual(),
+        to_field_name="code",
+        empty_label=None,  # opens on the first source (Phone call), as before
     )
     service = forms.ChoiceField(label=_("Service"), choices=LeadService.choices)
     destination = forms.CharField(label=_("Destination"), required=False)
@@ -48,7 +52,9 @@ class ManualLeadForm(BootstrapForm):
         label=_("Score"), required=False, choices=[("", "—")] + list(LeadScore.choices)
     )
     referral_by = forms.CharField(label=_("Referred by"), required=False)
-    campaign_tag = forms.CharField(label=_("Campaign tag"), required=False)
+    campaign_tag = forms.ModelChoiceField(
+        label=_("Campaign tag"), queryset=CampaignTag.objects.filter(is_active=True), required=False
+    )
     auto_assign = forms.BooleanField(label=_("Assign by rule instead of to me"), required=False)
 
     def clean(self) -> dict[str, Any]:
@@ -75,6 +81,14 @@ class LeadEditForm(BootstrapModelForm):
             "campaign_tag",
         ]
         widgets = {"travel_date": DateInput()}
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        # Active tags, plus the lead's own tag if it has since been switched off.
+        current = Q(pk=self.instance.campaign_tag_id) if self.instance.campaign_tag_id else Q()
+        self.fields["campaign_tag"].queryset = CampaignTag.objects.filter(  # type: ignore[attr-defined]  # noqa: E501
+            Q(is_active=True) | current
+        )
 
 
 class MoveStageForm(BootstrapForm):
@@ -135,6 +149,30 @@ class AssignmentRuleForm(BootstrapModelForm):
             "is_active",
         ]
         widgets = {"pool": forms.CheckboxSelectMultiple}
+
+
+class LeadSourceForm(BootstrapModelForm):
+    """Lead source settings. The code is made from the name once; system sources stay on."""
+
+    class Meta:
+        model = LeadSource
+        fields = ["name", "sort_order", "is_active"]
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.is_system:
+            self.fields["is_active"].disabled = True
+            self.fields["is_active"].help_text = _(
+                "WhatsApp and Messenger leads are made by the inbox, so this source stays on."
+            )
+
+
+class CampaignTagForm(BootstrapModelForm):
+    """Campaign tag settings."""
+
+    class Meta:
+        model = CampaignTag
+        fields = ["name", "sort_order", "is_active"]
 
 
 class LossReasonForm(BootstrapModelForm):

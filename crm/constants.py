@@ -42,22 +42,19 @@ class ScoreSource(models.TextChoices):
     MANUAL = "MANUAL", _("Manual")
 
 
-class LeadSource(models.TextChoices):
-    """Lead source channel (WhatsApp/Messenger are automatic in Release 1)."""
+class SourceKind(models.TextChoices):
+    """What a lead source is to the system. WhatsApp and Messenger leads are made by the inbox;
+    every other source (the standard ones and any staff add) is entered by hand."""
 
-    WHATSAPP = "WHATSAPP", _("WhatsApp")
-    MESSENGER = "MESSENGER", _("Messenger")
-    PHONE = "PHONE", _("Phone call")
-    WALK_IN = "WALK_IN", _("Walk-in")
-    WEBSITE = "WEBSITE", _("Website")
-    INSTAGRAM = "INSTAGRAM", _("Instagram")
-    EMAIL = "EMAIL", _("Email")
-    REFERRAL = "REFERRAL", _("Referral")
-    OTHER = "OTHER", _("Other")
+    WHATSAPP = "WHATSAPP", _("WhatsApp (automatic)")
+    MESSENGER = "MESSENGER", _("Messenger (automatic)")
+    MANUAL = "MANUAL", _("Entered by staff")
 
 
-AUTO_SOURCES = [LeadSource.WHATSAPP, LeadSource.MESSENGER]
-MANUAL_SOURCES = [c for c in LeadSource.values if c not in AUTO_SOURCES]
+# Codes of the automatic sources. A system source's code equals its kind (a database check on
+# `crm.LeadSource` enforces it), so `Lead.source_id in AUTO_SOURCES` means "made by the inbox".
+AUTO_SOURCES = [SourceKind.WHATSAPP.value, SourceKind.MESSENGER.value]
+DEFAULT_MANUAL_SOURCE = "PHONE"
 
 
 class LeadService(models.TextChoices):

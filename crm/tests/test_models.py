@@ -16,7 +16,7 @@ def lead(make_user, branch):
     owner = make_user(perms=["crm.change_lead"])
     return Lead.objects.create(
         contact_name="Rahim",
-        source="PHONE",
+        source_id="PHONE",
         service="VISA",
         owner=owner,
         branch=branch,
@@ -63,14 +63,14 @@ def test_one_open_lead_per_customer_and_service(lead):
     with pytest.raises(IntegrityError):
         with transaction.atomic():
             Lead.objects.create(
-                source="PHONE",
+                source_id="PHONE",
                 service="VISA",
                 owner=lead.owner,
                 branch=lead.branch,
                 customer=lead.customer,
             )
     Lead.objects.create(
-        source="PHONE",
+        source_id="PHONE",
         service="HOTEL",
         owner=lead.owner,
         branch=lead.branch,
@@ -79,10 +79,10 @@ def test_one_open_lead_per_customer_and_service(lead):
 
 
 def test_owner_may_be_null_only_for_auto_sources(branch):
-    Lead.objects.create(source="WHATSAPP", service="VISA", branch=branch)
+    Lead.objects.create(source_id="WHATSAPP", service="VISA", branch=branch)
     with pytest.raises(IntegrityError):
         with transaction.atomic():
-            Lead.objects.create(source="PHONE", service="VISA", branch=branch)
+            Lead.objects.create(source_id="PHONE", service="VISA", branch=branch)
 
 
 def test_stage_changes_are_recorded(lead):

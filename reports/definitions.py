@@ -423,13 +423,13 @@ def _lead_scope(user: Any, f: Filters) -> Any:
 
 def lead_channels(user: Any, f: Filters) -> Result:
     """Where good leads come from: leads, wins and conversion per source."""
-    from crm.constants import LeadSource, LeadStage
+    from crm.constants import LeadStage
 
     leads = _lead_scope(user, f).filter(created_at__date__gte=f.start, created_at__date__lte=f.end)
     rows = []
     for r in (
         leads.order_by()
-        .values("source")
+        .values("source", "source__name")
         .annotate(
             n=Count("pk"),
             won=Count("pk", filter=Q(stage=LeadStage.WON)),
@@ -440,7 +440,7 @@ def lead_channels(user: Any, f: Filters) -> Result:
         rows.append(
             Row(
                 [
-                    dict(LeadSource.choices).get(r["source"], r["source"]),
+                    r["source__name"],
                     r["n"],
                     r["won"],
                     r["lost"],
@@ -470,21 +470,20 @@ def lead_channels(user: Any, f: Filters) -> Result:
 
 def lead_loss(user: Any, f: Filters) -> Result:
     """Lost leads by reason, with the source and salesperson they come from most."""
-    from crm.constants import LeadSource, LeadStage
+    from crm.constants import LeadStage
 
     lost = (
         _lead_scope(user, f)
         .filter(stage=LeadStage.LOST, closed_at__date__gte=f.start, closed_at__date__lte=f.end)
-        .select_related("loss_reason", "owner")
+        .select_related("loss_reason", "owner", "source")
     )
     by_reason: dict[str, list[Any]] = defaultdict(list)
     for lead in lost:
         by_reason[str(lead.loss_reason or "No reason")].append(lead)
     total_lost = sum(len(v) for v in by_reason.values())
-    sources = dict(LeadSource.choices)
     rows = []
     for reason, items in sorted(by_reason.items(), key=lambda kv: len(kv[1]), reverse=True):
-        top_source = Counter(sources.get(i.source, i.source) for i in items).most_common(1)[0][0]
+        top_source = Counter(i.source.name for i in items).most_common(1)[0][0]
         top_person = Counter(str(i.owner or "Unassigned") for i in items).most_common(1)[0][0]
         rows.append(
             Row(

@@ -21,7 +21,7 @@ from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from crm import services
-from crm.constants import OPEN_STAGES, LeadScore, LeadService, LeadSource, LeadStage
+from crm.constants import OPEN_STAGES, LeadScore, LeadService, LeadStage
 from crm.forms import (
     AssignForm,
     FollowUpDoneForm,
@@ -30,7 +30,7 @@ from crm.forms import (
     ManualLeadForm,
     MoveStageForm,
 )
-from crm.models import FollowUp, Lead, LossReason
+from crm.models import FollowUp, Lead, LeadSource, LossReason
 
 
 def scoped_lead(request: HttpRequest, pk: Any) -> Lead:
@@ -118,7 +118,7 @@ class LeadFilterContext:
             .count(),
             "stages": LeadStage.choices,
             "scores": LeadScore.choices,
-            "sources": LeadSource.choices,
+            "sources": LeadSource.objects.values_list("code", "name"),
             "services": LeadService.choices,
             "owners": get_user_model()
             .objects.filter(is_active=True, owned_leads__isnull=False)
@@ -136,7 +136,7 @@ class LeadListView(ModulePermissionRequiredMixin, LeadFilterContext, ListView):
     def get_queryset(self) -> Any:
         """Scoped and filtered leads."""
         qs = Lead.objects.visible_to(self.request.user).select_related(
-            "customer", "owner", "branch"
+            "customer", "owner", "branch", "source"
         )
         return filter_leads(qs, self.request.GET, self.request.user).order_by("-created_at")
 
@@ -203,7 +203,7 @@ class LeadBoardView(ModulePermissionRequiredMixin, LeadFilterContext, View):
     def get(self, request: HttpRequest) -> HttpResponse:
         """Columns of lead cards."""
         qs = filter_leads(
-            Lead.objects.visible_to(request.user).select_related("customer", "owner"),
+            Lead.objects.visible_to(request.user).select_related("customer", "owner", "source"),
             request.GET,
             request.user,
         )

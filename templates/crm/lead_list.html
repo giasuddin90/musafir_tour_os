@@ -22,7 +22,7 @@
             </span>
             <span class="lead-row__side">
               <span class="lead-row__chips">{% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}{% if lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% endif %}</span>
-              <span class="mf-row__aside"><i class="bi bi-{{ lead.source|channel_icon }}" aria-hidden="true"></i> {{ lead.get_source_display }} · <time datetime="{{ lead.created_at|date:'c' }}">{{ lead.created_at|short_age }}</time></span>
+              <span class="mf-row__aside"><i class="bi bi-{{ lead.source_id|channel_icon }}" aria-hidden="true"></i> {{ lead.source }} · <time datetime="{{ lead.created_at|date:'c' }}">{{ lead.created_at|short_age }}</time></span>
             </span>
           </a>
         </li>

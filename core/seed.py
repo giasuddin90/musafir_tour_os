@@ -50,6 +50,12 @@ SALES_MANAGER_PERMS = SALES_EXEC_PERMS + [
     "crm.view_lossreason",
     "crm.add_lossreason",
     "crm.change_lossreason",
+    "crm.view_leadsource",
+    "crm.add_leadsource",
+    "crm.change_leadsource",
+    "crm.view_campaigntag",
+    "crm.add_campaigntag",
+    "crm.change_campaigntag",
     "customers.merge_customer",
     "customers.view_identity_documents",
     "messaging.view_unassigned_conversation",
@@ -126,7 +132,8 @@ OPS_SELLER_PERMS = [
 ]
 SALES_EXEC_PERMS += OPS_SELLER_PERMS
 SALES_MANAGER_PERMS += OPS_SELLER_PERMS
-OPERATIONS_PERMS += ["operations.*", "vendors.view_vendor"]
+COUNTRY_PERMS = ["core.view_country", "core.add_country", "core.change_country"]
+OPERATIONS_PERMS += ["operations.*", "vendors.view_vendor", *COUNTRY_PERMS]
 SUPPORT_PERMS += ["operations.view_servicecase", "operations.view_casedocument"]
 ACCOUNTS_PERMS += [
     "operations.view_servicecase",
@@ -136,6 +143,15 @@ ACCOUNTS_PERMS += [
     "investments.view_loaninstalment",
     "investments.change_loaninstalment",
 ]
+
+KNOWLEDGE_READ = ["knowledge.view_knowledgearticle"]
+KNOWLEDGE_EDIT = ["knowledge.*"]
+SALES_EXEC_PERMS += KNOWLEDGE_READ
+SALES_MANAGER_PERMS += KNOWLEDGE_EDIT
+OPERATIONS_PERMS += KNOWLEDGE_EDIT
+SUPPORT_PERMS += KNOWLEDGE_READ
+ACCOUNTS_PERMS += KNOWLEDGE_READ
+VENDOR_MANAGER_PERMS += KNOWLEDGE_READ
 
 ALL_APPS = [
     "company",
@@ -150,10 +166,12 @@ ALL_APPS = [
     "hr",
     "operations",
     "investments",
+    "knowledge",
 ]
 
 HR_PERMS = [
     "hr.*",
+    *KNOWLEDGE_READ,
     "users.view_user",
     "finance.view_moneyaccount",
 ]
@@ -161,7 +179,7 @@ HR_PERMS = [
 ROLES: list[dict[str, Any]] = [
     {
         "name": "Management/Owner",
-        "perms": [f"{app}.*" for app in ALL_APPS],
+        "perms": [f"{app}.*" for app in ALL_APPS] + COUNTRY_PERMS,
         "exclude": ["users.reset_password"],
         "levels": {m: L.COMPANY for m in M.values},
         "discount": "100",

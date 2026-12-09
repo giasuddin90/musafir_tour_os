@@ -18,7 +18,7 @@ def execs(make_user):
 
 
 def visa_lead(branch, source="WHATSAPP"):
-    return Lead.objects.create(source=source, service="VISA", branch=branch, contact_name="x")
+    return Lead.objects.create(source_id=source, service="VISA", branch=branch, contact_name="x")
 
 
 def test_round_robin_rotates(execs, branch):

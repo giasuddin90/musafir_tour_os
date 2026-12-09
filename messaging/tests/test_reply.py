@@ -139,7 +139,7 @@ def test_retries_then_fails_then_retry(
 def test_reply_sets_first_response(conversation, agent, send):
     lead = Lead.objects.create(
         customer=conversation.customer,
-        source="WHATSAPP",
+        source_id="WHATSAPP",
         service="VISA",
         owner=agent,
         branch=conversation.branch,
@@ -155,7 +155,7 @@ def test_reply_to_unassigned_takes_it(agent, branch, send):
     )
     InteractionFactory(conversation=conv)
     lead = Lead.objects.create(
-        customer=conv.customer, source="WHATSAPP", service="VISA", branch=branch
+        customer=conv.customer, source_id="WHATSAPP", service="VISA", branch=branch
     )
     send(conv, agent, text="hello")
     lead.refresh_from_db()
@@ -170,7 +170,7 @@ def test_take_race(make_user, branch):
     conv = ConversationFactory(
         channel_account=ChannelAccountFactory(), customer__owner=None, branch=branch
     )
-    Lead.objects.create(customer=conv.customer, source="WHATSAPP", service="VISA", branch=branch)
+    Lead.objects.create(customer=conv.customer, source_id="WHATSAPP", service="VISA", branch=branch)
     take_conversation(conv, a)
     with pytest.raises(DomainError) as err:
         take_conversation(conv, b)

@@ -35,7 +35,11 @@ def setup(make_user, branch):
         occurred_at=timezone.now() - dt.timedelta(minutes=5),
     )
     lead = Lead.objects.create(
-        customer=conv.customer, source="WHATSAPP", service="HAJJ_UMRAH", owner=exec1, branch=branch
+        customer=conv.customer,
+        source_id="WHATSAPP",
+        service="HAJJ_UMRAH",
+        owner=exec1,
+        branch=branch,
     )
     return manager, exec1, exec2, conv, lead
 

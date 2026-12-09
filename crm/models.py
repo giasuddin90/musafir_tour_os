@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils.text import slugify
 
 from audit.mixins import AuditedModel
 from core.constants import Module
@@ -21,10 +23,87 @@ from crm.constants import (
     FollowUpStatus,
     LeadScore,
     LeadService,
-    LeadSource,
     LeadStage,
     ScoreSource,
+    SourceKind,
 )
+
+
+class LeadSourceQuerySet(models.QuerySet["LeadSource"]):
+    """Lead sources."""
+
+    def manual(self) -> LeadSourceQuerySet:
+        """Active sources staff pick when they enter a lead by hand."""
+        return self.filter(kind=SourceKind.MANUAL, is_active=True)
+
+
+class LeadSource(TimeStampedModel, AuditedModel):
+    """Where a lead came from (Feature Scope 007). Staff rename, add and switch off sources.
+
+    `code` is the stable key leads point at (`Lead.source`), so it never changes once saved.
+    The two system rows, WhatsApp and Messenger, have their kind as their code; that is what
+    lets the database rule `crm_lead_owner_or_auto_source` see automatic sources.
+    """
+
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=80, unique=True)
+    kind = models.CharField(max_length=10, choices=SourceKind.choices, default=SourceKind.MANUAL)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    objects = LeadSourceQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(code__regex=r"^[A-Z0-9_]+$"), name="crm_leadsource_code_format"
+            ),
+            models.CheckConstraint(
+                condition=(Q(kind=SourceKind.MANUAL) & ~Q(code__in=AUTO_SOURCES))
+                | Q(kind=SourceKind.WHATSAPP, code=SourceKind.WHATSAPP)
+                | Q(kind=SourceKind.MESSENGER, code=SourceKind.MESSENGER),
+                name="crm_leadsource_system_kind_matches_code",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """A new source gets a free code made from its name (`Walk in` → `WALK_IN`)."""
+        if not self.code:
+            self.code = self.free_code(self.name)
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def free_code(cls, name: str) -> str:
+        """An unused code for `name`, with `_2`, `_3`… when the plain one is taken."""
+        base = (slugify(name).replace("-", "_").upper() or "SOURCE")[:16]
+        code, n = base, 1
+        while cls.objects.filter(code=code).exists() or code in AUTO_SOURCES:
+            n += 1
+            code = f"{base}_{n}"
+        return code
+
+    @property
+    def is_system(self) -> bool:
+        """WhatsApp or Messenger: made by the inbox, never switched off."""
+        return self.kind != SourceKind.MANUAL
+
+
+class CampaignTag(TimeStampedModel, AuditedModel):
+    """A marketing campaign a lead is tagged with (Feature Scope 007, used by row 010)."""
+
+    name = models.CharField(max_length=60, unique=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class LeadQuerySet(SoftDeleteQuerySet):
@@ -46,9 +125,13 @@ class Lead(UUIDModel, SoftDeleteModel, AuditedModel):
     contact_name = models.CharField(max_length=150, blank=True)
     contact_phone = models.CharField(max_length=20, blank=True)
     contact_email = models.EmailField(blank=True)
-    source = models.CharField(max_length=10, choices=LeadSource.choices)
+    source = models.ForeignKey(
+        LeadSource, to_field="code", on_delete=models.PROTECT, related_name="leads"
+    )
     referral_by = models.CharField(max_length=120, blank=True)
-    campaign_tag = models.CharField(max_length=60, blank=True)
+    campaign_tag = models.ForeignKey(
+        CampaignTag, null=True, blank=True, on_delete=models.SET_NULL, related_name="leads"
+    )
     service = models.CharField(max_length=12, choices=LeadService.choices)
     destination = models.CharField(max_length=120, blank=True)
     travel_date = models.DateField(null=True, blank=True)

@@ -27,7 +27,7 @@
         <p class="kanban__desc">{{ lead.get_service_display }}{% if lead.destination %} · {{ lead.destination }}{% endif %}{% if lead.travellers_count %}, {{ lead.travellers_count }} pax{% endif %}</p>
         {% if lead.budget %}<p class="kanban__budget">{{ lead.budget|bdt:0 }}</p>{% endif %}
         <div class="kanban__meta">
-          <span><i class="bi bi-{{ lead.source|channel_icon }}" aria-hidden="true"></i> {{ lead.get_source_display }}</span>
+          <span><i class="bi bi-{{ lead.source_id|channel_icon }}" aria-hidden="true"></i> {{ lead.source }}</span>
           {% if lead.owner %}<span class="mf-avatar mf-avatar--sm mf-avatar--success" title="{{ lead.owner }}">{{ lead.owner.full_name|default:lead.owner.email|initials }}<span class="visually-hidden">{% translate "Owner" %}: {{ lead.owner }}</span></span>{% else %}<span class="mf-chip mf-chip--warning">{% translate "Unassigned" %}</span>{% endif %}
         </div>
         <form class="kanban__move" method="post" action="{% url 'crm:lead-stage' lead.pk %}">

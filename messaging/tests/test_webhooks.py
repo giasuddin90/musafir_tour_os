@@ -37,7 +37,7 @@ def test_message_creates_customer_lead_and_conversation(post_webhook, wa_account
     rule.pool.set([owner])
     assert post_webhook(wa_account, load("whatsapp_text")).status_code == 200
     lead = Lead.objects.get()
-    assert lead.source == "WHATSAPP" and lead.owner == owner and lead.service == "HAJJ_UMRAH"
+    assert lead.source_id == "WHATSAPP" and lead.owner == owner and lead.service == "HAJJ_UMRAH"
     customer = Customer.objects.get()
     assert customer.primary_phone == "+8801711000001" and customer.whatsapp_id == "8801711000001"
     message = Interaction.objects.get()

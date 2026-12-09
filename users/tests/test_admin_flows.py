@@ -54,7 +54,7 @@ def test_deactivation_blocked_while_owning_open_work(client, make_user, superadm
 
     user = make_user()
     Lead.objects.create(
-        contact_name="X", source="PHONE", service="VISA", owner=user, branch=user.branch
+        contact_name="X", source_id="PHONE", service="VISA", owner=user, branch=user.branch
     )
     assert can_deactivate(user) == ["1 open leads"]
     client.force_login(superadmin)

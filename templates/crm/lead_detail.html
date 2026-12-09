@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load i18n money static core_tags %}
 {% block title %}{{ lead.display_name }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{{ lead.display_name }}{% endblock %}
-{% block page_meta %}<a href="{% url 'crm:lead-list' %}">{% translate "Leads" %}</a> · {{ lead.get_source_display }}{% if lead.campaign_tag %} · {{ lead.campaign_tag }}{% endif %}{% endblock %}
+{% block page_meta %}<a href="{% url 'crm:lead-list' %}">{% translate "Leads" %}</a> · {{ lead.source }}{% if lead.campaign_tag %} · {{ lead.campaign_tag }}{% endif %}{% endblock %}
 {% block page_actions %}{% if perms.crm.change_lead %}<a class="btn btn-outline-secondary" href="{% url 'crm:lead-edit' lead.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}</a>{% endif %}
 {% include "sales/includes/lead_panel.html" with mode="actions" %}{% endblock %}
 {% block content %}
@@ -15,7 +15,7 @@
           <span class="mf-avatar mf-avatar--lg mf-avatar--soft" aria-hidden="true">{{ lead.display_name|initials }}</span>
           <div class="lead-hero__who">
             <h2 class="lead-hero__name" id="lead-name">{{ lead.display_name }} {% include "includes/status_badge.html" with status=lead.stage label=lead.get_stage_display %}{% if lead.score %} <span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% endif %}</h2>
-            <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% if lead.contact_email %}{{ lead.contact_email }} · {% endif %}{% translate "via" %} {{ lead.get_source_display }} · {% blocktranslate with age=lead.created_at|short_age %}created {{ age }} ago{% endblocktranslate %}</p>
+            <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% if lead.contact_email %}{{ lead.contact_email }} · {% endif %}{% translate "via" %} {{ lead.source }} · {% blocktranslate with age=lead.created_at|short_age %}created {{ age }} ago{% endblocktranslate %}</p>
           </div>
           <div class="lead-hero__contact">
             {% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}

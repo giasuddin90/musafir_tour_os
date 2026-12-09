@@ -16,7 +16,7 @@ def test_merge_moves_everything(make_user, branch):
     survivor = CustomerFactory(branch=branch)
     dup = CustomerFactory(branch=branch, email="dup@example.com")
     TravellerFactory(customer=dup)
-    Lead.objects.create(customer=dup, source="PHONE", service="VISA", owner=user, branch=branch)
+    Lead.objects.create(customer=dup, source_id="PHONE", service="VISA", owner=user, branch=branch)
     conv = ConversationFactory(customer=dup)
     InteractionFactory(conversation=conv)
     merge_customers(survivor, dup, user)

@@ -19,7 +19,7 @@ def exec_(make_user):
 def make_lead(owner, branch, **extra):
     fields = {
         "contact_name": "Rahim",
-        "source": "PHONE",
+        "source_id": "PHONE",
         "service": "VISA",
         "owner": owner,
         "branch": branch,
