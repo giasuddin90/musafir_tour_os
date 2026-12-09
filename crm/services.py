@@ -7,7 +7,9 @@ import re
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy
 
 from company.services import get_settings
 from core.constants import NotificationKind
@@ -567,21 +569,31 @@ def dashboard_counts(user: Any, today: dt.date) -> list[dict[str, Any]]:
     now = timezone.now()
     leads = Lead.objects.visible_to(user).open()
     follow_ups = FollowUp.objects.visible_to(user).filter(status=FollowUpStatus.PENDING)
+    leads_url = reverse("crm:lead-list")
+    follow_ups_url = reverse("crm:followup-list")
     return [
-        {"label": "Open leads", "value": leads.count(), "url": "/leads/"},
         {
-            "label": "New leads",
+            "key": "open_leads",
+            "label": gettext_lazy("Open leads"),
+            "value": leads.count(),
+            "url": leads_url,
+        },
+        {
+            "key": "new_leads",
+            "label": gettext_lazy("New leads"),
             "value": leads.filter(stage=LeadStage.NEW).count(),
-            "url": "/leads/?stage=NEW",
+            "url": f"{leads_url}?stage={LeadStage.NEW}",
         },
         {
-            "label": "Follow-ups today",
+            "key": "follow_ups_today",
+            "label": gettext_lazy("Follow-ups today"),
             "value": follow_ups.filter(due_at__date=today).count(),
-            "url": "/follow-ups/",
+            "url": follow_ups_url,
         },
         {
-            "label": "Overdue follow-ups",
+            "key": "overdue_follow_ups",
+            "label": gettext_lazy("Overdue follow-ups"),
             "value": follow_ups.filter(due_at__lt=now).count(),
-            "url": "/follow-ups/?overdue=1",
+            "url": f"{follow_ups_url}?overdue=1",
         },
     ]

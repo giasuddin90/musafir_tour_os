@@ -15,7 +15,9 @@ from typing import Any
 
 from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy
 
 from core.dates import month_bounds
 from core.exceptions import DomainError
@@ -783,6 +785,16 @@ def dashboard_counts(user: Any, today: dt.date) -> list[dict[str, Any]]:
     present = sum(1 for r in board if r.status in (AttendanceStatus.PRESENT, AttendanceStatus.LATE))
     pending = LeaveRequest.objects.filter(status=LeaveStatus.PENDING).count()
     return [
-        {"label": "Present today", "value": present, "url": "/hr/attendance/"},
-        {"label": "Leave requests", "value": pending, "url": "/hr/leave/?status=PENDING"},
+        {
+            "key": "present_today",
+            "label": gettext_lazy("Present today"),
+            "value": present,
+            "url": reverse("hr:attendance"),
+        },
+        {
+            "key": "leave_requests",
+            "label": gettext_lazy("Leave requests"),
+            "value": pending,
+            "url": f"{reverse('hr:leave-list')}?status={LeaveStatus.PENDING}",
+        },
     ]

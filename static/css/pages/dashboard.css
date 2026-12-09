@@ -1,0 +1,379 @@
+/* Dashboard (home page): figure tiles, "Needs attention", today's follow-ups, recent invoices,
+   lead pipeline and the module links. Tiles reuse the Sales/Finance summary strip
+   (`mf-summary__item`); the follow-up rows reuse `crm/_followup_row.html` (styles in crm.css). */
+
+/* ---------- Figure tiles: receivable is the focal one ---------- */
+.dash-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-3);
+}
+
+.dash-tile--focal {
+  grid-column: 1 / -1;
+  border-color: var(--mf-border-strong);
+}
+
+/* Small tiles drop one ramp step so the focal figure leads; a huge amount wraps, never overflows. */
+.dash-figures .dash-tile__value {
+  font-size: var(--mf-text-lg);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dash-figures .dash-tile--focal .dash-tile__value {
+  font-size: var(--mf-text-2xl);
+}
+
+/* A loss is feedback, so it uses the danger status colours, and the label says "Net loss" too. */
+.dash-tile--loss {
+  background: var(--mf-danger-soft);
+  border-color: var(--mf-danger-line);
+}
+
+.dash-tile--loss .mf-stat__label,
+.dash-figures .dash-tile--loss .dash-tile__value {
+  color: var(--mf-danger);
+}
+
+/* ---------- Card title counts and short text ---------- */
+.dash-count {
+  display: inline-block;
+  margin-left: var(--mf-space-1);
+  padding: 0 var(--mf-space-2);
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink-2);
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-xs);
+  font-weight: 600;
+  line-height: var(--mf-leading-normal);
+  vertical-align: middle;
+}
+
+.dash-empty {
+  max-width: 75ch;
+  margin: 0;
+  padding: var(--mf-space-4);
+  color: var(--mf-ink-2);
+}
+
+.dash-empty .bi {
+  color: var(--mf-success);
+}
+
+.dash-more {
+  margin: 0;
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-top: 1px solid var(--mf-row-line);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* ---------- Today's follow-ups (rows from crm/_followup_row.html) ----------
+   The side column is narrow, so the badge and "Done" sit under the text, against the right edge:
+   the "Done" form opens leftward from there and stays inside the card at 360px. */
+.dash-page .lead-fu__item {
+  flex-wrap: wrap;
+}
+
+.dash-page .lead-fu__body {
+  flex: 1 1 0;
+}
+
+.dash-page .lead-fu__side {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  padding-left: 0;
+}
+
+/* ---------- Needs attention: one link row per item, most urgent first ---------- */
+.dash-attn {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-attn li + li {
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.dash-attn__row {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+  min-height: var(--mf-control-height);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  color: var(--mf-ink);
+  text-decoration: none;
+  transition: background-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.dash-attn li:last-child .dash-attn__row {
+  border-radius: 0 0 var(--mf-radius-lg) var(--mf-radius-lg);
+}
+
+.dash-attn__row:hover {
+  background: var(--mf-surface-alt);
+  color: var(--mf-ink);
+}
+
+.dash-attn__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.dash-attn__count {
+  font-family: var(--mf-font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-attn__count--danger {
+  color: var(--mf-danger);
+}
+
+.dash-attn__count--warning {
+  color: var(--mf-warning);
+}
+
+.dash-attn__go {
+  color: var(--mf-ink-3);
+}
+
+/* ---------- Recent invoices: a table from 768px, small cards below ---------- */
+.dash-inv__name {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-inv__date {
+  color: var(--mf-ink-2);
+}
+
+.dash-inv .num {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .dash-inv tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "no total"
+      "cust status"
+      "date date";
+  }
+
+  .dash-inv__no { grid-area: no; }
+
+  .dash-inv__total { grid-area: total; }
+
+  .dash-inv__cust { grid-area: cust; }
+
+  .dash-inv__status { grid-area: status; justify-self: end; }
+
+  .dash-inv__date { grid-area: date; }
+
+  .dash-inv__name {
+    max-width: none;
+    white-space: normal;
+  }
+}
+
+/* ---------- Lead pipeline ---------- */
+.dash-pipe {
+  padding: var(--mf-space-4);
+}
+
+/* Stage names read as ink text; a column of orange links would drown the counts. */
+.dash-pipe__name {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.dash-pipe__name:hover,
+.dash-pipe__name:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
+/* ---------- Modules: one row per group, links as small chips ----------
+   A group with more than eight links shows the first eight and folds the rest behind a
+   "+N more" toggle (<details>, so it works without JavaScript). */
+.dash-modules {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--mf-space-1);
+  padding-bottom: var(--mf-space-1);
+}
+
+.dash-modules__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-3) 0;
+}
+
+.dash-modules__group + .dash-modules__group {
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.dash-modules__label {
+  margin: 0;
+}
+
+.dash-modules__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* `position: relative` keeps the toggle's visually hidden text inside the phone scroll strip. */
+.dash-modules__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  padding: 0 var(--mf-space-3);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-surface);
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--mf-duration-fast) var(--mf-ease),
+    background-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.dash-modules__link .bi {
+  color: var(--mf-ink-3);
+}
+
+.dash-modules__link:hover,
+.dash-modules__link:focus-visible {
+  border-color: var(--mf-border-strong);
+  background: var(--mf-surface-alt);
+  color: var(--mf-ink);
+}
+
+/* The "+N more" toggle: dashed edge so it reads as "show more", not as another page. */
+.dash-modules__toggle {
+  list-style: none;
+  border-style: dashed;
+  color: var(--mf-ink-2);
+}
+
+.dash-modules__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.dash-modules__toggle .bi {
+  transition: transform var(--mf-duration-fast) var(--mf-ease);
+}
+
+.dash-modules__more[open] > .dash-modules__toggle .bi {
+  transform: rotate(180deg);
+}
+
+.dash-modules__more > .dash-modules__list {
+  margin-top: var(--mf-space-2);
+}
+
+/* Opened, the folded links take a full row under the visible ones. */
+.dash-modules__more-item:has(> .dash-modules__more[open]) {
+  flex-basis: 100%;
+}
+
+/* Phone: 44px tap areas for the small text links without changing the spacing around them. */
+@media (max-width: 575.98px) {
+  .dash-page .mf-card__link,
+  .dash-pipe__name,
+  .dash-more a {
+    display: inline-block;
+    padding: 0.75rem 0;
+    margin: -0.75rem 0;
+  }
+
+  /* Each module group is one swipeable row of chips that runs to the card's edges; it scrolls
+     inside itself, never the page. Opened, the folded links continue the same row. */
+  .dash-modules__group > .dash-modules__list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--bs-card-spacer-x));
+    padding: 0 var(--bs-card-spacer-x) var(--mf-space-1);
+    scrollbar-width: thin;
+  }
+
+  .dash-modules__more-item:has(> .dash-modules__more[open]) {
+    flex-basis: auto;
+  }
+
+  .dash-modules__more {
+    white-space: nowrap;
+  }
+
+  .dash-modules__more > .dash-modules__list {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    margin: 0 0 0 var(--mf-space-2);
+    vertical-align: top;
+  }
+}
+
+@media (min-width: 576px) {
+  .dash-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dash-modules__link {
+    min-height: var(--mf-space-6);
+  }
+}
+
+@media (min-width: 768px) {
+  .dash-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* Label on the left, chips on the right; the label lines up with the first row of chips. */
+  .dash-modules__group {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--mf-space-4);
+    padding: var(--mf-space-2) 0;
+  }
+
+  .dash-modules__label {
+    flex: 0 0 9rem;
+    padding-top: var(--mf-space-2);
+  }
+
+  .dash-modules__group > .dash-modules__list {
+    flex: 1 1 0;
+  }
+}
+
+@media (min-width: 1200px) {
+  .dash-figures {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .dash-tile--focal {
+    grid-column: span 2;
+  }
+}

@@ -9,7 +9,9 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.paginator import Page, Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Max
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy
 
 from company.constants import TemplateChannel
 from company.services import render_template
@@ -984,7 +986,14 @@ def presence(conversation: Conversation, exclude: Any = None) -> list[dict[str, 
 
 def dashboard_counts(user: Any, today: dt.date) -> list[dict[str, Any]]:
     """Home-page card."""
-    return [{"label": "Unread messages", "value": unread_total(user), "url": "/inbox/?unread=1"}]
+    return [
+        {
+            "key": "unread_messages",
+            "label": gettext_lazy("Unread messages"),
+            "value": unread_total(user),
+            "url": f"{reverse('messaging:inbox')}?unread=1",
+        }
+    ]
 
 
 def reply(customer: Any, channel: str, text: str, by_user: Any) -> Interaction:

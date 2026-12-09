@@ -14,7 +14,9 @@ from typing import Any
 from django.core.paginator import Page, Paginator
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy
 
 from audit.constants import AuditAction
 from audit.services import record
@@ -1165,9 +1167,21 @@ def dashboard_counts(user: Any, today: dt.date) -> list[dict[str, Any]]:
     from django.db.models import Sum
 
     due = invoices.filter(balance_due__gt=0).aggregate(t=Sum("balance_due"))["t"] or ZERO
+    invoices_url = reverse("sales:invoice-list")
     return [
-        {"label": "Overdue invoices", "value": overdue.count(), "url": "/invoices/?overdue=1"},
-        {"label": "Receivable", "value": due, "url": "/invoices/?status=UNPAID", "money": True},
+        {
+            "key": "overdue_invoices",
+            "label": gettext_lazy("Overdue invoices"),
+            "value": overdue.count(),
+            "url": f"{invoices_url}?overdue=1",
+        },
+        {
+            "key": "receivable",
+            "label": gettext_lazy("Receivable"),
+            "value": due,
+            "url": f"{invoices_url}?status=UNPAID",
+            "money": True,
+        },
     ]
 
 

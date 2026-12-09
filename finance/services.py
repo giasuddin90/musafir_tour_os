@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.urls import reverse
+from django.utils.translation import gettext_lazy
 
 from core.exceptions import DomainError
 from finance.constants import METHOD_TO_KIND
@@ -229,9 +231,10 @@ def dashboard_counts(user: Any, today: Any) -> list[dict[str, Any]]:
     report = profit_and_loss(start, end, user)
     return [
         {
-            "label": "Net profit this month",
+            "key": "net_profit",
+            "label": gettext_lazy("Net profit this month"),
             "value": report.current.net_profit,
-            "url": "/accounts/profit-loss/",
+            "url": reverse("finance:profit-loss"),
             "money": True,
         }
     ]

@@ -10,7 +10,9 @@ from typing import Any
 
 from django.db import transaction
 from django.db.models import Prefetch, Q
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy
 
 from core.constants import DocType, NotificationKind, ServiceType
 from core.exceptions import DomainError
@@ -726,14 +728,16 @@ def dashboard_counts(user: Any, today: dt.date) -> list[dict[str, Any]]:
     cases = ServiceCase.objects.visible_to(user).open()
     return [
         {
-            "label": "Tickets on hold",
+            "key": "tickets_on_hold",
+            "label": gettext_lazy("Tickets on hold"),
             "value": cases.filter(service_type=ServiceType.AIR_TICKET, stage="HOLD").count(),
-            "url": "/bookings/?filter=hold",
+            "url": f"{reverse('operations:bookings')}?filter=hold",
         },
         {
-            "label": "Open visa cases",
+            "key": "open_visa_cases",
+            "label": gettext_lazy("Open visa cases"),
             "value": cases.filter(service_type=ServiceType.VISA).count(),
-            "url": "/cases/",
+            "url": reverse("operations:case-list"),
         },
     ]
 
