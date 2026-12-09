@@ -1,0 +1,23 @@
+{% load i18n money %}<section class="mf-summary ven-summary" aria-label="{% translate 'Vendor dues summary' %}">
+  {% url 'vendors:list' as list_url %}
+  <a class="mf-stat mf-summary__item mf-summary__item--link" href="{% url 'vendors:dues' %}">
+    <span class="mf-stat__label">{% translate "Unpaid dues" %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ overview.summary.unpaid_total|bdt }}</span>
+    <span class="mf-summary__note">{% blocktranslate count n=overview.summary.count %}{{ n }} unpaid cost{% plural %}{{ n }} unpaid costs{% endblocktranslate %}</span>
+  </a>
+  <a class="mf-stat mf-summary__item mf-summary__item--link{% if overview.summary.overdue_count %} ven-summary__item--danger{% endif %}" href="{{ list_url }}?due=overdue">
+    <span class="mf-stat__label">{% translate "Overdue" %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ overview.summary.overdue_total|bdt }}</span>
+    <span class="mf-summary__note">{% if overview.summary.overdue_count %}{% blocktranslate count n=overview.summary.overdue_count %}{{ n }} due past its date{% plural %}{{ n }} dues past their date{% endblocktranslate %}{% else %}{% translate "Nothing late" %}{% endif %}</span>
+  </a>
+  <div class="mf-stat mf-summary__item">
+    <span class="mf-stat__label">{% translate "Due in 7 days" %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ overview.summary.due_soon_total|bdt }}</span>
+    <span class="mf-summary__note">{% blocktranslate with d=overview.summary.soon_until|date:"d M Y" %}Up to {{ d }}{% endblocktranslate %}</span>
+  </div>
+  <div class="mf-stat mf-summary__item">
+    <span class="mf-stat__label">{% translate "Refunds to come back" %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ overview.pending_refunds|bdt }}</span>
+    <span class="mf-summary__note">{% blocktranslate count n=overview.pending_count %}{{ n }} refund pending{% plural %}{{ n }} refunds pending{% endblocktranslate %}</span>
+  </div>
+</section>

@@ -13,7 +13,8 @@ from typing import Any
 
 from django.core.paginator import Page, Paginator
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Count, Sum
+from django.urls import reverse
 from django.utils import timezone
 
 from company.services import get_settings
@@ -83,7 +84,7 @@ def vendor_ledger_rows(vendor: Vendor) -> list[Any]:
                 "PAYMENT",
                 f"Payment {payment.number} ({payment.get_method_display()})",
                 -payment.amount,
-                f"/vendors/{vendor.pk}/#payment-{payment.pk}",
+                reverse("vendors:detail", args=[vendor.pk]) + f"#payment-{payment.pk}",
                 order=6,
             )
         )
@@ -165,6 +166,64 @@ def dues(
             )
     result.sort(key=lambda r: (r.due_date, r.vendor.name))
     return result
+
+
+@dataclass(frozen=True)
+class DuesSummary:
+    """Totals over a list of dues for the vendor page header (calculated, never stored)."""
+
+    count: int
+    unpaid_total: Decimal
+    overdue_count: int
+    overdue_total: Decimal
+    due_soon_total: Decimal
+    soon_until: dt.date
+    next_due: DueRow | None
+
+
+def dues_summary(rows: list[DueRow], today: dt.date, soon_days: int = 7) -> DuesSummary:
+    """Split dues into overdue (before today) and due soon (today .. today + `soon_days`)."""
+    overdue = [r for r in rows if r.due_date < today]
+    upcoming = [r for r in rows if r.due_date >= today]
+    soon_until = today + dt.timedelta(days=soon_days)
+    return DuesSummary(
+        count=len(rows),
+        unpaid_total=sum((r.remaining for r in rows), ZERO),
+        overdue_count=len(overdue),
+        overdue_total=sum((r.remaining for r in overdue), ZERO),
+        due_soon_total=sum((r.remaining for r in upcoming if r.due_date <= soon_until), ZERO),
+        soon_until=soon_until,
+        next_due=min(upcoming, key=lambda r: r.due_date, default=None),
+    )
+
+
+@dataclass(frozen=True)
+class DuesOverview:
+    """All vendors' dues at a glance: totals, per-vendor summaries and refunds still to come back."""
+
+    rows: list[DueRow]
+    summary: DuesSummary
+    by_vendor: dict[Any, DuesSummary]
+    pending_refunds: Decimal
+    pending_count: int
+
+
+def dues_overview(today: dt.date) -> DuesOverview:
+    """Summary strip for the vendor directory and the dues page (calculated, never stored)."""
+    from sales.services import pending_vendor_refunds
+
+    rows = dues(today=today)
+    grouped: dict[Any, list[DueRow]] = {}
+    for row in rows:
+        grouped.setdefault(row.vendor.pk, []).append(row)
+    pending = pending_vendor_refunds().aggregate(t=Sum("vendor_refund_amount"), n=Count("pk"))
+    return DuesOverview(
+        rows=rows,
+        summary=dues_summary(rows, today),
+        by_vendor={pk: dues_summary(group, today) for pk, group in grouped.items()},
+        pending_refunds=pending["t"] or ZERO,
+        pending_count=pending["n"],
+    )
 
 
 @transaction.atomic

@@ -31,8 +31,13 @@ class VendorForm(BootstrapModelForm):
             "is_active",
         ]
         widgets = {
+            "phone": forms.TextInput(
+                attrs={"type": "tel", "inputmode": "tel", "autocomplete": "tel"}
+            ),
+            "email": forms.EmailInput(attrs={"autocomplete": "email"}),
+            "default_payment_days": forms.NumberInput(attrs={"inputmode": "numeric", "min": 0}),
             "address": forms.Textarea(attrs={"rows": 2}),
-            "notes": forms.Textarea(attrs={"rows": 2}),
+            "notes": forms.Textarea(attrs={"rows": 3}),
         }
 
 
@@ -45,7 +50,11 @@ class NewVendorForm(VendorForm):
         choices=[("", _("No old due"))] + list(VendorBalanceDirection.choices),
     )
     opening_amount = forms.DecimalField(
-        label=_("Amount (৳)"), required=False, min_value=0.01, decimal_places=2
+        label=_("Amount (৳)"),
+        required=False,
+        min_value=0.01,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.01"}),
     )
     opening_as_of = forms.DateField(label=_("As of"), required=False, widget=DateInput())
     opening_note = forms.CharField(label=_("Note"), required=False)
@@ -63,7 +72,12 @@ class NewVendorForm(VendorForm):
 class VendorPaymentForm(BootstrapForm):
     """Payment to a vendor."""
 
-    amount = forms.DecimalField(label=_("Amount (৳)"), min_value=0.01, decimal_places=2)
+    amount = forms.DecimalField(
+        label=_("Amount (৳)"),
+        min_value=0.01,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={"inputmode": "decimal", "step": "0.01"}),
+    )
     paid_on = forms.DateField(label=_("Paid on"), widget=DateInput())
     method = forms.ChoiceField(label=_("Method"), choices=PaymentMethod.choices)
     paying_account = forms.ModelChoiceField(

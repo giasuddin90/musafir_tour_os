@@ -1,11 +1,44 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% translate "Settle vendor refund" %}{% endblock %}
-{% block page_title %}{% translate "Vendor refund" %} {{ refund.vendor_refund_amount|bdt }}{% endblock %}
-{% block page_meta %}{{ refund.line.vendor }} · {{ refund.line.invoice }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
+{% block page_title %}{% translate "Settle vendor refund" %}{% endblock %}
+{% block page_meta %}{{ refund.line.vendor }}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
-  {% csrf_token %}{% include "includes/form_fields.html" %}
-  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'vendors:dues' %}">{% translate "Back" %}</a></div>
-</div></form></div></div>
+<form method="post" class="ven-form ven-form--narrow">
+  {% csrf_token %}
+
+  <dl class="ven-facts">
+    <div><dt>{% translate "Vendor" %}</dt><dd>{% if perms.sales.view_cost_price %}<a href="{% url 'vendors:detail' refund.line.vendor.pk %}">{{ refund.line.vendor }}</a>{% else %}{{ refund.line.vendor }}{% endif %}</dd></div>
+    <div><dt>{% translate "Invoice" %}</dt><dd><a class="mf-id" href="{% url 'sales:invoice-detail' refund.line.invoice_id %}">{{ refund.line.invoice }}</a></dd></div>
+    <div><dt>{% translate "Refund due" %}</dt><dd class="ven-facts__mono ven-facts__strong">{{ refund.vendor_refund_amount|bdt }}</dd></div>
+    <div class="ven-facts__full"><dt>{% translate "Service" %}</dt><dd>{{ refund.line.description }}</dd></div>
+  </dl>
+
+  {% include "includes/form_errors.html" %}
+  {% include "vendors/_field_error_summary.html" %}
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-how">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-how">{% translate "How the vendor settled it" %}</h2>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.mode %}
+        {% include "includes/form_field.html" with field=form.settled_on %}
+      </div>
+      <p class="ven-hint mb-0">{% translate "Received as money: fill in the method and the account it came into. Adjusted against balance: leave them empty." %}</p>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.method %}
+        {% include "includes/form_field.html" with field=form.account %}
+      </div>
+      <div class="ven-grid ven-grid--narrow">
+        {% include "includes/form_field.html" with field=form.reference %}
+      </div>
+    </div>
+  </section>
+
+  <div class="ven-actions">
+    <a class="btn btn-outline-secondary" href="{% url 'vendors:dues' %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Settle refund" %}</button>
+  </div>
+</form>
 {% endblock %}

@@ -1,5 +1,22 @@
-{% load i18n money %}<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Due" %}</th>{% if show_vendor %}<th scope="col">{% translate "Vendor" %}</th>{% endif %}<th scope="col">{% translate "Invoice / service" %}</th><th scope="col" class="num">{% translate "Cost" %}</th><th scope="col" class="num">{% translate "Still unpaid" %}</th></tr></thead>
-  <tbody>{% for d in dues %}<tr><td class="text-nowrap">{{ d.due_date|date:"d M Y" }}</td>{% if show_vendor %}<td><a href="{% url 'vendors:detail' d.vendor.pk %}">{{ d.vendor }}</a></td>{% endif %}<td><a href="{% url 'sales:invoice-detail' d.line.invoice_id %}">{{ d.line.invoice }}</a> · {{ d.line.description }}</td><td class="num">{{ d.amount|bdt }}</td><td class="num">{{ d.remaining|bdt }}</td></tr>
-  {% empty %}<tr><td colspan="5" class="small text-body-secondary">{% translate "Nothing due." %}</td></tr>{% endfor %}</tbody>
-</table></div>
+{% load i18n money %}{% if dues %}<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0 ven-dues ven-stack">
+  <thead><tr>
+    <th scope="col">{% translate "Due" %}</th>
+    {% if show_vendor %}<th scope="col">{% translate "Vendor" %}</th>{% endif %}
+    <th scope="col">{% translate "Invoice / service" %}</th>
+    <th scope="col" class="num">{% translate "Cost" %}</th>
+    <th scope="col" class="num">{% translate "Still unpaid" %}</th>
+  </tr></thead>
+  <tbody>{% for d in dues %}<tr{% if d.due_date < today %} class="ven-dues__late"{% endif %}>
+    <td class="ven-date ven-c-date">
+      <span class="ven-due">{{ d.due_date|date:"d M Y" }}</span>
+      {% if d.due_date < today %}<span class="ven-due__state">{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %} {% blocktranslate with t=d.due_date|timesince:today %}{{ t }} late{% endblocktranslate %}</span>{% elif d.due_date == today %}<span class="ven-due__state">{% include "includes/status_badge.html" with status="PENDING" label=_("Due today") %}</span>{% endif %}
+    </td>
+    {% if show_vendor %}<td class="ven-c-vendor"><a href="{% url 'vendors:detail' d.vendor.pk %}">{{ d.vendor }}</a></td>{% endif %}
+    <td class="ven-c-entry"><div class="ven-entry">
+      <a class="mf-id" href="{% url 'sales:invoice-detail' d.line.invoice_id %}">{{ d.line.invoice }}</a>
+      <span class="ven-entry__kind">{{ d.line.description }}</span>
+    </div></td>
+    <td class="num ven-amount ven-amount--muted ven-c-sub"><span class="ven-cell-label">{% translate "Cost" %}</span>{{ d.amount|bdt }}</td>
+    <td class="num ven-amount ven-amount--strong ven-c-amount"><span class="ven-cell-label">{% translate "Still unpaid" %}</span>{{ d.remaining|bdt }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>{% else %}{% translate "Nothing unpaid. New vendor costs show here when an invoice is confirmed." as empty_text %}{% include "includes/empty_state.html" with icon="check2-circle" text=empty_text %}{% endif %}

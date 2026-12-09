@@ -1,25 +1,149 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static core_tags %}
 {% block title %}{{ vendor }}{% endblock %}
-{% block page_title %}{{ vendor }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
+{% block page_title %}{{ vendor }}{% if not vendor.is_active %} {% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}{% endblock %}
 {% block page_meta %}{{ vendor.get_vendor_type_display }}{% endblock %}
-{% block page_actions %}{% if perms.vendors.add_vendorpayment %}<a class="btn btn-primary" href="{% url 'vendors:payment-new' vendor.pk %}">{% translate "Record payment" %}</a>{% endif %}{% if perms.vendors.change_vendor %}<a class="btn btn-outline-secondary" href="{% url 'vendors:edit' vendor.pk %}">{% translate "Edit" %}</a>{% endif %}{% endblock %}
+{% block page_actions %}
+{% if perms.vendors.change_vendor %}
+<details class="mf-menu" data-module="menu">
+  <summary class="btn btn-outline-secondary" aria-label="{% translate 'More actions' %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+  <div class="mf-menu__list">
+    <a class="mf-menu__item" href="{% url 'vendors:edit' vendor.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit vendor" %}</a>
+  </div>
+</details>
+{% endif %}
+{% if perms.vendors.add_vendorpayment %}<a class="btn btn-primary" href="{% url 'vendors:payment-new' vendor.pk %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Record payment" %}</a>{% endif %}
+{% endblock %}
 {% block content %}
-<div class="row g-3 mb-3">
-  <div class="col-6 col-md-3"><div class="mf-stat"><p class="mf-stat__label">{% translate "Balance owed" %}</p><p class="mf-stat__value">{{ balance.owed|bdt }}</p></div></div>
-  <div class="col-6 col-md-3"><div class="mf-stat"><p class="mf-stat__label">{% translate "Pending refunds" %}</p><p class="mf-stat__value">{{ balance.pending_refunds|bdt }}</p></div></div>
+<div class="mf-stack">
+
+  <dl class="ven-facts">
+    <div><dt>{% translate "Contact" %}</dt><dd>{{ vendor.contact_person|default:"—" }}</dd></div>
+    <div><dt>{% translate "Phone" %}</dt><dd class="ven-facts__mono">{% if vendor.phone %}<a href="tel:{{ vendor.phone|digits }}">{{ vendor.phone }}</a>{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Email" %}</dt><dd>{% if vendor.email %}<a href="mailto:{{ vendor.email }}">{{ vendor.email }}</a>{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Payment terms" %}</dt><dd>{% if vendor.default_payment_days is not None %}{% blocktranslate count n=vendor.default_payment_days %}{{ n }} day{% plural %}{{ n }} days{% endblocktranslate %}{% else %}{% translate "Not set" %}{% endif %}</dd></div>
+    {% if vendor.notes %}<div class="ven-facts__full"><dt>{% translate "Notes" %}</dt><dd>{{ vendor.notes|linebreaksbr }}</dd></div>{% endif %}
+  </dl>
+
+  <section class="ven-kpis" aria-label="{% translate 'Balance' %}">
+    {% if balance.owed > 0 %}
+    <div class="mf-stat ven-kpi ven-kpi--balance ven-kpi--owe">
+      <span class="mf-stat__label">{% translate "We owe" %}</span>
+      <span class="mf-stat__value ven-kpi__value">{{ balance.owed|bdt }}</span>
+      <span class="ven-kpi__note">{% if summary.next_due %}{% blocktranslate with d=summary.next_due.due_date|date:"d M Y" a=summary.next_due.remaining|bdt %}Next due {{ d }} · {{ a }}{% endblocktranslate %}{% else %}{% translate "No upcoming due dates" %}{% endif %}</span>
+    </div>
+    {% elif balance.owed < 0 %}
+    <div class="mf-stat ven-kpi ven-kpi--balance ven-kpi--credit">
+      <span class="mf-stat__label">{% translate "Vendor owes us" %}</span>
+      <span class="mf-stat__value ven-kpi__value">{{ balance.owed|bdt|cut:"-" }}</span>
+      <span class="ven-kpi__note">{% translate "Credit to use on the next bill or collect back" %}</span>
+    </div>
+    {% else %}
+    <div class="mf-stat ven-kpi ven-kpi--balance">
+      <span class="mf-stat__label">{% translate "Balance" %}</span>
+      <span class="mf-stat__value ven-kpi__value">{{ balance.owed|bdt }}</span>
+      <span class="ven-kpi__note"><i class="bi bi-check2-circle ven-kpi__ok" aria-hidden="true"></i> {% translate "Settled, nothing outstanding" %}</span>
+    </div>
+    {% endif %}
+    <div class="mf-stat ven-kpi{% if summary.overdue_count %} ven-kpi--danger{% endif %}">
+      <span class="mf-stat__label">{% translate "Overdue" %}</span>
+      <span class="mf-stat__value ven-kpi__value">{{ summary.overdue_total|bdt }}</span>
+      <span class="ven-kpi__note">{% if summary.overdue_count %}{% blocktranslate count n=summary.overdue_count %}{{ n }} due past its date{% plural %}{{ n }} dues past their date{% endblocktranslate %}{% else %}{% translate "Nothing late" %}{% endif %}</span>
+    </div>
+    <div class="mf-stat ven-kpi">
+      <span class="mf-stat__label">{% translate "Due in 7 days" %}</span>
+      <span class="mf-stat__value ven-kpi__value">{{ summary.due_soon_total|bdt }}</span>
+      <span class="ven-kpi__note">{% blocktranslate with d=summary.soon_until|date:"d M Y" %}Up to {{ d }}{% endblocktranslate %}</span>
+    </div>
+    <div class="mf-stat ven-kpi">
+      <span class="mf-stat__label">{% translate "Refunds to come back" %}</span>
+      <span class="mf-stat__value ven-kpi__value">{{ balance.pending_refunds|bdt }}</span>
+      <span class="ven-kpi__note">{% blocktranslate count n=pending|length %}{{ n }} refund pending{% plural %}{{ n }} refunds pending{% endblocktranslate %}</span>
+    </div>
+  </section>
+
+  <div class="ven-layout">
+    <div class="ven-layout__main">
+      <section class="card mf-card" aria-labelledby="dues-h">
+        <div class="card-header mf-card__head">
+          <h2 class="mf-card__title" id="dues-h">{% translate "Unpaid dues" %}</h2>
+          {% if dues %}<span class="ven-count">{{ summary.count }} · {{ summary.unpaid_total|bdt }}</span>{% endif %}
+        </div>
+        {% include "vendors/_dues_table.html" %}
+      </section>
+    </div>
+
+    <aside class="ven-layout__side">
+      <section class="card mf-card" aria-labelledby="refunds-h">
+        <div class="card-header mf-card__head">
+          <h2 class="mf-card__title" id="refunds-h">{% translate "Refunds to come back" %}</h2>
+          {% if pending %}<span class="ven-count">{{ pending|length }}</span>{% endif %}
+        </div>
+        {% include "vendors/_pending.html" %}
+      </section>
+
+      <section class="card mf-card" aria-labelledby="pay-h">
+        <div class="card-header mf-card__head">
+          <h2 class="mf-card__title" id="pay-h">{% translate "Recent payments" %}</h2>
+          {% if payments %}<span class="ven-count">{{ payments|length }}</span>{% endif %}
+        </div>
+        {% if payments %}
+        <ul class="ven-list">
+          {% for p in payments %}
+          <li class="ven-list__item" id="payment-{{ p.pk }}">
+            <span class="ven-list__main">
+              <span class="mf-id">{{ p.number }}</span>
+              <span class="ven-list__sub">{{ p.paid_on|date:"d M Y" }} · {{ p.get_method_display }}{% if p.reference %} · <span class="ven-ref">{{ p.reference }}</span>{% endif %}</span>
+              <span class="ven-list__sub">{% blocktranslate with a=p.paying_account %}From {{ a }}{% endblocktranslate %}</span>
+            </span>
+            <span class="ven-list__amount">{{ p.amount|bdt }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="ven-empty">{% translate "No payments to this vendor yet." %}</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+
+  <section class="card mf-card ven-ledger-card" aria-labelledby="ledger-h">
+    <div class="card-header mf-card__head">
+      <h2 class="mf-card__title" id="ledger-h">{% translate "Ledger" %}</h2>
+      {% if page_obj.paginator.count %}<span class="ven-count">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=page_obj.paginator.count %}{{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>{% endif %}
+    </div>
+    {% if page_obj.paginator.count %}
+    <div class="table-responsive mf-table-wrap">
+      <table class="table mf-table align-middle mb-0 ven-ledger ven-stack">
+        <caption class="visually-hidden">{% translate "Every bill, refund and payment with this vendor, oldest first. The last column is what Musafir owes after each entry." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Entry" %}</th>
+          <th scope="col" class="num">{% translate "Bill" %}</th>
+          <th scope="col" class="num">{% translate "Paid / credit" %}</th>
+          <th scope="col" class="num">{% translate "We owe" %}</th>
+        </tr></thead>
+        <tbody>
+          {% for row in page_obj %}
+          <tr>
+            <td class="ven-date ven-c-date">{{ row.date|date:"d M Y" }}</td>
+            <td class="ven-c-entry"><div class="ven-entry">
+              {% if row.url %}<a class="ven-entry__main" href="{{ row.url }}">{{ row.description }}</a>{% else %}<span class="ven-entry__main">{{ row.description }}</span>{% endif %}
+            </div></td>
+            <td class="num ven-amount ven-c-sub">{% if row.amount > 0 %}<span class="ven-cell-label">{% translate "Bill" %}</span>{{ row.amount|bdt }}{% endif %}</td>
+            <td class="num ven-amount ven-amount--credit ven-c-sub">{% if row.amount < 0 %}<span class="ven-cell-label">{% translate "Paid / credit" %}</span>{{ row.amount|bdt|cut:"-" }}{% endif %}</td>
+            <td class="num ven-amount ven-amount--running ven-c-amount"><span class="ven-cell-label">{% translate "We owe" %}</span>{% if row.running < 0 %}{{ row.running|bdt|cut:"-" }} <abbr class="ven-cr" title="{% translate 'Credit: the vendor owes Musafir' %}">{% translate "Cr" %}</abbr>{% else %}{{ row.running|bdt }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" %}</div>{% endif %}
+    {% else %}
+    {% translate "No bills or payments with this vendor yet. Vendor costs appear here when an invoice that uses this vendor is confirmed." as empty_text %}
+    {% include "includes/empty_state.html" with icon="journal-text" text=empty_text %}
+    {% endif %}
+  </section>
 </div>
-<div class="row g-3">
-  <div class="col-lg-7"><section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Dues" %}</h2></header><div class="card-body">{% include "vendors/_dues_table.html" %}</div></section></div>
-  <div class="col-lg-5"><section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Pending vendor refunds" %}</h2></header><div class="card-body">{% include "vendors/_pending.html" %}</div></section></div>
-</div>
-<section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Ledger" %}</h2><span class="small text-body-secondary">{% translate "Positive = Musafir owes the vendor" %}</span></header>
-  <div class="table-responsive"><table class="table mf-table align-middle mb-0">
-    <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Entry" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num">{% translate "Running balance" %}</th></tr></thead>
-    <tbody>{% for row in page_obj %}<tr><td class="text-nowrap">{{ row.date|date:"d M Y" }}</td><td>{% if row.url %}<a href="{{ row.url }}">{{ row.description }}</a>{% else %}{{ row.description }}{% endif %}</td><td class="num">{% include "includes/money.html" with amount=row.amount %}</td><td class="num">{% include "includes/money.html" with amount=row.running %}</td></tr>
-    {% empty %}<tr><td colspan="4" class="small text-body-secondary">{% translate "No entries." %}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  <div class="card-body">{% include "includes/pagination.html" %}</div>
-</section>
-<section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Recent payments" %}</h2></header><div class="card-body"><ul class="list-unstyled mb-0">{% for p in payments %}<li id="payment-{{ p.pk }}">{{ p.number }} · {{ p.paid_on|date:"d M Y" }} · {{ p.amount|bdt }} · {{ p.get_method_display }} {{ p.reference }} ({{ p.paying_account }})</li>{% empty %}<li class="small text-body-secondary">{% translate "No payments yet." %}</li>{% endfor %}</ul></div></section>
 {% endblock %}

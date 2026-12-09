@@ -85,3 +85,95 @@ def test_settle_page(client, make_user, seller, approver, customer, abc, cash):
     )
     refund.refresh_from_db()
     assert refund.vendor_refund_status == "ADJUSTED"
+
+
+def test_detail_shows_balance_overdue_and_credit(client, make_user, seller, customer, time_machine):
+    import datetime as dt
+    from decimal import Decimal
+
+    from vendors.models import VendorOpeningBalance
+    from vendors.tests.factories import VendorFactory
+
+    time_machine.move_to("2026-11-01 10:00 +06:00")
+    owed = VendorFactory(name="Al Haramain", default_payment_days=14)
+    make_invoice(customer, seller, [ticket_line(owed, vendor_cost_due_date=dt.date(2026, 11, 20))])
+    time_machine.move_to("2026-12-09 10:00 +06:00")
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    page = client.get(f"/vendors/{owed.pk}/")
+    assert page.status_code == 200
+    assert "vendors/vendor_detail.html" in [t.name for t in page.templates]
+    html = page.content.decode()
+    assert "We owe" in html and "Overdue" in html and "14 days" in html
+    assert page.context["summary"].overdue_total == Decimal("72000")
+
+    credit = VendorFactory(name="Biman", is_active=False)
+    VendorOpeningBalance.objects.create(
+        vendor=credit,
+        direction="VENDOR_OWES",
+        amount=Decimal("94000"),
+        as_of_date=dt.date(2026, 10, 1),
+        created_by=seller,
+    )
+    html = client.get(f"/vendors/{credit.pk}/").content.decode()
+    assert "Vendor owes us" in html and "৳94,000.00" in html and "Inactive" in html
+
+
+def test_list_summary_and_due_tabs(client, make_user, seller, customer, time_machine):
+    import datetime as dt
+
+    from vendors.tests.factories import VendorFactory
+
+    late = VendorFactory(name="Late Air")
+    soon = VendorFactory(name="Soon Hotel", vendor_type="HOTEL")
+    VendorFactory(name="Quiet Visa", vendor_type="VISA_PARTNER")
+    time_machine.move_to("2026-11-01 10:00 +06:00")
+    make_invoice(customer, seller, [ticket_line(late, vendor_cost_due_date=dt.date(2026, 11, 20))])
+    make_invoice(customer, seller, [ticket_line(soon, vendor_cost_due_date=dt.date(2026, 12, 12))])
+    time_machine.move_to("2026-12-09 10:00 +06:00")
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+
+    page = client.get("/vendors/")
+    assert page.context["overview"].summary.overdue_count == 1
+    assert [t["count"] for t in page.context["due_tabs"]] == [3, 2, 1]
+    names = lambda r: [row["vendor"].name for row in r.context["rows"]]  # noqa: E731
+    assert names(client.get("/vendors/?due=open")) == ["Late Air", "Soon Hotel"]
+    assert names(client.get("/vendors/?due=overdue")) == ["Late Air"]
+    assert names(client.get("/vendors/?type=HOTEL")) == ["Soon Hotel"]
+    html = client.get("/vendors/?type=HOTEL").content.decode()
+    assert "Clear all" in html
+
+
+def test_list_without_cost_permission_hides_money(client, make_user, abc):
+    client.force_login(make_user(perms=["vendors.view_vendor"]))
+    page = client.get("/vendors/?due=overdue")
+    assert page.status_code == 200
+    assert "overview" not in page.context and "৳" not in page.content.decode()
+
+
+def test_form_pages_render_sections(client, make_user, seller, approver, customer, abc, cash):
+    from sales.services import approve_refund, record_payment, request_refund
+
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    page = client.get("/vendors/new/")
+    assert page.status_code == 200 and "Opening balance" in page.content.decode()
+    assert "Opening balance" not in client.get(f"/vendors/{abc.pk}/edit/").content.decode()
+
+    inv = make_invoice(customer, seller, [ticket_line(abc)])
+    page = client.get(f"/vendors/{abc.pk}/payments/new/")
+    assert page.context["summary"].unpaid_total == 72000
+    assert f'name="alloc_{inv.lines.get().pk}"' in page.content.decode()
+
+    record_payment(
+        customer,
+        {"amount": "80000", "method": "CASH", "receiving_account": cash},
+        [{"invoice": inv, "amount": "80000"}],
+        seller,
+    )
+    [refund] = request_refund(
+        [inv.lines.get()],
+        {"reason": "x", "vendor_refund_amount": "65000", "refund_charge": "10000"},
+        seller,
+    )
+    approve_refund(refund, approver)
+    html = client.get(f"/vendors/refunds/{refund.pk}/settle/").content.decode()
+    assert "Settle vendor refund" in html and inv.number in html

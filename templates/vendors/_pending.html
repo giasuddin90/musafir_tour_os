@@ -1,1 +1,15 @@
-{% load i18n money %}<ul class="list-unstyled mb-0">{% for r in pending %}<li class="d-flex justify-content-between border-bottom py-1"><span>{% if show_vendor %}{{ r.line.vendor }} · {% endif %}<a href="{% url 'sales:invoice-detail' r.line.invoice_id %}">{{ r.line.invoice }}</a> {{ r.line.description }}: {{ r.vendor_refund_amount|bdt }}</span>{% if perms.vendors.settle_vendor_refund %}<a class="small" href="{% url 'vendors:refund-settle' r.pk %}">{% translate "Settle" %}</a>{% endif %}</li>{% empty %}<li class="small text-body-secondary">{% translate "No pending vendor refunds." %}</li>{% endfor %}</ul>
+{% load i18n money %}{% if pending %}<ul class="ven-list">
+  {% for r in pending %}
+  <li class="ven-list__item">
+    <span class="ven-list__main">
+      <a class="mf-id" href="{% url 'sales:invoice-detail' r.line.invoice_id %}">{{ r.line.invoice }}</a>
+      {% if show_vendor %}<span class="ven-list__sub">{{ r.line.vendor }}</span>{% endif %}
+      <span class="ven-list__sub" title="{{ r.line.description }}">{{ r.line.description }}</span>
+    </span>
+    <span class="ven-list__end">
+      <span class="ven-list__amount">{{ r.vendor_refund_amount|bdt }}</span>
+      {% if perms.vendors.settle_vendor_refund %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'vendors:refund-settle' r.pk %}" aria-label="{% blocktranslate with n=r.line.invoice %}Settle vendor refund for {{ n }}{% endblocktranslate %}">{% translate "Settle" %}</a>{% endif %}
+    </span>
+  </li>
+  {% endfor %}
+</ul>{% else %}<p class="ven-empty">{% translate "No vendor refunds waiting. Approved refunds show here until the vendor pays them back." %}</p>{% endif %}

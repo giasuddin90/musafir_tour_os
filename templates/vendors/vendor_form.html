@@ -1,11 +1,66 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Vendor" %}{% endblock %}
+{% load i18n static %}
+{% block title %}{% if is_new %}{% translate "New vendor" %}{% else %}{% blocktranslate with v=vendor %}Edit {{ v }}{% endblocktranslate %}{% endif %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
 {% block page_title %}{% if is_new %}{% translate "New vendor" %}{% else %}{{ vendor }}{% endif %}{% endblock %}
+{% block page_meta %}{% if not is_new %}{% translate "Edit details" %}{% endif %}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-8"><form method="post" class="card mf-card"><div class="card-body">
-  {% csrf_token %}{% include "includes/form_errors.html" %}
-  <div class="row">{% for field in form %}<div class="col-md-6">{% include "includes/form_field.html" %}</div>{% endfor %}</div>
-  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'vendors:list' %}">{% translate "Cancel" %}</a></div>
-</div></form></div></div>
+<form method="post" class="ven-form">
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "vendors/_field_error_summary.html" %}
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-who">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-who">{% translate "Vendor" %}</h2>
+      <div class="ven-grid ven-grid--name">
+        {% include "includes/form_field.html" with field=form.name %}
+        {% include "includes/form_field.html" with field=form.vendor_type %}
+      </div>
+      {% include "includes/form_field.html" with field=form.is_active %}
+    </div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-contact">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-contact">{% translate "Contact" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.contact_person %}
+        {% include "includes/form_field.html" with field=form.phone %}
+        {% include "includes/form_field.html" with field=form.email %}
+      </div>
+      {% include "includes/form_field.html" with field=form.address %}
+    </div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-terms">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-terms">{% translate "Terms and notes" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <div class="ven-grid ven-grid--narrow">
+        {% include "includes/form_field.html" with field=form.default_payment_days %}
+      </div>
+      {% include "includes/form_field.html" with field=form.notes %}
+    </div>
+  </section>
+
+  {% if is_new %}
+  <section class="card mf-card ven-sec" aria-labelledby="sec-opening">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-opening">{% translate "Opening balance" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <p class="ven-hint mb-0">{% translate "Only for an old due from before this system. It becomes the first line of the vendor ledger." %}</p>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.opening_direction %}
+        {% include "includes/form_field.html" with field=form.opening_amount %}
+        {% include "includes/form_field.html" with field=form.opening_as_of %}
+      </div>
+      {% include "includes/form_field.html" with field=form.opening_note %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="ven-actions">
+    <a class="btn btn-outline-secondary" href="{% url 'vendors:list' %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if is_new %}{% translate "Add vendor" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
+  </div>
+</form>
 {% endblock %}

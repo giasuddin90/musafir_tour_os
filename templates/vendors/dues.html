@@ -1,8 +1,25 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n money static %}
 {% block title %}{% translate "Vendor dues" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
 {% block page_title %}{% translate "Vendor dues" %}{% endblock %}
+{% block page_meta %}{% blocktranslate with d=today|date:"d M Y" %}As of {{ d }}{% endblocktranslate %}{% endblock %}
 {% block content %}
-<section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Unpaid vendor costs (oldest due first)" %}</h2></header><div class="card-body">{% include "vendors/_dues_table.html" with show_vendor=True %}</div></section>
-<section class="card mf-card"><header class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Pending vendor refunds" %}</h2></header><div class="card-body">{% include "vendors/_pending.html" with show_vendor=True %}</div></section>
+<div class="mf-stack">
+  {% include "vendors/_summary.html" %}
+  <section class="card mf-card ven-card" aria-labelledby="dues-h">
+    <div class="card-header mf-card__head">
+      <h2 class="mf-card__title" id="dues-h">{% translate "Unpaid vendor costs" %}</h2>
+      <span class="ven-hint">{% translate "Oldest due first" %}</span>
+    </div>
+    {% include "vendors/_dues_table.html" with show_vendor=True %}
+  </section>
+  <section class="card mf-card ven-card" aria-labelledby="refunds-h">
+    <div class="card-header mf-card__head">
+      <h2 class="mf-card__title" id="refunds-h">{% translate "Refunds to come back" %}</h2>
+      {% if pending %}<span class="ven-count">{{ overview.pending_count }}</span>{% endif %}
+    </div>
+    {% include "vendors/_pending.html" with show_vendor=True %}
+  </section>
+</div>
 {% endblock %}

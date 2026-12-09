@@ -26,23 +26,64 @@ class VendorListView(ModulePermissionRequiredMixin, View):
     permission_required = "vendors.view_vendor"
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """List."""
+        """List, with a dues summary strip and All / With dues / Overdue tabs for cost viewers."""
         from django.core.paginator import Paginator
 
+        g = request.GET
         qs = Vendor.objects.all()
-        if request.GET.get("q"):
-            qs = qs.filter(name__icontains=request.GET["q"])
-        if request.GET.get("type"):
-            qs = qs.filter(vendor_type=request.GET["type"])
-        page = Paginator(qs.order_by("name"), PAGE_SIZE).get_page(request.GET.get("page"))
+        if g.get("q"):
+            qs = qs.filter(name__icontains=g["q"])
+        if g.get("type"):
+            qs = qs.filter(vendor_type=g["type"])
         show_cost = request.user.has_perm("sales.view_cost_price")
+        context: dict[str, Any] = {"types": VendorType.choices, "show_cost": show_cost}
+        if show_cost:
+            overview = services.dues_overview(timezone.localdate())
+            open_ids = list(overview.by_vendor)
+            late_ids = [pk for pk, s in overview.by_vendor.items() if s.overdue_count]
+            context["overview"] = overview
+            context["due_tabs"] = [
+                {"key": "", "label": _("All"), "count": qs.count()},
+                {
+                    "key": "open",
+                    "label": _("With dues"),
+                    "count": qs.filter(pk__in=open_ids).count(),
+                },
+                {
+                    "key": "overdue",
+                    "label": _("Overdue"),
+                    "count": qs.filter(pk__in=late_ids).count(),
+                },
+            ]
+            if g.get("due") == "open":
+                qs = qs.filter(pk__in=open_ids)
+            elif g.get("due") == "overdue":
+                qs = qs.filter(pk__in=late_ids)
+        page = Paginator(qs.order_by("name"), PAGE_SIZE).get_page(g.get("page"))
         balances = services.balances_for(list(page.object_list)) if show_cost else {}
-        rows = [{"vendor": v, "balance": balances.get(v.pk)} for v in page.object_list]
-        return render(
-            request,
-            "vendors/vendor_list.html",
-            {"page_obj": page, "rows": rows, "types": VendorType.choices, "show_cost": show_cost},
-        )
+        by_vendor = context["overview"].by_vendor if show_cost else {}
+        rows = [
+            {"vendor": v, "balance": balances.get(v.pk), "dues": by_vendor.get(v.pk)}
+            for v in page.object_list
+        ]
+        context.update({"page_obj": page, "rows": rows, "active_filters": _active_filters(g)})
+        return render(request, "vendors/vendor_list.html", context)
+
+
+def _active_filters(params: Any) -> list[tuple[str, str]]:
+    """(label, query string without that filter) for the search and type filters in use."""
+    chips = []
+    if params.get("q"):
+        chips.append((f"“{params['q'].strip()}”", "q"))
+    if params.get("type"):
+        chips.append((str(dict(VendorType.choices).get(params["type"], params["type"])), "type"))
+    result = []
+    for label, key in chips:
+        rest = params.copy()
+        rest.pop(key, None)
+        rest.pop("page", None)
+        result.append((label, f"?{rest.urlencode()}"))
+    return result
 
 
 class VendorCreateView(ModulePermissionRequiredMixin, View):
@@ -115,10 +156,14 @@ class VendorDetailView(ModulePermissionRequiredMixin, View):
         from sales.services import pending_vendor_refunds
 
         vendor = get_object_or_404(Vendor, pk=pk)
+        today = timezone.localdate()
+        vendor_dues = services.dues(vendor)
         context = {
             "vendor": vendor,
+            "today": today,
             "balance": services.vendor_balance(vendor),
-            "dues": services.dues(vendor),
+            "dues": vendor_dues,
+            "summary": services.dues_summary(vendor_dues, today),
             "pending": pending_vendor_refunds(vendor),
             "page_obj": services.vendor_ledger(vendor, request.GET.get("page")),
             "payments": VendorPayment.objects.filter(vendor=vendor).select_related(
@@ -136,10 +181,18 @@ class VendorPaymentView(ModulePermissionRequiredMixin, View):
     def _render(
         self, request: HttpRequest, vendor: Vendor, form: VendorPaymentForm
     ) -> HttpResponse:
+        today = timezone.localdate()
+        vendor_dues = services.dues(vendor)
         return render(
             request,
             "vendors/payment_form.html",
-            {"vendor": vendor, "form": form, "dues": services.dues(vendor)},
+            {
+                "vendor": vendor,
+                "form": form,
+                "dues": vendor_dues,
+                "summary": services.dues_summary(vendor_dues, today),
+                "today": today,
+            },
         )
 
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
@@ -224,15 +277,18 @@ class DuesView(ModulePermissionRequiredMixin, View):
     permission_required = ("vendors.view_vendor", "sales.view_cost_price")
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Dues list."""
+        """Dues list with the same summary strip as the directory."""
         from sales.services import pending_vendor_refunds
 
+        today = timezone.localdate()
+        overview = services.dues_overview(today)
         return render(
             request,
             "vendors/dues.html",
             {
-                "dues": services.dues(),
+                "overview": overview,
+                "dues": overview.rows,
                 "pending": pending_vendor_refunds(),
-                "today": timezone.localdate(),
+                "today": today,
             },
         )

@@ -1,0 +1,705 @@
+/* Vendor pages: vendor detail (balance, dues, ledger) and vendor dues. */
+
+/* ---------- Who the vendor is: plain facts on the page background ---------- */
+.ven-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-3) var(--mf-space-5);
+  margin: 0;
+}
+
+.ven-facts dt {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ven-facts dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.ven-facts a {
+  color: var(--mf-ink);
+}
+
+.ven-facts a:hover {
+  color: var(--mf-accent-ink);
+}
+
+.ven-facts__mono {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ven-facts__full {
+  grid-column: 1 / -1;
+}
+
+.ven-facts__full dd {
+  max-width: 75ch;
+  font-weight: 400;
+  color: var(--mf-ink-2);
+}
+
+/* ---------- Balance tiles: balance first and full width on a phone ---------- */
+.ven-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-3);
+}
+
+.ven-kpi {
+  gap: var(--mf-space-2);
+  min-width: 0;
+}
+
+.ven-kpi__value {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-md);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.ven-kpi__note {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.ven-kpi__ok {
+  color: var(--mf-success);
+}
+
+.ven-kpi--balance,
+.ven-kpi:last-child:nth-child(even) {
+  /* Balance spans the phone width; with four tiles the last would sit alone, so it spans too. */
+  grid-column: 1 / -1;
+}
+
+.ven-kpi--balance .ven-kpi__value {
+  font-size: var(--mf-text-2xl);
+}
+
+.ven-kpi--owe {
+  background: var(--mf-accent-soft);
+  border-color: var(--mf-accent-line);
+}
+
+.ven-kpi--owe .mf-stat__label,
+.ven-kpi--owe .ven-kpi__note {
+  color: var(--mf-orange-ink);
+}
+
+.ven-kpi--credit {
+  background: var(--mf-info-soft);
+  border-color: var(--mf-info-line);
+}
+
+.ven-kpi--credit .mf-stat__label,
+.ven-kpi--credit .ven-kpi__note,
+.ven-kpi--credit .ven-kpi__value {
+  color: var(--mf-info);
+}
+
+.ven-kpi--danger {
+  border-color: var(--mf-danger-line);
+}
+
+.ven-kpi--danger .mf-stat__label,
+.ven-kpi--danger .ven-kpi__value,
+.ven-kpi--danger .ven-kpi__note {
+  color: var(--mf-danger);
+}
+
+/* ---------- Two columns from 992px: tables left, short lists right ---------- */
+.ven-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  align-items: start;
+}
+
+.ven-layout .mf-card {
+  margin-bottom: var(--mf-space-4);
+}
+
+/* Cards are Surface white (brand guideline); Bootstrap's card body falls back to the page colour. */
+.ven-layout .mf-card,
+.ven-ledger-card {
+  --bs-card-bg: var(--mf-surface);
+}
+
+.ven-layout > .mf-card,
+.ven-layout__main > .mf-card:last-child,
+.ven-layout__side > .mf-card:last-child,
+.ven-ledger-card {
+  margin-bottom: 0;
+}
+
+.ven-count {
+  color: var(--mf-ink-3);
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ven-hint {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.ven-foot {
+  background: var(--mf-surface);
+  border-top-color: var(--mf-row-line);
+}
+
+.ven-empty {
+  margin: 0;
+  padding: var(--mf-space-4);
+  color: var(--mf-ink-2);
+  max-width: 75ch;
+}
+
+/* ---------- Ledger and dues tables ----------
+   Selectors start with `.mf-card` to outrank the shared `.mf-card .table` cell padding.
+   On a phone each row stacks into a small card (date and the key amount on top, the entry below),
+   so money never hides behind a sideways scroll. From 576px they are normal tables. */
+.mf-card .mf-table.ven-stack thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mf-card .mf-table.ven-stack > tbody > tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "date amount"
+    "vendor vendor"
+    "entry entry"
+    "sub sub";
+  gap: var(--mf-space-1) var(--mf-space-3);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-row-line);
+}
+
+.mf-card .mf-table.ven-stack > tbody > tr:last-child {
+  border-bottom: 0;
+}
+
+.mf-card .mf-table.ven-stack > tbody > tr > td {
+  display: block;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
+.mf-card .mf-table.ven-stack > tbody > tr > td:empty {
+  display: none;
+}
+
+.ven-c-date {
+  grid-area: date;
+}
+
+.ven-c-vendor {
+  grid-area: vendor;
+}
+
+.ven-c-entry {
+  grid-area: entry;
+}
+
+.ven-c-sub {
+  grid-area: sub;
+}
+
+.mf-card .mf-table.ven-stack > tbody > tr > .ven-c-amount {
+  grid-area: amount;
+  text-align: right;
+}
+
+.ven-c-extra {
+  grid-area: extra;
+}
+
+.mf-card .mf-table.ven-stack > tbody > tr > .ven-c-extra,
+.mf-card .mf-table.ven-stack > tbody > tr > .ven-c-act {
+  text-align: right;
+}
+
+.ven-c-act {
+  grid-area: act;
+}
+
+/* Directory rows on a phone: name and edit on top, contact beside the balance, due beside refunds. */
+.mf-card .mf-table.ven-directory > tbody > tr {
+  grid-template-areas:
+    "date act"
+    "entry amount"
+    "sub extra";
+}
+
+.mf-card .mf-table.ven-directory > tbody > tr > .ven-c-act {
+  margin: calc(var(--mf-space-2) * -1) calc(var(--mf-space-2) * -1) 0 0;
+}
+
+.ven-cell-label {
+  display: block;
+  color: var(--mf-ink-3);
+  font-family: var(--mf-font);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ven-c-sub .ven-cell-label {
+  display: inline;
+  margin-right: var(--mf-space-2);
+}
+
+.ven-date {
+  white-space: nowrap;
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--mf-ink-2);
+  vertical-align: top;
+}
+
+.ven-dues__late .ven-due {
+  color: var(--mf-danger);
+  font-weight: 600;
+}
+
+.ven-due__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+  margin-top: var(--mf-space-1);
+  font-family: var(--mf-font);
+  font-size: var(--mf-text-xs);
+  color: var(--mf-ink-2);
+}
+
+.ven-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.ven-entry__main {
+  font-weight: 500;
+  color: var(--mf-ink);
+  overflow-wrap: anywhere;
+}
+
+a.ven-entry__main {
+  color: var(--mf-accent-ink);
+}
+
+.ven-entry__kind {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.ven-amount {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+}
+
+.ven-amount--muted {
+  color: var(--mf-ink-2);
+}
+
+.ven-amount--strong,
+.ven-amount--running {
+  font-weight: 600;
+}
+
+.ven-amount--credit {
+  color: var(--mf-success);
+}
+
+.ven-cr {
+  font-family: var(--mf-font);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  color: var(--mf-info);
+  text-decoration: none;
+  cursor: help;
+}
+
+/* ---------- Short lists in the side column (refunds, payments) ---------- */
+.ven-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ven-list__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-3) var(--mf-space-4);
+}
+
+.ven-list__item + .ven-list__item {
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.ven-list__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.ven-list__sub {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.ven-ref {
+  font-family: var(--mf-font-mono);
+  white-space: nowrap;
+}
+
+.ven-list__end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--mf-space-2);
+  flex-shrink: 0;
+}
+
+.ven-list__amount {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Directory and dues list ---------- */
+.ven-card {
+  --bs-card-bg: var(--mf-surface);
+  margin-bottom: 0;
+}
+
+.ven-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.ven-name a.ven-entry__main {
+  font-weight: 600;
+}
+
+.ven-due-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+/* Quiet per-row edit: an icon, not a button in every row. */
+.ven-row-edit {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-md);
+  transition: background-color var(--mf-duration-fast) var(--mf-ease), color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.ven-row-edit:hover,
+.ven-row-edit:focus-visible {
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink);
+}
+
+.ven-settled {
+  color: var(--mf-success);
+  font-family: var(--mf-font);
+  font-weight: 500;
+}
+
+.ven-filter__type {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.ven-summary__item--danger {
+  border-color: var(--mf-danger-line);
+}
+
+.ven-summary__item--danger .mf-stat__label,
+.ven-summary__item--danger .mf-summary__value,
+.ven-summary__item--danger .mf-summary__note {
+  color: var(--mf-danger);
+}
+
+.ven-summary__item--danger.mf-summary__item--link:hover {
+  border-color: var(--mf-danger);
+}
+
+/* ---------- Forms: vendor, payment, settle refund ---------- */
+.ven-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+  max-width: 60rem;
+}
+
+.ven-form--narrow {
+  max-width: 44rem;
+}
+
+.ven-form .mf-card {
+  --bs-card-bg: var(--mf-surface);
+  margin-bottom: 0;
+}
+
+.ven-sec .card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+}
+
+.ven-sec .mf-field {
+  margin-bottom: 0;
+}
+
+.ven-sec__title {
+  margin: 0;
+  font-size: var(--mf-text-lg);
+  font-weight: 700;
+}
+
+.ven-optional {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-sm);
+  font-weight: 400;
+}
+
+.ven-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: var(--mf-space-4);
+}
+
+.ven-grid--narrow {
+  grid-template-columns: minmax(0, 16rem);
+}
+
+.ven-facts__late {
+  color: var(--mf-danger);
+}
+
+.ven-facts__strong {
+  font-weight: 700;
+}
+
+.ven-error-summary a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.ven-alloc {
+  align-items: center;
+}
+
+.ven-alloc .ven-list__main {
+  cursor: pointer;
+}
+
+.ven-alloc__input {
+  flex: 0 0 8.5rem;
+  width: 8.5rem;
+  font-family: var(--mf-font-mono);
+  text-align: right;
+}
+
+.ven-empty--foot {
+  border-top: 1px solid var(--mf-row-line);
+  font-size: var(--mf-text-sm);
+}
+
+/* Cancel then the one primary action. On a phone it sticks to the bottom so Save is always in reach. */
+.ven-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--mf-z-sticky);
+  display: flex;
+  gap: var(--mf-space-2);
+  margin: 0 calc(var(--mf-space-4) * -1);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  background: var(--mf-bg);
+  border-top: 1px solid var(--mf-border);
+}
+
+.ven-actions .btn {
+  flex: 1 1 0;
+}
+
+/* Short text links (names, document numbers, phone, email) get a full tap target on a phone. */
+.ven-entry a,
+.ven-list a.mf-id,
+.ven-facts a,
+.ven-error-summary a,
+.ven-dues a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+}
+
+/* Payment linked from a ledger row (#payment-…). */
+.ven-list__item:target {
+  background: var(--mf-accent-soft);
+}
+
+@media (min-width: 576px) {
+  .mf-card .mf-table.ven-stack thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr {
+    display: table-row;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr > td {
+    display: table-cell;
+    padding: 0.6875rem 0.75rem;
+    border-bottom: 1px solid var(--mf-row-line);
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr:last-child > td {
+    border-bottom: 0;
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr > td:first-child {
+    padding-left: 1.125rem;
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr > td:last-child {
+    padding-right: 1.125rem;
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr > td.num {
+    text-align: right;
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr > td:empty {
+    display: table-cell;
+  }
+
+  .ven-cell-label,
+  .ven-c-sub .ven-cell-label {
+    display: none;
+  }
+
+  .ven-ledger {
+    min-width: 40rem;
+  }
+
+  /* Tablet: drop the refunds column (the summary strip shows the total) so names stay readable. */
+  .mf-card .mf-table.ven-stack > tbody > tr > td.ven-col-wide,
+  .mf-table.ven-stack .ven-col-wide {
+    display: none;
+  }
+
+  .ven-filter__type {
+    flex: 0 1 14rem;
+  }
+
+  .ven-dues {
+    min-width: 34rem;
+  }
+
+  .ven-facts {
+    grid-template-columns: repeat(4, minmax(0, max-content));
+    column-gap: var(--mf-space-6);
+  }
+
+  .ven-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ven-kpi__value {
+    font-size: var(--mf-text-lg);
+  }
+
+  .ven-entry a,
+  .ven-list a.mf-id,
+  .ven-facts a,
+  .ven-error-summary a,
+  .ven-dues a {
+    min-height: 0;
+  }
+
+  .ven-grid--name {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .ven-actions {
+    position: static;
+    justify-content: flex-end;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border-top: 0;
+  }
+
+  .ven-actions .btn {
+    flex: 0 0 auto;
+  }
+
+  .ven-kpi:last-child:nth-child(even) {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 992px) {
+  .ven-directory {
+    min-width: 46rem;
+  }
+
+  .mf-card .mf-table.ven-stack > tbody > tr > td.ven-col-wide,
+  .mf-table.ven-stack .ven-col-wide {
+    display: table-cell;
+  }
+
+  .ven-kpis {
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .ven-kpi--balance {
+    grid-column: auto;
+  }
+
+  .ven-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}

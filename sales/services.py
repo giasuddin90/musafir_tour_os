@@ -1267,7 +1267,7 @@ def vendor_cost_items(vendor: Any) -> list[dict[str, Any]]:
             invoice__state__in=[InvoiceState.CONFIRMED, InvoiceState.CANCELLED],
         )
         .select_related("invoice__customer")
-        .prefetch_related("reissues", "refunds")
+        .prefetch_related("reissues", "refunds", "expenses")
         .order_by("vendor_cost_due_date", "invoice__issue_date", "pk")
     )
     for line in lines:

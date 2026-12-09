@@ -26,3 +26,70 @@ def test_dues_order_and_alert_once(make_user, seller, customer, abc, time_machin
     Notification.objects.update(is_read=True)
     assert alert_vendor_dues() == 0
     assert Notification.objects.filter(user=accounts, kind="VENDOR_DUE").count() == 1
+
+
+def _row(due, remaining):
+    from vendors.services import DueRow
+
+    return DueRow(vendor=None, line=None, due_date=due, amount=remaining, remaining=remaining)
+
+
+def test_dues_summary_splits_overdue_soon_and_next():
+    from decimal import Decimal
+
+    from vendors.services import dues_summary
+
+    today = dt.date(2026, 12, 9)
+    rows = [
+        _row(dt.date(2026, 11, 20), Decimal("100")),
+        _row(dt.date(2026, 12, 8), Decimal("50")),
+        _row(dt.date(2026, 12, 9), Decimal("30")),
+        _row(dt.date(2026, 12, 16), Decimal("20")),
+        _row(dt.date(2026, 12, 17), Decimal("10")),
+    ]
+    s = dues_summary(rows, today)
+    assert (s.overdue_total, s.overdue_count) == (Decimal("150"), 2)
+    assert s.due_soon_total == Decimal("50")  # today .. today + 7 days
+    assert s.soon_until == dt.date(2026, 12, 16)
+    assert s.next_due is rows[2]
+    assert s.unpaid_total == Decimal("210") and s.count == 5
+
+
+def test_dues_summary_empty():
+    from vendors.services import dues_summary
+
+    s = dues_summary([], dt.date(2026, 12, 9))
+    assert s.count == 0 and s.next_due is None and not s.overdue_total
+
+
+def test_dues_overview_totals_and_per_vendor(seller, approver, customer, abc, cash, time_machine):
+    from decimal import Decimal
+
+    from sales.services import approve_refund, record_payment, request_refund
+    from vendors.services import dues_overview
+    from vendors.tests.factories import VendorFactory
+
+    other = VendorFactory(name="Sky Trip")
+    time_machine.move_to("2026-11-01 10:00 +06:00")
+    make_invoice(customer, seller, [ticket_line(abc, vendor_cost_due_date=dt.date(2026, 11, 20))])
+    inv = make_invoice(
+        customer, seller, [ticket_line(other, vendor_cost_due_date=dt.date(2026, 12, 12))]
+    )
+    record_payment(
+        customer,
+        {"amount": "80000", "method": "CASH", "receiving_account": cash},
+        [{"invoice": inv, "amount": "80000"}],
+        seller,
+    )
+    [refund] = request_refund(
+        [inv.lines.get()],
+        {"reason": "x", "vendor_refund_amount": "65000", "refund_charge": "10000"},
+        seller,
+    )
+    approve_refund(refund, approver)
+
+    o = dues_overview(dt.date(2026, 12, 9))
+    assert o.summary.overdue_total == Decimal("72000") and o.summary.overdue_count == 1
+    assert o.by_vendor[abc.pk].overdue_count == 1
+    assert o.by_vendor[other.pk].next_due.due_date == dt.date(2026, 12, 12)
+    assert (o.pending_refunds, o.pending_count) == (Decimal("65000"), 1)
