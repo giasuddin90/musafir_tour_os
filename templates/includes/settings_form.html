@@ -4,15 +4,21 @@
 {% block page_title %}{{ title }}{% endblock %}
 {% block page_meta %}{% translate "Settings" %}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-8">
-  <form method="post" enctype="multipart/form-data" class="card mf-card"><div class="card-body">
+{# Shared settings form. A view can set `fields_template` to group or pair fields, and `help_template` for a panel beside the form. #}
+<div class="mf-settings-form{% if help_template %} mf-settings-form--help{% endif %}">
+  <form method="post" enctype="multipart/form-data" class="mf-stack">
     {% csrf_token %}
-    {% include "includes/form_fields.html" %}
-    <div class="d-flex gap-2 mt-3">
-      <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+    {% include "includes/form_errors.html" %}
+    {% include "includes/form_error_summary.html" %}
+    <section class="card mf-card mb-0"><div class="card-body">
+      {% if fields_template %}{% include fields_template %}{% else %}{% for field in form %}{% include "includes/form_field.html" %}{% endfor %}{% endif %}
+    </div></section>
+    <div class="mf-form-foot">
+      {% for label, url in extra_links %}<a class="btn btn-outline-danger me-auto" href="{{ url }}">{{ label }}</a>{% endfor %}
       <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
-      {% for label, url in extra_links %}<a class="btn btn-outline-danger ms-auto" href="{{ url }}">{{ label }}</a>{% endfor %}
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {{ submit_label|default:_("Save") }}</button>
     </div>
-  </div></form>
-</div>{% if help_template %}<div class="col-lg-4">{% include help_template %}</div>{% endif %}</div>
+  </form>
+  {% if help_template %}{% include help_template %}{% endif %}
+</div>
 {% endblock %}

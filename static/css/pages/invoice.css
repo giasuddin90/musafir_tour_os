@@ -1339,35 +1339,8 @@
   color: var(--mf-ink-3);
 }
 
-/* ---------- Service list (settings) and bookings on the customer profile ---------- */
+/* ---------- Bookings on the customer profile ---------- */
 
-.svc-list__name {
-  display: flex;
-  align-items: center;
-  gap: var(--mf-space-3);
-}
-
-.svc-list__icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--mf-radius);
-  background: var(--mf-surface-muted);
-  color: var(--mf-ink-2);
-}
-
-.svc-list a.inv-list__name {
-  color: var(--mf-ink);
-  text-decoration: none;
-}
-
-.svc-list a.inv-list__name:hover {
-  color: var(--mf-accent-ink);
-}
-
-.svc-list .mf-status,
 .cust-bookings .mf-status {
   white-space: nowrap;
 }
@@ -1381,20 +1354,6 @@
 }
 
 @media (max-width: 991.98px) {
-  .inv-list--svc tr {
-    grid-template-areas:
-      "svc svc status"
-      "vendor vendor price";
-  }
-
-  .inv-list--svc .svc-list__name { grid-area: svc; }
-
-  .inv-list--svc .svc-list__status { grid-area: status; justify-self: end; }
-
-  .inv-list--svc .svc-list__vendor { grid-area: vendor; }
-
-  .inv-list--svc .svc-list__price { grid-area: price; }
-
   .inv-list--book tr {
     grid-template-areas:
       "svc svc status"
@@ -1411,26 +1370,10 @@
 
   .inv-list--book .book__amt { grid-area: amt; }
 
-  .inv-list.mf-table > tbody > tr > td.svc-list__name {
-    display: flex;
-  }
-
   /* The shared table pads its first cell; on a card every cell lines up on the card edge. */
-  .mf-card .inv-list--svc.mf-table > tbody > tr > td:first-child,
   .mf-card .inv-list--book.mf-table > tbody > tr > td:first-child {
     padding-left: 0;
   }
-}
-
-/* The settings help panel beside the service form. */
-.svc-help {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-2);
-  margin: 0;
-  padding-left: 1.1rem;
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-base);
 }
 
 /* ---------- Sales panel on the lead page ---------- */

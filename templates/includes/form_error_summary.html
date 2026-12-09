@@ -1,0 +1,4 @@
+{% load i18n %}{# Lists each field error with a link to the field, above a form. Non-field errors use form_errors.html. #}{% if form.errors %}{% with fields=form.visible_fields %}{% if form.non_field_errors|length < form.errors|length %}<div class="alert alert-danger mf-error-summary" role="alert">
+  <p class="mb-1">{% translate "Fix these fields, then save again:" %}</p>
+  <ul class="mb-0">{% for f in fields %}{% if f.errors %}<li><a href="#{{ f.id_for_label }}">{{ f.label }}</a>: {{ f.errors.0 }}</li>{% endif %}{% endfor %}</ul>
+</div>{% endif %}{% endwith %}{% endif %}

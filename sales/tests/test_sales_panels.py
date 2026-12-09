@@ -20,7 +20,7 @@ def test_service_list_shows_prices_as_money_and_names_as_links(client, superadmi
     client.force_login(superadmin)
     html = client.get("/settings/services/").content.decode()
     assert "৳1,85,000.00" in html and "185000.00" not in html
-    assert f'href="/settings/services/{item.pk}/"' in html and "svc-list" in html
+    assert f'href="/settings/services/{item.pk}/"' in html and "mf-settings-list" in html
     assert 'data-label="Default price"' in html
 
 

@@ -1,0 +1,1 @@
+{% load i18n %}{# Active / Inactive badge for a settings row: include with active=<bool>. #}{% if active %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% else %}{% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}

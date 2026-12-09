@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.utils.translation import gettext_lazy as _
+
 from core.forms import BootstrapModelForm
 from finance.models import MoneyAccount
 
@@ -14,10 +16,20 @@ class MoneyAccountForm(BootstrapModelForm):
     class Meta:
         model = MoneyAccount
         fields = ["name", "kind", "branch", "is_active"]
+        labels = {"name": _("Account name"), "is_active": _("Active")}
+        help_texts = {
+            "name": _("As staff see it when they pick where money went, e.g. City Bank current."),
+            "branch": _("Leave as Every branch, or pick the one branch that uses it."),
+            "is_active": _("Inactive accounts can’t be picked for new records. Old ones keep it."),
+        }
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Name the empty branch choice."""
+        super().__init__(*args, **kwargs)
+        self.fields["branch"].empty_label = _("Every branch")  # type: ignore[attr-defined]
 
 
 from django import forms  # noqa: E402
-from django.utils.translation import gettext_lazy as _  # noqa: E402
 
 from core.forms import BootstrapForm, DateInput  # noqa: E402
 from core.validators import validate_document  # noqa: E402
@@ -92,3 +104,9 @@ class ExpenseCategoryForm(BootstrapModelForm):
     class Meta:
         model = ExpenseCategory
         fields = ["name", "sort_order", "is_active"]
+        labels = {"sort_order": _("Order"), "is_active": _("Active")}
+        help_texts = {
+            "is_active": _(
+                "Inactive categories can’t be picked for new expenses. Old ones keep it."
+            ),
+        }

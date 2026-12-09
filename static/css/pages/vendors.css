@@ -516,11 +516,6 @@ a.ven-entry__main {
   font-weight: 700;
 }
 
-.ven-error-summary a {
-  color: inherit;
-  font-weight: 600;
-}
-
 .ven-alloc {
   align-items: center;
 }
@@ -562,7 +557,6 @@ a.ven-entry__main {
 .ven-entry a,
 .ven-list a.mf-id,
 .ven-facts a,
-.ven-error-summary a,
 .ven-dues a {
   display: inline-flex;
   align-items: center;
@@ -654,7 +648,6 @@ a.ven-entry__main {
   .ven-entry a,
   .ven-list a.mf-id,
   .ven-facts a,
-  .ven-error-summary a,
   .ven-dues a {
     min-height: 0;
   }

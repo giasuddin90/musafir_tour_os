@@ -1922,6 +1922,159 @@ textarea.form-control {
   }
 }
 
+/* ---------- Settings list ----------
+   `includes/settings_list.html`: a short intro line, search inside the card, the name as the row
+   link (optionally with an icon tile and a muted second line) and the Active/Inactive badge last.
+   Phone: each row is a card with the name across the top, the badge in its top-right corner and
+   the other cells two by two underneath (`__wide` gives a cell the full width). */
+.mf-settings-intro {
+  max-width: 75ch;
+  margin-bottom: var(--mf-space-3);
+}
+
+.mf-settings__search {
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.mf-settings__clear {
+  margin: 0;
+  text-align: center;
+}
+
+.mf-settings__clear a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height);
+}
+
+.mf-settings-list__name {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+}
+
+.mf-settings-list__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-md);
+}
+
+.mf-settings-list__link {
+  color: var(--mf-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.mf-settings-list__link:hover,
+.mf-settings-list__link:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
+.mf-settings-list__none {
+  color: var(--mf-ink-2);
+}
+
+.mf-settings-list__status {
+  width: 1%;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .mf-settings-list tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: var(--mf-control-height);
+  }
+
+  .mf-settings-list.mf-table > tbody > tr > td.mf-settings-list__main {
+    order: -1;
+    grid-column: 1 / -1;
+    padding-right: calc(var(--mf-space-7) + var(--mf-space-5));
+  }
+
+  .mf-settings-list__wide {
+    grid-column: 1 / -1;
+  }
+
+  .mf-settings-list.mf-table > tbody > tr > td.mf-settings-list__status {
+    position: absolute;
+    top: var(--mf-space-3);
+    right: var(--mf-space-4);
+    width: auto;
+  }
+
+  .mf-settings-list.mf-table > tbody > tr > td.num {
+    text-align: left;
+  }
+}
+
+/* ---------- Settings form ----------
+   `includes/settings_form.html`: the form at a readable width, an optional help panel beside it from
+   992px (under it on smaller screens). `__pair` puts two short fields side by side from 576px;
+   `--narrow-end` makes the second one a small number field. */
+.mf-settings-form {
+  display: grid;
+  gap: var(--mf-space-4);
+  max-width: 40rem;
+}
+
+.mf-settings-form--help {
+  max-width: 62rem;
+}
+
+.mf-settings-form__pair {
+  display: grid;
+  column-gap: var(--mf-space-3);
+}
+
+.mf-settings-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+  margin: 0;
+  padding-left: var(--mf-space-4);
+  color: var(--mf-ink-2);
+  max-width: 75ch;
+}
+
+@media (min-width: 576px) {
+  .mf-settings-form__pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mf-settings-form__pair--narrow-end {
+    grid-template-columns: minmax(0, 1fr) 8rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .mf-settings-form--help {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* Field errors listed above a form, each linking to its field (full tap target on a phone). */
+.mf-error-summary a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+  color: inherit;
+  font-weight: 600;
+}
+
+@media (min-width: 576px) {
+  .mf-error-summary a {
+    min-height: 0;
+  }
+}
+
 /* ---------- Form footer ----------
    Cancel (outline) then the one primary action, right-aligned; full-width buttons on a phone. */
 .mf-form-foot {

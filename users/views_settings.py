@@ -9,6 +9,7 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views import View
@@ -89,7 +90,7 @@ class UserUpdateView(_StaffSave, SettingsUpdateView):
         ctx = super().get_context_data(**kwargs)
         if self.request.user.is_superuser:
             ctx["extra_links"] = [
-                (_("Reset password"), f"/settings/users/{self.object.pk}/reset-password/")
+                (_("Reset password"), reverse("users:reset-password", args=[self.object.pk]))
             ]
         return ctx
 

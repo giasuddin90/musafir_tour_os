@@ -10,7 +10,22 @@ report page (the Reports module should reuse what is listed under "Reuse for Rep
 - Reports (this run): `profit_loss.html` (pilot), `_pl_body.html`, `profit_loss_rows.html`,
   `expense_report.html`, `_expense_report_body.html`, `_period_form.html`, `print/profit_loss.html`,
   `print/expense_report.html`.
-- Not done: Finance settings pages (money accounts, expense categories).
+- Settings (money accounts, expense categories): done on the shared settings shell (below).
+
+## Shared settings shell (every module's settings pages)
+
+- `includes/settings_list.html` + `SettingsListView`: intro line, search in the card, the first text
+  column is the row link, `is_active` is an Active/Inactive badge (`includes/active_badge.html`),
+  other flags Yes/No, numbers right in mono, named empty and no-match states. Views set `intro`,
+  `create_label`, `empty_text`, `empty_icon`, `search_label`; richer rows go in a `rows_template`
+  partial (thead + tbody), e.g. `finance/settings/_account_rows.html`, `sales/settings/_service_rows.html`.
+- `includes/settings_form.html`: 40rem form, error summary (`includes/form_error_summary.html`, also
+  used by the vendor forms), Cancel then one primary button (`submit_label`), `help_template` panel
+  beside it from 992px (`mf-settings-help` list), `fields_template` to pair fields
+  (`mf-settings-form__pair`, `--narrow-end`).
+- Pages extend `base.html` directly (front-end rule), so customise through these partials, not
+  `{% extends "includes/settings_list.html" %}`.
+- A list view that annotates (`Count`) must `order_by()` again: `Meta.ordering` is dropped from GROUP BY.
 
 ## Reuse for Reports
 

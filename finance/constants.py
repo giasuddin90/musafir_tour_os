@@ -16,6 +16,15 @@ class AccountKind(models.TextChoices):
     CARD = "CARD", _("Card")
 
 
+# Bootstrap Icons name per account kind; bKash and Nagad are both phone wallets.
+KIND_ICONS: dict[str, str] = {
+    AccountKind.CASH: "cash-stack",
+    AccountKind.BANK: "bank",
+    AccountKind.BKASH: "phone",
+    AccountKind.NAGAD: "phone",
+    AccountKind.CARD: "credit-card",
+}
+
 METHOD_TO_KIND: dict[str, str] = {
     PaymentMethod.CASH: AccountKind.CASH,
     PaymentMethod.BANK_TRANSFER: AccountKind.BANK,

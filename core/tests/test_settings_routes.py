@@ -24,7 +24,7 @@ ROUTES = [
     ("/settings/campaign-tags/new/", "includes/settings_form.html"),
     ("/settings/channels/", "includes/settings_list.html"),
     ("/settings/channels/new/", "includes/settings_form.html"),
-    ("/settings/services/", "sales/settings/service_list.html"),
+    ("/settings/services/", "includes/settings_list.html"),
     ("/settings/services/new/", "includes/settings_form.html"),
     ("/settings/money-accounts/", "includes/settings_list.html"),
     ("/settings/money-accounts/new/", "includes/settings_form.html"),

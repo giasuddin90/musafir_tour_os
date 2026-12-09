@@ -12,7 +12,7 @@ from core.constants import Module
 from core.models import SoftDeleteModel, TimeStampedModel, UUIDModel
 from core.querysets import SoftDeleteManager, SoftDeleteQuerySet
 from core.validators import UUIDUploadTo, validate_document
-from finance.constants import AccountKind
+from finance.constants import KIND_ICONS, AccountKind
 
 
 class MoneyAccount(TimeStampedModel, AuditedModel):
@@ -38,6 +38,11 @@ class MoneyAccount(TimeStampedModel, AuditedModel):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def kind_icon(self) -> str:
+        """Bootstrap Icons name for this account's kind (cash, bank, wallet, card)."""
+        return KIND_ICONS[self.kind]
 
 
 class ExpenseCategory(TimeStampedModel, AuditedModel):
