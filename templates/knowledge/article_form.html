@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% if article %}{{ article.title }}{% else %}{% translate "New article" %}{% endif %}{% endblock %}
+{% block page_title %}{% if article %}{{ article.title }}{% else %}{% translate "New article" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="row"><div class="col-lg-9"><form method="post" class="card mf-card"><div class="card-body">
+  {% csrf_token %}{% include "includes/form_errors.html" %}
+  <div class="row">
+    <div class="col-12">{% include "includes/form_field.html" with field=form.title %}</div>
+    <div class="col-md-4">{% include "includes/form_field.html" with field=form.kind %}</div>
+    <div class="col-md-4">{% include "includes/form_field.html" with field=form.service_type %}</div>
+    <div class="col-md-4">{% include "includes/form_field.html" with field=form.language %}</div>
+    <div class="col-md-6">{% include "includes/form_field.html" with field=form.countries %}</div>
+    <div class="col-md-6">
+      {% include "includes/form_field.html" with field=form.status %}
+      {% include "includes/form_field.html" with field=form.valid_until %}
+      {% include "includes/form_field.html" with field=form.owner %}
+    </div>
+    <div class="col-12">{% include "includes/form_field.html" with field=form.body %}</div>
+  </div>
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% if article %}{% url 'knowledge:detail' article.pk %}{% else %}{% url 'knowledge:list' %}{% endif %}">{% translate "Cancel" %}</a></div>
+</div></form></div></div>
+{% endblock %}

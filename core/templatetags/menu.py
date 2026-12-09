@@ -61,6 +61,13 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 ("customers.view_customer",),
                 "/customers/",
             ),
+            MenuItem(
+                _("Knowledge base"),
+                "knowledge:list",
+                "journal-text",
+                ("knowledge.view_knowledgearticle",),
+                "/knowledge/",
+            ),
         ],
     ),
     (
@@ -296,6 +303,20 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "/settings/loss-reasons/",
             ),
             MenuItem(
+                _("Lead sources"),
+                "crm:leadsource-list",
+                "signpost-split",
+                ("crm.view_leadsource",),
+                "/settings/lead-sources/",
+            ),
+            MenuItem(
+                _("Campaign tags"),
+                "crm:campaigntag-list",
+                "tags",
+                ("crm.view_campaigntag",),
+                "/settings/campaign-tags/",
+            ),
+            MenuItem(
                 _("Service list"),
                 "sales:service-list",
                 "list-check",
@@ -322,6 +343,13 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "card-checklist",
                 ("operations.view_checklisttemplate",),
                 "/settings/checklists/",
+            ),
+            MenuItem(
+                _("Countries"),
+                "core:country-list",
+                "globe2",
+                ("core.view_country",),
+                "/settings/countries/",
             ),
             MenuItem(
                 _("Leave types"),

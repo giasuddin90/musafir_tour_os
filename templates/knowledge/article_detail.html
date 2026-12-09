@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ article.title }}{% endblock %}
+{% block page_title %}{{ article.title }}{% endblock %}
+{% block page_meta %}{{ article.get_kind_display }}{% endblock %}
+{% block page_actions %}{% if perms.knowledge.change_knowledgearticle %}<a class="btn btn-outline-secondary" href="{% url 'knowledge:edit' article.pk %}">{% translate "Edit" %}</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <article class="card mf-card" aria-labelledby="kb-body-title">
+      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="kb-body-title">{% translate "Article" %}</h2>
+        <span>{% include "includes/status_badge.html" with status=article.status label=article.get_status_display %}{% if article.is_expired %} {% translate "Expired" as expired %}{% include "includes/status_badge.html" with status="expired" label=expired %}{% endif %}</span>
+      </header>
+      <div class="card-body" lang="{{ article.language|lower }}">{{ article.body|linebreaksbr }}</div>
+    </article>
+  </div>
+  <div class="col-lg-4">
+    <section class="card mf-card" aria-labelledby="kb-facts-title">
+      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="kb-facts-title">{% translate "Details" %}</h2></header>
+      <div class="card-body"><dl class="mf-facts">
+        <div><dt>{% translate "Service" %}</dt><dd>{{ article.get_service_type_display|default:"—" }}</dd></div>
+        <div><dt>{% translate "Language" %}</dt><dd>{{ article.get_language_display }}</dd></div>
+        <div class="mf-facts__full"><dt>{% translate "Countries" %}</dt><dd>{% for c in countries %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Any" %}{% endfor %}</dd></div>
+        <div><dt>{% translate "Valid until" %}</dt><dd class="mono">{{ article.valid_until|date:"d M Y"|default:_("No expiry") }}</dd></div>
+        <div><dt>{% translate "Owner" %}</dt><dd>{{ article.owner|default:"—" }}</dd></div>
+      </dl></div>
+    </section>
+    <section class="card mf-card" aria-labelledby="kb-history-title">
+      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="kb-history-title">{% translate "History" %}</h2></header>
+      <div class="card-body">{% include "includes/history_timeline.html" with entries=history %}</div>
+    </section>
+    {% if perms.knowledge.delete_knowledgearticle %}
+    <form method="post" action="{% url 'knowledge:delete' article.pk %}" class="card mf-card"><div class="card-body">
+      {% csrf_token %}
+      <p class="small text-body-secondary">{% translate "Deleting hides the article from everyone. The history keeps a record of it." %}</p>
+      <button class="btn btn-outline-danger" type="submit">{% translate "Delete article" %}</button>
+    </div></form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

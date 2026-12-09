@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "operations",
     "reports",
     "investments",
+    "knowledge",
 ]
 
 MIDDLEWARE = [
