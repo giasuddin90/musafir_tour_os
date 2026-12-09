@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 """Pick the smallest safe test and responsive-check scope for the uncommitted changes.
 
-Used three ways:
+Used these ways:
 
 - by hand: ``.venv/bin/python scripts/change_scope.py`` prints the plan as JSON;
-- by the Claude Code Stop hook (``--hook``): when changed code has not been checked yet, it asks
-  Claude to run the ``test-runner`` and/or ``responsive-checker`` sub-agents before finishing;
-- by those agents (``--mark-verified tests|responsive``) after a clean run, so the hook goes quiet
-  until the files change again.
+- by the full-site responsive check: ``--all-pages [--app sales …]`` lists every page template;
+- by the ``test-runner`` and ``responsive-checker`` agents, for their scope, and after a clean run
+  (``--mark-verified tests|responsive``), so the plan's ``pending`` shows that check as done until
+  the files change again.
 
-Standard library only, so the hook still works when Django itself is broken.
+Standard library only, so it still works when Django itself is broken.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import logging
 import re
 import shlex
 import subprocess
@@ -26,8 +25,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-
-logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE_DIR = Path(".claude") / "state"
@@ -63,16 +60,9 @@ SHELL_TESTS = (
     "core/tests/test_core_views.py",
     "core/tests/test_menu.py",
 )
-# Pages that show the shared layout well; checked when shared CSS/JS or templates change.
-REPRESENTATIVE_TEMPLATES = (
-    "core/home.html",
-    "sales/invoice_list.html",
-    "sales/invoice_detail.html",
-    "customers/customer_list.html",
-    "messaging/inbox.html",
-    "crm/lead_board.html",
-)
 SHARED_TEMPLATE_PREFIXES = ("base.html", "includes/")
+# Templates at the top of templates/ that are not pages you can open (shell, error pages).
+NOT_PAGES = frozenset({"base.html", "403.html", "404.html", "500.html"})
 WIDTHS = (360, 768, 1280)
 
 PY = ".venv/bin/"
@@ -91,6 +81,11 @@ class Plan:
     lint_files: set[str] = field(default_factory=set)
     templates: set[str] = field(default_factory=set)
     print_check: bool = False
+    # Modules (apps) being worked on: apps with a changed file, or the module a changed page
+    # CSS/JS file belongs to. Pages outside them are never opened by the module check.
+    modules: set[str] = field(default_factory=set)
+    # Changed front-end files whose pages (or some of them) are not opened, and why.
+    not_checked: dict[str, str] = field(default_factory=dict)
     # Changed files behind each check; their contents make the "verified" fingerprint.
     test_inputs: set[str] = field(default_factory=set)
     frontend_inputs: set[str] = field(default_factory=set)
@@ -136,6 +131,8 @@ class Plan:
                 "templates": sorted(self.templates),
                 "widths": list(WIDTHS),
                 "print_check": self.print_check,
+                "modules": sorted(self.modules),
+                "not_checked": dict(sorted(self.not_checked.items())),
             },
         }
 
@@ -209,10 +206,24 @@ def _is_partial(template: str) -> bool:
 
 
 def pages_for(template: str, root: Path) -> set[str]:
-    """Pages to open in the browser for a changed template (a partial maps to its includers)."""
+    """Pages to open for a changed app template: itself, or for a partial its own app's includers."""
     if not _is_partial(template):
         return {template}
-    return templates_containing(template, root) or {template}
+    app = template.split("/")[0] + "/"
+    return {t for t in templates_containing(template, root) if t.startswith(app)} or {template}
+
+
+def all_pages(root: Path = ROOT, apps: Iterable[str] = ()) -> list[str]:
+    """Every page template (no partials, shell or error pages), optionally only of ``apps``."""
+    prefixes = tuple(f"{app}/" for app in apps)
+    return sorted(
+        name
+        for name, _ in _templates(root)
+        if name not in NOT_PAGES
+        and not name.startswith(SHARED_TEMPLATE_PREFIXES)
+        and not _is_partial(name)
+        and (not prefixes or name.startswith(prefixes))
+    )
 
 
 # --- Building the plan ---------------------------------------------------------------------------
@@ -225,6 +236,7 @@ def _ignored(path: str) -> bool:
 def _add_python(plan: Plan, path: str, apps: set[str], root: Path) -> None:
     parts = path.split("/")
     app = parts[0]
+    plan.modules.add(app)
     plan.test_inputs.add(path)
     if "migrations" in parts:
         plan.check_migrations = True
@@ -254,35 +266,70 @@ def _add_template(plan: Plan, path: str, apps: set[str], root: Path) -> None:
     plan.tests.update(FRONTEND_TESTS)
     if template.startswith(SHARED_TEMPLATE_PREFIXES):
         plan.tests.update(SHELL_TESTS)
-        plan.templates.update(REPRESENTATIVE_TEMPLATES)
-    else:
-        app = template.split("/")[0]
-        if app in apps:
-            plan.tests.update(view_tests(app, root))
-        plan.templates.update(pages_for(template, root))
-    if "/print/" in template or "print" in Path(template).name:
-        plan.print_check = True
+        plan.not_checked[path] = SHARED_REASON
+        return
+    app = template.split("/")[0]
+    if app in apps:
+        plan.modules.add(app)
+        plan.tests.update(view_tests(app, root))
+    plan.templates.update(pages_for(template, root))
 
 
-def _add_static(plan: Plan, path: str, root: Path) -> None:
-    asset = path.removeprefix("static/")
+SHARED_REASON = "shared by every module: run responsive-checker-full by hand"
+
+
+def _add_static(plan: Plan, path: str, root: Path) -> dict[str, set[str]]:
+    """Record a changed asset; for a page CSS/JS file return its pages grouped by module."""
     plan.test_inputs.add(path)
     plan.frontend_inputs.add(path)
     plan.tests.update(SHELL_TESTS)
-    pages: set[str] = set()
+    asset = path.removeprefix("static/")
+    loaders: set[str] = set()
     if asset.startswith("css/pages/"):
-        pages = templates_containing(asset, root)
-        plan.print_check = plan.print_check or asset == "css/pages/print.css"
+        loaders = templates_containing(asset, root)
     elif asset.startswith("js/modules/"):
-        pages = templates_loading_module(Path(asset).stem, root)
-    pages = {page for template in pages for page in pages_for(template, root)}
-    plan.templates.update(pages or REPRESENTATIVE_TEMPLATES)
+        loaders = templates_loading_module(Path(asset).stem, root)
+    by_module: dict[str, set[str]] = {}
+    for loader in loaders:
+        if loader.startswith(SHARED_TEMPLATE_PREFIXES):
+            continue  # loaded by the shell: every page has it
+        for page in pages_for(loader, root):
+            if "/" in page:  # error pages at the top of templates/ belong to no module
+                by_module.setdefault(page.split("/")[0], set()).add(page)
+    return by_module
+
+
+def _add_page_asset(
+    plan: Plan, path: str, by_module: dict[str, set[str]], worked: set[str]
+) -> None:
+    """Open an asset's pages in the modules being worked on, else in the module it belongs to.
+
+    It belongs to the module with the most pages that load it. Pages of other modules that load
+    it are left alone and listed, so the check never leaves the modules being worked on.
+    """
+    if not by_module:
+        plan.not_checked[path] = SHARED_REASON
+        return
+    targets = worked & by_module.keys()
+    if not targets:
+        most = max(len(pages) for pages in by_module.values())
+        targets = {m for m, pages in by_module.items() if len(pages) == most}
+    plan.modules |= targets
+    for module in targets:
+        plan.templates |= by_module[module]
+    others = sorted(by_module.keys() - targets)
+    if others:
+        used = ", ".join(
+            f"{m} ({len(by_module[m])} page{'s' if len(by_module[m]) > 1 else ''})" for m in others
+        )
+        plan.not_checked[path] = f"also used by {used}: outside the modules being worked on"
 
 
 def build_plan(files: Iterable[str], root: Path = ROOT) -> Plan:
     """Work out which tests and pages the changed ``files`` (repo-relative paths) need."""
     plan = Plan(root=root)
     apps = discover_apps(root)
+    assets: dict[str, dict[str, set[str]]] = {}
     for path in sorted(set(files)):
         top = path.split("/")[0]
         if _ignored(path):
@@ -297,9 +344,13 @@ def build_plan(files: Iterable[str], root: Path = ROOT) -> Plan:
         elif top == "templates" and path.endswith(".html"):
             _add_template(plan, path, apps, root)
         elif top == "static":
-            _add_static(plan, path, root)
+            assets[path] = _add_static(plan, path, root)
         elif top in apps and path.endswith(".py"):
             _add_python(plan, path, apps, root)
+    worked = set(plan.modules)  # only apps with a changed file pick an asset's pages
+    for path, by_module in assets.items():
+        _add_page_asset(plan, path, by_module, worked)
+    plan.print_check = any("/print/" in t or "print" in Path(t).name for t in plan.templates)
     return plan
 
 
@@ -327,7 +378,7 @@ def commands(plan: Plan) -> list[str]:
     return result
 
 
-# --- Git, fingerprints and the hook --------------------------------------------------------------
+# --- Git and fingerprints ---------------------------------------------------------------------
 
 
 def _git_paths(root: Path, *args: str) -> list[str]:
@@ -383,67 +434,30 @@ def is_pending(plan: Plan, check: str, root: Path) -> bool:
     return stored != fingerprint(_inputs(plan, check), root)
 
 
-def hook_reason(plan: Plan, tests: bool, responsive: bool) -> str:
-    """The message the Stop hook shows Claude: which sub-agents to run, with what."""
-    lines = ["Changed code has not been checked yet (scripts/change_scope.py). Before you finish:"]
-    if tests:
-        lines.append(f"- Use the test-runner agent. Scope: {plan.summary()}. Commands:")
-        lines += [f"    {c}" for c in commands(plan)]
-    if responsive:
-        pages = ", ".join(sorted(plan.templates))
-        widths = ", ".join(str(w) for w in WIDTHS)
-        lines.append(
-            "- Start the musafir-dev preview if it is not running, then use the responsive-checker"
-            f" agent for these templates at {widths}px: {pages}."
-        )
-        if plan.print_check:
-            lines.append("  Also check the print preview of the print pages.")
-    if tests and responsive:
-        lines.append("Run both agents at the same time.")
-    lines.append(
-        "Fix what they report (then run the agent again), or tell the user what is still failing."
-    )
-    return "\n".join(lines)
-
-
-def run_hook(stdin_text: str, root: Path = ROOT) -> str | None:
-    """Stop-hook reply: a JSON "block" decision, or None to let Claude stop."""
-    try:
-        data = json.loads(stdin_text or "{}")
-    except ValueError:
-        data = {}
-    if isinstance(data, dict) and data.get("stop_hook_active"):
-        return None  # Claude is already acting on our last reply; never trap it in a loop.
-    try:
-        plan = build_plan(changed_files(root), root)
-        tests, responsive = is_pending(plan, "tests", root), is_pending(plan, "responsive", root)
-    except Exception:  # noqa: BLE001 - a broken helper must never stop Claude from finishing.
-        logger.exception("change_scope hook failed")
-        return None
-    if not (tests or responsive):
-        return None
-    return json.dumps({"decision": "block", "reason": hook_reason(plan, tests, responsive)})
-
-
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--hook", action="store_true", help="act as the Claude Code Stop hook")
     group.add_argument("--mark-verified", choices=CHECKS, help="record that a check passed")
+    group.add_argument("--all-pages", action="store_true", help="list every page template")
+    parser.add_argument(
+        "--app", action="append", default=[], help="with --all-pages: only this app"
+    )
     args = parser.parse_args(argv)
 
-    if args.hook:
-        reply = run_hook(sys.stdin.read(), ROOT)
-        if reply:
-            sys.stdout.write(reply + "\n")
+    if args.all_pages:
+        data = {"templates": all_pages(ROOT, args.app), "widths": list(WIDTHS)}
+        sys.stdout.write(json.dumps(data, indent=2) + "\n")
         return 0
+
     plan = build_plan(changed_files(ROOT), ROOT)
     if args.mark_verified:
         mark_verified(plan, args.mark_verified, ROOT)
         sys.stdout.write(f"Marked {args.mark_verified} verified for the current changes.\n")
         return 0
-    sys.stdout.write(json.dumps(plan.to_dict(), indent=2) + "\n")
+    data = plan.to_dict()
+    data["pending"] = {check: is_pending(plan, check, ROOT) for check in CHECKS}
+    sys.stdout.write(json.dumps(data, indent=2) + "\n")
     return 0
 
 

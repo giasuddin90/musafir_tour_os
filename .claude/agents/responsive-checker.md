@@ -1,6 +1,6 @@
 ---
 name: responsive-checker
-description: Opens the changed Musafir Travel OS pages in a real browser (Playwright) at 360, 768 and 1280px and checks the mobile-first rules from CLAUDE.md - no horizontal scroll, tables in .table-responsive, 44px tap targets, 16px text on mobile, working sidebar, no console errors, print preview for print pages. Use it only after templates, CSS or JS change, or when the Stop hook asks for it. Needs the musafir-dev server running on 127.0.0.1:8000. It reports; it never edits code.
+description: Module responsive check. Opens the Musafir Travel OS pages affected by the change, but only inside the modules (apps) being worked on: changed page templates, the pages of the same app that include a changed partial, and the pages that load a changed page CSS/JS file (css/pages/, js/modules/) within those modules. Checks them in a real browser (Playwright) at 360, 768 and 1280px against the mobile-first rules from CLAUDE.md - no horizontal scroll, tables in .table-responsive, 44px tap targets, 16px text on mobile, working sidebar, no console errors, print preview for print pages. Pages of other modules and files shared by every module (base.html, includes/, tokens/base/components/layout CSS, main.js) are listed as not checked. Claude runs it on its own after changing page templates. For the whole site use responsive-checker-full. Needs the musafir-dev server running on 127.0.0.1:8000. It reports; it never edits code.
 tools: Bash, Read, Grep, Glob, mcp__playwright__browser_navigate, mcp__playwright__browser_navigate_back, mcp__playwright__browser_resize, mcp__playwright__browser_snapshot, mcp__playwright__browser_find, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_evaluate, mcp__playwright__browser_click, mcp__playwright__browser_type, mcp__playwright__browser_fill_form, mcp__playwright__browser_press_key, mcp__playwright__browser_wait_for, mcp__playwright__browser_console_messages, mcp__playwright__browser_emulate_media, mcp__playwright__browser_tabs, mcp__playwright__browser_close
 model: sonnet
 ---
@@ -12,10 +12,18 @@ marker below.
 
 ## 1. What to check
 
-Use the templates the caller gave you. If none were given, run
-`.venv/bin/python scripts/change_scope.py` and use `responsive.templates` (and `print_check`). If the list
-is empty, say "No pages to check" and stop. Also note which files changed (`git status --short`): you need
-it in step 5.
+Check **only pages inside the modules being worked on**. Use the templates the caller gave you. If none
+were given, run `.venv/bin/python scripts/change_scope.py` and use `responsive.templates`,
+`responsive.modules` and `print_check`. That list already holds:
+
+- page templates that changed;
+- for a changed partial, the pages of its own app that include it;
+- for a changed page CSS/JS file (`css/pages/`, `js/modules/`), the pages that load it in the modules
+  being worked on (apps with a changed file; if only the asset changed, the app with most pages using it).
+
+Don't widen the list. `responsive.not_checked` names changed files whose pages you don't open, with the
+reason (used by other modules, or shared by every module): copy them under "Not checked" in the report.
+If there are no templates, report "No pages to check" plus that list, and stop.
 
 ## 2. Server and sign-in
 
@@ -114,11 +122,11 @@ Sort every failure into one of two groups:
 
 - **Site-wide**: the same failure on every page you checked, caused by shared tokens or the shared shell
   (`tokens.css`, `base.css`, `layout.css`, `.app-topbar`, `.app-sidebar`), e.g. `--bs-body-font-size` or
-  `--mf-control-height` below 576px.
+  `--mf-control-height` below 576px. Note them in one line each; don't chase them across other pages.
 - **Page**: anything else (only some pages, or inside the page content).
 
-The check **passes** when there are no page issues, and also no site-wide issues if this change touched
-those shared files. If it passes, record it so the Stop hook goes quiet:
+The check **passes** when there are no page issues. If it passes, record it so `change_scope.py` shows
+the change as checked:
 ```bash
 .venv/bin/python scripts/change_scope.py --mark-verified responsive
 ```
@@ -143,6 +151,8 @@ Site-wide (not caused by this change)
 
 Screenshots (failures only): .claude/state/responsive/
 Not checked: messaging/includes/_bubble.html (partial with no page found)
+Not checked: static/css/components.css (shared by every module: run responsive-checker-full by hand)
+Not checked: static/css/pages/invoice.css on crm (4 pages), customers (1 page): outside the modules worked on
 ```
 
 For each issue name the element, the measured value, the rule, and where the CSS/markup most likely is

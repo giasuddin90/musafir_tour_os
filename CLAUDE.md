@@ -418,32 +418,43 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
   `sales/amounts.py`, `sales/querysets.py`, `vendors/services.py`, `finance/services.py`,
   `finance/reports.py`). Keep new money, payroll and investment code fully covered too.
 
-### Test sub-agents (run automatically)
+### Test sub-agents
 
-- A **Stop hook** (`.claude/settings.json`) runs `scripts/change_scope.py --hook` when Claude finishes a turn.
-  If changed files haven't been checked yet, it asks Claude to run the sub-agents below with the right scope.
+- No hook runs them. After changing code, Claude runs `test-runner` (and `responsive-checker` when
+  templates, CSS or JS changed) itself before calling the work done. There is no Stop hook: it blocked
+  sessions for other sessions' changes in the same folder.
 - **`test-runner`** (`.claude/agents/test-runner.md`) runs only the affected tests: one test file → that file;
   app code → that app's tests; an app's `services`/`models`/`querysets`/`constants`/test factories → also the
   apps that import it; `core`/`users`/`audit`/`pyproject.toml`/`requirements.txt` → full suite; money files →
   plus 100% branch coverage; migrations/models → plus `makemigrations --check`; templates/CSS/JS → front-end
   rule tests and view tests. Changed `.py` files also get black, flake8 and mypy.
-- **`responsive-checker`** (`.claude/agents/responsive-checker.md`) runs only when templates, CSS or JS change.
-  It opens the affected pages with Playwright at 360, 768 and 1280px (plus print preview for print pages).
-  Start the `musafir-dev` preview before calling it.
-- Both agents only report. After a clean run they call `change_scope.py --mark-verified tests|responsive`,
-  which stores a fingerprint in `.claude/state/` (git-ignored), so the hook stays quiet until the files
-  change again. Docs and Markdown changes trigger nothing.
+- **`responsive-checker`** (`.claude/agents/responsive-checker.md`, module check, run automatically) opens
+  pages only inside the modules being worked on (apps with a changed file): changed page templates, the
+  pages of the same app that include a changed partial, and the pages there that load a changed
+  `css/pages/` or `js/modules/` file (if only that file changed, the app with most pages using it). It
+  checks them with Playwright at 360, 768 and 1280px (plus print preview for print pages). Pages of other
+  modules and files every module shares (`base.html`, `includes/`, `tokens`/`base`/`components`/`layout`
+  CSS, `main.js`, `utils/`) are listed as not checked.
+- **`responsive-checker-full`** (`.claude/agents/responsive-checker-full.md`, Sonnet) runs **only when
+  asked** ("run the full responsive check", "check all sales pages"): every page from
+  `change_scope.py --all-pages [--app …]`, same checks. Use it after shared CSS/JS/layout changes.
+- Both responsive checkers take screenshots only of failures the numbers don't explain
+  (`.claude/state/responsive/`). Start the `musafir-dev` preview before calling either.
+- `test-runner` and `responsive-checker` only report. After a clean run they call
+  `change_scope.py --mark-verified tests|responsive`, which stores a fingerprint in `.claude/state/`
+  (git-ignored), so the plan's `pending` shows that check as done until the files change again. Docs
+  and Markdown changes trigger nothing.
 - **`e2e-tester`** (`.claude/agents/e2e-tester.md`, Sonnet) runs **only when asked** ("run the e2e tests",
-  "e2e test the invoice flow"); the hook never calls it. Through the Playwright MCP it signs in as demo
-  staff and walks whole flows (smoke, access/404, customer, lead, invoice → payment → share link, refund,
-  expense, vendor, operations, HR, inbox). It snapshots `db.sqlite3` first and restores it afterwards, uses
+  "e2e test the invoice flow"). Through the Playwright MCP it signs in as demo staff and walks whole
+  flows (smoke, access/404, customer, lead, invoice → payment → share link, refund, expense, vendor,
+  operations, HR, inbox). It snapshots `db.sqlite3` first and restores it afterwards, uses
   only console providers, and saves screenshots to `.claude/state/e2e/`. Start the `musafir-dev` preview first.
 - **`code-reviewer`** (`.claude/agents/code-reviewer.md`, Sonnet) reviews the uncommitted diff (or a named
   commit, branch or path) against this file and reports blockers, should-fix items and nits. It runs only
-  when the user asks for it; the Stop hook never starts it. It never edits code.
+  when the user asks for it. It never edits code.
 - **`code-explainer`** (`.claude/agents/code-explainer.md`, Sonnet) explains a file, symbol, URL, business
   flow or diff in plain language, tracing it from URL to view, service, model and template. It runs only
-  when the user asks for it; the Stop hook never starts it. It never edits code.
+  when the user asks for it. It never edits code.
 - See the scope by hand: `.venv/bin/python scripts/change_scope.py`. When you change the routing rules,
   update `core/tests/test_change_scope.py` too. `scripts/check_quality.sh` is still the full gate for
   "Done means".

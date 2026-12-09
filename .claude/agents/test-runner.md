@@ -1,6 +1,6 @@
 ---
 name: test-runner
-description: Runs only the tests affected by the uncommitted changes in Musafir Travel OS (one app's tests for a change in that app, the full suite for core/users/audit, front-end rule tests for templates/CSS/JS) and reports a short pass/fail summary. Use it after changing Python, templates, CSS or JS, and whenever the Stop hook asks for it. It reports; it never edits code.
+description: Runs only the tests affected by the uncommitted changes in Musafir Travel OS (one app's tests for a change in that app, the full suite for core/users/audit, front-end rule tests for templates/CSS/JS) and reports a short pass/fail summary. Use it after changing Python, templates, CSS or JS. It reports; it never edits code.
 tools: Bash, Read, Grep, Glob
 model: haiku
 ---
@@ -27,7 +27,7 @@ Rules:
 
 ## After the run
 
-If **everything passed** (exit code 0 for every command), record it so the Stop hook goes quiet:
+If **everything passed** (exit code 0 for every command), record it so `change_scope.py` shows the change as checked:
 ```bash
 .venv/bin/python scripts/change_scope.py --mark-verified tests
 ```

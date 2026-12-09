@@ -1,7 +1,6 @@
 """Tests for scripts/change_scope.py: which tests and pages each kind of change triggers."""
 
 import importlib.util
-import io
 import json
 import subprocess
 import sys
@@ -186,40 +185,90 @@ def test_template_of_app_without_view_tests_runs_the_app(project):
     assert plan.tests == {FRONTEND, "crm/tests"}
 
 
-def test_partial_is_checked_through_the_pages_that_include_it(project):
+def test_partial_is_checked_through_the_pages_of_its_app_that_include_it(project):
+    plan = plan_for(project, "templates/sales/_line.html")
+    assert plan.templates == {"sales/invoice_detail.html"}
+
+
+def test_partial_is_not_checked_through_other_apps(project):
+    (project / "templates/crm/lead_board.html").write_text('{% include "sales/_line.html" %}\n')
     plan = plan_for(project, "templates/sales/_line.html")
     assert plan.templates == {"sales/invoice_detail.html"}
 
 
 @pytest.mark.parametrize(
-    "changed", ["templates/base.html", "templates/includes/card.html", "static/css/tokens.css"]
+    "changed",
+    [
+        "templates/base.html",
+        "templates/includes/card.html",
+        "static/css/tokens.css",
+        "static/js/main.js",
+        "static/js/modules/unused.js",
+    ],
 )
-def test_shared_layout_checks_representative_pages(project, changed):
+def test_files_shared_by_every_module_open_no_pages_and_are_listed(project, changed):
     plan = plan_for(project, changed)
     assert set(cs.SHELL_TESTS) <= plan.tests
-    assert plan.templates == set(cs.REPRESENTATIVE_TEMPLATES)
+    assert plan.templates == set()
+    assert set(plan.not_checked) == {changed}
+    assert not plan.needs_responsive
 
 
-def test_page_css_checks_pages_that_link_it(project):
+def _link_invoice_css(project, *templates):
+    for template in templates:
+        (project / "templates" / template).write_text(
+            "<link href=\"{% static 'css/pages/invoice.css' %}\">\n"
+        )
+
+
+def test_page_css_alone_checks_its_own_module_only(project):
+    _link_invoice_css(project, "crm/lead_board.html", "sales/invoice_list.html")
     plan = plan_for(project, "static/css/pages/invoice.css")
-    assert plan.templates == {"sales/invoice_detail.html"}
-    assert plan.tests == set(cs.SHELL_TESTS)
+    assert plan.modules == {"sales"}
+    assert plan.templates == {"sales/invoice_detail.html", "sales/invoice_list.html"}
+    assert "crm" in plan.not_checked["static/css/pages/invoice.css"]
+
+
+def test_page_css_checks_the_pages_of_the_modules_being_worked_on(project):
+    _link_invoice_css(project, "crm/lead_board.html", "sales/invoice_list.html")
+    plan = plan_for(project, "crm/views.py", "static/css/pages/invoice.css")
+    assert plan.modules == {"crm"}
+    assert plan.templates == {"crm/lead_board.html"}
+    assert "sales" in plan.not_checked["static/css/pages/invoice.css"]
 
 
 def test_js_module_checks_pages_that_load_it(project):
     plan = plan_for(project, "static/js/modules/invoice.js")
     assert plan.templates == {"sales/invoice_form.html"}
+    assert plan.not_checked == {}
 
 
-def test_unused_page_asset_falls_back_to_representative_pages(project):
-    plan = plan_for(project, "static/js/modules/unused.js")
-    assert plan.templates == set(cs.REPRESENTATIVE_TEMPLATES)
+def test_changed_page_and_shared_file(project):
+    plan = plan_for(project, "templates/sales/invoice_form.html", "static/css/tokens.css")
+    assert plan.templates == {"sales/invoice_form.html"}
+    assert list(plan.to_dict()["responsive"]["not_checked"]) == ["static/css/tokens.css"]
+    assert plan.to_dict()["responsive"]["modules"] == ["sales"]
 
 
-def test_print_changes_ask_for_print_preview(project):
-    assert plan_for(project, "static/css/pages/print.css").print_check
+def test_print_pages_ask_for_print_preview(project):
     assert plan_for(project, "templates/sales/print/invoice.html").print_check
+    print_css = plan_for(project, "static/css/pages/print.css")
+    assert print_css.templates == {"sales/print/invoice.html"}
+    assert print_css.print_check
     assert not plan_for(project, "templates/sales/invoice_form.html").print_check
+
+
+def test_all_pages_lists_every_page_but_not_partials_or_the_shell(project):
+    assert cs.all_pages(project) == [
+        "crm/lead_board.html",
+        "sales/invoice_detail.html",
+        "sales/invoice_form.html",
+        "sales/print/invoice.html",
+    ]
+
+
+def test_all_pages_can_be_limited_to_apps(project):
+    assert cs.all_pages(project, ["crm"]) == ["crm/lead_board.html"]
 
 
 def test_plan_serialises_to_json(project):
@@ -228,7 +277,7 @@ def test_plan_serialises_to_json(project):
     assert data["responsive"]["widths"] == [360, 768, 1280]
 
 
-# --- Git, fingerprints and the Stop hook ---------------------------------------------------------
+# --- Git and fingerprints ------------------------------------------------------------------------
 
 
 def git(project, *args):
@@ -260,65 +309,40 @@ def test_changed_files_outside_git_is_empty(tmp_path):
     assert cs.changed_files(tmp_path) == []
 
 
-def test_hook_allows_stop_when_nothing_changed(repo):
-    assert cs.run_hook("{}", repo) is None
+def pending(repo, check):
+    return cs.is_pending(cs.build_plan(cs.changed_files(repo), repo), check, repo)
 
 
-def test_hook_blocks_until_tests_are_marked_verified(repo):
+def test_nothing_pending_when_nothing_changed(repo):
+    assert not pending(repo, "tests")
+    assert not pending(repo, "responsive")
+
+
+def test_tests_pending_until_marked_verified(repo):
     (repo / "sales/views.py").write_text("x = 1\n")
-    reply = json.loads(cs.run_hook("{}", repo))
-    assert reply["decision"] == "block"
-    assert "test-runner" in reply["reason"]
-    assert "sales/tests" in reply["reason"]
-    assert "responsive-checker" not in reply["reason"]
+    assert pending(repo, "tests")
+    assert not pending(repo, "responsive")
 
     cs.mark_verified(cs.build_plan(cs.changed_files(repo), repo), "tests", repo)
-    assert cs.run_hook("{}", repo) is None
+    assert not pending(repo, "tests")
 
     (repo / "sales/views.py").write_text("x = 2\n")
-    assert cs.run_hook("{}", repo) is not None
+    assert pending(repo, "tests")
 
 
-def test_hook_asks_for_responsive_check_separately(repo):
+def test_responsive_pending_until_marked_verified(repo):
     (repo / "templates/sales/print/invoice.html").write_text("<p>changed</p>\n")
-    plan = cs.build_plan(cs.changed_files(repo), repo)
-    cs.mark_verified(plan, "tests", repo)
-    reason = json.loads(cs.run_hook("{}", repo))["reason"]
-    assert "responsive-checker" in reason
-    assert "sales/print/invoice.html" in reason
-    assert "print preview" in reason
-    assert "test-runner" not in reason
-
-    cs.mark_verified(plan, "responsive", repo)
-    assert cs.run_hook("{}", repo) is None
+    assert pending(repo, "responsive")
+    cs.mark_verified(cs.build_plan(cs.changed_files(repo), repo), "responsive", repo)
+    assert not pending(repo, "responsive")
 
 
 def test_python_change_after_responsive_pass_does_not_recheck_pages(repo):
     (repo / "templates/sales/invoice_form.html").write_text("<p>changed</p>\n")
     cs.mark_verified(cs.build_plan(cs.changed_files(repo), repo), "responsive", repo)
     (repo / "sales/views.py").write_text("x = 1\n")
-    reason = json.loads(cs.run_hook("{}", repo))["reason"]
-    assert "test-runner" in reason
-    assert "responsive-checker" not in reason
-
-
-def test_hook_never_blocks_twice_in_a_row(repo):
-    (repo / "sales/views.py").write_text("x = 1\n")
-    assert cs.run_hook('{"stop_hook_active": true}', repo) is None
-
-
-def test_hook_treats_bad_input_as_empty(repo):
-    (repo / "sales/views.py").write_text("x = 1\n")
-    assert cs.run_hook("not json", repo) is not None
-
-
-def test_hook_never_fails_the_turn(repo, monkeypatch):
-    def boom(*args):
-        raise RuntimeError("broken")
-
-    monkeypatch.setattr(cs, "build_plan", boom)
-    (repo / "sales/views.py").write_text("x = 1\n")
-    assert cs.run_hook("{}", repo) is None
+    assert pending(repo, "tests")
+    assert not pending(repo, "responsive")
 
 
 # --- Command line --------------------------------------------------------------------------------
@@ -329,25 +353,32 @@ def test_cli_prints_plan_and_marks_verified(repo, monkeypatch, capsys):
     (repo / "sales/views.py").write_text("x = 1\n")
 
     assert cs.main([]) == 0
-    assert json.loads(capsys.readouterr().out)["tests"] == ["sales/tests"]
-
-    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
-    assert cs.main(["--hook"]) == 0
-    assert json.loads(capsys.readouterr().out)["decision"] == "block"
+    data = json.loads(capsys.readouterr().out)
+    assert data["tests"] == ["sales/tests"]
+    assert data["pending"] == {"tests": True, "responsive": False}
 
     assert cs.main(["--mark-verified", "tests"]) == 0
     capsys.readouterr()
-    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
-    assert cs.main(["--hook"]) == 0
-    assert capsys.readouterr().out == ""
+    assert cs.main([]) == 0
+    assert json.loads(capsys.readouterr().out)["pending"] == {"tests": False, "responsive": False}
+
+
+def test_cli_lists_all_pages(project, monkeypatch, capsys):
+    monkeypatch.setattr(cs, "ROOT", project)
+    assert cs.main(["--all-pages", "--app", "sales"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["templates"] == [
+        "sales/invoice_detail.html",
+        "sales/invoice_form.html",
+        "sales/print/invoice.html",
+    ]
+    assert data["widths"] == [360, 768, 1280]
 
 
 # --- The real project ----------------------------------------------------------------------------
 
 
 def test_named_files_exist_in_the_project():
-    for template in cs.REPRESENTATIVE_TEMPLATES:
-        assert (REPO / "templates" / template).is_file(), template
     for test_file in cs.SHELL_TESTS:
         assert (REPO / test_file).is_file(), test_file
     for money_file in cs.MONEY_FILES:
