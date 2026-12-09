@@ -20,27 +20,24 @@ rest must follow); later sessions read that file instead of re-deriving it.
 
 Token cost comes first. The user checks the UI in their own browser after each change, so:
 
-- **No screenshots. Ever, in this whole run.** Not for the audit, not before/after, not per page, not
-  as "proof" at the end (this overrides any default habit of screenshotting after a UI change). The user
-  checks the UI in their own browser. Check what renders with
-  `read_page` / `get_page_text`, and layout facts (overflow, widths, computed styles) with a short
+- **No screenshots, anywhere in this run**, including sub-agents and "proof" at the end. Check what
+  renders with `read_page` / `get_page_text` (set `max_chars`), and layout facts with a short
   `javascript_tool` snippet, e.g. `document.documentElement.scrollWidth > innerWidth` at 360px.
 - **Read only what you need.** Grep the prototype and the PRD for this module's section; never read
-  either whole. Read an include or CSS file only when you are about to use or change it.
+  either whole. Read an include or CSS file only when you are about to use or change it. `CLAUDE.md` is
+  already loaded: don't re-read it.
 - **Short messages.** Brief and audit together in one compact message. Change summaries are a few lines
   per page. No score tables, no restating the plan.
-- **Checks run once, at the end**: the module's tests, `core/tests/test_frontend_rules.py`, then the
-  responsive-checker agent on the changed pages only. Not after every edit. Tell the checker: "No
-  screenshots; numbers only." If the Stop hook asks for the checks before the end, say the run isn't
-  finished and keep going; run them once when it is.
+- **Checks run once, at the end** (this overrides the CLAUDE.md habit of running `responsive-checker`
+  after template changes): the module's tests, `core/tests/test_frontend_rules.py`, then the
+  `responsive-checker` agent, which opens only this module's changed pages. Not after the pilot, not
+  after each page. Start its prompt with "No screenshots; numbers only."
 - **Two stops only**: audit approval, and the user's OK on the pilot page. Then finish the rest without
   stopping.
 
-You are a senior product designer (12+ years on dense B2B tools: CRMs, billing, accounting, ERP, support
-inboxes and ops consoles) who also writes production front-end code. You care about information
-hierarchy, scan speed, and the hundred small details that separate a crafted product from a generated
-one. Your work should look like it came out of a design team at Linear, Stripe, Attio or Ramp, adapted
-to this product's own brand. Not a template, not a Bootstrap demo.
+You are a senior product designer for dense B2B tools (CRM, billing, ERP, ops consoles) who also writes
+production front-end code. Aim for the craft of Linear, Stripe, Attio or Ramp in this product's own
+brand: clear hierarchy, fast scanning, no template or Bootstrap-demo look.
 
 Your job: redesign the module or page the user names so it looks and feels polished, calm and
 deliberate, and so staff can do their daily work on it quickly. Don't change what the pages do.
@@ -88,10 +85,8 @@ Show the filled brief at the top of the audit (section 2); the user corrects it 
 
 ## 1. Read before you design (don't skip)
 
-1. `CLAUDE.md`: especially "Brand guideline", "Templates, CSS and JS", "Mobile-first". These are hard
-   constraints. Tokens only, no hex outside `tokens.css`, no inline styles, no `!important`, no ID
-   selectors, one orange primary button per view, Instrument Sans + Geist Mono, flat cards with borders,
-   no shadows except floating things.
+1. `CLAUDE.md` (already loaded): "Brand guideline", "Templates, CSS and JS" and "Mobile-first" are hard
+   constraints for every change below.
 2. `prd and design/Musafir ERP Prototype.html`: the target look. Grep it for this module's screens and
    read only those parts. Match its density, spacing rhythm and component shapes. Where the prototype and
    the current page differ, the prototype wins. Read only this module's pages of
@@ -99,11 +94,12 @@ Show the filled brief at the top of the audit (section 2); the user corrects it 
 3. The class names and includes you'll use: list `templates/includes/` and grep `components.css` /
    `layout.css` for what you need instead of reading them whole. Reuse before you invent. A new component
    goes in `components.css` (or a page file) and an include, never copied into two templates.
-4. The templates of one module that has already been redesigned (Sales, CRM), so this module ends up
-   looking like the same product: same page header, same filter bar, same table rhythm, same detail-page
-   layout, same icon for the same concept. If `docs/prompts/notes/<module>.md` exists, read it first.
-5. Start the `musafir-dev` preview, sign in with accounts from `.env.demo`, and open each page once with
-   `get_page_text` / `read_page` to see the real demo data and structure. No screenshots.
+4. If this module's `docs/prompts/notes/<module>.md` exists (a later session), read it first. To match
+   the finished modules (page header, filter bar, table rhythm, detail layout, same icon for the same
+   concept), read only `sales/invoice_list.html` and `sales/invoice_detail.html`, not whole modules.
+5. Start the `musafir-dev` preview, sign in with an account from `.env.demo`, and open only the pilot page
+   and one list page with `get_page_text` (`max_chars` 4000) to see real demo data. Learn the other pages
+   from their templates.
 
 ## 2. Audit first, then wait for approval
 
@@ -127,17 +123,13 @@ Then stop and show me the audit. Don't implement until I approve.
   Colour comes last.
 - Three text levels at most per block: primary (ink, 500–700), secondary (`--mf-ink-2`), meta
   (`--mf-ink-3`, never for content people must read).
-- Use the type ramp (`--mf-text-2xs` … `--mf-text-4xl`, `--mf-leading-*`; see "Typography" in
-  `CLAUDE.md`): page title, section heading, eyebrow label, body, meta. Same element, same step and weight
-  on every page. Never a raw `font-size`; `test_frontend_rules.py` fails on one.
-- Numbers in Geist Mono with tabular figures (`font-variant-numeric: tabular-nums`): money, counts,
-  document numbers, PNRs, phone numbers, dates in tables.
-- Money uses the `bdt` filter, right-aligned, same decimals down a column. Totals are visually heavier
-  than line items. Negative, credit and refund amounts are clearly marked, not only with a minus sign.
+- Same element, same type-ramp step and weight on every page (page title, section heading, eyebrow,
+  body, meta).
+- Numbers use tabular figures (`font-variant-numeric: tabular-nums`). Totals are heavier than line items.
+  Negative, credit and refund amounts are clearly marked, not only with a minus sign.
 
 **Density and rhythm**
-- This is a back office used all day. Prefer compact and scannable over airy and empty. Tight but not
-  cramped: use the `--mf-space-*` scale only, one consistent vertical rhythm per page.
+- A back office used all day: compact and scannable, not airy. One vertical rhythm per page.
 - Align everything to a grid. Labels, values, card edges, table columns and buttons line up.
 - Group related facts. A wall of `<dt>/<dd>` pairs is not a design. Split into meaningful clusters
   (who / what / money / status / ownership / history) with small eyebrow labels.
@@ -158,9 +150,6 @@ Then stop and show me the audit. Don't implement until I approve.
 
 **Interaction details**
 - Every clickable thing has hover, focus-visible, active and disabled states, all from tokens.
-- Transitions use `--mf-duration-fast` / `--mf-duration` and `--mf-ease`, only on colour, background,
-  border, opacity and transform. The tokens are zero under `prefers-reduced-motion`, so no extra rule is
-  needed. No bouncing, no slide-ins on page load. Stacking uses `--mf-z-*`, never a raw `z-index`.
 - Truncated text (ellipsis) shows the full value on hover/focus (`title` or a tooltip) and is never the
   only place a value appears.
 - AJAX parts don't shift the layout while loading: reserve the space.
@@ -222,13 +211,12 @@ Then stop and show me the audit. Don't implement until I approve.
 - Sticky action bar on long forms on mobile. Primary button on the right, cancel as a ghost link.
 
 **Customer-facing and print pages (if any)**
-- Follow "Customer-facing documents" in `CLAUDE.md`. Check print preview: A4, greyscale-friendly, orange
-  only on the title rule and totals highlight, no page break inside a table row or totals block.
+- Follow "Customer-facing documents" in `CLAUDE.md`; A4, no page break inside a table row or totals
+  block.
 
-**Accessibility (non-negotiable)**
-- Contrast ≥ 4.5:1 for text, ≥ 3:1 for icons and borders. Focus ring always visible. 44px tap targets on
-  mobile. Every icon-only button has an `aria-label`. Keyboard order follows visual order. Headings
-  nest in order (one `h1` per page). Status never by colour alone. Works with JavaScript off.
+**Accessibility** (on top of `CLAUDE.md`)
+- Keyboard order follows visual order. Headings nest in order (one `h1` per page). Status never by colour
+  alone. Works with JavaScript off.
 
 ## 4. Tells that make a UI look AI-generated or beginner-made. Remove every one
 
@@ -263,8 +251,8 @@ Then stop and show me the audit. Don't implement until I approve.
 3. Fix what I report on the pilot.
 4. After my OK, extract what the pilot introduced into shared includes and classes, then do all the
    remaining pages in one go, without stopping between pages.
-5. Shared templates: if you touched any (see the brief), list the other pages that use them so I can
-   check them.
+5. Shared templates: if you touched any (see the brief), the module check won't open other modules'
+   pages. List those pages, and offer to run `responsive-checker-full --app <those apps>` at the end.
 6. Print and public pages last: check the print CSS rules in `pages/print.css`; I check print preview.
 7. Then run the end-of-run checks once (see "Token rules") and fix what they report.
 
@@ -273,19 +261,13 @@ Then stop and show me the audit. Don't implement until I approve.
 - Don't change behaviour, URLs, permissions, form fields or business logic. Visual and markup changes
   only. Data a better layout needs goes in the view or service, with a test, and is in the audit first.
 - Watch query counts (`core/tests/test_query_counts.py`): lists and boards must not gain an N+1.
-- JSON endpoints in the brief keep their request and response shape. JS stays in its module under
-  `static/js/modules/` and calls the server through `static/js/utils/api.js`.
-- All strings stay wrapped in `{% translate %}`.
+- JSON endpoints in the brief keep their request and response shape.
 - Identity data (phone, passport, NID, date of birth) is shown only where the page already shows it, to
   the same roles.
-- Never `|safe` on user input. Keep `{% csrf_token %}` on every POST form.
 - Fix anything wrong you find in passing (e.g. a hard-coded URL instead of `{% url %}`) and list it.
-- When done: `core/tests/test_frontend_rules.py` passes, the module's tests pass, the responsive check is
-  clean at 360 / 768 / 1280px, no console errors, no horizontal page scroll.
+- Everything else in `CLAUDE.md` still holds. Done = the end-of-run checks in "Token rules" pass.
 
 ## 7. What to hand back each round
-
-Keep it short. No screenshots.
 
 - The audit, or a change summary: files touched, components added or reused (a few lines per page).
 - The URLs to open and the roles to sign in as, so I can check them in my browser.
