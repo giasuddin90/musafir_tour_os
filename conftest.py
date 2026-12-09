@@ -12,6 +12,15 @@ from django.core.cache import cache
 from core.constants import DataLevel
 
 
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup: Any, django_db_blocker: Any) -> None:
+    """The test database, with the rows data migrations seed even when it was reused."""
+    from core.tests.migration_helpers import reseed_reference_rows
+
+    with django_db_blocker.unblock():
+        reseed_reference_rows()
+
+
 @pytest.fixture(autouse=True)
 def _isolated(settings: Any, tmp_path: Any) -> Any:
     """Every test gets its own media folder, console providers and an empty cache."""

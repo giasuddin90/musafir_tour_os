@@ -10,6 +10,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from audit.mixins import AuditedModel
 from core.constants import DocType, NotificationKind
 from core.querysets import SoftDeleteManager, SoftDeleteQuerySet
 
@@ -125,6 +126,45 @@ class Notification(TimeStampedModel):
         return self.text
 
 
+class CountryQuerySet(models.QuerySet["Country"]):
+    """Country lookups."""
+
+    def active(self) -> "CountryQuerySet":
+        """Countries staff can pick."""
+        return self.filter(is_active=True)
+
+    def match(self, text: str) -> "Country | None":
+        """The country whose name or ISO code is `text` (case ignored), or None."""
+        text = (text or "").strip()
+        if not text:
+            return None
+        return self.filter(Q(name__iexact=text) | Q(code__iexact=text)).first()
+
+
+class Country(TimeStampedModel, AuditedModel):
+    """A country, seeded from ISO 3166; checklists and other lists link to it."""
+
+    name = models.CharField(max_length=80, unique=True)
+    # ISO 3166-1 alpha-2. Null only for rows staff or old data added without a code.
+    code = models.CharField(max_length=2, unique=True, null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    objects = CountryQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "countries"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(code__isnull=True) | Q(code__regex=r"^[A-Z]{2}$"),
+                name="core_country_code_format",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 __all__ = [
     "TimeStampedModel",
     "UUIDModel",
@@ -132,4 +172,5 @@ __all__ = [
     "SoftDeleteQuerySet",
     "DocumentSequence",
     "Notification",
+    "Country",
 ]

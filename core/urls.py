@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.urls import include, path
 
-from core import views, views_api
+from core import views, views_api, views_countries
 
 core_patterns = (
     [
@@ -21,6 +21,21 @@ core_patterns = (
         ),
         path("notifications/", views_api.notification_list, name="notification-list"),
         path("branding/logo/", views_api.company_logo, name="company-logo"),
+        path(
+            "settings/countries/",
+            views_countries.CountryListView.as_view(),
+            name="country-list",
+        ),
+        path(
+            "settings/countries/new/",
+            views_countries.CountryCreateView.as_view(),
+            name="country-new",
+        ),
+        path(
+            "settings/countries/<int:pk>/",
+            views_countries.CountryUpdateView.as_view(),
+            name="country-edit",
+        ),
     ],
     "core",
 )
@@ -43,4 +58,5 @@ urlpatterns = [
     path("", include("operations.urls")),
     path("", include("reports.urls")),
     path("", include("investments.urls")),
+    path("", include("knowledge.urls")),
 ]

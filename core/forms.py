@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from core.models import Country
 
 
 class BootstrapFormMixin:
@@ -54,3 +57,21 @@ class DateTimeInput(forms.DateTimeInput):
 
     def __init__(self, attrs: dict[str, Any] | None = None) -> None:
         super().__init__(attrs=attrs, format="%Y-%m-%dT%H:%M")
+
+
+class CountryForm(BootstrapModelForm):
+    """A country: name and optional ISO code."""
+
+    class Meta:
+        model = Country
+        fields = ["name", "code", "is_active"]
+        help_texts = {"code": _("Two-letter ISO code, e.g. DE. Leave empty if there is none.")}
+
+    def clean_code(self) -> str | None:
+        """Upper-case; empty means no code (stored as null so several rows may lack one)."""
+        code = (self.cleaned_data.get("code") or "").strip().upper()
+        if not code:
+            return None
+        if len(code) != 2 or not code.isalpha():
+            raise forms.ValidationError(_("Enter two letters, e.g. DE."))
+        return code
