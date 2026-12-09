@@ -1034,15 +1034,25 @@ def save_attachment_to_vault(attachment: Any, doc_type: str, traveller: Any, by_
 def share_document(
     customer: Any, document: Any, channels: list[str], by_user: Any
 ) -> list[OutboundMessage]:
-    """Send an invoice / receipt / refund note signed link (WhatsApp template outside 24 h, SMS, email)."""
+    """Send a signed link to an invoice, receipt, refund note or voucher (an operations case).
+
+    WhatsApp uses its approved template outside the 24-hour window; SMS and email as written.
+    """
     from company.constants import TemplateKey
     from company.models import MessageTemplate
     from core.money import format_bdt
+    from operations.models import ServiceCase
     from sales.models import CustomerRefundPayout, Invoice, Payment
     from sales.services import share_link
 
-    link = share_link(document)
-    if isinstance(document, Invoice):
+    from operations.services import voucher_context, voucher_link
+
+    context: dict[str, Any]
+    if isinstance(document, ServiceCase):  # a voucher; its link is signed by operations
+        link = voucher_link(document)
+        key, label = TemplateKey.DOCUMENT_READY, str(voucher_context(document)["title"]).lower()
+        context = {"number": document.number}
+    elif isinstance(document, Invoice):
         key, label = TemplateKey.INVOICE, "invoice"
         totals = document.totals
         context = {
@@ -1058,6 +1068,8 @@ def share_document(
         context = {"number": document.number, "amount": format_bdt(document.amount)}
     else:  # pragma: no cover
         raise DomainError("NOT_SHAREABLE", "This document cannot be shared.")
+    if not isinstance(document, ServiceCase):
+        link = share_link(document)
     context.update(
         {"customer_name": customer.name, "link": link, "document": f"{label} {context['number']}"}
     )

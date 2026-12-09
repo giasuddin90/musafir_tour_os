@@ -132,6 +132,17 @@
         </details>
         {% endif %}
       </div></section>
+      {% if voucher_title %}
+      <section class="card mf-card" aria-labelledby="voucher-h"><div class="card-body d-flex flex-column gap-2">
+        <h2 id="voucher-h" class="mf-card__title">{{ voucher_title }}</h2>
+        <p class="small text-body-secondary mb-0">{% translate "For the customer to show at the hotel or on the trip. No prices are shown." %}</p>
+        <a class="btn btn-outline-secondary btn-sm align-self-start" href="{% url 'operations:case-voucher' case.pk %}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print voucher" %}</a>
+        <form method="post" action="{% url 'operations:case-voucher-share' case.pk %}">{% csrf_token %}
+          {% for f in send_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}
+          <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Send voucher link" %}</button>
+        </form>
+      </div></section>
+      {% endif %}
 
       <section class="card mf-card" aria-labelledby="task-h"><div class="card-body d-flex flex-column gap-2">
         <h2 id="task-h" class="mf-card__title">{% translate "Tasks" %}</h2>

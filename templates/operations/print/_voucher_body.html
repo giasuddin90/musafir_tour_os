@@ -1,0 +1,14 @@
+{% load i18n %}
+{% include "includes/company_header.html" with doc_title=title doc_number=case.number %}
+<dl class="mf-dl mb-3">
+  <dt>{% translate "Booked by" %}</dt><dd>{{ case.customer.name }}</dd>
+  {% if travellers %}<dt>{% translate "Travellers" %}</dt><dd>{{ travellers|join:", " }}</dd>{% endif %}
+  <dt>{% if is_hotel %}{% translate "Hotel" %}{% else %}{% translate "Package" %}{% endif %}</dt><dd><strong>{{ place }}</strong></dd>
+  {% if city %}<dt>{% translate "City" %}</dt><dd>{{ city }}</dd>{% endif %}
+  {% if start %}<dt>{% if is_hotel %}{% translate "Check-in" %}{% else %}{% translate "Starts" %}{% endif %}</dt><dd class="mono">{{ start|date:"d M Y" }}</dd>{% endif %}
+  {% if end %}<dt>{% if is_hotel %}{% translate "Check-out" %}{% else %}{% translate "Ends" %}{% endif %}</dt><dd class="mono">{{ end|date:"d M Y" }}</dd>{% endif %}
+  {% if nights %}<dt>{% translate "Length" %}</dt><dd>{% blocktranslate count n=nights %}{{ n }} night{% plural %}{{ n }} nights{% endblocktranslate %}</dd>{% endif %}
+  {% if rooms %}<dt>{% translate "Rooms" %}</dt><dd>{{ rooms }}</dd>{% endif %}
+  {% if case.reference %}<dt>{% translate "Confirmation no." %}</dt><dd class="mono">{{ case.reference }}</dd>{% endif %}
+</dl>
+<p class="small">{% if is_hotel %}{% translate "Please show this voucher at the hotel reception when you check in." %}{% else %}{% translate "Please keep this voucher with you and show it when asked during the trip." %}{% endif %} {% translate "For help, call the branch above." %}</p>

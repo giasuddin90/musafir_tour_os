@@ -48,12 +48,22 @@ def log(case: ServiceCase, text: str, by: Any = None) -> CaseEvent:
 
 
 def match_checklist(service_type: str, country: str = "", visa_type: str = "") -> Any:
-    """Most specific active template: country + visa type beats country beats generic."""
-    country_l, visa_l = country.strip().lower(), visa_type.strip().lower()
+    """Most specific active template: country + visa type beats country beats generic.
+
+    The case's country is free text from the invoice line, so it is looked up by country name
+    or ISO code; a template linked to countries applies only to those countries.
+    """
+    from core.models import Country
+
+    match = Country.objects.match(country)
+    visa_l = visa_type.strip().lower()
     best, best_score = None, -1
-    for template in ChecklistTemplate.objects.filter(service_type=service_type, is_active=True):
-        countries = template.country_list()
-        if countries and country_l not in countries:
+    templates = ChecklistTemplate.objects.filter(
+        service_type=service_type, is_active=True
+    ).prefetch_related("countries")
+    for template in templates:
+        countries = {c.pk for c in template.countries.all()}
+        if countries and (match is None or match.pk not in countries):
             continue
         if template.visa_type and template.visa_type.strip().lower() not in visa_l:
             continue
@@ -726,3 +736,98 @@ def dashboard_counts(user: Any, today: dt.date) -> list[dict[str, Any]]:
             "url": "/cases/",
         },
     ]
+
+
+# --------------------------------------------------------------------------- vouchers (Feature Scope 003)
+
+VOUCHER_KIND = "v"
+
+
+def has_voucher(case: ServiceCase) -> bool:
+    """Hotel, tour and Umrah cases of a confirmed booking whose line has no approved refund."""
+    from sales.constants import InvoiceState, RefundStatus
+
+    from operations.constants import VOUCHER_TITLES
+
+    line = case.invoice_line
+    return (
+        case.service_type in VOUCHER_TITLES
+        and line.invoice.state == InvoiceState.CONFIRMED
+        and not line.refunds.filter(status=RefundStatus.APPROVED).exists()
+    )
+
+
+def voucher_token(case: ServiceCase) -> str:
+    """Signed token for the customer's voucher page `/s/v/<token>/`."""
+    from core import sharing
+
+    return sharing.sign(VOUCHER_KIND, case.pk)
+
+
+def voucher_link(case: ServiceCase) -> str:
+    """Absolute signed link to the voucher page."""
+    from core import sharing
+
+    return sharing.url(VOUCHER_KIND, case.pk)
+
+
+def resolve_voucher_token(token: str) -> ServiceCase | None:
+    """The case of a valid, unexpired voucher token that still has a voucher, else None."""
+    from core import sharing
+
+    pk = sharing.unsign(VOUCHER_KIND, token)
+    if pk is None:
+        return None
+    case = (
+        ServiceCase.objects.select_related("customer", "branch", "invoice_line__invoice")
+        .filter(pk=pk)
+        .first()
+    )
+    return case if case is not None and has_voucher(case) else None
+
+
+def _date(value: Any) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(str(value)[:10]) if value else None
+    except ValueError:
+        return None
+
+
+def voucher_context(case: ServiceCase) -> dict[str, Any]:
+    """What the voucher shows: names, the stay or package, dates and the confirmation reference.
+
+    No prices, vendor or identity data: the voucher is handed to the hotel or guide.
+    """
+    from operations.constants import VOUCHER_TITLES
+
+    line = case.invoice_line
+    details = line.details or {}
+    is_hotel = case.service_type == ServiceType.HOTEL
+    start = _date(details.get("check_in" if is_hotel else "start_date")) or case.travel_date
+    end = _date(details.get("check_out" if is_hotel else "end_date"))
+    nights = (end - start).days if start and end and end > start else None
+    return {
+        "case": case,
+        "branch": case.branch,
+        "title": VOUCHER_TITLES[case.service_type],
+        "is_hotel": is_hotel,
+        "place": details.get("hotel" if is_hotel else "package", "") or line.description,
+        "city": details.get("city", ""),
+        "rooms": details.get("rooms", ""),
+        "start": start,
+        "end": end,
+        "nights": nights,
+        "travellers": [t.full_name for t in line.travellers.all()],
+    }
+
+
+def send_voucher(case: ServiceCase, channels: list[str], by_user: Any) -> list[Any]:
+    """Send the voucher link by WhatsApp, SMS or email and note it on the case."""
+    from messaging.services import share_document
+
+    if not has_voucher(case):
+        raise DomainError("NO_VOUCHER", "This booking has no voucher.")
+    sent = share_document(case.customer, case, channels, by_user)
+    if sent:
+        log(case, f"{voucher_context(case)['title']} sent ({len(sent)} message(s))", by_user)
+    return sent

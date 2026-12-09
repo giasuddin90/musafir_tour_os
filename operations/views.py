@@ -24,6 +24,7 @@ from operations.constants import (
     BOOKING_GROUPS,
     BOOKING_TONE,
     STAGES,
+    VOUCHER_TITLES,
     BookingStatus,
     CaseStatus,
     DocStatus,
@@ -510,8 +511,18 @@ class CaseDetailView(ModulePermissionRequiredMixin, View):
                 ),
                 "can_change": can_change,
                 "show_ids": request.user.has_perm("customers.view_identity_documents"),
+                **_voucher_panel(case),
             },
         )
+
+
+def _voucher_panel(case: ServiceCase) -> dict[str, Any]:
+    """The voucher card of the case page, for cases that have one."""
+    from sales.forms import SendForm
+
+    if not services.has_voucher(case):
+        return {"voucher_title": ""}
+    return {"voucher_title": VOUCHER_TITLES[case.service_type], "send_form": SendForm()}
 
 
 def _next_hint(case: ServiceCase, blocked: str) -> str:
@@ -763,18 +774,18 @@ class ChecklistListView(SettingsListView):
     columns = [
         (_("Name"), "name"),
         (_("Service"), "get_service_type_display"),
-        (_("Countries"), "countries"),
+        (_("Countries"), "countries_summary"),
         (_("Visa type"), "visa_type"),
         (_("Active"), "is_active"),
     ]
     create_url_name = "operations:checklist-new"
     create_perm = "operations.add_checklisttemplate"
     edit_url_name = "operations:checklist-edit"
-    search_fields = ("name", "countries")
+    search_fields = ("name", "countries__name")
 
     def get_queryset(self) -> Any:
-        """With items."""
-        return super().get_queryset().prefetch_related(Prefetch("items"))
+        """With items and countries (a country search would repeat rows without `distinct`)."""
+        return super().get_queryset().distinct().prefetch_related(Prefetch("items"), "countries")
 
 
 class ChecklistCreateView(SettingsCreateView):
@@ -795,3 +806,47 @@ class ChecklistUpdateView(SettingsUpdateView):
     permission_required = "operations.change_checklisttemplate"
     title = _("Document checklist")
     list_url_name = "operations:checklist-list"
+
+
+# --------------------------------------------------------------------------- vouchers (Feature Scope 003)
+
+
+def _voucher_case(request: HttpRequest, pk: Any) -> ServiceCase:
+    """A case in scope that has a voucher (others 404)."""
+    case = scoped_case(request, pk)
+    if not services.has_voucher(case):
+        raise Http404
+    return case
+
+
+class CaseVoucherView(ModulePermissionRequiredMixin, View):
+    """Printable hotel, tour or Umrah voucher."""
+
+    permission_required = "operations.view_servicecase"
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Print."""
+        case = _voucher_case(request, pk)
+        return render(request, "operations/print/voucher.html", services.voucher_context(case))
+
+
+class CaseVoucherShareView(ModulePermissionRequiredMixin, View):
+    """POST: send the signed voucher link by WhatsApp, SMS or email."""
+
+    permission_required = "operations.view_servicecase"
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Send."""
+        from sales.forms import SendForm
+
+        case = _voucher_case(request, pk)
+        form = SendForm(request.POST)
+        form.is_valid()
+        sent = services.send_voucher(case, form.channels() or ["WHATSAPP"], request.user)
+        if sent:
+            messages.success(request, _("Voucher link sent (%(n)s message(s)).") % {"n": len(sent)})
+        else:
+            messages.error(
+                request, _("No message was sent. Check the customer's phone and email first.")
+            )
+        return redirect("operations:case-detail", pk=case.pk)

@@ -1,5 +1,7 @@
 """Operations choices and the stage list of every service line (spec Overview table, Story 7)."""
 
+from typing import Any
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -126,4 +128,12 @@ SERVICE_SHORT = {
     ServiceType.HAJJ_UMRAH: "UMR",
     ServiceType.MEDICAL: "MED",
     ServiceType.STUDY: "STU",
+}
+
+
+# Services that get a customer voucher, with the voucher's printed title.
+VOUCHER_TITLES: dict[str, Any] = {
+    ServiceType.HOTEL: _("Hotel voucher"),
+    ServiceType.TOUR: _("Tour voucher"),
+    ServiceType.HAJJ_UMRAH: _("Umrah voucher"),
 }

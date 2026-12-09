@@ -7,6 +7,7 @@ from typing import Any
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext as _
 
 from audit.mixins import AuditedModel
 from core.constants import Module, ServiceType
@@ -43,10 +44,11 @@ class ChecklistTemplate(TimeStampedModel, AuditedModel):
 
     name = models.CharField(max_length=120)
     service_type = models.CharField(max_length=12, choices=ServiceType.choices)
-    countries = models.CharField(
-        max_length=400,
+    countries = models.ManyToManyField(
+        "core.Country",
         blank=True,
-        help_text="Comma-separated countries this list applies to (empty = any country).",
+        related_name="checklist_templates",
+        help_text="Countries this list applies to (none = any country).",
     )
     visa_type = models.CharField(
         max_length=60, blank=True, help_text="Only for this visa type (empty = any type)."
@@ -59,9 +61,17 @@ class ChecklistTemplate(TimeStampedModel, AuditedModel):
     def __str__(self) -> str:
         return self.name
 
-    def country_list(self) -> list[str]:
-        """Lower-case country names."""
-        return [c.strip().lower() for c in self.countries.split(",") if c.strip()]
+    def countries_summary(self, shown: int = 3) -> str:
+        """The first few country names and how many more, or "Any country" (for lists)."""
+        names = [c.name for c in self.countries.all()]  # uses a prefetch when there is one
+        if not names:
+            return str(_("Any country"))
+        if len(names) <= shown:
+            return ", ".join(names)
+        return str(_("%(names)s +%(count)s more")) % {
+            "names": ", ".join(names[:shown]),
+            "count": len(names) - shown,
+        }
 
 
 class ChecklistItem(models.Model):

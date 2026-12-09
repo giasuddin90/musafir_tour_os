@@ -6,18 +6,46 @@ from typing import Any
 
 from operations.models import ChecklistItem, ChecklistTemplate
 
-SCHENGEN = (
-    "Schengen, Austria, Belgium, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, "
-    "Hungary, Iceland, Italy, Latvia, Liechtenstein, Lithuania, Luxembourg, Malta, Netherlands, "
-    "Norway, Poland, Portugal, Slovakia, Slovenia, Spain, Sweden, Switzerland, Croatia"
-)
+# ISO codes of the 29 Schengen states (Bulgaria and Romania joined fully in 2025).
+SCHENGEN = [
+    "AT",
+    "BE",
+    "BG",
+    "HR",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "HU",
+    "IS",
+    "IT",
+    "LV",
+    "LI",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "NO",
+    "PL",
+    "PT",
+    "RO",
+    "SK",
+    "SI",
+    "ES",
+    "SE",
+    "CH",
+]
 PASSPORT = "Passport | Valid 6+ months after return, 2 blank pages"
 PHOTO = "Photographs | 2 recent photos, white background"
 BANK = "Bank statement | Last 6 months, sealed and signed"
 NOC = "?NOC / leave letter | From employer, on letterhead"
 
-# name, service type, countries, visa type, items
-CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
+# name, service type, country ISO codes (empty = any country), visa type, items
+Checklist = tuple[str, str, list[str], str, list[str]]
+CHECKLISTS: list[Checklist] = [
     (
         "Schengen tourist visa",
         "VISA",
@@ -55,7 +83,7 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "UK standard visitor visa",
         "VISA",
-        "United Kingdom, UK",
+        ["GB"],
         "",
         [
             PASSPORT,
@@ -69,7 +97,7 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "Saudi Umrah visa",
         "VISA",
-        "Saudi Arabia, KSA",
+        ["SA"],
         "Umrah",
         [
             PASSPORT,
@@ -81,7 +109,7 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "Tourist visa (Asia)",
         "VISA",
-        "Malaysia, Thailand, Singapore, Indonesia, Vietnam, Sri Lanka, Nepal, Bhutan",
+        ["MY", "TH", "SG", "ID", "VN", "LK", "NP", "BT"],
         "",
         [
             PASSPORT,
@@ -95,7 +123,7 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "Indian medical visa",
         "VISA",
-        "India",
+        ["IN"],
         "Medical",
         [
             PASSPORT,
@@ -106,11 +134,11 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
             "?Attendant passport | For each attendant",
         ],
     ),
-    ("General visa", "VISA", "", "", [PASSPORT, PHOTO, BANK, NOC]),
+    ("General visa", "VISA", [], "", [PASSPORT, PHOTO, BANK, NOC]),
     (
         "Hajj & Umrah package",
         "HAJJ_UMRAH",
-        "",
+        [],
         "",
         [
             PASSPORT,
@@ -123,7 +151,7 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "Medical tourism",
         "MEDICAL",
-        "",
+        [],
         "",
         [
             PASSPORT,
@@ -135,7 +163,7 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "Study abroad application",
         "STUDY",
-        "",
+        [],
         "",
         [
             PASSPORT,
@@ -149,17 +177,67 @@ CHECKLISTS: list[tuple[str, str, str, str, list[str]]] = [
 ]
 
 
-def seed(context: dict[str, Any], stdout: Any) -> None:
-    """Checklists always (existing ones are left as staff edited them); cases for demo invoices."""
+# Sample checklists for demo data: made up for trying the system, not official requirements.
+DEMO_CHECKLISTS: list[Checklist] = [
+    (
+        "UK student visa (sample)",
+        "VISA",
+        ["GB"],
+        "Student",
+        [
+            PASSPORT,
+            "CAS letter | Confirmation of Acceptance for Studies from the university",
+            "Academic certificates | With transcripts",
+            "English test result | IELTS for UKVI or equivalent",
+            "Maintenance funds | Bank statement held 28 days",
+            "Tuberculosis test certificate | From an approved clinic",
+            "?Sponsor letter | If a parent pays the fees",
+        ],
+    ),
+    (
+        "Malaysia tourist visa (sample)",
+        "VISA",
+        ["MY"],
+        "Tourist",
+        [
+            PASSPORT,
+            "Photograph | 35×50 mm, white background",
+            BANK,
+            "Flight reservation | Return",
+            "Hotel booking | Every night of the stay",
+            NOC,
+        ],
+    ),
+    (
+        "Thailand tourist visa (sample)",
+        "VISA",
+        ["TH"],
+        "Tourist",
+        [
+            PASSPORT,
+            PHOTO,
+            "Bank statement | Last 6 months, at least ৳50,000 balance",
+            "Flight reservation | Return",
+            "Hotel booking | First nights at least",
+            "?Visiting card | For business owners",
+        ],
+    ),
+]
+
+
+def _create(lists: list[Checklist]) -> int:
+    """Create the checklists that don't exist yet (by name); existing ones stay as staff left them."""
+    from core.models import Country
+
     created = 0
-    for name, service_type, countries, visa_type, items in CHECKLISTS:
+    for name, service_type, codes, visa_type, items in lists:
         template, was_created = ChecklistTemplate.objects.get_or_create(
-            name=name,
-            defaults={"service_type": service_type, "countries": countries, "visa_type": visa_type},
+            name=name, defaults={"service_type": service_type, "visa_type": visa_type}
         )
         if not was_created:
             continue
         created += 1
+        template.countries.set(Country.objects.filter(code__in=codes))
         for position, raw in enumerate(items, start=1):
             mandatory = not raw.startswith("?")
             item_name, _sep, rule = raw.lstrip("?").partition("|")
@@ -170,7 +248,20 @@ def seed(context: dict[str, Any], stdout: Any) -> None:
                 rule=rule.strip(),
                 is_mandatory=mandatory,
             )
+    return created
+
+
+def ensure_demo_checklists() -> int:
+    """Add the sample checklists used by demo data; returns how many were new."""
+    return _create(DEMO_CHECKLISTS)
+
+
+def seed(context: dict[str, Any], stdout: Any) -> None:
+    """Checklists always (existing ones are left as staff edited them); cases for demo invoices."""
+    created = _create(CHECKLISTS)
     stdout.write(f"Document checklists created: {created}")
+    if context.get("demo"):
+        stdout.write(f"Sample checklists created: {ensure_demo_checklists()}")
     from operations.services import open_missing_cases
 
     opened = open_missing_cases()
@@ -341,4 +432,50 @@ def _demo(stdout: Any) -> None:
         },
         seller,
     )
-    stdout.write("Demo bookings and a Schengen visa case ready.")
+    # One sample booking of each voucher service, with a made-up confirmation number.
+    stays = [
+        (
+            "HOTEL",
+            "Hotel booking (sample)",
+            "19500",
+            {
+                "hotel": "Seagull Bay Resort (sample)",
+                "city": "Cox's Bazar",
+                "check_in": (today + dt.timedelta(days=12)).isoformat(),
+                "check_out": (today + dt.timedelta(days=15)).isoformat(),
+                "rooms": "1",
+            },
+        ),
+        (
+            "TOUR",
+            "Tour package (sample)",
+            "62000",
+            {
+                "package": "Bangkok & Pattaya, 5 nights (sample)",
+                "start_date": (today + dt.timedelta(days=30)).isoformat(),
+                "end_date": (today + dt.timedelta(days=35)).isoformat(),
+            },
+        ),
+        (
+            "HAJJ_UMRAH",
+            "Umrah package (sample)",
+            "185000",
+            {
+                "package": "Umrah 14 days (sample)",
+                "start_date": (today + dt.timedelta(days=60)).isoformat(),
+                "end_date": (today + dt.timedelta(days=74)).isoformat(),
+            },
+        ),
+    ]
+    for number, (service, description, price, details) in enumerate(stays, start=1041):
+        invoice = save_draft(
+            {
+                "customer": customer,
+                "lines": [_line(service, description, price, None, None, details)],
+            },
+            seller,
+        )
+        invoice, _payment = confirm_invoice(invoice, seller)
+        case = ServiceCase.objects.get(invoice_line__invoice=invoice)
+        services.update_case(case, {"reference": f"SAMPLE-CONF-{number}"}, seller)
+    stdout.write("Demo bookings, a Schengen visa case and sample vouchers ready.")

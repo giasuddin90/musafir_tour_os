@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from operations import views
+from operations import views, views_public
 
 app_name = "operations"
 urlpatterns = [
@@ -14,6 +14,13 @@ urlpatterns = [
     ),
     path("cases/", views.CaseListView.as_view(), name="case-list"),
     path("cases/<uuid:pk>/", views.CaseDetailView.as_view(), name="case-detail"),
+    path("cases/<uuid:pk>/voucher/", views.CaseVoucherView.as_view(), name="case-voucher"),
+    path(
+        "cases/<uuid:pk>/voucher/share/",
+        views.CaseVoucherShareView.as_view(),
+        name="case-voucher-share",
+    ),
+    path("s/v/<str:token>/", views_public.shared_voucher, name="share-voucher"),
     path("cases/<uuid:pk>/do/<slug:action>/", views.CaseActionView.as_view(), name="case-action"),
     path(
         "cases/<uuid:pk>/documents/<int:doc>/file/",

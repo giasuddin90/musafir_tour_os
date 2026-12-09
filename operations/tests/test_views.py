@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from core.constants import DataLevel, Module
+from core.models import Country
 from operations.models import ChecklistTemplate, ServiceCase
 from sales.tests.factories import make_invoice
 
@@ -109,7 +110,7 @@ def test_tasks_calendar_and_checklist_settings(client, now, officer):
         {
             "name": "Japan tourist",
             "service_type": "VISA",
-            "countries": "Japan",
+            "countries": [Country.objects.get(code="JP").pk],
             "items": "Passport | Valid 6 months\n?Cover letter",
             "is_active": "on",
         },
