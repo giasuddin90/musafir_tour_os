@@ -51,3 +51,36 @@ def test_refund_invoice_and_cancel_pages_show_context(client, seller, customer, 
         html = client.get(url).content.decode()
         assert 'class="inv-ctx"' in html and customer.name in html, url
         assert _primary_count(html) == 1, url
+
+
+def test_header_and_context_links_are_full_height_tap_targets(client, seller, customer, abc):
+    """The customer name and invoice number links are 44px tall on phones (control height)."""
+    from pathlib import Path
+
+    from django.conf import settings
+
+    inv = make_invoice(customer, seller, [ticket_line(abc)])
+    client.force_login(seller)
+    html = client.get(f"/invoices/{inv.pk}/cancel/").content.decode()
+    assert 'class="mf-id inv-ctx__link"' in html
+    css = (Path(settings.BASE_DIR) / "static/css/pages/invoice.css").read_text()
+    rule = css.split(".inv-head__customer,\n.inv-head__change,\n.inv-ctx__link {", 1)
+    assert len(rule) == 2, "one shared tap-target rule for the three links"
+    assert "min-height: var(--mf-control-height);" in rule[1].split("}", 1)[0]
+
+
+def test_payment_rows_are_whole_row_links(client, seller, customer, cash):
+    """A payment row on the invoice (and an invoice row on the payment) is one big tap target."""
+    from sales.services import record_payment
+
+    inv = make_invoice(customer, seller, [ticket_line(None, price="5000")])
+    payment = record_payment(
+        customer,
+        {"amount": "5000", "method": "CASH", "receiving_account": cash},
+        [{"invoice": inv, "amount": "5000"}],
+        seller,
+    )
+    client.force_login(seller)
+    for url in (f"/invoices/{inv.pk}/", f"/payments/{payment.pk}/"):
+        html = client.get(url).content.decode()
+        assert 'class="mf-id inv-pay__no stretched-link"' in html

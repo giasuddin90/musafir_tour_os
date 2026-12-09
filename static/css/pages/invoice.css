@@ -38,6 +38,15 @@
   text-decoration: none;
 }
 
+.inv-head__customer,
+.inv-head__change,
+.inv-ctx__link {
+  /* Short text links, so pad them to a full tap target (44px on phones). */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height);
+}
+
 .inv-head__customer:hover {
   color: var(--mf-accent-ink);
   text-decoration: underline;
@@ -261,6 +270,7 @@
 }
 
 .inv-pay {
+  position: relative; /* the number link stretches over the whole row */
   align-items: center;
 }
 

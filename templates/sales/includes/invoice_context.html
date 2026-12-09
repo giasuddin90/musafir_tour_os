@@ -16,7 +16,7 @@
     {% endif %}
   </div>
   <dl class="inv-head__facts">
-    <div><dt>{% translate "Invoice" %}</dt><dd><a class="mf-id" href="{% url 'sales:invoice-detail' invoice.pk %}">{{ invoice.number|default:invoice }}</a></dd></div>
+    <div><dt>{% translate "Invoice" %}</dt><dd><a class="mf-id inv-ctx__link" href="{% url 'sales:invoice-detail' invoice.pk %}">{{ invoice.number|default:invoice }}</a></dd></div>
     {% if line %}<div><dt>{% translate "Customer" %}</dt><dd>{{ invoice.customer }}</dd></div>{% else %}<div><dt>{% translate "Issued" %}</dt><dd>{{ invoice.issue_date|date:"d M Y" }}</dd></div>{% endif %}
     {% if line.travel_date %}<div><dt>{% translate "Travel" %}</dt><dd>{{ line.travel_date|date:"d M Y" }}</dd></div>{% endif %}
     {% if line %}<div><dt>{% translate "Vendor" %}</dt><dd>{{ line.vendor|default:_("Direct service") }}</dd></div>{% endif %}

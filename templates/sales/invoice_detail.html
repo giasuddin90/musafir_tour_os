@@ -162,7 +162,7 @@
           {% for a in payments %}
           <li class="mf-row inv-pay">
             <span class="mf-row__main">
-              <a class="mf-id inv-pay__no" href="{% url 'sales:payment-detail' a.payment.pk %}">{{ a.payment.number }}</a>
+              <a class="mf-id inv-pay__no stretched-link" href="{% url 'sales:payment-detail' a.payment.pk %}">{{ a.payment.number }}</a>
               <span class="mf-row__sub">{{ a.payment.received_on|date:"d M Y" }} · {{ a.payment.get_method_display }}</span>
             </span>
             <span class="inv-pay__amount">{{ a.amount|bdt }}</span>

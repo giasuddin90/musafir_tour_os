@@ -41,7 +41,7 @@
           {% for a in allocations %}
           <li class="mf-row inv-pay">
             <span class="mf-row__main">
-              {% if a.invoice %}<a class="mf-id inv-pay__no" href="{% url 'sales:invoice-detail' a.invoice.pk %}">{{ a.invoice.number }}</a><span class="mf-row__sub">{% translate "Invoice" %}</span>{% else %}<span class="mf-row__name">{% translate "Opening balance" %}</span><span class="mf-row__sub">{% translate "Owed before this system" %}</span>{% endif %}
+              {% if a.invoice %}<a class="mf-id inv-pay__no stretched-link" href="{% url 'sales:invoice-detail' a.invoice.pk %}">{{ a.invoice.number }}</a><span class="mf-row__sub">{% translate "Invoice" %}</span>{% else %}<span class="mf-row__name">{% translate "Opening balance" %}</span><span class="mf-row__sub">{% translate "Owed before this system" %}</span>{% endif %}
             </span>
             <span class="inv-pay__amount">{{ a.amount|bdt }}</span>
           </li>
