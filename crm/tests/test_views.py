@@ -1,9 +1,10 @@
 """T065: lead views and CRM/customer JSON contracts."""
 
 import pytest
+from django.utils import timezone
 
 from core.constants import DataLevel, Module
-from crm.models import Lead, LossReason
+from crm.models import FollowUp, Lead, LossReason
 from customers.tests.factories import CustomerFactory
 
 pytestmark = pytest.mark.django_db
@@ -147,3 +148,47 @@ def test_follow_up_create_and_done(client, exec_, branch):
     client.post(f"/follow-ups/{follow_up.pk}/done/", {"outcome": "Spoke"})
     follow_up.refresh_from_db()
     assert follow_up.status == "DONE"
+
+
+# `next` values that point to another host (or look like they do).
+OUTSIDE_NEXT = ["https://evil.example/", "//evil.example/", "/\\evil.example/"]
+
+
+@pytest.fixture
+def manager(make_user):
+    return make_user(
+        perms=[*PERMS, "crm.assign_lead"],
+        levels={Module.CRM: DataLevel.OWN, Module.CUSTOMERS: DataLevel.OWN},
+    )
+
+
+def form_posts(user, branch):
+    """(url, data, fallback) for every CRM form post that goes back to `next`."""
+    lead = Lead.objects.create(
+        contact_name="R", source_id="PHONE", service="VISA", owner=user, branch=branch
+    )
+    follow_up = FollowUp.objects.create(lead=lead, due_at=timezone.now(), assigned_to=user)
+    detail = f"/leads/{lead.pk}/"
+    return [
+        (f"/leads/{lead.pk}/stage/", {"to_stage": "QUALIFIED"}, detail),
+        (f"/leads/{lead.pk}/assign/", {"user": user.pk}, detail),
+        (f"/leads/{lead.pk}/score/set/", {"score": "HOT"}, detail),
+        (f"/follow-ups/{follow_up.pk}/done/", {"outcome": "Spoke"}, "/follow-ups/"),
+    ]
+
+
+@pytest.mark.parametrize("target", OUTSIDE_NEXT)
+def test_form_posts_ignore_next_outside_the_site(client, manager, branch, target):
+    client.force_login(manager)
+    for url, data, fallback in form_posts(manager, branch):
+        response = client.post(url, {**data, "next": target})
+        assert response.status_code == 302, url
+        assert response["Location"] == fallback, url
+
+
+def test_form_posts_follow_local_next(client, manager, branch):
+    client.force_login(manager)
+    for url, data, _fallback in form_posts(manager, branch):
+        for target in ("/", "/leads/?lead=1"):
+            response = client.post(url, {**data, "next": target})
+            assert response["Location"] == target, url

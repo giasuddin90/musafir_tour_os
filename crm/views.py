@@ -12,7 +12,6 @@ from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views import View
@@ -20,6 +19,7 @@ from django.views.generic import ListView
 
 from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
+from core.http import redirect_to_next
 from core.mixins import ModulePermissionRequiredMixin
 from crm import services
 from crm.constants import OPEN_STAGES, FollowUpStatus, LeadScore, LeadService, LeadStage
@@ -480,7 +480,7 @@ class LeadMoveFormView(ModulePermissionRequiredMixin, View):
                 messages.error(request, err.message)
         else:
             messages.error(request, _("Choose a stage."))
-        return redirect(request.POST.get("next") or lead_detail_url(lead))
+        return redirect_to_next(request, lead_detail_url(lead))
 
 
 class LeadScoreFormView(ModulePermissionRequiredMixin, View):
@@ -495,12 +495,7 @@ class LeadScoreFormView(ModulePermissionRequiredMixin, View):
             services.set_score(lead, request.POST.get("score") or None, request.user)
         except DomainError as err:
             messages.error(request, err.message)
-        target = request.POST.get("next", "")
-        if not url_has_allowed_host_and_scheme(
-            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-        ):
-            target = lead_detail_url(lead)
-        return redirect(target)
+        return redirect_to_next(request, lead_detail_url(lead))
 
 
 def lead_detail_url(lead: Lead) -> str:
@@ -520,7 +515,7 @@ class LeadAssignView(ModulePermissionRequiredMixin, View):
         if form.is_valid():
             services.assign_lead(lead, request.user, user=form.cleaned_data["user"])
             messages.success(request, _("Lead assigned."))
-        return redirect(request.POST.get("next") or lead_detail_url(lead))
+        return redirect_to_next(request, lead_detail_url(lead))
 
 
 class LeadLoseView(LeadMoveFormView):
@@ -694,7 +689,7 @@ class FollowUpDoneView(ModulePermissionRequiredMixin, View):
         form.is_valid()
         services.complete_follow_up(follow_up, form.cleaned_data.get("outcome", ""), request.user)
         messages.success(request, _("Follow-up done."))
-        return redirect(request.POST.get("next") or "crm:followup-list")
+        return redirect_to_next(request, "crm:followup-list")
 
 
 __all__ = ["LoginRequiredMixin"]
