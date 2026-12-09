@@ -11,11 +11,13 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from core.constants import DataLevel, Module
+from core.models import Country
 from crm.models import Lead
 from customers.tests.factories import CustomerFactory
 from finance.models import ExpenseCategory
 from finance.services import record_expense
 from finance.tests.factories import MoneyAccountFactory
+from knowledge.tests.factories import KnowledgeArticleFactory
 from messaging.tests.factories import ChannelAccountFactory, ConversationFactory, InteractionFactory
 from sales.tests.factories import make_invoice, ticket_line, visa_line
 from vendors.tests.factories import VendorFactory
@@ -32,6 +34,8 @@ ALL = [
     "finance.view_expense",
     "finance.view_profit_loss",
     "sales.add_invoice",
+    "knowledge.view_knowledgearticle",
+    "knowledge.change_knowledgearticle",
 ]
 
 
@@ -52,12 +56,14 @@ def grow(n, boss, branch, vendor, account, category, channel):
     for i in range(n):
         customer = CustomerFactory(owner=boss, branch=branch)
         Lead.objects.create(
-            customer=customer, source="PHONE", service="VISA", owner=boss, branch=branch
+            customer=customer, source_id="PHONE", service="VISA", owner=boss, branch=branch
         )
         conv = ConversationFactory(channel_account=channel, customer=customer, branch=branch)
         InteractionFactory(conversation=conv, occurred_at=timezone.now() - dt.timedelta(minutes=i))
         make_invoice(customer, boss, [ticket_line(vendor), visa_line()])
         record_expense({"category": category, "amount": "100", "paid_from": account}, None, boss)
+        article = KnowledgeArticleFactory(owner=boss)
+        article.countries.set(Country.objects.filter(code__in=["SA", "TH"]))
 
 
 URLS = [
@@ -70,6 +76,7 @@ URLS = [
     "/accounts/expense-report/",
     "/accounts/profit-loss/",
     "/vendors/",
+    "/knowledge/",
 ]
 
 
@@ -101,6 +108,7 @@ def test_detail_pages_are_bounded(client, boss, branch, django_assert_max_num_qu
         (f"/inbox/{conv.pk}/", 45),
         (f"/api/inbox/{conv.pk}/messages/", 25),
         (f"/vendors/{vendor.pk}/", 60),
+        (f"/knowledge/{KnowledgeArticleFactory().pk}/", 30),
     ]:
         with django_assert_max_num_queries(limit):
             assert client.get(url).status_code == 200

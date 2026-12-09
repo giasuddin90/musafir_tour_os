@@ -297,10 +297,16 @@ def test_invoice_list_has_new_invoice_button(client, seller):
 
 
 def test_invoice_screen_follows_prototype_layout(client, seller, customer):
-    """Bill to, Items table, Margin, Summary and payment-method buttons (prototype "New invoice")."""
+    """Invoice details, Items, Margin, Summary and payment-method buttons (prototype "New invoice")."""
     client.force_login(seller)
     page = client.get(f"/invoices/new/?customer={customer.pk}").content.decode()
-    for heading in ("Bill to", "Items", "Margin on this invoice", "Summary", "Record a payment"):
+    for heading in (
+        "Invoice details",
+        "Items",
+        "Margin on this invoice",
+        "Summary",
+        "Record a payment",
+    ):
         assert heading in page
     assert 'type="radio" class="btn-check" name="pay_method"' in page
     assert 'value="CASH" checked' in page

@@ -1,14 +1,19 @@
-{% load i18n static %}<header class="print-header">
-  <div>
+{% load i18n static %}{# Customer-document header (CLAUDE.md, Customer-facing documents): logo left, company and branch right, then the document type and number. #}
+<header class="print-header">
+  <div class="print-brand">
     {% if company.logo %}<img class="print-logo" src="{% url 'core:company-logo' %}" alt="" width="160" height="64">{% else %}<img class="print-logo print-logo--brand" src="{% static 'logo/musafir-logo.png' %}" alt="" width="120" height="127">{% endif %}
-    <div class="print-company">
-      <strong>{{ company.name }}</strong><br>
-      {% if branch %}{{ branch.printed_address|linebreaksbr }}{% else %}{{ company.address|linebreaksbr }}{% endif %}<br>
-      {% if branch.phone %}{{ branch.phone }}{% else %}{{ company.phone }}{% endif %}{% if company.email %} · {{ company.email }}{% endif %}<br>
-      {% if company.trade_licence_no %}{% translate "Trade licence" %}: {{ company.trade_licence_no }}{% endif %}
-      {% if company.iata_code %} · IATA: {{ company.iata_code }}{% endif %}
-      {% if company.atab_no %} · ATAB: {{ company.atab_no }}{% endif %}
-    </div>
   </div>
-  <div class="print-title">{{ doc_title }}{% if doc_number %}<div class="h6 mono mb-0">{{ doc_number }}</div>{% endif %}</div>
+  <address class="print-company">
+    <strong class="print-company-name">{{ company.name }}</strong>
+    {% if branch %}<span class="d-block">{{ branch.name }}</span>{% endif %}
+    <span class="d-block">{% if branch %}{{ branch.printed_address|linebreaksbr }}{% else %}{{ company.address|linebreaksbr }}{% endif %}</span>
+    <span class="d-block">{% firstof branch.phone company.phone %}{% if branch.email or company.email %} · {% firstof branch.email company.email %}{% endif %}{% if company.website %} · {{ company.website }}{% endif %}</span>
+    {% if company.trade_licence_no or company.iata_code or company.atab_no %}
+    <span class="print-licences">{% if company.trade_licence_no %}<span>{% translate "Trade licence" %}: <span class="mono">{{ company.trade_licence_no }}</span></span>{% endif %}{% if company.iata_code %}<span>IATA: <span class="mono">{{ company.iata_code }}</span></span>{% endif %}{% if company.atab_no %}<span>ATAB: <span class="mono">{{ company.atab_no }}</span></span>{% endif %}</span>
+    {% endif %}
+  </address>
 </header>
+<div class="print-title">
+  <h1 class="print-doc-type mono">{{ doc_title }}</h1>
+  {% if doc_number %}<span class="print-doc-number mono">{{ doc_number }}</span>{% endif %}
+</div>

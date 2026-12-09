@@ -9,6 +9,7 @@ import datetime as dt
 from typing import Any
 
 from django import forms
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import ServiceType
@@ -124,5 +125,15 @@ def detail_rows(line: Any) -> list[tuple[str, str]]:
     for name in DETAIL_FIELDS.get(line.service_type, []):
         value = (line.details or {}).get(name)
         if value not in (None, ""):
-            rows.append((str(LABELS[name]), str(value)))
+            rows.append((str(LABELS[name]), _display(value)))
     return rows
+
+
+def _display(value: Any) -> str:
+    """Show ISO dates stored in `details` the way the rest of the app shows dates."""
+    text = str(value)
+    try:
+        parsed = dt.date.fromisoformat(text)
+    except ValueError:
+        return text
+    return date_format(parsed, "d M Y")

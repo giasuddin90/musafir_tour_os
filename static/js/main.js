@@ -1,6 +1,7 @@
 // Entry point. Loads only the modules a page asks for via data-module="name other".
 // JavaScript only enhances pages; every form and link also works without it (Constitution III).
 const KNOWN_MODULES = new Set([
+  "print",
   "notifications",
   "kanban",
   "search",
@@ -12,6 +13,7 @@ const KNOWN_MODULES = new Set([
   "sidebar",
   "sign-in",
   "cursor-glow",
+  "menu",
 ]);
 
 const requested = new Set();

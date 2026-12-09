@@ -4,19 +4,41 @@
 import { fetchJSON } from "../utils/api.js";
 import { debounce, formatBDT } from "../utils/dom.js";
 
+// Record payment: live "applied / kept as credit" split under the invoice list.
+function initPaymentSplit(root) {
+  const split = root.querySelector("[data-split]");
+  const amount = root.querySelector("[name=amount]");
+  if (!split || !amount) return;
+  const inputs = [...root.querySelectorAll(".pay-alloc__input")];
+  const toCents = (value) => Math.round((parseFloat(value) || 0) * 100);
+  const update = () => {
+    const applied = inputs.reduce((sum, input) => sum + toCents(input.value), 0);
+    const left = toCents(amount.value) - applied;
+    split.querySelector("[data-applied]").textContent = formatBDT(applied / 100);
+    const leftNode = split.querySelector("[data-left]");
+    leftNode.textContent = left < 0 ? `${formatBDT(left / 100)} (${split.dataset.overLabel})` : formatBDT(left / 100);
+    leftNode.classList.toggle("text-danger", left < 0);
+  };
+  [amount, ...inputs].forEach((input) => input.addEventListener("input", update));
+  split.hidden = false;
+  update();
+}
+
 function initPaymentForm(root) {
+  initPaymentSplit(root);
   const url = root.dataset.duplicateUrl;
   const box = root.querySelector("[data-duplicate-result]");
-  const method = root.querySelector("[name=method]");
+  const methods = [...root.querySelectorAll("[name=method]")];
   const reference = root.querySelector("[name=reference]");
-  if (!url || !box || !method || !reference) return;
+  if (!url || !box || !methods.length || !reference) return;
+  const methodValue = () => (methods.find((m) => m.checked) || methods[0]).value;
   const check = debounce(async () => {
     if (!reference.value.trim()) {
       box.hidden = true;
       return;
     }
     try {
-      const data = await fetchJSON(`${url}?method=${encodeURIComponent(method.value)}&reference=${encodeURIComponent(reference.value.trim())}`);
+      const data = await fetchJSON(`${url}?method=${encodeURIComponent(methodValue())}&reference=${encodeURIComponent(reference.value.trim())}`);
       box.hidden = !data.duplicate;
       if (data.duplicate) box.textContent = `Possible duplicate: ${data.payment.number} (${formatBDT(data.payment.amount)}, ${data.payment.date}).`;
     } catch {
@@ -24,7 +46,7 @@ function initPaymentForm(root) {
     }
   }, 400);
   reference.addEventListener("input", check);
-  method.addEventListener("change", check);
+  methods.forEach((m) => m.addEventListener("change", check));
 }
 
 const REFERENCE_HINTS = {

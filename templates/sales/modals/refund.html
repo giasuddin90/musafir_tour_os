@@ -1,26 +1,41 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% translate "Refund" %}{% endblock %}
-{% block page_title %}{% translate "Refund" %}: {{ line.description }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}{% translate "Request a refund" %}{% endblock %}
 {% block page_meta %}{{ line.invoice }}{% endblock %}
 {% block content %}
-<div class="row g-3" data-module="line-actions" data-kind="refund" data-preview-url="{% url 'sales:api-refund-preview' line.invoice_id line.pk %}">
-  <div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
-    {% csrf_token %}{% include "includes/form_fields.html" %}
-    {% if not line.vendor %}<p class="small text-body-secondary">{% translate "Direct service: only the customer side is refunded." %}</p>{% endif %}
-    <p class="small text-body-secondary">{% translate "The refund needs approval by a user with refund approval rights." %}</p>
-    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Request refund" %}</button><a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a></div>
-  </div></form></div>
-  <div class="col-lg-6"><section class="card mf-card"><div class="card-body">
-    <h2 class="h6">{% translate "Preview" %}</h2>
-    <dl class="mf-dl" data-preview aria-live="polite">
-      <dt>{% translate "Line total" %}</dt><dd data-key="line_current_total">—</dd>
-      <dt>{% translate "Paid for this line" %}</dt><dd data-key="paid_for_line">—</dd>
-      <dt>{% translate "Customer refund" %}</dt><dd data-key="customer_refund">—</dd>
-      <dt>{% translate "Customer still owes" %}</dt><dd data-key="customer_still_owes">—</dd>
-      {% if show_cost %}<dt>{% translate "Vendor penalty" %}</dt><dd data-key="vendor_penalty">—</dd><dt>{% translate "Line profit after" %}</dt><dd data-key="line_profit_after">—</dd>{% endif %}
-    </dl>
-    <p class="small text-danger js-error" hidden></p>
-  </div></section></div>
+<div class="mf-stack" data-module="line-actions" data-kind="refund" data-preview-url="{% url 'sales:api-refund-preview' line.invoice_id line.pk %}">
+  {% include "sales/includes/invoice_context.html" with invoice=line.invoice line=line %}
+  <form method="post" class="mf-stack">
+    {% csrf_token %}
+    <div class="inv-layout">
+      <div class="inv-layout__main">
+        <section class="card mf-card inv-sec" aria-labelledby="rf-h"><div class="card-body">
+          <h2 class="h6" id="rf-h">{% translate "Refund details" %}</h2>
+          {% include "includes/form_fields.html" %}
+          <p class="inv-hint mb-0">{% if not line.vendor %}{% translate "Direct service: only the customer side is refunded." %} {% endif %}{% translate "A user with refund approval rights approves it before any money moves." %}</p>
+        </div></section>
+      </div>
+      <aside class="inv-layout__side">
+        <section class="card mf-card inv-sec" aria-labelledby="pv-h"><div class="card-body">
+          <h2 class="h6" id="pv-h">{% translate "What happens" %}</h2>
+          <dl class="inv-sum" data-preview aria-live="polite">
+            <div class="inv-sum__row"><dt>{% translate "Service total" %}</dt><dd data-key="line_current_total">—</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Paid for this service" %}</dt><dd data-key="paid_for_line">—</dd></div>
+            <div class="inv-sum__row inv-sum__total"><dt>{% translate "Back to customer" %}</dt><dd data-key="customer_refund">—</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Customer still owes" %}</dt><dd data-key="customer_still_owes">—</dd></div>
+            {% if show_cost %}<div class="inv-sum__row"><dt>{% translate "Vendor penalty" %}</dt><dd data-key="vendor_penalty">—</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Profit after" %}</dt><dd data-key="line_profit_after">—</dd></div>{% endif %}
+          </dl>
+          <p class="small text-danger js-error mb-0" hidden></p>
+        </div></section>
+      </aside>
+    </div>
+    <div class="pay-foot">
+      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a>
+      <button class="btn btn-primary" type="submit">{% translate "Request refund" %}</button>
+    </div>
+  </form>
 </div>
 {% endblock %}

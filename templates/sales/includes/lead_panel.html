@@ -1,7 +1,24 @@
 {% load i18n money %}{% if mode == "actions" %}{% if lead.customer and perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}?lead={{ lead.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
-{% elif mode == "panel" and panels %}<section class="card mf-card"><div class="card-body">
-  <h2 class="h6">{% translate "Customer balance" %}</h2>
-  <dl class="mf-dl"><dt>{% translate "Balance" %}</dt><dd>{{ panels.balance|bdt }}</dd><dt>{% translate "Credit" %}</dt><dd>{{ panels.credit|bdt }}</dd></dl>
-  <h2 class="h6 mt-2">{% translate "Invoices" %}</h2>
-  <ul class="list-unstyled mb-0">{% for inv in panels.invoices %}<li><a href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv }}</a> · {{ inv.total|bdt }} {% include "includes/status_badge.html" with status=inv.status %}</li>{% empty %}<li class="small text-body-secondary">{% translate "No invoices yet." %}</li>{% endfor %}</ul>
-</div></section>{% endif %}
+{% elif mode == "panel" and panels %}<section class="card mf-card lead-sales" aria-labelledby="lead-sales-title">
+  <div class="card-body">
+    <h2 class="h6" id="lead-sales-title">{% translate "Sales" %}</h2>
+    <dl class="inv-sum lead-sales__sum">
+      <div class="inv-sum__row"><dt>{% translate "Balance due" %}</dt><dd class="lead-sales__due{% if panels.balance > 0 %} lead-sales__due--owed{% endif %}">{{ panels.balance|bdt }}</dd></div>
+      {% if panels.credit %}<div class="inv-sum__row"><dt>{% translate "Credit held" %}</dt><dd>{{ panels.credit|bdt }}</dd></div>{% endif %}
+    </dl>
+  </div>
+  {% if panels.invoices %}
+  <ul class="mf-rows lead-sales__list" aria-label="{% translate 'Invoices from this lead' %}">
+    {% for inv in panels.invoices %}
+    <li class="mf-row">
+      <div class="mf-row__main">
+        <div class="mf-row__top"><a class="mf-id stretched-link" href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv }}</a>{% include "includes/status_badge.html" with status=inv.status %}</div>
+        <span class="mf-row__sub">{{ inv.issue_date|date:"d M Y" }} · <span class="mono">{{ inv.total|bdt }}</span>{% if inv.balance_due %} · {% blocktranslate with b=inv.balance_due|bdt %}{{ b }} due{% endblocktranslate %}{% endif %}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="lead-sales__empty">{% translate "No invoices from this lead yet." %}</p>
+  {% endif %}
+</section>{% endif %}

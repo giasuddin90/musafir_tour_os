@@ -3,4 +3,7 @@
 {% block title %}{{ payment.number }}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}">{% endblock %}
 {% block body_class %}print-body{% endblock %}
-{% block shell %}<main id="main" class="print-page"><div class="print-actions"><a href="{% url 'sales:payment-detail' payment.pk %}">{% translate "Back" %}</a></div>{% include "sales/print/_receipt_body.html" %}</main>{% endblock %}
+{% block shell %}<main id="main" class="print-page">
+  {% url 'sales:payment-detail' payment.pk as back_url %}{% include "sales/print/_toolbar.html" with back_label=_("Back to payment") %}
+  {% include "sales/print/_receipt_body.html" %}
+</main>{% endblock %}

@@ -11,8 +11,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from django.conf import settings
-from django.core import signing
 from django.core.paginator import Page, Paginator
 from django.db import transaction
 from django.db.models import Q
@@ -46,7 +44,6 @@ from sales.models import (
     PaymentAllocation,
 )
 
-SHARE_SALT = "musafir.share"
 SHARE_KINDS: dict[str, Any] = {"i": Invoice, "r": Payment, "n": CustomerRefundPayout}
 
 # --------------------------------------------------------------------------- helpers
@@ -993,6 +990,7 @@ def pay_out_customer_refund(
         number=next_document_number(DocType.REFUND_NOTE, branch, paid_on),
         refund=refund,
         customer=customer,
+        branch=branch,
         amount=value,
         paid_on=paid_on,
         method=method,
@@ -1098,29 +1096,27 @@ def invoices_for_lead(lead: Any, user: Any) -> Any:
 
 def share_token(kind: str, obj: Any) -> str:
     """Signed token for `/s/<kind>/<token>/` (30-day expiry is checked when opened)."""
-    return signing.TimestampSigner(salt=SHARE_SALT).sign(f"{kind}:{obj.pk}")
+    from core import sharing
+
+    return sharing.sign(kind, obj.pk)
 
 
 def share_link(document: Any) -> str:
     """Absolute signed link to the read-only share page of an invoice, receipt or refund note."""
+    from core import sharing
+
     kind = {Invoice: "i", Payment: "r", CustomerRefundPayout: "n"}[type(document)]
     type(document).objects.filter(pk=document.pk).update(share_token_issued_at=timezone.now())
-    return f"{settings.SITE_BASE_URL}/s/{kind}/{share_token(kind, document)}/"
+    return sharing.url(kind, document.pk)
 
 
 def resolve_share_token(kind: str, token: str) -> Any:
     """The shared document, or None when the token is invalid or older than 30 days."""
+    from core import sharing
+
     model = SHARE_KINDS.get(kind)
-    if model is None:
-        return None
-    try:
-        value = signing.TimestampSigner(salt=SHARE_SALT).unsign(
-            token, max_age=dt.timedelta(days=settings.SHARE_LINK_MAX_AGE_DAYS)
-        )
-    except signing.BadSignature:
-        return None
-    prefix, _sep, pk = value.partition(":")
-    if prefix != kind:
+    pk = sharing.unsign(kind, token) if model is not None else None
+    if pk is None:
         return None
     found: Any = model._default_manager.filter(pk=pk).first()
     return found

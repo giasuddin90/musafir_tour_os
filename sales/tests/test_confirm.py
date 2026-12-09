@@ -33,7 +33,7 @@ def test_vat_snapshot_and_lead_won(seller, customer, abc, make_user):
 
     clear_settings_cache()
     lead = Lead.objects.create(
-        customer=customer, source="PHONE", service="VISA", owner=seller, branch=customer.branch
+        customer=customer, source_id="PHONE", service="VISA", owner=seller, branch=customer.branch
     )
     inv = make_invoice(customer, seller, [visa_line("10000")], lead=lead)
     assert inv.vat_applies and inv.vat_rate_snapshot == D("15.00")

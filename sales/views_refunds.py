@@ -5,18 +5,21 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
 
+from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from customers.models import Customer
 from sales import services
 from sales.forms import PayoutForm, RejectForm
 from sales.models import Invoice, LineRefund
+from sales.querysets import refund_summary
 
 
 def scoped_refunds(user: Any) -> Any:
@@ -41,10 +44,16 @@ class RefundListView(ModulePermissionRequiredMixin, View):
             qs = qs.filter(status="APPROVED", customer_settlement="PENDING")
         elif status:
             qs = qs.filter(status=status)
+        page = Paginator(qs, PAGE_SIZE).get_page(request.GET.get("page"))
         return render(
             request,
             "sales/refunds/refund_list.html",
-            {"refunds": qs[:200], "status": status, "reject_form": RejectForm()},
+            {
+                "page_obj": page,
+                "status": status,
+                "summary": refund_summary(scoped_refunds(request.user)),
+                "reject_form": RejectForm(),
+            },
         )
 
 

@@ -1,5 +1,7 @@
 """Service list settings (FR-035)."""
 
+from typing import Any
+
 from django.utils.translation import gettext_lazy as _
 
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
@@ -24,9 +26,24 @@ class ServiceListView(SettingsListView):
     create_perm = "sales.add_serviceitem"
     edit_url_name = "sales:service-edit"
     search_fields = ("name",)
+    template_name = "sales/settings/service_list.html"
+
+    def get_queryset(self) -> Any:
+        """Services with their vendor, for the list."""
+        return super().get_queryset().select_related("default_vendor")
 
 
-class ServiceCreateView(SettingsCreateView):
+class _ServiceHelpMixin:
+    """Adds the panel that explains how a service fills in an invoice line."""
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Context with the help panel."""
+        ctx: dict[str, Any] = super().get_context_data(**kwargs)  # type: ignore[misc]
+        ctx["help_template"] = "sales/settings/_service_help.html"
+        return ctx
+
+
+class ServiceCreateView(_ServiceHelpMixin, SettingsCreateView):
     """Add a service."""
 
     model = ServiceItem
@@ -36,7 +53,7 @@ class ServiceCreateView(SettingsCreateView):
     list_url_name = "sales:service-list"
 
 
-class ServiceUpdateView(SettingsUpdateView):
+class ServiceUpdateView(_ServiceHelpMixin, SettingsUpdateView):
     """Edit a service."""
 
     model = ServiceItem

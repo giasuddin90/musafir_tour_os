@@ -1,10 +1,28 @@
 {% load i18n money %}
 {% include "includes/company_header.html" with doc_title=_("Receipt") doc_number=payment.number %}
-<dl class="mf-dl mb-3">
-  <dt>{% translate "Received from" %}</dt><dd>{{ payment.customer.name }}</dd>
-  <dt>{% translate "Date" %}</dt><dd>{{ payment.received_on|date:"d M Y" }}</dd>
-  <dt>{% translate "Amount" %}</dt><dd><strong>{{ payment.amount|bdt }}</strong></dd>
-  <dt>{% translate "Method" %}</dt><dd>{{ payment.get_method_display }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</dd>
-  <dt>{% translate "For" %}</dt><dd>{% for a in allocations %}{% if a.invoice %}{{ a.invoice.number }}{% else %}{% translate "Opening balance" %}{% endif %} ({{ a.amount|bdt }}){% if not forloop.last %}, {% endif %}{% empty %}{% translate "Advance / customer credit" %}{% endfor %}</dd>
-</dl>
-<p class="small">{% translate "Thank you for your payment." %}</p>
+<section class="doc-parties">
+  <div class="doc-party">
+    <h2 class="doc-label">{% translate "Received from" %}</h2>
+    <p class="doc-party__name">{{ payment.customer.name }}</p>
+  </div>
+  <dl class="doc-facts">
+    <div><dt>{% translate "Date" %}</dt><dd>{{ payment.received_on|date:"d M Y" }}</dd></div>
+    <div><dt>{% translate "Method" %}</dt><dd>{{ payment.get_method_display }}</dd></div>
+    {% if payment.reference %}<div><dt>{% translate "Reference" %}</dt><dd class="doc-num">{{ payment.reference }}</dd></div>{% endif %}
+  </dl>
+</section>
+<div class="doc-amount">
+  <span class="doc-label">{% translate "Amount received" %}</span>
+  <strong class="doc-amount__value">{{ payment.amount|bdt }}</strong>
+</div>
+<table class="print-table doc-lines">
+  <caption class="doc-label">{% translate "Applied to" %}</caption>
+  <tbody>
+  {% for a in allocations %}
+    <tr><th scope="row">{% if a.invoice %}{% translate "Invoice" %} <span class="doc-num">{{ a.invoice.number }}</span>{% else %}{% translate "Opening balance" %}{% endif %}</th><td class="num">{{ a.amount|bdt }}</td></tr>
+  {% empty %}
+    <tr><th scope="row">{% translate "Advance kept as customer credit" %}</th><td class="num">{{ payment.amount|bdt }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="doc-thanks">{% translate "Thank you for your payment." %}</p>

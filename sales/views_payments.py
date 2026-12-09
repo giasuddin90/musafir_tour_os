@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from django.contrib import messages
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -17,8 +19,11 @@ from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from customers.models import Customer
 from sales import services
+from sales.amounts import unapplied_amount
+from sales.constants import CustomerPaymentMethod
 from sales.forms import PaymentForm
 from sales.models import CustomerRefundPayout, Invoice, Payment
+from sales.querysets import payment_summary
 
 
 class PaymentCreateView(ModulePermissionRequiredMixin, View):
@@ -49,6 +54,7 @@ class PaymentCreateView(ModulePermissionRequiredMixin, View):
         return {
             "customer": customer,
             "invoices": invoices,
+            "owed": sum((i.balance_due for i in invoices), Decimal("0")),
             "opening": opening,
             "opening_due": services.opening_outstanding(opening) if opening else 0,
             "credit": services.customer_credit(customer),
@@ -124,18 +130,34 @@ class PaymentListView(ModulePermissionRequiredMixin, ListView):
     paginate_by = PAGE_SIZE
 
     def get_queryset(self) -> Any:
-        """Search by number, customer or reference."""
+        """Search by number, customer or reference; filter by method."""
         qs = Payment.objects.visible_to(self.request.user).select_related(
             "customer", "receiving_account"
         )
+        method = self.request.GET.get("method", "")
+        if method in CustomerPaymentMethod.values:
+            qs = qs.filter(method=method)
         q = self.request.GET.get("q", "").strip()
         if q:
-            from django.db.models import Q
-
             qs = qs.filter(
                 Q(number__icontains=q) | Q(customer__name__icontains=q) | Q(reference__icontains=q)
             )
         return qs
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Summary strip and method tabs."""
+        ctx = super().get_context_data(**kwargs)
+        g = self.request.GET
+        ctx.update(
+            {
+                "summary": payment_summary(
+                    Payment.objects.visible_to(self.request.user), timezone.localdate()
+                ),
+                "methods": CustomerPaymentMethod.choices,
+                "filtered": bool(g.get("q") or g.get("method")),
+            }
+        )
+        return ctx
 
 
 class PaymentDetailView(ModulePermissionRequiredMixin, View):
@@ -146,12 +168,20 @@ class PaymentDetailView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Detail."""
         payment = get_object_or_404(
-            Payment.objects.visible_to(request.user).select_related("customer"), pk=pk
+            Payment.objects.visible_to(request.user).select_related(
+                "customer", "receiving_account", "received_by", "branch"
+            ),
+            pk=pk,
         )
+        allocations = list(payment.allocations.select_related("invoice"))
         return render(
             request,
             "sales/payments/payment_detail.html",
-            {"payment": payment, "allocations": payment.allocations.select_related("invoice")},
+            {
+                "payment": payment,
+                "allocations": allocations,
+                "unapplied": unapplied_amount(payment),
+            },
         )
 
     def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
@@ -194,7 +224,10 @@ class RefundNotePrintView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Print (scope via the customer)."""
         payout = get_object_or_404(
-            CustomerRefundPayout.objects.select_related("customer", "refund__line__invoice"), pk=pk
+            CustomerRefundPayout.objects.select_related(
+                "customer", "branch", "refund__line__invoice"
+            ),
+            pk=pk,
         )
         allowed = (
             payout.paid_by_id == request.user.pk
@@ -210,7 +243,7 @@ class RefundNotePrintView(ModulePermissionRequiredMixin, View):
         return render(
             request,
             "sales/print/refund_note.html",
-            {"payout": payout, "branch": payout.customer.branch},
+            {"payout": payout, "branch": payout.branch},
         )
 
 

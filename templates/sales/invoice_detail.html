@@ -1,93 +1,213 @@
 {% extends "base.html" %}
-{% load i18n money static %}
+{% load i18n money static core_tags %}
 {% block title %}{{ invoice }}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
-{% block page_title %}{{ invoice }} {% if totals.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=totals.status %}{% endif %}{% endblock %}
-{% block page_meta %}{% translate "Invoice" %} · <a href="{% url 'customers:detail' invoice.customer.pk %}">{{ invoice.customer }}</a>{% endblock %}
-{% block page_actions %}{% if invoice.is_draft %}
-{% if perms.sales.change_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-edit' invoice.pk %}">{% translate "Edit draft" %}</a>{% endif %}
-<form method="post" action="{% url 'sales:invoice-confirm' invoice.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Confirm" %}</button></form>
-{% if perms.sales.delete_invoice %}<form method="post" action="{% url 'sales:invoice-delete' invoice.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Delete draft" %}</button></form>{% endif %}
+{% block page_title %}<span class="inv-docno">{{ invoice }}</span> {% if totals.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=totals.status %}{% endif %}{% endblock %}
+{% block page_meta %}{% translate "Invoice" %}{% endblock %}
+{% block page_actions %}
+{% if invoice.is_draft %}
+  {% if perms.sales.change_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-edit' invoice.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit draft" %}</a>{% endif %}
+  {% if perms.sales.delete_invoice %}
+  <details class="mf-menu" data-module="menu">
+    <summary class="btn btn-outline-secondary" aria-label="{% translate 'More actions' %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+    <div class="mf-menu__list">
+      <form method="post" action="{% url 'sales:invoice-delete' invoice.pk %}">{% csrf_token %}<button class="mf-menu__item mf-menu__item--danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete draft" %}</button></form>
+    </div>
+  </details>
+  {% endif %}
+  <form method="post" action="{% url 'sales:invoice-confirm' invoice.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Confirm invoice" %}</button></form>
 {% else %}
-<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-print' invoice.pk %}">{% translate "Print" %}</a>
-{% if totals.balance_due and perms.sales.add_payment and invoice.state == "CONFIRMED" %}<a class="btn btn-primary" href="{% url 'sales:payment-new' %}?customer={{ invoice.customer.pk }}&invoice={{ invoice.pk }}">{% translate "Record payment" %}</a>{% endif %}
-{% if invoice.state == "CONFIRMED" and perms.sales.request_refund %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-refund' invoice.pk %}">{% translate "Refund all" %}</a>{% endif %}
-{% if invoice.state == "CONFIRMED" and perms.sales.cancel_invoice and not payments %}<a class="btn btn-outline-danger" href="{% url 'sales:invoice-cancel' invoice.pk %}">{% translate "Cancel invoice" %}</a>{% endif %}
-{% endif %}{% endblock %}
+  <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-print' invoice.pk %}" aria-label="{% translate 'Print' %}"><i class="bi bi-printer" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Print" %}</span></a>
+  {% if invoice.state == "CONFIRMED" %}{% if perms.sales.request_refund or perms.sales.cancel_invoice and not payments %}
+  <details class="mf-menu" data-module="menu">
+    <summary class="btn btn-outline-secondary" aria-label="{% translate 'More actions' %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+    <div class="mf-menu__list">
+      {% if perms.sales.request_refund %}<a class="mf-menu__item" href="{% url 'sales:invoice-refund' invoice.pk %}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {% translate "Refund all" %}</a>{% endif %}
+      {% if perms.sales.cancel_invoice and not payments %}<a class="mf-menu__item mf-menu__item--danger" href="{% url 'sales:invoice-cancel' invoice.pk %}"><i class="bi bi-x-circle" aria-hidden="true"></i> {% translate "Cancel invoice" %}</a>{% endif %}
+    </div>
+  </details>
+  {% endif %}{% endif %}
+  {% if totals.balance_due and perms.sales.add_payment and invoice.state == "CONFIRMED" %}<a class="btn btn-primary" href="{% url 'sales:payment-new' %}?customer={{ invoice.customer.pk }}&invoice={{ invoice.pk }}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Record payment" %}</a>{% endif %}
+{% endif %}
+{% endblock %}
 {% block content %}
-<div class="row g-3">
-  <div class="col-lg-8">
-    {% for card in cards %}
-    <section class="card mf-card inv-card" aria-labelledby="line-{{ card.line.pk }}">
-      <header class="card-header mf-card__head">
-        <h2 class="mf-card__title" id="line-{{ card.line.pk }}">{{ card.line.description }} <span class="small text-body-secondary">{{ card.line.get_service_type_display }}</span></h2>
-        {% include "includes/status_badge.html" with status=card.amounts.status %}
-      </header>
-      <div class="card-body">
-        <div class="row">
-          <div class="col-md-6"><dl class="mf-dl">
-            {% for label, value in card.details %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
-            {% if card.line.travel_date %}<dt>{% translate "Travel date" %}</dt><dd>{{ card.line.travel_date|date:"d M Y" }}</dd>{% endif %}
-            {% with travellers=card.line.travellers.all %}{% if travellers %}<dt>{% translate "Travellers" %}</dt><dd>{{ travellers|join:", " }}</dd>{% endif %}{% endwith %}
-          </dl></div>
-          <div class="col-md-6"><dl class="mf-dl">
-            <dt>{% translate "Price" %}</dt><dd>{{ card.amounts.line_total|bdt }}</dd>
-            {% if card.amounts.reissue_charges %}<dt>{% translate "Reissue charges" %}</dt><dd>{{ card.amounts.reissue_charges|bdt }}</dd>{% endif %}
-            {% if card.line.vat_amount or card.amounts.reissue_vat %}<dt>{% translate "VAT" %}</dt><dd>{{ card.line.vat_amount|add:card.amounts.reissue_vat|bdt }}</dd>{% endif %}
-            {% if card.amounts.revenue_reversed %}<dt>{% translate "Refunded" %}</dt><dd>−{{ card.amounts.revenue_reversed|add:card.amounts.vat_reversed|bdt }}</dd>{% endif %}
-            {% if show_cost %}
-              <dt>{% translate "Vendor" %}</dt><dd>{{ card.line.vendor|default:_("Direct service") }}</dd>
-              {% if card.line.vendor %}<dt>{% translate "Vendor cost" %}</dt><dd>{% if card.line.vendor_cost_missing %}<span class="text-danger">{% translate "Vendor cost missing" %}</span>{% else %}{{ card.amounts.current_vendor_cost|bdt }}{% endif %}</dd>{% endif %}
-              <dt>{% translate "Profit" %}</dt><dd>{% include "includes/money.html" with amount=card.amounts.profit %}</dd>
-            {% endif %}
-          </dl></div>
-        </div>
-        {% if show_cost and card.expenses %}
-          <p class="small mb-1"><strong>{% translate "Linked expenses" %}:</strong> {% for e in card.expenses %}<a href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a> {{ e.amount|bdt }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
-        {% endif %}
-        {% include "includes/history_timeline.html" with entries=card.history %}
-        {% if invoice.state == "CONFIRMED" %}
-        <div class="d-flex flex-wrap gap-2 mt-2">
-          {% if card.amounts.status == "CONFIRMED" or card.amounts.status == "REISSUED" %}
-            {% if perms.sales.reissue_invoiceline %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:line-reissue' invoice.pk card.line.pk %}">{% translate "Reissue" %}</a>{% endif %}
-            {% if perms.sales.request_refund %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:line-refund' invoice.pk card.line.pk %}">{% translate "Refund" %}</a>{% endif %}
-          {% endif %}
-          {% if show_cost and card.line.vendor and perms.sales.change_invoiceline or show_cost and card.line.vendor and perms.vendors.change_vendor %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:vendor-cost' invoice.pk card.line.pk %}">{% if card.line.vendor_cost_missing %}{% translate "Enter vendor cost" %}{% else %}{% translate "Correct vendor cost" %}{% endif %}</a>{% endif %}
-          {% if show_cost and perms.finance.add_expense %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'finance:expense-new' %}?line={{ card.line.pk }}">{% translate "Add expense for this line" %}</a>{% endif %}
-        </div>
-        {% endif %}
+<div class="mf-stack">
+
+  {% if invoice.state == "CANCELLED" %}
+  <div class="mf-warning-box" role="status"><strong>{% translate "Cancelled" %}</strong> {{ invoice.cancelled_at|date:"d M Y" }} · {{ invoice.cancelled_by }}{% if invoice.cancel_reason %}: {{ invoice.cancel_reason }}{% endif %}</div>
+  {% endif %}
+
+  <header class="inv-head">
+    <div class="inv-head__who">
+      <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ invoice.customer.name|initials }}</span>
+      <div class="inv-head__name">
+        <a class="inv-head__customer" href="{% url 'customers:detail' invoice.customer.pk %}">{{ invoice.customer }}</a>
+        {% if perms.customers.view_customer %}<span class="inv-head__contact">{% if invoice.customer.primary_phone %}<span>{{ invoice.customer.primary_phone }}</span>{% endif %}{% if invoice.customer.email %}<span>{{ invoice.customer.email }}</span>{% endif %}</span>{% endif %}
       </div>
-    </section>
-    {% endfor %}
-  </div>
-  <aside class="col-lg-4">
-    <section class="card mf-card"><div class="card-body">
-      <h2 class="h6">{% translate "Balance" %}</h2>
-      <dl class="mf-dl">
-        <dt>{% translate "Subtotal" %}</dt><dd>{{ totals.subtotal|bdt }}</dd>
-        {% if totals.discount_total %}<dt>{% translate "Discount" %}</dt><dd>−{{ totals.discount_total|bdt }}</dd>{% endif %}
-        {% if totals.reissue_total %}<dt>{% translate "Reissue charges" %}</dt><dd>{{ totals.reissue_total|bdt }}</dd>{% endif %}
-        {% if totals.refund_reversal_total %}<dt>{% translate "Refunds" %}</dt><dd>−{{ totals.refund_reversal_total|bdt }}</dd>{% endif %}
-        {% if invoice.vat_applies %}<dt>{% blocktranslate with r=invoice.vat_rate_snapshot %}VAT {{ r }}%{% endblocktranslate %}</dt><dd>{{ totals.vat_amount|bdt }}</dd>{% endif %}
-        <dt><strong>{% translate "Total" %}</strong></dt><dd><strong>{{ totals.total|bdt }}</strong></dd>
-        <dt>{% translate "Paid" %}</dt><dd>{{ totals.amount_settled|bdt }}</dd>
-        <dt><strong>{% translate "Balance due" %}</strong></dt><dd><strong>{{ totals.balance_due|bdt }}</strong></dd>
-        <dt>{% translate "Due date" %}</dt><dd>{{ invoice.due_date|date:"d M Y" }}</dd>
-        {% if show_cost %}<dt>{% translate "Profit" %}</dt><dd>{% include "includes/money.html" with amount=totals.profit %}</dd>{% endif %}
-      </dl>
-    </div></section>
-    {% if instalments %}<section class="card mf-card"><div class="card-body"><h2 class="h6">{% translate "Instalments" %}</h2><ul class="list-unstyled mb-0">{% for i in instalments %}<li>{{ i.due_date|date:"d M Y" }} — {{ i.amount|bdt }}</li>{% endfor %}</ul></div></section>{% endif %}
-    <section class="card mf-card"><div class="card-body">
-      <h2 class="h6">{% translate "Payments" %}</h2>
-      <ul class="list-unstyled mb-0">{% for a in payments %}<li><a href="{% url 'sales:payment-detail' a.payment.pk %}">{{ a.payment.number }}</a> · {{ a.payment.received_on|date:"d M" }} · {{ a.amount|bdt }} ({{ a.payment.get_method_display }})</li>{% empty %}<li class="small text-body-secondary">{% translate "No payments yet." %}</li>{% endfor %}</ul>
-    </div></section>
-    {% if invoice.state == "CONFIRMED" %}
-    <section class="card mf-card"><div class="card-body">
-      <h2 class="h6">{% translate "Share" %}</h2>
-      <form method="post" action="{% url 'sales:invoice-share' invoice.pk %}">{% csrf_token %}{% for f in send_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Send link" %}</button></form>
-    </div></section>
+    </div>
+    <dl class="inv-head__facts">
+      <div><dt>{% translate "Issued" %}</dt><dd>{{ invoice.issue_date|date:"d M Y" }}</dd></div>
+      <div><dt>{% translate "Due" %}</dt><dd{% if totals.is_overdue %} class="text-danger"{% endif %}>{{ invoice.due_date|date:"d M Y" }}</dd></div>
+      <div><dt>{% translate "Sales" %}</dt><dd>{{ invoice.owner }}</dd></div>
+      <div><dt>{% translate "Branch" %}</dt><dd>{{ invoice.branch }}</dd></div>
+    </dl>
+  </header>
+
+  <section class="inv-kpis" aria-label="{% translate 'Summary' %}">
+    <div class="mf-stat inv-kpi">
+      <span class="mf-stat__label">{% translate "Total" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ totals.total|bdt }}</span>
+      <span class="inv-kpi__note">{% blocktranslate count n=cards|length %}{{ n }} service{% plural %}{{ n }} services{% endblocktranslate %}</span>
+    </div>
+    <div class="mf-stat inv-kpi">
+      <span class="mf-stat__label">{% translate "Paid" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ totals.amount_settled|bdt }}</span>
+      <span class="inv-kpi__progress">
+        <progress class="mf-bar mf-bar--accent inv-kpi__bar" max="100" value="{{ paid_percent }}" aria-label="{% translate 'Paid' %}">{{ paid_percent }}%</progress>
+        <span class="inv-kpi__note">{{ paid_percent }}%</span>
+      </span>
+    </div>
+    <div class="mf-stat inv-kpi inv-kpi--balance{% if totals.balance_due %} inv-kpi--due{% endif %}">
+      <span class="mf-stat__label">{% translate "Balance due" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ totals.balance_due|bdt }}</span>
+      <span class="inv-kpi__note">{% if invoice.is_draft %}{% translate "Not issued yet" %}{% elif totals.is_overdue %}{% blocktranslate with d=invoice.due_date|timesince:today %}Overdue by {{ d }}{% endblocktranslate %}{% elif totals.balance_due %}{% blocktranslate with d=invoice.due_date|date:"d M Y" %}Due {{ d }}{% endblocktranslate %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Nothing outstanding" %}{% endif %}</span>
+    </div>
+    {% if show_cost %}
+    <div class="mf-stat inv-kpi inv-kpi--profit">
+      <span class="mf-stat__label">{% translate "Profit" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{% include "includes/money.html" with amount=totals.profit %}</span>
+      <span class="inv-kpi__note">{% if margin is not None %}{% blocktranslate with m=margin %}{{ m }}% margin{% endblocktranslate %}{% else %}—{% endif %}</span>
+    </div>
     {% endif %}
-    {% if invoice.state == "CANCELLED" %}<div class="mf-warning-box">{% translate "Cancelled" %} {{ invoice.cancelled_at|date:"d M Y" }} {% translate "by" %} {{ invoice.cancelled_by }}: {{ invoice.cancel_reason }}</div>{% endif %}
-  </aside>
+  </section>
+
+  <div class="inv-layout">
+    <div class="inv-layout__main">
+      <h2 class="mf-label inv-section-label">{% blocktranslate count n=cards|length %}Service{% plural %}Services · {{ n }}{% endblocktranslate %}</h2>
+      {% for card in cards %}
+      {% with line=card.line amounts=card.amounts %}
+      <article class="card mf-card inv-line" aria-labelledby="line-{{ line.pk }}">
+        <header class="inv-line__head">
+          <span class="mf-stat__icon" aria-hidden="true"><i class="bi bi-{{ line.service_type|service_icon }}"></i></span>
+          <div class="inv-line__title-wrap">
+            <p class="inv-line__type">{{ line.get_service_type_display }}</p>
+            <h3 class="inv-line__title" id="line-{{ line.pk }}">{{ line.description }}</h3>
+          </div>
+          {% include "includes/status_badge.html" with status=amounts.status %}
+        </header>
+
+        {% with travellers=line.travellers.all %}
+        {% if card.details or line.travel_date or travellers %}
+        <dl class="inv-line__facts">
+          {% for label, value in card.details %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+          {% if line.travel_date %}<div><dt>{% translate "Travel date" %}</dt><dd>{{ line.travel_date|date:"d M Y" }}</dd></div>{% endif %}
+          {% if travellers %}<div class="inv-line__wide"><dt>{% translate "Travellers" %}</dt><dd>{{ travellers|join:", " }}</dd></div>{% endif %}
+        </dl>
+        {% endif %}
+        {% endwith %}
+
+        <dl class="inv-line__money">
+          <div><dt>{% translate "Price" %}</dt><dd>{{ amounts.line_total|bdt }}</dd></div>
+          {% if amounts.reissue_charges %}<div><dt>{% translate "Reissue charges" %}</dt><dd>{{ amounts.reissue_charges|bdt }}</dd></div>{% endif %}
+          {% if line.vat_amount or amounts.reissue_vat %}<div><dt>{% translate "VAT" %}</dt><dd>{{ line.vat_amount|add:amounts.reissue_vat|bdt }}</dd></div>{% endif %}
+          {% if amounts.revenue_reversed %}<div><dt>{% translate "Refunded" %}</dt><dd class="inv-sum__minus">−{{ amounts.revenue_reversed|add:amounts.vat_reversed|bdt }}</dd></div>{% endif %}
+          {% if show_cost %}
+            {% if line.vendor %}<div><dt>{% translate "Vendor cost" %}</dt><dd>{% if line.vendor_cost_missing %}<span class="text-danger">{% translate "Missing" %}</span>{% else %}{{ amounts.current_vendor_cost|bdt }}{% endif %}</dd></div>{% endif %}
+            <div><dt>{% translate "Profit" %}</dt><dd>{% include "includes/money.html" with amount=amounts.profit %}</dd></div>
+          {% endif %}
+        </dl>
+
+        {% if show_cost %}
+        <p class="inv-line__vendor"><i class="bi bi-building" aria-hidden="true"></i> {{ line.vendor|default:_("Direct service, no vendor") }}{% if card.expenses %} · {% translate "Linked expenses" %}: {% for e in card.expenses %}<a class="mf-id" href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a> {{ e.amount|bdt }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+        {% endif %}
+
+        <footer class="inv-line__foot">
+          {% if card.history %}
+          <details class="inv-line__history">
+            <summary>{% blocktranslate count n=card.history|length %}History · {{ n }}{% plural %}History · {{ n }}{% endblocktranslate %}</summary>
+            {% include "includes/history_timeline.html" with entries=card.history %}
+          </details>
+          {% endif %}
+          {% if invoice.state == "CONFIRMED" %}
+          <div class="inv-line__actions">
+            {% if amounts.status == "CONFIRMED" or amounts.status == "REISSUED" %}
+              {% if perms.sales.reissue_invoiceline %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:line-reissue' invoice.pk line.pk %}">{% translate "Reissue" %}</a>{% endif %}
+              {% if perms.sales.request_refund %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:line-refund' invoice.pk line.pk %}">{% translate "Refund" %}</a>{% endif %}
+            {% endif %}
+            {% if show_cost %}{% if line.vendor and perms.sales.change_invoiceline or line.vendor and perms.vendors.change_vendor or perms.finance.add_expense %}
+            <details class="mf-menu mf-menu--up" data-module="menu">
+              <summary class="btn btn-sm btn-outline-secondary" aria-label="{% translate 'More actions for this service' %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+              <div class="mf-menu__list">
+                {% if line.vendor and perms.sales.change_invoiceline or line.vendor and perms.vendors.change_vendor %}<a class="mf-menu__item" href="{% url 'sales:vendor-cost' invoice.pk line.pk %}">{% if line.vendor_cost_missing %}{% translate "Enter vendor cost" %}{% else %}{% translate "Correct vendor cost" %}{% endif %}</a>{% endif %}
+                {% if perms.finance.add_expense %}<a class="mf-menu__item" href="{% url 'finance:expense-new' %}?line={{ line.pk }}">{% translate "Add expense for this service" %}</a>{% endif %}
+              </div>
+            </details>
+            {% endif %}{% endif %}
+          </div>
+          {% endif %}
+        </footer>
+      </article>
+      {% endwith %}
+      {% endfor %}
+    </div>
+
+    <aside class="inv-layout__side">
+      <section class="card mf-card" aria-labelledby="pay-h">
+        <div class="card-header mf-card__head">
+          <h2 class="mf-card__title" id="pay-h">{% translate "Payments" %}</h2>
+          {% if payments %}<span class="inv-count">{{ payments|length }}</span>{% endif %}
+        </div>
+        {% if payments %}
+        <ul class="mf-rows">
+          {% for a in payments %}
+          <li class="mf-row inv-pay">
+            <span class="mf-row__main">
+              <a class="mf-id inv-pay__no" href="{% url 'sales:payment-detail' a.payment.pk %}">{{ a.payment.number }}</a>
+              <span class="mf-row__sub">{{ a.payment.received_on|date:"d M Y" }} · {{ a.payment.get_method_display }}</span>
+            </span>
+            <span class="inv-pay__amount">{{ a.amount|bdt }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="inv-empty">{% if invoice.is_draft %}{% translate "Payments can be recorded once the invoice is confirmed." %}{% else %}{% translate "No payments recorded yet." %}{% endif %}</p>
+        {% endif %}
+      </section>
+
+      <section class="card mf-card" aria-labelledby="sum-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="sum-h">{% translate "Breakdown" %}</h2></div>
+        <div class="card-body">
+          <dl class="inv-sum">
+            <div class="inv-sum__row"><dt>{% translate "Subtotal" %}</dt><dd>{{ totals.subtotal|bdt }}</dd></div>
+            {% if totals.discount_total %}<div class="inv-sum__row"><dt>{% translate "Discount" %}</dt><dd class="inv-sum__minus">−{{ totals.discount_total|bdt }}</dd></div>{% endif %}
+            {% if totals.reissue_total %}<div class="inv-sum__row"><dt>{% translate "Reissue charges" %}</dt><dd>{{ totals.reissue_total|bdt }}</dd></div>{% endif %}
+            {% if totals.refund_reversal_total %}<div class="inv-sum__row"><dt>{% translate "Refunds" %}</dt><dd class="inv-sum__minus">−{{ totals.refund_reversal_total|bdt }}</dd></div>{% endif %}
+            {% if invoice.vat_applies %}<div class="inv-sum__row"><dt>{% blocktranslate with r=invoice.vat_rate_snapshot %}VAT {{ r }}%{% endblocktranslate %}</dt><dd>{{ totals.vat_amount|bdt }}</dd></div>{% endif %}
+            <div class="inv-sum__row inv-sum__total"><dt>{% translate "Total" %}</dt><dd>{{ totals.total|bdt }}</dd></div>
+          </dl>
+          {% if instalments %}
+          <h3 class="mf-label inv-sum__sub">{% translate "Instalments" %}</h3>
+          <dl class="inv-sum">
+            {% for i in instalments %}<div class="inv-sum__row"><dt>{{ i.due_date|date:"d M Y" }}</dt><dd>{{ i.amount|bdt }}</dd></div>{% endfor %}
+          </dl>
+          {% endif %}
+        </div>
+      </section>
+
+      {% if invoice.state == "CONFIRMED" %}
+      <section class="card mf-card" aria-labelledby="share-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="share-h">{% translate "Send to customer" %}</h2></div>
+        <div class="card-body">
+          <p class="inv-hint">{% blocktranslate with c=invoice.customer %}Sends {{ c }} a private link to this invoice.{% endblocktranslate %}</p>
+          <form method="post" action="{% url 'sales:invoice-share' invoice.pk %}" class="inv-send">
+            {% csrf_token %}
+            <div class="inv-channels">{% for f in send_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}</div>
+            <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send link" %}</button>
+          </form>
+        </div>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
 </div>
 {% endblock %}

@@ -1,14 +1,78 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static core_tags %}
 {% block title %}{% translate "Pay out" %}{% endblock %}
-{% block page_title %}{% translate "Pay customer refund" %}{% endblock %}
-{% block page_meta %}{{ customer }} · {% translate "credit" %} {{ credit|bdt }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}{% if refund %}{% translate "Pay customer refund" %}{% else %}{% translate "Pay out customer credit" %}{% endif %}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-6">
-  <form method="post" class="card mf-card"><div class="card-body">
-    {% csrf_token %}{% include "includes/form_fields.html" %}
-    <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">{% translate "Pay out and issue refund note" %}</button>
-      {% if refund %}<button class="btn btn-outline-secondary" type="submit" name="keep_as_credit" value="1" formnovalidate>{% translate "Keep as credit" %}</button>{% endif %}</div>
-  </div></form>
-</div></div>
+<form method="post" class="mf-stack">
+  {% csrf_token %}
+
+  <header class="inv-head">
+    <div class="inv-head__who">
+      <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ customer.name|initials }}</span>
+      <div class="inv-head__name">
+        <a class="inv-head__customer" href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a>
+        {% if perms.customers.view_customer and customer.primary_phone %}<span class="inv-head__contact"><span>{{ customer.primary_phone }}</span></span>{% endif %}
+      </div>
+    </div>
+    <dl class="inv-head__facts">
+      <div><dt>{% translate "Credit held" %}</dt><dd class="pay-owed">{{ credit|bdt }}</dd></div>
+    </dl>
+  </header>
+
+  {% include "includes/form_errors.html" %}
+
+  <div class="inv-layout">
+    <div class="inv-layout__main">
+      <section class="card mf-card inv-sec" aria-labelledby="po-h"><div class="card-body">
+        <h2 class="h6" id="po-h">{% translate "Payment to the customer" %}</h2>
+        <div class="inv-grid">
+          {% include "includes/form_field.html" with field=form.amount %}
+          {% include "includes/form_field.html" with field=form.paid_on %}
+        </div>
+        <fieldset class="mf-field{% if form.method.errors %} mf-field--error{% endif %}">
+          <legend class="form-label">{% translate "Method" %} <span class="mf-required" aria-hidden="true">*</span></legend>
+          <div class="inv-methods pay-methods">
+            {% for value, label in form.method.field.choices %}
+            <input type="radio" class="btn-check" name="method" id="po-{{ value }}" value="{{ value }}"{% if form.method.value == value %} checked{% endif %}>
+            <label class="inv-method" for="po-{{ value }}">{{ label }}</label>
+            {% endfor %}
+          </div>
+          {% for e in form.method.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </fieldset>
+        <div class="inv-grid">
+          {% include "includes/form_field.html" with field=form.paying_account %}
+          {% include "includes/form_field.html" with field=form.reference %}
+        </div>
+      </div></section>
+    </div>
+
+    <aside class="inv-layout__side">
+      {% if refund %}
+      <section class="card mf-card" aria-labelledby="rf-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="rf-h">{% translate "Refund" %}</h2>{% include "includes/status_badge.html" with status=refund.status %}</div>
+        <div class="card-body mf-stack">
+          <div>
+            <a class="mf-id" href="{% url 'sales:invoice-detail' refund.line.invoice_id %}">{{ refund.line.invoice.number }}</a>
+            <p class="mb-0">{{ refund.line.description }}</p>
+            <p class="inv-hint mb-0">{{ refund.reason }}</p>
+          </div>
+          <dl class="inv-sum">
+            <div class="inv-sum__row"><dt>{% translate "Paid for this service" %}</dt><dd>{{ refund.paid_for_line|bdt }}</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Refund charge" %}</dt><dd>−{{ refund.refund_charge|bdt }}</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Owed to customer" %}</dt><dd>{{ refund.customer_refund_amount|bdt }}</dd></div>
+          </dl>
+        </div>
+      </section>
+      {% endif %}
+      <p class="inv-hint">{% translate "Paying out issues a refund note you can print or send. Money kept as credit can be used on a later invoice." %}</p>
+    </aside>
+  </div>
+
+  <div class="pay-foot">
+    {% if refund %}<button class="btn btn-outline-secondary" type="submit" name="keep_as_credit" value="1" formnovalidate>{% translate "Keep as credit" %}</button>
+    {% else %}<a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}">{% translate "Cancel" %}</a>{% endif %}
+    <button class="btn btn-primary" type="submit"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Pay out and issue refund note" %}</button>
+  </div>
+</form>
 {% endblock %}

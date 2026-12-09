@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n money core_tags static %}
 {% block title %}{{ customer.name }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/inbox.css' %}"><link rel="stylesheet" href="{% static 'css/pages/crm.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Customers" %}{% endblock %}
 {% block page_meta %}{% blocktranslate count n=customer_total %}{{ n }} record{% plural %}{{ n }} records{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% include "customers/_head.html" %}{% endblock %}

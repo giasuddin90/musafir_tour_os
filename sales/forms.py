@@ -62,6 +62,7 @@ class LineForm(LineDetailsForm):
     description = forms.CharField(
         label=_("Description"),
         max_length=255,
+        required=False,
         widget=forms.TextInput(attrs={"placeholder": _("Description printed on the invoice")}),
     )
     travel_date = forms.DateField(label=_("Travel date"), required=False, widget=DateInput())
@@ -69,7 +70,9 @@ class LineForm(LineDetailsForm):
         label=_("Travellers"), queryset=None, required=False
     )
     quantity = forms.IntegerField(label=_("Qty"), min_value=1, initial=1)
-    unit_price = forms.DecimalField(label=_("Price (৳)"), min_value=0, decimal_places=2)
+    unit_price = forms.DecimalField(
+        label=_("Price (৳)"), min_value=0, decimal_places=2, required=False
+    )
     discount = forms.DecimalField(
         label=_("Discount (৳)"), min_value=0, decimal_places=2, initial=0, required=False
     )
@@ -97,12 +100,37 @@ class LineForm(LineDetailsForm):
             self.fields[name].widget.attrs["class"] = "form-select"
 
     def clean(self) -> dict[str, Any]:
-        """Discount cannot exceed the price."""
+        """Fill blanks from the picked service; the discount cannot exceed the price."""
         data = super().clean() or {}
+        self._fill_from_service(data)
         if data.get("unit_price") is not None and data.get("quantity"):
             if (data.get("discount") or 0) > data["unit_price"] * data["quantity"]:
                 self.add_error("discount", _("The discount is more than the price."))
         return data
+
+    def _fill_from_service(self, data: dict[str, Any]) -> None:
+        """A blank price means "use the service's defaults": its price and its vendor.
+
+        The page script fills these in as soon as a service is picked; this does the same when
+        the form is sent without JavaScript. The vendor is only filled together with the price,
+        so a typed price with a cleared vendor stays a direct service.
+        """
+        item = data.get("service_item")
+        if item and not data.get("description"):
+            data["description"] = item.name
+        if not data.get("description") and "description" not in self.errors:
+            self.add_error("description", _("Enter a description."))
+        if data.get("unit_price") is not None or "unit_price" in self.errors:
+            return
+        if item is None:
+            self.add_error("unit_price", _("Enter a price."))
+        elif item.default_price is None:
+            self.add_error("unit_price", _("Enter a price; this service has no default price."))
+        else:
+            data["unit_price"] = item.default_price
+            vendor = item.default_vendor
+            if not data.get("vendor") and vendor is not None and vendor.is_active:
+                data["vendor"] = vendor
 
     def line_data(self) -> dict[str, Any]:
         """Data for `sales.services.save_draft`."""

@@ -474,6 +474,7 @@ a.mf-kpi:hover {
 .mf-status--delivered,
 .mf-status--read,
 .mf-status--granted,
+.mf-status--published,
 .mf-status--active {
   background: var(--mf-success-soft);
   color: var(--mf-success);
@@ -500,6 +501,7 @@ a.mf-kpi:hover {
 .mf-status--hot,
 .mf-status--rejected,
 .mf-status--withdrawn,
+.mf-status--expired,
 .mf-status--cancelled {
   background: var(--mf-danger-soft);
   color: var(--mf-danger);
@@ -510,6 +512,7 @@ a.mf-kpi:hover {
 .mf-status--cold,
 .mf-status--sent,
 .mf-status--new,
+.mf-status--draft,
 .mf-status--adjusted {
   background: var(--mf-info-soft);
   color: var(--mf-info);
@@ -1525,4 +1528,83 @@ textarea.form-control {
   font-size: 0.8125rem;
   color: var(--mf-ink-2);
   margin: 0;
+}
+
+/* Menu of less-used actions (a <details> element, so it works without JavaScript). */
+.mf-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.mf-menu > summary {
+  list-style: none;
+}
+
+.mf-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mf-menu__list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--mf-space-1));
+  z-index: 1020;
+  min-width: 13rem;
+  padding: var(--mf-space-1);
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-md);
+  box-shadow: var(--mf-shadow-pop);
+  display: flex;
+  flex-direction: column;
+}
+
+.mf-menu--up .mf-menu__list {
+  top: auto;
+  bottom: calc(100% + var(--mf-space-1));
+}
+
+.mf-menu__list form {
+  margin: 0;
+}
+
+.mf-menu__item {
+  width: 100%;
+  min-height: var(--mf-control-height-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  padding: 0 var(--mf-space-3);
+  border: 0;
+  border-radius: var(--mf-radius);
+  background: none;
+  color: var(--mf-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mf-menu__item:hover,
+.mf-menu__item:focus-visible {
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink);
+}
+
+.mf-menu__item--danger,
+.mf-menu__item--danger:hover,
+.mf-menu__item--danger:focus-visible {
+  color: var(--mf-danger);
+}
+
+.mf-menu__item--danger {
+  margin-top: var(--mf-space-1);
+  border-top: 1px solid var(--mf-row-line);
+  border-radius: 0 0 var(--mf-radius) var(--mf-radius);
+}
+
+.mf-menu__item--danger:first-child {
+  margin-top: 0;
+  border-top: 0;
+  border-radius: var(--mf-radius);
 }

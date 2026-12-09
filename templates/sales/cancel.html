@@ -1,15 +1,43 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% translate "Cancel invoice" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Cancel invoice" %}{% endblock %}
 {% block page_meta %}{{ invoice }}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-7"><form method="post" class="card mf-card"><div class="card-body">
-  {% csrf_token %}{% include "includes/form_fields.html" %}
-  {% if vendor_lines %}<h2 class="h6">{% translate "Vendor cancellation charges (stay owed to the vendor)" %}</h2>
-    {% for line in vendor_lines %}<div class="mf-field"><label class="form-label" for="charge-{{ line.pk }}">{{ line.description }} — {{ line.vendor }}</label><input class="form-control" type="number" step="0.01" min="0" id="charge-{{ line.pk }}" name="charge_{{ line.pk }}"></div>{% endfor %}
-  {% endif %}
-  <p class="small text-body-secondary">{% translate "Only invoices with nothing paid can be cancelled. Vendor costs are reversed except any cancellation charge." %}</p>
-  <div class="d-flex gap-2"><button class="btn btn-danger" type="submit">{% translate "Cancel invoice" %}</button><a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' invoice.pk %}">{% translate "Back" %}</a></div>
-</div></form></div></div>
+<div class="mf-stack">
+  {% include "sales/includes/invoice_context.html" with invoice=invoice %}
+  <div class="mf-warning-box" role="note">{% translate "Cancelling cannot be undone. Only invoices with nothing paid can be cancelled. Vendor costs are reversed, except any cancellation charge you enter below." %}</div>
+  <form method="post" class="mf-stack">
+    {% csrf_token %}
+    <div class="inv-layout">
+      <div class="inv-layout__main">
+        <section class="card mf-card inv-sec" aria-labelledby="cx-h"><div class="card-body">
+          <h2 class="h6" id="cx-h">{% translate "Why it is cancelled" %}</h2>
+          {% include "includes/form_fields.html" %}
+        </div></section>
+      </div>
+      {% if vendor_lines %}
+      <aside class="inv-layout__side">
+        <section class="card mf-card" aria-labelledby="vch-h">
+          <div class="card-header mf-card__head"><h2 class="mf-card__title" id="vch-h">{% translate "Vendor cancellation charges" %}</h2></div>
+          <ul class="mf-rows">
+            {% for line in vendor_lines %}
+            <li class="mf-row pay-alloc">
+              <label class="mf-row__main" for="charge-{{ line.pk }}"><span class="mf-row__name">{{ line.description }}</span><span class="mf-row__sub">{{ line.vendor }}</span></label>
+              <input class="form-control pay-alloc__input" type="number" step="0.01" min="0" inputmode="decimal" id="charge-{{ line.pk }}" name="charge_{{ line.pk }}" placeholder="0.00">
+            </li>
+            {% endfor %}
+          </ul>
+          <p class="inv-hint card-body mb-0">{% translate "Any charge stays owed to the vendor." %}</p>
+        </section>
+      </aside>
+      {% endif %}
+    </div>
+    <div class="pay-foot">
+      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' invoice.pk %}">{% translate "Keep invoice" %}</a>
+      <button class="btn btn-danger" type="submit">{% translate "Cancel invoice" %}</button>
+    </div>
+  </form>
+</div>
 {% endblock %}

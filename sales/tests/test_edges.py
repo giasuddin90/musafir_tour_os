@@ -332,7 +332,7 @@ def test_overdue_notifications_and_lists(seller, customer, time_machine):
     from crm.models import Lead
 
     lead = Lead.objects.create(
-        customer=customer, source="PHONE", service="VISA", owner=seller, branch=customer.branch
+        customer=customer, source_id="PHONE", service="VISA", owner=seller, branch=customer.branch
     )
     make_invoice(
         customer,

@@ -562,9 +562,34 @@
 }
 
 @media (max-width: 575.98px) {
-  .app-topbar__search {
+  /* On a phone the bar wraps to title, actions and search: pinned, it would hide a
+     quarter of the screen, so it scrolls away with the page. */
+  .app-topbar {
+    position: static;
+  }
+
+  /* Rows on a phone: menu and bell, title, page actions, search. */
+  .app-topbar__tools {
+    display: contents;
+  }
+
+  .app-topbar__tools > .dropdown {
+    margin-left: auto;
+  }
+
+  .app-topbar__heading {
     flex-basis: 100%;
     order: 1;
+  }
+
+  .app-topbar__actions {
+    flex-basis: 100%;
+    order: 2;
+  }
+
+  .app-topbar__search {
+    flex-basis: 100%;
+    order: 3;
   }
 
   .mf-intro__title {

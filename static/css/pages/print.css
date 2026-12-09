@@ -9,13 +9,12 @@
   padding: var(--mf-space-5);
 }
 
+/* Mobile first: logo, then company details, stacked; side by side from 576px. */
 .print-header {
   display: flex;
-  justify-content: space-between;
-  gap: var(--mf-space-4);
-  border-bottom: 2px solid var(--mf-ink);
-  padding-bottom: var(--mf-space-3);
-  margin-bottom: var(--mf-space-4);
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  margin-bottom: var(--mf-space-3);
 }
 
 .print-logo {
@@ -28,19 +27,65 @@
   max-height: none;
   width: 7.5rem;
   height: auto;
-  margin-bottom: var(--mf-space-2);
 }
 
 .print-company {
+  margin: 0;
   font-size: 0.8125rem;
+  font-style: normal;
   color: var(--mf-ink-2);
 }
 
+.print-company-name {
+  display: block;
+  font-size: 1rem;
+  color: var(--mf-ink);
+}
+
+.print-licences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mf-space-3);
+}
+
+/* The document title rule: one of the two places orange is allowed on documents. */
 .print-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+  border-bottom: 2px solid var(--mf-accent);
+  padding-bottom: var(--mf-space-2);
+  margin-bottom: var(--mf-space-4);
+}
+
+.print-doc-type {
+  margin: 0;
   font-size: 1.5rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  text-align: right;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.print-doc-number {
+  font-size: 1rem;
+  color: var(--mf-ink);
+}
+
+@media (min-width: 576px) {
+  .print-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .print-company {
+    text-align: right;
+  }
+
+  .print-licences {
+    justify-content: flex-end;
+  }
 }
 
 .print-table {
@@ -66,6 +111,13 @@
   width: min(20rem, 100%);
 }
 
+/* The totals highlight: the other place orange is allowed (a border, so it prints in grey). */
+.print-total-row th,
+.print-total-row td {
+  border-top: 2px solid var(--mf-accent);
+  background: var(--mf-accent-soft);
+}
+
 .print-actions {
   margin-bottom: var(--mf-space-4);
 }
@@ -77,5 +129,196 @@
 
   .print-page {
     padding: 0;
+  }
+}
+
+/* ---------- Sales documents (invoice, receipt, refund note) ---------- */
+
+.doc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+}
+
+.doc-label {
+  display: block;
+  margin: 0 0 var(--mf-space-1);
+  color: var(--mf-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.doc-num {
+  font-family: var(--mf-font-mono);
+}
+
+.doc-parties {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+  margin-bottom: var(--mf-space-5);
+}
+
+.doc-party p {
+  margin: 0;
+}
+
+.doc-party__name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.doc-party__line {
+  color: var(--mf-ink-2);
+}
+
+.doc-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-3) var(--mf-space-5);
+  margin: 0;
+}
+
+.doc-facts dt {
+  color: var(--mf-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.doc-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.doc-lines thead th {
+  color: var(--mf-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--mf-ink);
+}
+
+.doc-lines caption {
+  caption-side: top;
+  padding: 0;
+}
+
+.doc-lines tbody th {
+  font-weight: 500;
+}
+
+.doc-lines .num,
+.print-totals .num {
+  font-family: var(--mf-font-mono);
+}
+
+.doc-line__name {
+  display: block;
+}
+
+.doc-line__meta {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.doc-line__details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mf-space-3);
+  margin-top: var(--mf-space-1);
+  color: var(--mf-ink-2);
+  font-size: 0.8125rem;
+}
+
+.doc-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+}
+
+.doc-notes p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.doc-balance th,
+.doc-balance td {
+  border-bottom: 0;
+}
+
+/* The one figure a receipt or refund note is about. Neutral frame, so it prints in grey. */
+.doc-amount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+  margin-bottom: var(--mf-space-5);
+  padding: var(--mf-space-4);
+  border: 1px solid var(--mf-border-strong);
+  border-radius: var(--mf-radius);
+}
+
+.doc-amount__value {
+  font-family: var(--mf-font-mono);
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+.doc-thanks {
+  margin: var(--mf-space-5) 0 0;
+  padding-top: var(--mf-space-3);
+  border-top: 1px solid var(--mf-border);
+  color: var(--mf-ink-2);
+  font-size: 0.875rem;
+}
+
+.doc-private {
+  margin: var(--mf-space-4) 0 0;
+  color: var(--mf-ink-2);
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 576px) {
+  .doc-parties {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .doc-facts {
+    grid-template-columns: repeat(2, auto);
+  }
+
+  .doc-bottom {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .doc-amount__value {
+    font-size: 2.25rem;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  .doc-private {
+    display: none;
+  }
+
+  .doc-lines tr,
+  .print-totals {
+    break-inside: avoid;
   }
 }

@@ -1,16 +1,78 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static core_tags %}
 {% block title %}{{ payment.number }}{% endblock %}
-{% block page_title %}{{ payment.number }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}<span class="inv-docno">{{ payment.number }}</span>{% endblock %}
 {% block page_meta %}{% translate "Receipt" %}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'sales:receipt-print' payment.pk %}">{% translate "Print" %}</a>
-<form method="post" class="d-flex gap-2 align-items-center">{% csrf_token %}<span class="form-check"><input class="form-check-input" type="checkbox" id="sh-wa" name="whatsapp" value="1" checked><label class="form-check-label" for="sh-wa">WhatsApp</label></span><span class="form-check"><input class="form-check-input" type="checkbox" id="sh-em" name="email" value="1"><label class="form-check-label" for="sh-em">{% translate "Email" %}</label></span><button class="btn btn-outline-secondary" type="submit">{% translate "Share" %}</button></form>{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'sales:receipt-print' payment.pk %}" aria-label="{% translate 'Print' %}"><i class="bi bi-printer" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Print" %}</span></a>{% endblock %}
 {% block content %}
-<section class="card mf-card"><div class="card-body"><dl class="mf-dl">
-  <dt>{% translate "Customer" %}</dt><dd><a href="{% url 'customers:detail' payment.customer.pk %}">{{ payment.customer }}</a></dd>
-  <dt>{% translate "Amount" %}</dt><dd>{{ payment.amount|bdt }}</dd><dt>{% translate "Date" %}</dt><dd>{{ payment.received_on|date:"d M Y" }}</dd>
-  <dt>{% translate "Method" %}</dt><dd>{{ payment.get_method_display }}</dd><dt>{% translate "Account" %}</dt><dd>{{ payment.receiving_account|default:"—" }}</dd>
-  <dt>{% translate "Reference" %}</dt><dd class="mono">{{ payment.reference|default:"—" }}</dd><dt>{% translate "Received by" %}</dt><dd>{{ payment.received_by }}</dd>
-  <dt>{% translate "Applied to" %}</dt><dd>{% for a in allocations %}{% if a.invoice %}<a href="{% url 'sales:invoice-detail' a.invoice.pk %}">{{ a.invoice.number }}</a>{% else %}{% translate "Opening balance" %}{% endif %} {{ a.amount|bdt }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Customer credit" %}{% endfor %}</dd>
-</dl></div></section>
+<div class="mf-stack">
+
+  <header class="inv-head">
+    <div class="inv-head__who">
+      <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ payment.customer.name|initials }}</span>
+      <div class="inv-head__name">
+        <a class="inv-head__customer" href="{% url 'customers:detail' payment.customer.pk %}">{{ payment.customer }}</a>
+        {% if perms.customers.view_customer %}<span class="inv-head__contact">{% if payment.customer.primary_phone %}<span>{{ payment.customer.primary_phone }}</span>{% endif %}{% if payment.customer.email %}<span>{{ payment.customer.email }}</span>{% endif %}</span>{% endif %}
+      </div>
+    </div>
+    <dl class="inv-head__facts">
+      <div><dt>{% translate "Received" %}</dt><dd>{{ payment.received_on|date:"d M Y" }}</dd></div>
+      <div><dt>{% translate "By" %}</dt><dd>{{ payment.received_by }}</dd></div>
+      <div><dt>{% translate "Branch" %}</dt><dd>{{ payment.branch }}</dd></div>
+    </dl>
+  </header>
+
+  <div class="inv-layout">
+    <div class="inv-layout__main">
+      <section class="card mf-card pay-hero" aria-labelledby="amt-h">
+        <p class="mf-stat__label" id="amt-h">{% translate "Amount received" %}</p>
+        <p class="pay-hero__amount">{{ payment.amount|bdt }}</p>
+        <dl class="inv-line__facts">
+          <div><dt>{% translate "Method" %}</dt><dd>{{ payment.get_method_display }}</dd></div>
+          <div><dt>{% translate "Received into" %}</dt><dd>{{ payment.receiving_account|default:"—" }}</dd></div>
+          <div><dt>{% translate "Reference" %}</dt><dd>{% if payment.reference %}<span class="pay-ref">{{ payment.reference }}</span>{% else %}—{% endif %}</dd></div>
+        </dl>
+      </section>
+
+      <section class="card mf-card" aria-labelledby="alloc-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="alloc-h">{% translate "Applied to" %}</h2></div>
+        <ul class="mf-rows">
+          {% for a in allocations %}
+          <li class="mf-row inv-pay">
+            <span class="mf-row__main">
+              {% if a.invoice %}<a class="mf-id inv-pay__no" href="{% url 'sales:invoice-detail' a.invoice.pk %}">{{ a.invoice.number }}</a><span class="mf-row__sub">{% translate "Invoice" %}</span>{% else %}<span class="mf-row__name">{% translate "Opening balance" %}</span><span class="mf-row__sub">{% translate "Owed before this system" %}</span>{% endif %}
+            </span>
+            <span class="inv-pay__amount">{{ a.amount|bdt }}</span>
+          </li>
+          {% endfor %}
+          {% if unapplied %}
+          <li class="mf-row inv-pay">
+            <span class="mf-row__main"><span class="mf-row__name">{% translate "Kept as customer credit" %}</span><span class="mf-row__sub">{% translate "Can be used on a later invoice" %}</span></span>
+            <span class="inv-pay__amount">{{ unapplied|bdt }}</span>
+          </li>
+          {% endif %}
+        </ul>
+      </section>
+    </div>
+
+    <aside class="inv-layout__side">
+      <section class="card mf-card" aria-labelledby="share-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="share-h">{% translate "Send to customer" %}</h2></div>
+        <div class="card-body">
+          <p class="inv-hint">{% blocktranslate with c=payment.customer %}Sends {{ c }} a private link to this receipt.{% endblocktranslate %}</p>
+          <form method="post" class="inv-send">
+            {% csrf_token %}
+            <div class="inv-channels">
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="sh-wa" name="whatsapp" value="1" checked><label class="form-check-label" for="sh-wa">{% translate "WhatsApp" %}</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="sh-sms" name="sms" value="1"><label class="form-check-label" for="sh-sms">{% translate "SMS" %}</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="sh-em" name="email" value="1"><label class="form-check-label" for="sh-em">{% translate "Email" %}</label></div>
+            </div>
+            <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send link" %}</button>
+          </form>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
 {% endblock %}

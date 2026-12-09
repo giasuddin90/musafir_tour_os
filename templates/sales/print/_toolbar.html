@@ -1,0 +1,5 @@
+{% load i18n %}{# Screen-only bar above a document: Back (staff pages only) and a print button that appears with JavaScript. #}
+<div class="print-actions doc-toolbar">
+  {% if back_url %}<a class="btn btn-outline-secondary" href="{{ back_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ back_label }}</a>{% endif %}
+  <button type="button" class="btn btn-primary" data-module="print" hidden><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print or save as PDF" %}</button>
+</div>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from decimal import Decimal
 from typing import Any
 
@@ -11,7 +12,13 @@ from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Sum,
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
-from sales.constants import InvoiceState, InvoiceStatus, LineStatus, RefundStatus
+from sales.constants import (
+    CustomerPaymentMethod,
+    InvoiceState,
+    InvoiceStatus,
+    LineStatus,
+    RefundStatus,
+)
 
 DEC = models.DecimalField(max_digits=14, decimal_places=2)
 ZERO = Value(Decimal("0.00"), output_field=DEC)
@@ -183,4 +190,66 @@ def annotate_line_amounts(qs: Any) -> Any:
             default=Value(LineStatus.CONFIRMED),
             output_field=models.CharField(),
         ),
+    )
+
+
+def invoice_summary(qs: Any, today: Any) -> dict[str, Any]:
+    """Figures for the invoice list's summary strip, from a `with_totals()` queryset.
+
+    Outstanding and overdue cover confirmed invoices; "this month" is confirmed invoices
+    issued from the 1st up to today.
+    """
+    confirmed = Q(state=InvoiceState.CONFIRMED)
+    owing = confirmed & Q(balance_due__gt=0)
+    this_month = confirmed & Q(issue_date__gte=today.replace(day=1), issue_date__lte=today)
+    return dict(
+        qs.order_by().aggregate(
+            outstanding=Coalesce(Sum("balance_due", filter=owing), ZERO, output_field=DEC),
+            outstanding_count=Count("pk", filter=owing),
+            overdue=Coalesce(Sum("balance_due", filter=Q(is_overdue=True)), ZERO, output_field=DEC),
+            overdue_count=Count("pk", filter=Q(is_overdue=True)),
+            month_total=Coalesce(Sum("total", filter=this_month), ZERO, output_field=DEC),
+            month_count=Count("pk", filter=this_month),
+            drafts=Count("pk", filter=Q(state=InvoiceState.DRAFT)),
+        )
+    )
+
+
+def payment_summary(qs: Any, today: Any) -> dict[str, Any]:
+    """Money received today, in the last 7 days and this month, from a payment queryset.
+
+    Payments made from customer credit move money already held, so they are not counted.
+    """
+    received = ~Q(method=CustomerPaymentMethod.CUSTOMER_CREDIT)
+    on_today = received & Q(received_on=today)
+    week = received & Q(received_on__gt=today - dt.timedelta(days=7), received_on__lte=today)
+    month = received & Q(received_on__gte=today.replace(day=1), received_on__lte=today)
+    return dict(
+        qs.order_by().aggregate(
+            today=Coalesce(Sum("amount", filter=on_today), ZERO, output_field=DEC),
+            today_count=Count("pk", filter=on_today),
+            week=Coalesce(Sum("amount", filter=week), ZERO, output_field=DEC),
+            month=Coalesce(Sum("amount", filter=month), ZERO, output_field=DEC),
+            month_count=Count("pk", filter=month),
+        )
+    )
+
+
+def refund_summary(qs: Any) -> dict[str, Any]:
+    """Counts and amounts for the three refund queues, from a refund queryset."""
+    requested = Q(status=RefundStatus.REQUESTED)
+    to_settle = Q(status=RefundStatus.APPROVED, customer_settlement="PENDING")
+    vendor = Q(vendor_refund_status="PENDING")
+    return dict(
+        qs.order_by().aggregate(
+            requested=Count("pk", filter=requested),
+            to_settle=Count("pk", filter=to_settle),
+            to_settle_amount=Coalesce(
+                Sum("customer_refund_amount", filter=to_settle), ZERO, output_field=DEC
+            ),
+            vendor_pending=Count("pk", filter=vendor),
+            vendor_pending_amount=Coalesce(
+                Sum("vendor_refund_amount", filter=vendor), ZERO, output_field=DEC
+            ),
+        )
     )

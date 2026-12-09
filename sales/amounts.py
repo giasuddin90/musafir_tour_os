@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.utils import timezone
@@ -169,6 +169,27 @@ def invoice_totals(invoice: Any, today: dt.date | None = None) -> InvoiceTotals:
         is_overdue=overdue,
         profit=sum((a.profit for a in amounts), ZERO),
     )
+
+
+def paid_percent(totals: Any) -> int:
+    """Share of the total already settled, 0–100, for the paid progress bar."""
+    if totals.total <= ZERO:
+        return 0
+    return min(int(totals.amount_settled * 100 / totals.total), 100)
+
+
+def profit_margin(totals: Any) -> Decimal | None:
+    """Profit as a percentage of revenue without VAT, one decimal; None when there is none."""
+    revenue = totals.total - totals.vat_amount
+    if revenue <= ZERO:
+        return None
+    return (totals.profit * 100 / revenue).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def unapplied_amount(payment: Any) -> Decimal:
+    """Part of a payment not allocated to an invoice or opening balance: kept as customer credit."""
+    applied = sum((a.amount for a in payment.allocations.all()), ZERO)
+    return max(payment.amount - applied, ZERO)
 
 
 def paid_for_line(invoice: Any, target_line: Any) -> Decimal:

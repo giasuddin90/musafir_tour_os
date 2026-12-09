@@ -1,23 +1,39 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% translate "Reissue" %}{% endblock %}
-{% block page_title %}{% translate "Reissue" %}: {{ line.description }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}{% translate "Reissue" %}{% endblock %}
 {% block page_meta %}{{ line.invoice }}{% endblock %}
 {% block content %}
-<div class="row g-3" data-module="line-actions" data-kind="reissue" data-preview-url="{% url 'sales:api-reissue-preview' line.invoice_id line.pk %}">
-  <div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
-    {% csrf_token %}{% include "includes/form_fields.html" %}
-    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save reissue" %}</button><a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a></div>
-  </div></form></div>
-  <div class="col-lg-6"><section class="card mf-card"><div class="card-body">
-    <h2 class="h6">{% translate "After this reissue" %}</h2>
-    <dl class="mf-dl" data-preview aria-live="polite">
-      <dt>{% translate "Invoice total" %}</dt><dd data-key="invoice_total_after">—</dd>
-      <dt>{% translate "Balance due" %}</dt><dd data-key="balance_due_after">—</dd>
-      <dt>{% translate "Status" %}</dt><dd data-key="status_after">—</dd>
-      {% if show_cost %}<dt>{% translate "Line profit" %}</dt><dd data-key="line_profit_after">—</dd><dt>{% translate "Owed to vendor" %}</dt><dd data-key="vendor_balance_after">—</dd>{% endif %}
-    </dl>
-    <p class="small text-danger js-error" hidden></p>
-  </div></section></div>
+<div class="mf-stack" data-module="line-actions" data-kind="reissue" data-preview-url="{% url 'sales:api-reissue-preview' line.invoice_id line.pk %}">
+  {% include "sales/includes/invoice_context.html" with invoice=line.invoice line=line %}
+  <form method="post" class="mf-stack">
+    {% csrf_token %}
+    <div class="inv-layout">
+      <div class="inv-layout__main">
+        <section class="card mf-card inv-sec" aria-labelledby="ri-h"><div class="card-body">
+          <h2 class="h6" id="ri-h">{% translate "New booking details" %}</h2>
+          {% include "includes/form_fields.html" %}
+        </div></section>
+      </div>
+      <aside class="inv-layout__side">
+        <section class="card mf-card inv-sec" aria-labelledby="pv-h"><div class="card-body">
+          <h2 class="h6" id="pv-h">{% translate "After this reissue" %}</h2>
+          <dl class="inv-sum" data-preview aria-live="polite">
+            <div class="inv-sum__row inv-sum__total"><dt>{% translate "Invoice total" %}</dt><dd data-key="invoice_total_after">—</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Balance due" %}</dt><dd data-key="balance_due_after">—</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Status" %}</dt><dd data-key="status_after">—</dd></div>
+            {% if show_cost %}<div class="inv-sum__row"><dt>{% translate "Profit on this service" %}</dt><dd data-key="line_profit_after">—</dd></div>
+            <div class="inv-sum__row"><dt>{% translate "Owed to vendor" %}</dt><dd data-key="vendor_balance_after">—</dd></div>{% endif %}
+          </dl>
+          <p class="small text-danger js-error mb-0" hidden></p>
+        </div></section>
+      </aside>
+    </div>
+    <div class="pay-foot">
+      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a>
+      <button class="btn btn-primary" type="submit">{% translate "Save reissue" %}</button>
+    </div>
+  </form>
 </div>
 {% endblock %}

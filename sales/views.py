@@ -28,8 +28,10 @@ from sales.forms import (
     SendForm,
     VendorCostForm,
 )
+from sales.amounts import paid_percent, profit_margin
 from sales.line_details import detail_rows
 from sales.models import Invoice, InvoiceLine
+from sales.querysets import invoice_summary
 
 PICK_LIMIT = 20  # customers shown on the "Bill to" step
 
@@ -60,11 +62,9 @@ class InvoiceListView(ModulePermissionRequiredMixin, ListView):
     def get_queryset(self) -> Any:
         """Scoped, annotated, filtered."""
         g = self.request.GET
-        qs = (
-            Invoice.objects.visible_to(self.request.user)
-            .with_totals()
-            .select_related("customer", "owner", "branch")
-        )
+        qs = self._base()
+        if g.get("outstanding"):
+            qs = qs.filter(state=InvoiceState.CONFIRMED, balance_due__gt=0)
         if g.get("status"):
             qs = qs.filter(status=g["status"])
         if g.get("overdue"):
@@ -91,14 +91,69 @@ class InvoiceListView(ModulePermissionRequiredMixin, ListView):
             ).distinct()
         return qs.order_by("-issue_date", "-created_at")
 
+    def _base(self) -> Any:
+        """Every invoice this user may see, with derived totals."""
+        return (
+            Invoice.objects.visible_to(self.request.user)
+            .with_totals()
+            .select_related("customer", "owner", "branch")
+        )
+
+    def _active_filters(self) -> list[tuple[str, str]]:
+        """(label, link without that filter) for each filter in use, shown as removable chips."""
+        return [(label, self._without(key)) for label, key in self._filter_labels()]
+
+    def _without(self, key: str) -> str:
+        """This page's query string minus one filter (and the page number)."""
+        params = self.request.GET.copy()
+        params.pop(key, None)
+        params.pop("page", None)
+        return f"?{params.urlencode()}"
+
+    def _filter_labels(self) -> list[tuple[str, str]]:
+        """(label, query parameter) for each filter in use."""
+        g = self.request.GET
+        labels: list[tuple[str, str]] = []
+        if g.get("q"):
+            labels.append((f"“{g['q'].strip()}”", "q"))
+        if g.get("outstanding"):
+            labels.append((_("Outstanding"), "outstanding"))
+        if g.get("overdue"):
+            labels.append((_("Overdue"), "overdue"))
+        if g.get("status"):
+            labels.append(
+                (str(dict(InvoiceStatus.choices).get(g["status"], g["status"])), "status")
+            )
+        if g.get("service"):
+            labels.append(
+                (str(dict(ServiceType.choices).get(g["service"], g["service"])), "service")
+            )
+        if g.get("date_from"):
+            labels.append((_("From %(d)s") % {"d": g["date_from"]}, "date_from"))
+        if g.get("date_to"):
+            labels.append((_("To %(d)s") % {"d": g["date_to"]}, "date_to"))
+        if g.get("cost_missing"):
+            labels.append((_("Vendor cost missing"), "cost_missing"))
+        return labels
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Filter choices."""
+        """Filter choices, active filters and the summary strip."""
         ctx = super().get_context_data(**kwargs)
+        today = timezone.localdate()
+        active = self._active_filters()
         ctx.update(
             {
                 "statuses": InvoiceStatus.choices,
                 "services": ServiceType.choices,
-                "today": timezone.localdate(),
+                "today": today,
+                "month_start": today.replace(day=1),
+                "summary": invoice_summary(self._base(), today),
+                "active_filters": active,
+                "more_filters": sum(
+                    1
+                    for _label, key in self._filter_labels()
+                    if key in ("service", "date_from", "date_to", "cost_missing")
+                ),
             }
         )
         return ctx
@@ -153,8 +208,8 @@ class InvoiceFormView(ModulePermissionRequiredMixin, View):
                 "id": s.pk,
                 "name": s.name,
                 "type": s.service_type,
-                "price": str(s.default_price or ""),
-                "vendor": str(s.default_vendor_id or "") if ctx["show_cost"] or True else "",
+                "price": "" if s.default_price is None else str(s.default_price),
+                "vendor": str(s.default_vendor_id or ""),
             }
             for s in ServiceItem.objects.filter(is_active=True)
         ]
@@ -398,12 +453,16 @@ class InvoiceDetailView(ModulePermissionRequiredMixin, View):
                 }
             )
         payments = invoice.allocations.select_related("payment").order_by("payment__received_on")
+        totals = invoice.totals
+        show_cost = services.can_see_cost(request.user)
         context = {
             "invoice": invoice,
-            "totals": invoice.totals,
+            "totals": totals,
+            "paid_percent": paid_percent(totals),
+            "margin": profit_margin(totals) if show_cost else None,
             "cards": cards,
             "payments": payments,
-            "show_cost": services.can_see_cost(request.user),
+            "show_cost": show_cost,
             "send_form": SendForm(),
             "today": timezone.localdate(),
             "instalments": invoice.instalments.all(),

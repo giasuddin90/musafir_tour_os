@@ -1,13 +1,78 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% translate "Payments" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Payments received" %}{% endblock %}
 {% block content %}
-<form class="mf-filter-bar" method="get" role="search"><div class="mf-field flex-grow-1"><label class="form-label" for="q">{% translate "Receipt, customer or reference" %}</label><input class="form-control" id="q" name="q" value="{{ request.GET.q }}"></div><button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button></form>
-<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Receipt" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Method" %}</th><th scope="col">{% translate "Reference" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
-  <tbody>{% for p in page_obj %}<tr><td><a href="{% url 'sales:payment-detail' p.pk %}">{{ p.number }}</a></td><td>{{ p.customer }}</td><td>{{ p.received_on|date:"d M Y" }}</td><td>{{ p.get_method_display }}</td><td class="mono">{{ p.reference }}</td><td class="num">{{ p.amount|bdt }}</td></tr>
-  {% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="cash-coin" text=_("No payments.") %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
+<div class="mf-stack">
+
+  <section class="inv-kpis" aria-label="{% translate 'Summary' %}">
+    <div class="mf-stat inv-kpi">
+      <span class="mf-stat__label">{% translate "Received today" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ summary.today|bdt }}</span>
+      <span class="inv-kpi__note">{% blocktranslate count n=summary.today_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+    </div>
+    <div class="mf-stat inv-kpi">
+      <span class="mf-stat__label">{% translate "Last 7 days" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ summary.week|bdt }}</span>
+      <span class="inv-kpi__note">{% translate "Including today" %}</span>
+    </div>
+    <div class="mf-stat inv-kpi inv-kpi--wide">
+      <span class="mf-stat__label">{% now "F" as month %}{% blocktranslate %}Received in {{ month }}{% endblocktranslate %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ summary.month|bdt }}</span>
+      <span class="inv-kpi__note">{% blocktranslate count n=summary.month_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+    </div>
+  </section>
+
+  <div class="inv-toolbar">
+    {% with m=request.GET.method %}
+    <nav class="inv-tabs" aria-label="{% translate 'Payment method' %}">
+      <div class="mf-seg">
+        <a class="mf-seg__item" href="{% querystring method=None page=None %}"{% if not m %} aria-current="page"{% endif %}>{% translate "All" %}</a>
+        {% for value, label in methods %}<a class="mf-seg__item" href="{% querystring method=value page=None %}"{% if m == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+      </div>
+    </nav>
+    <form class="inv-filter" method="get" role="search">
+      {% if m %}<input type="hidden" name="method" value="{{ m }}">{% endif %}
+      <div class="mf-search inv-filter__search">
+        <label class="visually-hidden" for="q">{% translate "Receipt, customer or reference" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Receipt, customer or reference' %}">
+      </div>
+      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+      {% if filtered %}<a class="btn btn-link inv-filter__clear" href="{% url 'sales:payment-list' %}">{% translate "Clear" %}</a>{% endif %}
+    </form>
+    {% endwith %}
+  </div>
+
+  {% if page_obj %}
+  <div class="table-responsive mf-table-wrap">
+    <table class="table mf-table table-hover align-middle mb-0 inv-list inv-list--pay">
+      <caption class="visually-hidden">{% translate "Payments received" %}</caption>
+      <thead><tr><th scope="col">{% translate "Receipt" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Method" %}</th><th scope="col">{% translate "Reference" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+      <tbody>
+      {% for p in page_obj %}
+        <tr>
+          <td class="inv-list__no"><a class="mf-id stretched-link" href="{% url 'sales:payment-detail' p.pk %}">{{ p.number }}</a></td>
+          <td class="inv-list__cust"><span class="inv-list__name">{{ p.customer }}</span>{% if p.receiving_account %}<span class="inv-list__sub">{{ p.receiving_account }}</span>{% endif %}</td>
+          <td class="pay-list__date text-nowrap" data-label="{% translate 'Date' %}">{{ p.received_on|date:"d M Y" }}</td>
+          <td class="pay-list__method" data-label="{% translate 'Method' %}"><span class="mf-chip">{{ p.get_method_display }}</span></td>
+          <td class="pay-list__ref" data-label="{% translate 'Reference' %}">{% if p.reference %}<span class="pay-ref">{{ p.reference }}</span>{% else %}<span class="inv-list__zero">—</span>{% endif %}</td>
+          <td class="num pay-list__amount">{{ p.amount|bdt }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+  {% else %}
+  <div class="mf-table-wrap">
+    {% if filtered %}
+      {% include "includes/empty_state.html" with icon="search" text=_("No payments match. Try another receipt number, customer or reference, or clear the search.") %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="cash-coin" text=_("No payments recorded yet. Record one from an invoice with a balance due.") %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

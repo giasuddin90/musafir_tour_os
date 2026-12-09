@@ -1,12 +1,29 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Vendor cost" %}{% endblock %}
-{% block page_title %}{% translate "Vendor cost" %}: {{ line.description }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}{% translate "Vendor cost" %}{% endblock %}
 {% block page_meta %}{{ line.invoice }}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-6"><form method="post" class="card mf-card"><div class="card-body">
-  {% csrf_token %}{% include "includes/form_fields.html" %}
-  <p class="small text-body-secondary">{% translate "Every change is in the audit trail; vendor ledgers and the profit & loss use the new value." %}</p>
-  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a></div>
-</div></form></div></div>
+<div class="mf-stack">
+  {% include "sales/includes/invoice_context.html" with invoice=line.invoice line=line %}
+  <form method="post" class="mf-stack">
+    {% csrf_token %}
+    <div class="inv-layout">
+      <div class="inv-layout__main">
+        <section class="card mf-card inv-sec" aria-labelledby="vc-h"><div class="card-body">
+          <h2 class="h6" id="vc-h">{% translate "What the vendor charges" %}</h2>
+          {% include "includes/form_fields.html" %}
+        </div></section>
+      </div>
+      <aside class="inv-layout__side">
+        <p class="inv-hint">{% translate "Every change is kept in the audit trail. Vendor ledgers and the profit and loss use the new value." %}</p>
+      </aside>
+    </div>
+    <div class="pay-foot">
+      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a>
+      <button class="btn btn-primary" type="submit">{% translate "Save vendor cost" %}</button>
+    </div>
+  </form>
+</div>
 {% endblock %}

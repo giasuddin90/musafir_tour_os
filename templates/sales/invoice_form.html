@@ -1,17 +1,27 @@
 {% extends "base.html" %}
-{% load i18n static money %}
+{% load i18n static money core_tags %}
 {% block title %}{% if invoice %}{% translate "Edit draft" %}{% else %}{% translate "New invoice" %}{% endif %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% if invoice %}{% translate "Edit draft" %}{% else %}{% translate "New invoice" %}{% endif %}{% endblock %}
-{% block page_meta %}{% if not invoice %}{% translate "Step 2 of 2" %}{% endif %}{% endblock %}
+{% block page_meta %}{% if invoice %}{{ invoice }}{% else %}{% translate "Draft" %}{% endif %}{% endblock %}
 {% block page_actions %}<button class="btn btn-outline-secondary" type="submit" form="inv-form" name="action" value="draft">{% translate "Save draft" %}</button>
 <button class="btn btn-primary" type="submit" form="inv-form" name="action" value="send"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Issue & send" %}</button>{% endblock %}
 {% block content %}
 
-<div class="inv-strip">
-  <span class="mf-chip mf-chip--mono">{% if invoice %}{{ invoice }}{% else %}{% translate "Number given when issued" %}{% endif %}</span>
-  {% include "includes/status_badge.html" with status="DRAFT" %}
-</div>
+<header class="inv-head mb-3">
+  <div class="inv-head__who">
+    <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ customer.name|initials }}</span>
+    <div class="inv-head__name">
+      <span class="inv-head__line"><a class="inv-head__customer" href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a>{% if not invoice and not lead %}<a class="inv-head__change" href="{% url 'sales:invoice-new' %}">{% translate "Change" %}</a>{% endif %}</span>
+      {% if perms.customers.view_customer %}<span class="inv-head__contact">{% if customer.primary_phone %}<span>{{ customer.primary_phone }}</span>{% endif %}{% if customer.email %}<span>{{ customer.email }}</span>{% endif %}</span>{% endif %}
+    </div>
+  </div>
+  <dl class="inv-head__facts">
+    {% if lead %}<div><dt>{% translate "From lead" %}</dt><dd><a href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.get_service_display }}</a></dd></div>{% endif %}
+    {% if credit %}<div><dt>{% translate "Credit held" %}</dt><dd class="pay-owed">{{ credit|bdt }}</dd></div>{% endif %}
+    <div><dt>{% translate "Sales" %}</dt><dd>{% if invoice %}{{ invoice.owner }}{% else %}{{ request.user }}{% endif %}</dd></div>
+  </dl>
+</header>
 
 {{ services_json|json_script:"service-list" }}
 <form method="post" id="inv-form" class="inv-layout" data-module="invoice" data-price-url="{% url 'sales:api-invoice-price' %}" data-customer="{{ customer.pk }}">
@@ -20,23 +30,10 @@
 
   <div class="inv-layout__main">
     <section class="card mf-card inv-sec" aria-labelledby="bill-h"><div class="card-body">
-      <h2 class="h6" id="bill-h">{% translate "Bill to" %}</h2>
-      <div class="inv-grid inv-grid--bill">
-        <div class="mf-field">
-          <span class="form-label">{% translate "Customer" %}</span>
-          <div class="inv-customer">
-            <span class="inv-customer__who"><a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a>{% if customer.primary_phone %} <span class="inv-customer__phone">· {{ customer.primary_phone }}</span>{% endif %}</span>
-            {% if not invoice and not lead %}<a class="inv-customer__change" href="{% url 'sales:invoice-new' %}">{% translate "Change" %}</a>{% endif %}
-          </div>
-        </div>
+      <h2 class="h6" id="bill-h">{% translate "Invoice details" %}</h2>
+      <div class="inv-grid">
         {% include "includes/form_field.html" with field=header.issue_date %}
         {% include "includes/form_field.html" with field=header.due_date %}
-      </div>
-      <div class="inv-meta">
-        {% if customer.email %}<span>{{ customer.email }}</span>{% endif %}
-        {% if lead %}<span>{% translate "From lead" %} <a class="inv-meta__ref" href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.get_service_display }}</a></span>{% endif %}
-        {% if credit %}<span>{% translate "Customer credit" %} <span class="inv-meta__ref">{{ credit|bdt }}</span></span>{% endif %}
-        <span>{% translate "Sales" %}: {% if invoice %}{{ invoice.owner }}{% else %}{{ request.user }}{% endif %}</span>
       </div>
       {% include "includes/form_field.html" with field=header.notes %}
       <details class="inv-more"><summary>{% translate "Instalment schedule (optional)" %}</summary>
@@ -86,9 +83,10 @@
   <aside class="inv-layout__side">
     <section class="card mf-card inv-sec" aria-labelledby="sum-h"><div class="card-body">
       <h2 class="h6" id="sum-h">{% translate "Summary" %}</h2>
+      {% if not invoice %}<p class="inv-hint mb-0">{% translate "Number given when issued" %}.</p>{% endif %}
       <dl class="inv-sum" data-totals aria-live="polite">
         <div class="inv-sum__row"><dt>{% translate "Subtotal" %}</dt><dd data-total="subtotal">—</dd></div>
-        <div class="inv-sum__row"><dt>{% translate "Discount" %}</dt><dd class="inv-sum__minus">− <span data-total="discount_total">—</span></dd></div>
+        <div class="inv-sum__row"><dt>{% translate "Discount" %}</dt><dd class="inv-sum__minus" data-total="discount_total">—</dd></div>
         <div class="inv-sum__row inv-sum__vat">
           <dt><span class="inv-switch" data-vat-switch aria-hidden="true"></span> <span data-vat-label>{% translate "VAT" %}</span> <small>({% translate "company setting" %})</small></dt>
           <dd data-total="vat_amount">—</dd>
@@ -106,7 +104,7 @@
       {% with current=pay_form.pay_method.value|default:"CASH" %}
       <fieldset class="mf-field">
         <legend class="form-label">{% translate "Method" %}</legend>
-        <div class="inv-methods">
+        <div class="inv-methods pay-methods">
           {% for value, label in pay_form.pay_method.field.choices %}
           <input type="radio" class="btn-check" name="{{ pay_form.pay_method.html_name }}" id="pm-{{ value }}" value="{{ value }}"{% if value == current %} checked{% endif %}>
           <label class="inv-method" for="pm-{{ value }}">{{ label }}</label>
@@ -115,12 +113,10 @@
         {% for e in pay_form.pay_method.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
       </fieldset>
       {% endwith %}
-      <div class="inv-grid inv-grid--tight">
-        {% include "includes/form_field.html" with field=pay_form.pay_amount %}
-        {% include "includes/form_field.html" with field=pay_form.pay_reference %}
-      </div>
+      {% include "includes/form_field.html" with field=pay_form.pay_amount %}
+      {% include "includes/form_field.html" with field=pay_form.pay_reference %}
       {% include "includes/form_field.html" with field=pay_form.pay_account %}
-      <button class="btn btn-primary w-100" type="submit" name="action" value="pay" data-pay-button>{% translate "Issue and record payment" %}</button>
+      <button class="btn btn-outline-secondary w-100" type="submit" name="action" value="pay" data-pay-button>{% translate "Issue and record payment" %}</button>
     </div></section>
 
     <section class="card mf-card inv-sec" aria-labelledby="send-h"><div class="card-body">

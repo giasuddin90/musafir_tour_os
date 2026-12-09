@@ -57,6 +57,6 @@ def shared_refund_note(request: HttpRequest, token: str) -> HttpResponse:
         render(
             request,
             "sales/public/refund_note.html",
-            {"payout": payout, "branch": payout.customer.branch, "public": True},
+            {"payout": payout, "branch": payout.branch, "public": True},
         )
     )

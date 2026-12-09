@@ -1,0 +1,24 @@
+{% load i18n core_tags %}{# What an action page acts on: the invoice and, for line actions, the service. Pass invoice and optionally line. #}
+<section class="inv-ctx" aria-label="{% translate 'Acting on' %}">
+  <div class="inv-ctx__who">
+    {% if line %}
+    <span class="mf-stat__icon" aria-hidden="true"><i class="bi bi-{{ line.service_type|service_icon }}"></i></span>
+    <div class="inv-head__name">
+      <span class="inv-ctx__type">{{ line.get_service_type_display }}</span>
+      <span class="inv-ctx__title">{{ line.description }}</span>
+    </div>
+    {% else %}
+    <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ invoice.customer.name|initials }}</span>
+    <div class="inv-head__name">
+      <span class="inv-ctx__type">{% translate "Customer" %}</span>
+      <span class="inv-ctx__title">{{ invoice.customer }}</span>
+    </div>
+    {% endif %}
+  </div>
+  <dl class="inv-head__facts">
+    <div><dt>{% translate "Invoice" %}</dt><dd><a class="mf-id" href="{% url 'sales:invoice-detail' invoice.pk %}">{{ invoice.number|default:invoice }}</a></dd></div>
+    {% if line %}<div><dt>{% translate "Customer" %}</dt><dd>{{ invoice.customer }}</dd></div>{% else %}<div><dt>{% translate "Issued" %}</dt><dd>{{ invoice.issue_date|date:"d M Y" }}</dd></div>{% endif %}
+    {% if line.travel_date %}<div><dt>{% translate "Travel" %}</dt><dd>{{ line.travel_date|date:"d M Y" }}</dd></div>{% endif %}
+    {% if line %}<div><dt>{% translate "Vendor" %}</dt><dd>{{ line.vendor|default:_("Direct service") }}</dd></div>{% endif %}
+  </dl>
+</section>

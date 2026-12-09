@@ -1,36 +1,108 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% translate "Invoices" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Invoices" %}{% endblock %}
 {% block page_actions %}{% if perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New invoice" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<form class="mf-filter-bar" method="get" role="search">
-  <div class="mf-field flex-grow-1"><label class="form-label" for="f-q">{% translate "Number, customer, PNR or ticket no." %}</label><input class="form-control" id="f-q" name="q" value="{{ request.GET.q }}"></div>
-  <div class="mf-field"><label class="form-label" for="f-st">{% translate "Status" %}</label><select class="form-select" id="f-st" name="status"><option value="">{% translate "Any" %}</option>{% for v, l in statuses %}<option value="{{ v }}"{% if request.GET.status == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-  <div class="mf-field"><label class="form-label" for="f-sv">{% translate "Service" %}</label><select class="form-select" id="f-sv" name="service"><option value="">{% translate "Any" %}</option>{% for v, l in services %}<option value="{{ v }}"{% if request.GET.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-  <div class="mf-field"><label class="form-label" for="f-from">{% translate "From" %}</label><input class="form-control" type="date" id="f-from" name="date_from" value="{{ request.GET.date_from }}"></div>
-  <div class="mf-field"><label class="form-label" for="f-to">{% translate "To" %}</label><input class="form-control" type="date" id="f-to" name="date_to" value="{{ request.GET.date_to }}"></div>
-  <div class="mf-field form-check align-self-end"><input class="form-check-input" type="checkbox" id="f-ov" name="overdue" value="1"{% if request.GET.overdue %} checked{% endif %}><label class="form-check-label" for="f-ov">{% translate "Overdue" %}</label></div>
-  {% if perms.sales.view_cost_price %}<div class="mf-field form-check align-self-end"><input class="form-check-input" type="checkbox" id="f-cm" name="cost_missing" value="1"{% if request.GET.cost_missing %} checked{% endif %}><label class="form-check-label" for="f-cm">{% translate "Vendor cost missing" %}</label></div>{% endif %}
-  <button class="btn btn-outline-secondary" type="submit">{% translate "Filter" %}</button>
-</form>
-<div class="table-responsive mf-table-wrap">
-  <table class="table mf-table table-hover align-middle mb-0">
-    <thead><tr><th scope="col">{% translate "Number" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Due" %}</th><th scope="col" class="num">{% translate "Total" %}</th><th scope="col" class="num">{% translate "Balance" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
-    <tbody>
-    {% for inv in page_obj %}
-      <tr>
-        <td><a href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv }}</a></td>
-        <td>{{ inv.customer }}</td>
-        <td class="text-nowrap">{{ inv.issue_date|date:"d M Y" }}</td>
-        <td class="text-nowrap">{{ inv.due_date|date:"d M Y" }}</td>
-        <td class="num">{{ inv.total|bdt }}</td>
-        <td class="num">{{ inv.balance_due|bdt }}</td>
-        <td>{% if inv.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=inv.status %}{% endif %}</td>
-      </tr>
-    {% empty %}<tr><td colspan="7">{% include "includes/empty_state.html" with icon="receipt" text=_("No invoices match.") %}</td></tr>{% endfor %}
-    </tbody>
-  </table>
+<div class="mf-stack">
+
+  <section class="inv-kpis" aria-label="{% translate 'Summary' %}">
+    <a class="mf-stat inv-kpi inv-kpi--link" href="?outstanding=1">
+      <span class="mf-stat__label">{% translate "Outstanding" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ summary.outstanding|bdt }}</span>
+      <span class="inv-kpi__note">{% blocktranslate count n=summary.outstanding_count %}{{ n }} invoice{% plural %}{{ n }} invoices{% endblocktranslate %}</span>
+    </a>
+    <a class="mf-stat inv-kpi inv-kpi--link{% if summary.overdue_count %} inv-kpi--due{% endif %}" href="?overdue=1">
+      <span class="mf-stat__label">{% translate "Overdue" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ summary.overdue|bdt }}</span>
+      <span class="inv-kpi__note">{% if summary.overdue_count %}{% blocktranslate count n=summary.overdue_count %}{{ n }} invoice past due{% plural %}{{ n }} invoices past due{% endblocktranslate %}{% else %}{% translate "Nothing past due" %}{% endif %}</span>
+    </a>
+    <a class="mf-stat inv-kpi inv-kpi--link" href="?date_from={{ month_start|date:'Y-m-d' }}&amp;date_to={{ today|date:'Y-m-d' }}">
+      <span class="mf-stat__label">{% blocktranslate with m=today|date:"F" %}Issued in {{ m }}{% endblocktranslate %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ summary.month_total|bdt }}</span>
+      <span class="inv-kpi__note">{% blocktranslate count n=summary.month_count %}{{ n }} invoice{% plural %}{{ n }} invoices{% endblocktranslate %}</span>
+    </a>
+    <a class="mf-stat inv-kpi inv-kpi--link" href="?status=DRAFT">
+      <span class="mf-stat__label">{% translate "Drafts" %}</span>
+      <span class="mf-stat__value inv-kpi__value">{{ summary.drafts }}</span>
+      <span class="inv-kpi__note">{% translate "Not issued yet" %}</span>
+    </a>
+  </section>
+
+  <div class="inv-toolbar">
+    {% with st=request.GET.status ov=request.GET.overdue os=request.GET.outstanding %}
+    <nav class="inv-tabs" aria-label="{% translate 'Invoice status' %}">
+      <div class="mf-seg">
+        <a class="mf-seg__item" href="{% querystring status=None overdue=None outstanding=None page=None %}"{% if not st and not ov and not os %} aria-current="page"{% endif %}>{% translate "All" %}</a>
+        <a class="mf-seg__item" href="{% querystring overdue=1 status=None outstanding=None page=None %}"{% if ov and not st %} aria-current="page"{% endif %}>{% translate "Overdue" %}</a>
+        <a class="mf-seg__item" href="{% querystring status='UNPAID' overdue=None outstanding=None page=None %}"{% if st == 'UNPAID' %} aria-current="page"{% endif %}>{% translate "Unpaid" %}</a>
+        <a class="mf-seg__item" href="{% querystring status='PARTIALLY_PAID' overdue=None outstanding=None page=None %}"{% if st == 'PARTIALLY_PAID' %} aria-current="page"{% endif %}>{% translate "Partially paid" %}</a>
+        <a class="mf-seg__item" href="{% querystring status='PAID' overdue=None outstanding=None page=None %}"{% if st == 'PAID' %} aria-current="page"{% endif %}>{% translate "Paid" %}</a>
+        <a class="mf-seg__item" href="{% querystring status='DRAFT' overdue=None outstanding=None page=None %}"{% if st == 'DRAFT' %} aria-current="page"{% endif %}>{% translate "Drafts" %}</a>
+      </div>
+    </nav>
+
+    <form class="inv-filter" method="get" role="search">
+      {% if ov %}<input type="hidden" name="overdue" value="1">{% endif %}
+      {% if os %}<input type="hidden" name="outstanding" value="1">{% endif %}
+      <div class="mf-search inv-filter__search">
+        <label class="visually-hidden" for="f-q">{% translate "Number, customer, PNR or ticket no." %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Number, customer, PNR or ticket no.' %}">
+      </div>
+      <details class="inv-filter__more" data-module="menu">
+        <summary class="btn btn-outline-secondary"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Filters" %}{% if more_filters %} <span class="inv-filter__count">{{ more_filters }}</span>{% endif %}</summary>
+        <div class="inv-filter__panel">
+          <div class="mf-field"><label class="form-label" for="f-st">{% translate "Status" %}</label><select class="form-select" id="f-st" name="status"><option value="">{% translate "Any" %}</option>{% for v, l in statuses %}<option value="{{ v }}"{% if st == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+          <div class="mf-field"><label class="form-label" for="f-sv">{% translate "Service" %}</label><select class="form-select" id="f-sv" name="service"><option value="">{% translate "Any" %}</option>{% for v, l in services %}<option value="{{ v }}"{% if request.GET.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+          <div class="mf-field"><label class="form-label" for="f-from">{% translate "Issued from" %}</label><input class="form-control" type="date" id="f-from" name="date_from" value="{{ request.GET.date_from }}"></div>
+          <div class="mf-field"><label class="form-label" for="f-to">{% translate "Issued to" %}</label><input class="form-control" type="date" id="f-to" name="date_to" value="{{ request.GET.date_to }}"></div>
+          {% if perms.sales.view_cost_price %}<div class="form-check inv-filter__check"><input class="form-check-input" type="checkbox" id="f-cm" name="cost_missing" value="1"{% if request.GET.cost_missing %} checked{% endif %}><label class="form-check-label" for="f-cm">{% translate "Vendor cost missing" %}</label></div>{% endif %}
+          <div class="inv-filter__apply"><button class="btn btn-outline-secondary" type="submit">{% translate "Apply filters" %}</button></div>
+        </div>
+      </details>
+      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+    </form>
+    {% endwith %}
+
+    {% if active_filters %}
+    <div class="inv-chips" aria-label="{% translate 'Filters in use' %}">
+      {% for label, url in active_filters %}<a class="inv-chip" href="{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
+      <a class="inv-chips__clear" href="{% url 'sales:invoice-list' %}">{% translate "Clear all" %}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if page_obj %}
+  <div class="table-responsive mf-table-wrap">
+    <table class="table mf-table table-hover align-middle mb-0 inv-list">
+      <caption class="visually-hidden">{% translate "Invoices" %}</caption>
+      <thead><tr><th scope="col">{% translate "Invoice" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Issued" %}</th><th scope="col">{% translate "Due" %}</th><th scope="col" class="num">{% translate "Total" %}</th><th scope="col" class="num">{% translate "Balance" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+      <tbody>
+      {% for inv in page_obj %}
+        <tr>
+          <td class="inv-list__no"><a class="mf-id stretched-link" href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv }}</a></td>
+          <td class="inv-list__cust"><span class="inv-list__name">{{ inv.customer }}</span>{% if perms.customers.view_customer and inv.customer.primary_phone %}<span class="inv-list__sub">{{ inv.customer.primary_phone }}</span>{% endif %}</td>
+          <td class="inv-list__issued text-nowrap" data-label="{% translate 'Issued' %}">{{ inv.issue_date|date:"d M Y" }}</td>
+          <td class="inv-list__due text-nowrap" data-label="{% translate 'Due' %}">{{ inv.due_date|date:"d M Y" }}{% if inv.is_overdue %}<span class="inv-list__sub inv-list__late">{% blocktranslate with d=inv.due_date|timesince:today %}{{ d }} late{% endblocktranslate %}</span>{% endif %}</td>
+          <td class="num inv-list__total" data-label="{% translate 'Total' %}">{{ inv.total|bdt }}</td>
+          <td class="num inv-list__bal{% if not inv.balance_due %} inv-list__zero{% endif %}" data-label="{% translate 'Balance' %}">{{ inv.balance_due|bdt }}</td>
+          <td class="inv-list__status">{% if inv.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=inv.status %}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+  {% else %}
+  <div class="mf-table-wrap">
+    {% if active_filters %}
+      {% include "includes/empty_state.html" with icon="search" text=_("No invoices match these filters. Remove one above, or clear them all.") %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="receipt" text=_("No invoices yet. Invoices appear here once you create one for a customer.") %}
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
 {% endblock %}

@@ -7,6 +7,12 @@ const MONEY_KEYS = new Set([
   "paid_for_line", "revenue_reversed", "customer_refund", "customer_still_owes", "vendor_penalty",
 ]);
 
+// `PARTIALLY_PAID` → `Partially paid` (status codes read as words).
+const sentence = (value) => {
+  const text = String(value).replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 export function init(root) {
   const form = root.querySelector("form");
   const preview = root.querySelector("[data-preview]");
@@ -23,7 +29,7 @@ export function init(root) {
       errorBox.hidden = true;
       preview.querySelectorAll("[data-key]").forEach((dd) => {
         const value = data[dd.dataset.key];
-        dd.textContent = value === undefined || value === null ? "—" : MONEY_KEYS.has(dd.dataset.key) ? formatBDT(value) : String(value).replace(/_/g, " ");
+        dd.textContent = value === undefined || value === null ? "—" : MONEY_KEYS.has(dd.dataset.key) ? formatBDT(value) : sentence(value);
       });
     } catch (err) {
       errorBox.textContent = err.message || "Could not preview.";
