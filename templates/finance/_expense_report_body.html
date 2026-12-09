@@ -1,15 +1,41 @@
-{% load i18n money %}
-<p>{% blocktranslate with s=report.start|date:"d M Y" e=report.end|date:"d M Y" cs=report.comparison.0|date:"d M" ce=report.comparison.1|date:"d M Y" %}{{ s }} – {{ e }} (compared with {{ cs }} – {{ ce }}){% endblocktranslate %}{% if branch %} · {{ branch }}{% endif %}</p>
-<div class="table-responsive mf-table-wrap mb-3"><table class="table mf-table align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col" class="num">{% translate "Total" %}</th><th scope="col" class="num">{% translate "Share" %}</th><th scope="col" class="num">{% translate "Previous" %}</th><th scope="col" class="num">{% translate "Change" %}</th></tr></thead>
-  <tbody>{% for row in report.categories %}<tr><td>{{ row.category }}</td><td class="num">{{ row.total|bdt }}</td><td class="num">{{ row.share }}%</td><td class="num">{{ row.previous|bdt }}</td><td class="num">{% if row.change is not None %}{{ row.change }}%{% else %}—{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="5" class="small text-body-secondary">{% translate "No expenses in this period." %}</td></tr>{% endfor %}
-  <tr><th scope="row">{% translate "Total" %}</th><td class="num"><strong>{{ report.total|bdt }}</strong></td><td class="num">100%</td><td class="num">{{ report.previous_total|bdt }}</td><td></td></tr></tbody>
-</table></div>
-<h2 class="h6">{% translate "Last 12 months" %}</h2>
-<div class="table-responsive mf-table-wrap mb-3"><table class="table mf-table mb-0"><thead><tr>{% for m, t in report.months %}<th scope="col" class="num">{{ m|date:"M y" }}</th>{% endfor %}</tr></thead><tbody><tr>{% for m, t in report.months %}<td class="num">{{ t|bdt:0 }}</td>{% endfor %}</tr></tbody></table></div>
-<h2 class="h6">{% translate "Expenses in the period" %}</h2>
-<div class="table-responsive mf-table-wrap"><table class="table mf-table mb-0">
-  <thead><tr><th scope="col">{% translate "Number" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Category" %}</th><th scope="col">{% translate "Payee" %}</th><th scope="col">{% translate "Paid from" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
-  <tbody>{% for e in page_obj %}<tr><td>{% if not print_mode %}<a href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a>{% else %}{{ e.number }}{% endif %}</td><td>{{ e.spent_on|date:"d M Y" }}</td><td>{{ e.category }}</td><td>{{ e.payee }}</td><td>{{ e.paid_from }}</td><td class="num">{{ e.amount|bdt }}</td></tr>{% endfor %}</tbody>
-</table></div>
+{% load i18n money %}{# Expense report: by category, last 12 months, the expenses. Screen and print share it. #}
+<div class="fin-report-grid">
+  <section class="fin-report-grid__main" aria-labelledby="exp-cat-h">
+    <h2 class="h6 mb-2" id="exp-cat-h">{% translate "By category" %}</h2>
+    <div class="table-responsive mf-table-wrap">
+      <table class="table mf-table fin-cats align-middle mb-0">
+        <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col" class="num">{% translate "Total" %}</th><th scope="col" class="num fin-cats__share">{% translate "Share" %}</th><th scope="col" class="num fin-cats__prev">{% translate "Previous" %}<span class="fin-statement__dates">{{ report.comparison.0|date:"j M" }} – {{ report.comparison.1|date:"j M Y" }}</span></th><th scope="col" class="num">{% translate "Change" %}</th></tr></thead>
+        <tbody>
+        {% for row in report.categories %}
+          <tr><th scope="row" class="fin-cats__name">{{ row.category }}</th><td class="num mono">{{ row.total|bdt }}</td><td class="num mono fin-cats__share">{{ row.share }}%</td><td class="num mono fin-cats__prev">{{ row.previous|bdt }}</td><td class="num">{% include "finance/_change.html" with value=row.change %}</td></tr>
+        {% empty %}
+          <tr><td colspan="5">{% translate "No expenses in this period. Pick another period or clear the filters." as no_cats %}{% include "includes/empty_state.html" with icon="pie-chart" text=no_cats %}</td></tr>
+        {% endfor %}
+        </tbody>
+        {% if report.categories %}
+        <tfoot><tr{% if print_mode %} class="print-total-row"{% endif %}><th scope="row">{% translate "Total" %}</th><td class="num mono">{{ report.total|bdt }}</td><td class="num mono fin-cats__share">100%</td><td class="num mono fin-cats__prev">{{ report.previous_total|bdt }}</td><td class="num">{% include "finance/_change.html" with value=report.change %}</td></tr></tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </section>
+
+  <section class="fin-report-grid__side" aria-labelledby="exp-months-h">
+    <h2 class="h6 mb-2" id="exp-months-h">{% translate "Last 12 months" %}</h2>
+    <ol class="fin-months mf-table-wrap">
+      {% for m, t in report.months %}
+      <li class="fin-months__row">
+        <span class="fin-months__label mono">{{ m|date:"M Y" }}</span>
+        <svg class="fin-months__bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="fin-months__track" width="100" height="6" rx="1"/><rect class="fin-months__fill" width="{% widthratio t months_max 100 %}" height="6" rx="1"/></svg>
+        <span class="fin-months__value mono">{{ t|bdt:0 }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+
+<section aria-labelledby="exp-rows-h">
+  <h2 class="h6 mb-2" id="exp-rows-h">{% translate "Expenses in the period" %}</h2>
+  {% translate "Expenses in the period" as rows_caption %}{% translate "No expenses match this period and these filters." as rows_empty %}
+  {% include "finance/_expense_table.html" with rows=page_obj caption=rows_caption empty_text=rows_empty %}
+  {% if print_mode and page_obj.has_other_pages %}<p class="fin-note mt-2">{% blocktranslate with n=page_obj|length total=page_obj.paginator.count %}Shows the first {{ n }} of {{ total }} expenses. Download the CSV for all of them.{% endblocktranslate %}</p>{% endif %}
+</section>

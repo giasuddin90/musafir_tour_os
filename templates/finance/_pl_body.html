@@ -1,19 +1,51 @@
-{% load i18n money core_tags %}
+{% load i18n money core_tags %}{# The statement itself: grouped sections, subtotals, net result. Screen and print share it; print_mode drops the drill-down links. #}
 {% with c=pl.current p=pl.comparison %}
-<p>{% blocktranslate with s=c.start|date:"d M Y" e=c.end|date:"d M Y" cs=p.start|date:"d M" ce=p.end|date:"d M Y" %}{{ s }} – {{ e }} (compared with {{ cs }} – {{ ce }}){% endblocktranslate %} · {% if pl.branch %}{{ pl.branch }}{% else %}{% translate "All branches" %}{% endif %}</p>
-{% if c.cost_missing %}<div class="mf-warning-box mb-3" role="alert">{% blocktranslate count n=c.cost_missing %}Profit is overstated until {{ n }} vendor cost is entered.{% plural %}Profit is overstated until {{ n }} vendor costs are entered.{% endblocktranslate %}{% if not print_mode %} <a href="{% url 'finance:profit-loss-rows' %}?figure=cost_missing&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{% translate "Show the lines" %}</a>{% endif %}</div>{% endif %}
-<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Line" %}</th><th scope="col" class="num">{% translate "This period" %}</th><th scope="col" class="num">{% translate "Comparison" %}</th></tr></thead>
+{% if print_mode and c.cost_missing %}<div class="mf-warning-box mb-3" role="alert">{% blocktranslate count n=c.cost_missing %}Profit is overstated until {{ n }} vendor cost is entered.{% plural %}Profit is overstated until {{ n }} vendor costs are entered.{% endblocktranslate %}</div>{% endif %}
+{% url 'finance:profit-loss-rows' as rows_url %}
+<div class="table-responsive mf-table-wrap">
+<table class="table mf-table fin-statement mb-0">
+  <caption class="visually-hidden">{% blocktranslate with s=c.start|date:"j M Y" e=c.end|date:"j M Y" %}Profit and loss, {{ s }} to {{ e }}{% endblocktranslate %}</caption>
+  <thead>
+    <tr>
+      <th scope="col">{% translate "Line" %}</th>
+      <th scope="col" class="num">{% translate "This period" %}<span class="fin-statement__dates">{{ c.start|date:"j M" }} – {{ c.end|date:"j M Y" }}</span></th>
+      <th scope="col" class="num fin-statement__prev">{% translate "Comparison" %}<span class="fin-statement__dates">{{ p.start|date:"j M" }} – {{ p.end|date:"j M Y" }}</span></th>
+    </tr>
+  </thead>
   <tbody>
-    {% for st, label in pl.service_rows %}<tr><td class="ps-4">{% translate "Sales" %} – {% if not print_mode %}<a href="{% url 'finance:profit-loss-rows' %}?figure=sales&key={{ st }}&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="num">{{ c.sales|get_item:st|default:0|bdt }}</td><td class="num">{{ p.sales|get_item:st|default:0|bdt }}</td></tr>{% endfor %}
-    <tr><th scope="row">{% translate "Sales" %}</th><td class="num"><strong>{{ c.total_sales|bdt }}</strong></td><td class="num">{{ p.total_sales|bdt }}</td></tr>
-    {% for st, label in pl.service_rows %}<tr><td class="ps-4">{% translate "Vendor costs" %} – {% if not print_mode %}<a href="{% url 'finance:profit-loss-rows' %}?figure=vendor_costs&key={{ st }}&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="num">{{ c.vendor_costs|get_item:st|default:0|bdt }}</td><td class="num">{{ p.vendor_costs|get_item:st|default:0|bdt }}</td></tr>{% endfor %}
-    <tr><th scope="row">{% translate "Vendor costs" %}</th><td class="num"><strong>{{ c.total_vendor_costs|bdt }}</strong></td><td class="num">{{ p.total_vendor_costs|bdt }}</td></tr>
-    <tr><th scope="row">{% translate "Gross profit" %}</th><td class="num"><strong>{{ c.gross_profit|bdt }}</strong></td><td class="num">{{ p.gross_profit|bdt }}</td></tr>
-    {% for cat in pl.category_rows %}<tr><td class="ps-4">{% translate "Expenses" %} – {% if not print_mode %}<a href="{% url 'finance:profit-loss-rows' %}?figure=expenses&key={{ cat.pk }}&start={{ c.start|date:'Y-m-d' }}&end={{ c.end|date:'Y-m-d' }}{% if pl.branch %}&branch={{ pl.branch.pk }}{% endif %}">{{ cat.name }}</a>{% else %}{{ cat.name }}{% endif %}</td><td class="num">{{ c.expenses|get_item:cat.pk|default:0|bdt }}</td><td class="num">{{ p.expenses|get_item:cat.pk|default:0|bdt }}</td></tr>{% endfor %}
-    <tr><th scope="row">{% translate "Expenses" %}</th><td class="num"><strong>{{ c.total_expenses|bdt }}</strong></td><td class="num">{{ p.total_expenses|bdt }}</td></tr>
-    <tr><th scope="row">{% if pl.is_loss %}{% translate "Net loss" %}{% else %}{% translate "Net profit" %}{% endif %}</th><td class="num"><strong class="{% if pl.is_loss %}text-danger{% endif %}">{% if pl.is_loss %}{{ c.net_profit|cut:"-"|bdt }}{% else %}{{ c.net_profit|bdt }}{% endif %}</strong></td><td class="num">{{ p.net_profit|bdt }}</td></tr>
+    <tr class="fin-statement__group"><th scope="rowgroup" colspan="3">{% translate "Sales" %}</th></tr>
+    {% for st, label in pl.service_rows %}
+    <tr><th scope="row" class="fin-statement__line">{% if print_mode %}{{ label }}{% else %}<a class="stretched-link" href="{{ rows_url }}?figure=sales&amp;key={{ st }}&amp;{{ rows_query }}">{{ label }}</a>{% endif %}</th><td class="num">{{ c.sales|get_item:st|default:0|bdt }}</td><td class="num fin-statement__prev">{{ p.sales|get_item:st|default:0|bdt }}</td></tr>
+    {% endfor %}
+    <tr class="fin-statement__subtotal"><th scope="row">{% translate "Total sales" %}</th><td class="num">{{ c.total_sales|bdt }}</td><td class="num fin-statement__prev">{{ p.total_sales|bdt }}</td></tr>
   </tbody>
-</table></div>
-<p class="small text-body-secondary mt-2">{% translate "VAT collected (a note, not income)" %}: {{ c.vat_note|bdt }}</p>
+  <tbody class="fin-statement__deduct">
+    <tr class="fin-statement__group"><th scope="rowgroup" colspan="3">{% translate "Less vendor costs" %}</th></tr>
+    {% for st, label in pl.service_rows %}
+    <tr><th scope="row" class="fin-statement__line">{% if print_mode %}{{ label }}{% else %}<a class="stretched-link" href="{{ rows_url }}?figure=vendor_costs&amp;key={{ st }}&amp;{{ rows_query }}">{{ label }}</a>{% endif %}</th><td class="num">{{ c.vendor_costs|get_item:st|default:0|bdt }}</td><td class="num fin-statement__prev">{{ p.vendor_costs|get_item:st|default:0|bdt }}</td></tr>
+    {% endfor %}
+    <tr class="fin-statement__subtotal"><th scope="row">{% translate "Total vendor costs" %}</th><td class="num">{{ c.total_vendor_costs|bdt }}</td><td class="num fin-statement__prev">{{ p.total_vendor_costs|bdt }}</td></tr>
+  </tbody>
+  <tbody>
+    <tr class="fin-statement__result">
+      <th scope="row">{% translate "Gross profit" %}{% if c.gross_margin is not None %}<span class="fin-statement__margin">{% blocktranslate with m=c.gross_margin %}{{ m }}% margin{% endblocktranslate %}</span>{% endif %}</th>
+      <td class="num">{% include "includes/money.html" with amount=c.gross_profit %}</td><td class="num fin-statement__prev">{% include "includes/money.html" with amount=p.gross_profit %}</td>
+    </tr>
+  </tbody>
+  <tbody class="fin-statement__deduct">
+    <tr class="fin-statement__group"><th scope="rowgroup" colspan="3">{% translate "Less expenses" %}</th></tr>
+    {% for cat in pl.category_rows %}
+    <tr><th scope="row" class="fin-statement__line">{% if print_mode %}{{ cat.name }}{% else %}<a class="stretched-link" href="{{ rows_url }}?figure=expenses&amp;key={{ cat.pk }}&amp;{{ rows_query }}">{{ cat.name }}</a>{% endif %}</th><td class="num">{{ c.expenses|get_item:cat.pk|default:0|bdt }}</td><td class="num fin-statement__prev">{{ p.expenses|get_item:cat.pk|default:0|bdt }}</td></tr>
+    {% endfor %}
+    <tr class="fin-statement__subtotal"><th scope="row">{% translate "Total expenses" %}</th><td class="num">{{ c.total_expenses|bdt }}</td><td class="num fin-statement__prev">{{ p.total_expenses|bdt }}</td></tr>
+  </tbody>
+  <tbody>
+    <tr class="fin-statement__net{% if pl.is_loss %} fin-statement__net--loss{% endif %}{% if print_mode %} print-total-row{% endif %}">
+      <th scope="row">{% if pl.is_loss %}{% translate "Net loss" %}{% else %}{% translate "Net profit" %}{% endif %}{% if c.net_margin is not None %}<span class="fin-statement__margin">{% blocktranslate with m=c.net_margin %}{{ m }}% margin{% endblocktranslate %}</span>{% endif %}</th>
+      <td class="num">{% include "includes/money.html" with amount=c.net_profit %}</td><td class="num fin-statement__prev">{% include "includes/money.html" with amount=p.net_profit %}</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p class="fin-note">{% blocktranslate with v=c.vat_note|bdt %}VAT collected in this period: {{ v }}. Shown as a note; it is not income.{% endblocktranslate %}</p>
 {% endwith %}

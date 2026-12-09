@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 from typing import Any
+from urllib.parse import urlencode
 
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.shortcuts import render
@@ -81,6 +82,7 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
             else "finance/expense_report.html"
         )
         months_max = max([m[1] for m in report.months] + [1])
+        branch = _branch(request)
         return render(
             request,
             template,
@@ -91,7 +93,8 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
                 "categories": ExpenseCategory.objects.all(),
                 "accounts": MoneyAccount.objects.all(),
                 "months_max": months_max,
-                "branch": _branch(request),
+                "branch": branch,
+                "presets": reports.period_presets(timezone.localdate()),
             },
         )
 
@@ -114,10 +117,21 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
         template = (
             "finance/print/profit_loss.html" if self.print_mode else "finance/profit_loss.html"
         )
+        # The drill-down links share the period and branch; built once, not per row.
+        rows_query = {"start": start.isoformat(), "end": end.isoformat()}
+        if pl.branch is not None:
+            rows_query["branch"] = str(pl.branch.pk)
         return render(
             request,
             template,
-            {"pl": pl, "branches": Branch.objects.all(), "start": start, "end": end},
+            {
+                "pl": pl,
+                "branches": Branch.objects.all(),
+                "start": start,
+                "end": end,
+                "presets": reports.period_presets(timezone.localdate()),
+                "rows_query": urlencode(rows_query),
+            },
         )
 
 
@@ -144,6 +158,11 @@ class ProfitLossRowsView(ModulePermissionRequiredMixin, View):
             raise Http404 from err
         total = sum((r.amount for r in rows), 0)
         page = Paginator(rows, 50).get_page(request.GET.get("page"))
+        figure, key = request.GET.get("figure", ""), request.GET.get("key", "")
+        figure_label, key_label = reports.figure_title(figure, key)
+        back_query = {"start": start.isoformat(), "end": end.isoformat()}
+        if request.GET.get("branch"):
+            back_query["branch"] = request.GET["branch"]
         return render(
             request,
             "finance/profit_loss_rows.html",
@@ -154,5 +173,8 @@ class ProfitLossRowsView(ModulePermissionRequiredMixin, View):
                 "end": end,
                 "figure": request.GET.get("figure"),
                 "key": request.GET.get("key"),
+                "figure_label": figure_label,
+                "key_label": key_label,
+                "back_query": urlencode(back_query),
             },
         )

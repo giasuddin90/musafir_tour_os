@@ -313,6 +313,11 @@
     margin: 14mm;
   }
 
+  /* `.doc-toolbar` (display: flex) is declared after the first print block, so hide it again here. */
+  .print-actions.doc-toolbar {
+    display: none;
+  }
+
   .doc-private {
     display: none;
   }

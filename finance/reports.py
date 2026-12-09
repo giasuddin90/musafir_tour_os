@@ -14,6 +14,9 @@ from typing import Any
 from django.core.paginator import Paginator
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
+from django.urls import reverse
+from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
 
 from core.constants import DataLevel, Module, ServiceType
 from core.dates import add_months
@@ -33,6 +36,46 @@ def comparison_range(start: dt.date, end: dt.date) -> tuple[dt.date, dt.date]:
     days = (end - start).days + 1
     prev_end = start - dt.timedelta(days=1)
     return prev_end - dt.timedelta(days=days - 1), prev_end
+
+
+def _share(part: Decimal, whole: Decimal) -> Decimal | None:
+    """`part` as a percentage of `whole`, one decimal; None when `whole` is zero."""
+    if whole == 0:
+        return None
+    return (part / whole * 100).quantize(Decimal("0.1"))
+
+
+@dataclass(frozen=True)
+class PeriodPreset:
+    """A ready-made reporting period offered above the reports."""
+
+    key: str
+    label: str | Promise
+    start: dt.date
+    end: dt.date
+
+
+def period_presets(today: dt.date) -> list[PeriodPreset]:
+    """This month, last month, this quarter and this year, relative to `today`."""
+    month_start = today.replace(day=1)
+    month_end = month_start.replace(day=calendar.monthrange(today.year, today.month)[1])
+    last_end = month_start - dt.timedelta(days=1)
+    quarter_start = month_start.replace(month=(today.month - 1) // 3 * 3 + 1)
+    quarter_last = add_months(quarter_start, 2)
+    quarter_end = quarter_last.replace(
+        day=calendar.monthrange(quarter_last.year, quarter_last.month)[1]
+    )
+    return [
+        PeriodPreset("this_month", _("This month"), month_start, month_end),
+        PeriodPreset("last_month", _("Last month"), last_end.replace(day=1), last_end),
+        PeriodPreset("this_quarter", _("This quarter"), quarter_start, quarter_end),
+        PeriodPreset(
+            "this_year",
+            _("This year"),
+            today.replace(month=1, day=1),
+            today.replace(month=12, day=31),
+        ),
+    ]
 
 
 def _change(current: Decimal, previous: Decimal) -> Decimal | None:
@@ -68,6 +111,16 @@ class ExpenseReport:
     months: list[tuple[dt.date, Decimal]]
     page: Any
     filters: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def change(self) -> Decimal | None:
+        """Total against the previous period, in percent; None when nothing was spent then."""
+        return _change(self.total, self.previous_total)
+
+    @property
+    def largest(self) -> CategoryRow | None:
+        """The category with the most spending in the period (None with no categories)."""
+        return max(self.categories, key=lambda row: row.total, default=None)
 
 
 def _expenses(user: Any, start: dt.date, end: dt.date, filters: dict[str, Any]) -> Any:
@@ -186,6 +239,16 @@ class PeriodFigures:
         """Gross profit − expenses (signed)."""
         return self.gross_profit - self.total_expenses
 
+    @property
+    def gross_margin(self) -> Decimal | None:
+        """Gross profit as a percentage of sales; None without sales."""
+        return _share(self.gross_profit, self.total_sales)
+
+    @property
+    def net_margin(self) -> Decimal | None:
+        """Net profit as a percentage of sales; None without sales."""
+        return _share(self.net_profit, self.total_sales)
+
 
 @dataclass
 class ProfitAndLoss:
@@ -201,6 +264,12 @@ class ProfitAndLoss:
     def is_loss(self) -> bool:
         """Net loss label."""
         return self.current.net_profit < 0
+
+    @property
+    def net_change(self) -> Decimal:
+        """Net profit minus the comparison period's (signed): a difference, not a percentage,
+        because a percentage of a loss or of zero misleads."""
+        return self.current.net_profit - self.comparison.net_profit
 
 
 def profit_branch(user: Any, branch: Any) -> Any:
@@ -269,6 +338,25 @@ def profit_and_loss(
     )
 
 
+FIGURE_LABELS = {
+    "sales": _("Sales"),
+    "vendor_costs": _("Vendor costs"),
+    "cost_missing": _("Vendor cost missing"),
+    "expenses": _("Expenses"),
+}
+
+
+def figure_title(figure: str, key: str) -> tuple[str, str]:
+    """The drill-down page's title: the figure's name and its line (service or category).
+
+    An unknown key gives an empty line name rather than an error: the rows query decides access."""
+    label = str(FIGURE_LABELS.get(figure, ""))
+    if figure == "expenses":
+        category = ExpenseCategory.objects.filter(pk=key).first() if key.isdigit() else None
+        return label, category.name if category else ""
+    return label, str(SERVICE_LABELS.get(key, ""))
+
+
 def profit_and_loss_rows(
     figure: str, key: str, start: dt.date, end: dt.date, user: Any, *, branch: Any = None
 ) -> list[Any]:
@@ -294,7 +382,7 @@ def profit_and_loss_rows(
                 e.category.name,
                 f"{e.number} · {e.payee or e.note[:40]}",
                 e.amount,
-                f"/accounts/expenses/{e.pk}/",
+                reverse("finance:expense-detail", args=[e.pk]),
             )
             for e in qs.order_by("spent_on")
         ]

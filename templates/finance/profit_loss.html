@@ -1,9 +1,54 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static money %}
 {% block title %}{% translate "Profit & loss" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
 {% block page_title %}{% translate "Profit & loss" %}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&format=csv">{% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:profit-loss-print' %}?{{ request.GET.urlencode }}">{% translate "Print" %}</a>{% endblock %}
+{% block page_meta %}<span class="mono">{{ pl.current.start|date:"j M Y" }} – {{ pl.current.end|date:"j M Y" }}</span>, {% if pl.branch %}{{ pl.branch }}{% else %}{% translate "all branches" %}{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&amp;format=csv"><i class="bi bi-download" aria-hidden="true"></i> {% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:profit-loss-print' %}?{{ request.GET.urlencode }}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>{% endblock %}
 {% block content %}
-{% include "finance/_period_form.html" %}
-{% include "finance/_pl_body.html" %}
+{% with c=pl.current p=pl.comparison %}
+<div class="mf-stack">
+  <div class="mf-toolbar">{% include "finance/_period_form.html" %}</div>
+
+  {% if c.cost_missing %}
+  <div class="mf-warning-box" role="alert">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    {% blocktranslate count n=c.cost_missing %}Profit is overstated until {{ n }} vendor cost is entered.{% plural %}Profit is overstated until {{ n }} vendor costs are entered.{% endblocktranslate %}
+    <a class="fin-alert-link" href="{% url 'finance:profit-loss-rows' %}?figure=cost_missing&amp;{{ rows_query }}">{% translate "Show the lines" %}</a>
+  </div>
+  {% endif %}
+
+  <section class="mf-summary fin-summary" aria-label="{% translate 'Summary' %}">
+    <div class="mf-stat mf-summary__item mf-summary__item--wide fin-net{% if pl.is_loss %} fin-net--loss{% endif %}">
+      <span class="mf-stat__label">{% if pl.is_loss %}{% translate "Net loss" %}{% else %}{% translate "Net profit" %}{% endif %}</span>
+      <span class="mf-stat__value mf-summary__value fin-net__value">{{ c.net_profit|cut:"-"|bdt }}</span>
+      <span class="mf-summary__note">
+        {% if pl.net_change > 0 %}{% blocktranslate with d=pl.net_change|bdt %}{{ d }} better than the comparison{% endblocktranslate %}{% elif pl.net_change < 0 %}{% blocktranslate with d=pl.net_change|cut:"-"|bdt %}{{ d }} worse than the comparison{% endblocktranslate %}{% else %}{% translate "Same as the comparison" %}{% endif %}{% if c.net_margin is not None %}<span class="fin-net__margin">{% blocktranslate with m=c.net_margin %}Net margin {{ m }}%{% endblocktranslate %}</span>{% endif %}
+      </span>
+    </div>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Sales" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ c.total_sales|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate with v=p.total_sales|bdt %}Comparison {{ v }}{% endblocktranslate %}</span>
+    </div>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Vendor costs" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ c.total_vendor_costs|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate with v=p.total_vendor_costs|bdt %}Comparison {{ v }}{% endblocktranslate %}</span>
+    </div>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Gross profit" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ c.gross_profit|bdt }}</span>
+      <span class="mf-summary__note">{% if c.gross_margin is not None %}{% blocktranslate with m=c.gross_margin %}Margin {{ m }}%{% endblocktranslate %}{% else %}{% translate "No sales in this period" %}{% endif %}</span>
+    </div>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Expenses" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ c.total_expenses|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate with v=p.total_expenses|bdt %}Comparison {{ v }}{% endblocktranslate %}</span>
+    </div>
+  </section>
+
+  {% include "finance/_pl_body.html" %}
+</div>
+{% endwith %}
 {% endblock %}
