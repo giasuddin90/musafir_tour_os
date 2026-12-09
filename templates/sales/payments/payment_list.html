@@ -6,41 +6,41 @@
 {% block content %}
 <div class="mf-stack">
 
-  <section class="inv-kpis" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat inv-kpi">
+  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
+    <div class="mf-stat mf-summary__item">
       <span class="mf-stat__label">{% translate "Received today" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ summary.today|bdt }}</span>
-      <span class="inv-kpi__note">{% blocktranslate count n=summary.today_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.today|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=summary.today_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
     </div>
-    <div class="mf-stat inv-kpi">
+    <div class="mf-stat mf-summary__item">
       <span class="mf-stat__label">{% translate "Last 7 days" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ summary.week|bdt }}</span>
-      <span class="inv-kpi__note">{% translate "Including today" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.week|bdt }}</span>
+      <span class="mf-summary__note">{% translate "Including today" %}</span>
     </div>
-    <div class="mf-stat inv-kpi inv-kpi--wide">
+    <div class="mf-stat mf-summary__item mf-summary__item--wide">
       <span class="mf-stat__label">{% now "F" as month %}{% blocktranslate %}Received in {{ month }}{% endblocktranslate %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ summary.month|bdt }}</span>
-      <span class="inv-kpi__note">{% blocktranslate count n=summary.month_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.month|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=summary.month_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
     </div>
   </section>
 
-  <div class="inv-toolbar">
+  <div class="mf-toolbar">
     {% with m=request.GET.method %}
-    <nav class="inv-tabs" aria-label="{% translate 'Payment method' %}">
+    <nav class="mf-tabs" aria-label="{% translate 'Payment method' %}">
       <div class="mf-seg">
         <a class="mf-seg__item" href="{% querystring method=None page=None %}"{% if not m %} aria-current="page"{% endif %}>{% translate "All" %}</a>
         {% for value, label in methods %}<a class="mf-seg__item" href="{% querystring method=value page=None %}"{% if m == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
       </div>
     </nav>
-    <form class="inv-filter" method="get" role="search">
+    <form class="mf-filter" method="get" role="search">
       {% if m %}<input type="hidden" name="method" value="{{ m }}">{% endif %}
-      <div class="mf-search inv-filter__search">
+      <div class="mf-search mf-filter__search">
         <label class="visually-hidden" for="q">{% translate "Receipt, customer or reference" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
         <input class="form-control" type="search" id="q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Receipt, customer or reference' %}">
       </div>
       <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-      {% if filtered %}<a class="btn btn-link inv-filter__clear" href="{% url 'sales:payment-list' %}">{% translate "Clear" %}</a>{% endif %}
+      {% if filtered %}<a class="btn btn-link mf-filter__clear" href="{% url 'sales:payment-list' %}">{% translate "Clear" %}</a>{% endif %}
     </form>
     {% endwith %}
   </div>

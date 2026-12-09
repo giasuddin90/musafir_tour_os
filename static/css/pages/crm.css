@@ -2,8 +2,8 @@
    lead panel, score buttons. */
 
 /* ---------- Intro + toolbar ----------
-   The summary tiles, filter popover and chips reuse the Sales list classes (inv-kpis, inv-filter,
-   inv-chips in pages/invoice.css); only the CRM-specific layout lives here. */
+   The summary tiles, filter popover and chips reuse the shared list toolbar
+   (mf-summary, mf-filter, mf-chips in components.css); only the CRM-specific layout lives here. */
 .crm-intro {
   display: flex;
   flex-wrap: wrap;
@@ -37,7 +37,7 @@
   gap: var(--mf-space-2) var(--mf-space-3);
 }
 
-.crm-toolbar__top .inv-tabs {
+.crm-toolbar__top .mf-tabs {
   flex: 0 1 auto;
 }
 
@@ -60,7 +60,7 @@
     gap: 0;
   }
 
-  .crm-kpis .inv-kpi__note {
+  .crm-kpis .mf-summary__note {
     display: none;
   }
 }

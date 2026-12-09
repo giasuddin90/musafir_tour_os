@@ -1,29 +1,29 @@
-{% load i18n %}<section class="inv-kpis crm-kpis" aria-label="{% translate 'Lead summary' %}">
-  <a class="mf-stat inv-kpi inv-kpi--link" href="{{ request.path }}">
+{% load i18n %}<section class="mf-summary crm-kpis" aria-label="{% translate 'Lead summary' %}">
+  <a class="mf-stat mf-summary__item mf-summary__item--link" href="{{ request.path }}">
     <span class="mf-stat__label">{% translate "Open leads" %}</span>
-    <span class="mf-stat__value inv-kpi__value">{{ summary.open }}</span>
-    <span class="inv-kpi__note">{% translate "Not won or lost yet" %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ summary.open }}</span>
+    <span class="mf-summary__note">{% translate "Not won or lost yet" %}</span>
   </a>
-  <div class="mf-stat inv-kpi">
+  <div class="mf-stat mf-summary__item">
     <span class="mf-stat__label">{% translate "New today" %}</span>
-    <span class="mf-stat__value inv-kpi__value">{{ summary.new_today }}</span>
-    <span class="inv-kpi__note">{% translate "From every channel" %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ summary.new_today }}</span>
+    <span class="mf-summary__note">{% translate "From every channel" %}</span>
   </div>
-  <a class="mf-stat inv-kpi inv-kpi--link" href="{{ request.path }}?owner=none">
+  <a class="mf-stat mf-summary__item mf-summary__item--link" href="{{ request.path }}?owner=none">
     <span class="mf-stat__label">{% translate "Unassigned" %}</span>
-    <span class="mf-stat__value inv-kpi__value">{{ summary.unassigned }}</span>
-    <span class="inv-kpi__note">{% if summary.unassigned %}{% translate "Need an owner" %}{% else %}{% translate "Everyone has an owner" %}{% endif %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ summary.unassigned }}</span>
+    <span class="mf-summary__note">{% if summary.unassigned %}{% translate "Need an owner" %}{% else %}{% translate "Everyone has an owner" %}{% endif %}</span>
   </a>
-  <a class="mf-stat inv-kpi inv-kpi--link{% if summary.overdue %} inv-kpi--due{% endif %}" href="{{ request.path }}?overdue=1">
+  <a class="mf-stat mf-summary__item mf-summary__item--link{% if summary.overdue %} mf-summary__item--due{% endif %}" href="{{ request.path }}?overdue=1">
     <span class="mf-stat__label">{% translate "Follow-up overdue" %}</span>
-    <span class="mf-stat__value inv-kpi__value">{{ summary.overdue }}</span>
-    <span class="inv-kpi__note">{% if summary.overdue %}{% translate "Call these first" %}{% else %}{% translate "Nothing overdue" %}{% endif %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ summary.overdue }}</span>
+    <span class="mf-summary__note">{% if summary.overdue %}{% translate "Call these first" %}{% else %}{% translate "Nothing overdue" %}{% endif %}</span>
   </a>
 </section>
 
-<div class="inv-toolbar crm-toolbar">
+<div class="mf-toolbar crm-toolbar">
   <div class="crm-toolbar__top">
-    <nav class="inv-tabs" aria-label="{% translate 'Lead score' %}">
+    <nav class="mf-tabs" aria-label="{% translate 'Lead score' %}">
       <div class="mf-seg">{% for t in score_tabs %}<a class="mf-seg__item" href="{{ request.path }}{% if t.query %}?{{ t.query }}{% endif %}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }} <span class="mf-seg__count">{{ t.count }}</span></a>{% endfor %}</div>
     </nav>
     <nav class="mf-seg crm-toolbar__view" aria-label="{% translate 'View' %}">
@@ -32,31 +32,31 @@
     </nav>
   </div>
 
-  <form class="inv-filter" method="get" role="search">
+  <form class="mf-filter" method="get" role="search">
     {% if request.GET.score %}<input type="hidden" name="score" value="{{ request.GET.score }}">{% endif %}
-    <div class="mf-search inv-filter__search">
+    <div class="mf-search mf-filter__search">
       <label class="visually-hidden" for="f-q">{% translate "Search leads" %}</label>
       <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
       <input class="form-control" type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, phone or destination' %}">
     </div>
-    <details class="inv-filter__more" data-module="menu">
-      <summary class="btn btn-outline-secondary"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Filters" %}{% if active_filters %} <span class="inv-filter__count">{{ active_filters|length }}</span>{% endif %}</summary>
-      <div class="inv-filter__panel">
+    <details class="mf-filter__more" data-module="menu">
+      <summary class="btn btn-outline-secondary"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Filters" %}{% if active_filters %} <span class="mf-filter__count">{{ active_filters|length }}</span>{% endif %}</summary>
+      <div class="mf-filter__panel">
         <div class="mf-field"><label class="form-label" for="f-source">{% translate "Channel" %}</label><select class="form-select" id="f-source" name="source"><option value="">{% translate "All channels" %}</option>{% for v, l in sources %}<option value="{{ v }}"{% if request.GET.source == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
         <div class="mf-field"><label class="form-label" for="f-service">{% translate "Service" %}</label><select class="form-select" id="f-service" name="service"><option value="">{% translate "All services" %}</option>{% for v, l in services %}<option value="{{ v }}"{% if request.GET.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
         {% if not hide_stage %}<div class="mf-field"><label class="form-label" for="f-stage">{% translate "Stage" %}</label><select class="form-select" id="f-stage" name="stage"><option value="">{% translate "Any stage" %}</option>{% for v, l in stages %}<option value="{{ v }}"{% if request.GET.stage == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>{% endif %}
         <div class="mf-field"><label class="form-label" for="f-owner">{% translate "Owner" %}</label><select class="form-select" id="f-owner" name="owner"><option value="">{% translate "Whole team" %}</option><option value="me"{% if request.GET.owner == "me" %} selected{% endif %}>{% translate "Me" %}</option><option value="none"{% if request.GET.owner == "none" %} selected{% endif %}>{% translate "Unassigned" %}</option>{% for u in owners %}<option value="{{ u.pk }}"{% if request.GET.owner == u.pk|stringformat:"s" %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
-        <div class="form-check inv-filter__check"><input class="form-check-input" type="checkbox" id="f-overdue" name="overdue" value="1"{% if request.GET.overdue %} checked{% endif %}><label class="form-check-label" for="f-overdue">{% translate "Follow-up overdue" %}</label></div>
-        <div class="inv-filter__apply"><button class="btn btn-outline-secondary" type="submit">{% translate "Apply filters" %}</button></div>
+        <div class="form-check mf-filter__check"><input class="form-check-input" type="checkbox" id="f-overdue" name="overdue" value="1"{% if request.GET.overdue %} checked{% endif %}><label class="form-check-label" for="f-overdue">{% translate "Follow-up overdue" %}</label></div>
+        <div class="mf-filter__apply"><button class="btn btn-outline-secondary" type="submit">{% translate "Apply filters" %}</button></div>
       </div>
     </details>
     <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
   </form>
 
   {% if active_filters %}
-  <div class="inv-chips" aria-label="{% translate 'Filters in use' %}">
-    {% for label, url in active_filters %}<a class="inv-chip" href="{{ request.path }}{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
-    <a class="inv-chips__clear" href="{{ request.path }}{% if request.GET.score %}?score={{ request.GET.score|urlencode }}{% endif %}">{% translate "Clear all" %}</a>
+  <div class="mf-chips" aria-label="{% translate 'Filters in use' %}">
+    {% for label, url in active_filters %}<a class="mf-chips__item" href="{{ request.path }}{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
+    <a class="mf-chips__clear" href="{{ request.path }}{% if request.GET.score %}?score={{ request.GET.score|urlencode }}{% endif %}">{% translate "Clear all" %}</a>
   </div>
   {% endif %}
 </div>

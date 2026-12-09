@@ -53,30 +53,30 @@
     </dl>
   </header>
 
-  <section class="inv-kpis" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat inv-kpi">
+  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
+    <div class="mf-stat mf-summary__item">
       <span class="mf-stat__label">{% translate "Total" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ totals.total|bdt }}</span>
-      <span class="inv-kpi__note">{% blocktranslate count n=cards|length %}{{ n }} service{% plural %}{{ n }} services{% endblocktranslate %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ totals.total|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=cards|length %}{{ n }} service{% plural %}{{ n }} services{% endblocktranslate %}</span>
     </div>
-    <div class="mf-stat inv-kpi">
+    <div class="mf-stat mf-summary__item">
       <span class="mf-stat__label">{% translate "Paid" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ totals.amount_settled|bdt }}</span>
+      <span class="mf-stat__value mf-summary__value">{{ totals.amount_settled|bdt }}</span>
       <span class="inv-kpi__progress">
         <progress class="mf-bar mf-bar--accent inv-kpi__bar" max="100" value="{{ paid_percent }}" aria-label="{% translate 'Paid' %}">{{ paid_percent }}%</progress>
-        <span class="inv-kpi__note">{{ paid_percent }}%</span>
+        <span class="mf-summary__note">{{ paid_percent }}%</span>
       </span>
     </div>
-    <div class="mf-stat inv-kpi inv-kpi--balance{% if totals.balance_due %} inv-kpi--due{% endif %}">
+    <div class="mf-stat mf-summary__item inv-kpi--balance{% if totals.balance_due %} mf-summary__item--due{% endif %}">
       <span class="mf-stat__label">{% translate "Balance due" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ totals.balance_due|bdt }}</span>
-      <span class="inv-kpi__note">{% if invoice.is_draft %}{% translate "Not issued yet" %}{% elif totals.is_overdue %}{% blocktranslate with d=invoice.due_date|timesince:today %}Overdue by {{ d }}{% endblocktranslate %}{% elif totals.balance_due %}{% blocktranslate with d=invoice.due_date|date:"d M Y" %}Due {{ d }}{% endblocktranslate %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Nothing outstanding" %}{% endif %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ totals.balance_due|bdt }}</span>
+      <span class="mf-summary__note">{% if invoice.is_draft %}{% translate "Not issued yet" %}{% elif totals.is_overdue %}{% blocktranslate with d=invoice.due_date|timesince:today %}Overdue by {{ d }}{% endblocktranslate %}{% elif totals.balance_due %}{% blocktranslate with d=invoice.due_date|date:"d M Y" %}Due {{ d }}{% endblocktranslate %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Nothing outstanding" %}{% endif %}</span>
     </div>
     {% if show_cost %}
-    <div class="mf-stat inv-kpi inv-kpi--profit">
+    <div class="mf-stat mf-summary__item inv-kpi--profit">
       <span class="mf-stat__label">{% translate "Profit" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{% include "includes/money.html" with amount=totals.profit %}</span>
-      <span class="inv-kpi__note">{% if margin is not None %}{% blocktranslate with m=margin %}{{ m }}% margin{% endblocktranslate %}{% else %}—{% endif %}</span>
+      <span class="mf-stat__value mf-summary__value">{% include "includes/money.html" with amount=totals.profit %}</span>
+      <span class="mf-summary__note">{% if margin is not None %}{% blocktranslate with m=margin %}{{ m }}% margin{% endblocktranslate %}{% else %}—{% endif %}</span>
     </div>
     {% endif %}
   </section>

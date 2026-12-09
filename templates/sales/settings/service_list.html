@@ -9,8 +9,8 @@
 <p class="inv-hint mb-3">{% translate "Services staff pick on an invoice line. A service fills in the line's description, price and vendor." %}</p>
 <section class="card mf-card">
   <div class="card-body pb-0">
-    <form class="inv-filter" method="get" role="search">
-      <div class="mf-search inv-filter__search">
+    <form class="mf-filter" method="get" role="search">
+      <div class="mf-search mf-filter__search">
         <label class="visually-hidden" for="f-q">{% translate "Service name" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
         <input class="form-control" type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Service name' %}">

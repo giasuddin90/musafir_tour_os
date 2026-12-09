@@ -6,16 +6,16 @@
 {% block content %}
 <p class="mf-lede crm-lede">{% translate "Calls and messages promised to leads and customers. Work through overdue ones first." %}</p>
 {% with mine=request.GET.mine|yesno:"&mine=1," %}
-<section class="inv-kpis crm-kpis" aria-label="{% translate 'Follow-up summary' %}">
-  <a class="mf-stat inv-kpi inv-kpi--link{% if summary.overdue %} inv-kpi--due{% endif %}" href="?status=PENDING&overdue=1{{ mine }}"><span class="mf-stat__label">{% translate "Overdue" %}</span><span class="mf-stat__value inv-kpi__value">{{ summary.overdue }}</span><span class="inv-kpi__note">{% if summary.overdue %}{% translate "Call these first" %}{% else %}{% translate "Nothing overdue" %}{% endif %}</span></a>
-  <div class="mf-stat inv-kpi"><span class="mf-stat__label">{% translate "Due today" %}</span><span class="mf-stat__value inv-kpi__value">{{ summary.today }}</span><span class="inv-kpi__note">{% translate "Still to do today" %}</span></div>
-  <div class="mf-stat inv-kpi"><span class="mf-stat__label">{% translate "Next 7 days" %}</span><span class="mf-stat__value inv-kpi__value">{{ summary.week }}</span><span class="inv-kpi__note">{% translate "From tomorrow" %}</span></div>
-  <a class="mf-stat inv-kpi inv-kpi--link" href="?status=DONE{{ mine }}"><span class="mf-stat__label">{% translate "Done today" %}</span><span class="mf-stat__value inv-kpi__value">{{ summary.done_today }}</span><span class="inv-kpi__note">{% translate "See what was done" %}</span></a>
+<section class="mf-summary crm-kpis" aria-label="{% translate 'Follow-up summary' %}">
+  <a class="mf-stat mf-summary__item mf-summary__item--link{% if summary.overdue %} mf-summary__item--due{% endif %}" href="?status=PENDING&overdue=1{{ mine }}"><span class="mf-stat__label">{% translate "Overdue" %}</span><span class="mf-stat__value mf-summary__value">{{ summary.overdue }}</span><span class="mf-summary__note">{% if summary.overdue %}{% translate "Call these first" %}{% else %}{% translate "Nothing overdue" %}{% endif %}</span></a>
+  <div class="mf-stat mf-summary__item"><span class="mf-stat__label">{% translate "Due today" %}</span><span class="mf-stat__value mf-summary__value">{{ summary.today }}</span><span class="mf-summary__note">{% translate "Still to do today" %}</span></div>
+  <div class="mf-stat mf-summary__item"><span class="mf-stat__label">{% translate "Next 7 days" %}</span><span class="mf-stat__value mf-summary__value">{{ summary.week }}</span><span class="mf-summary__note">{% translate "From tomorrow" %}</span></div>
+  <a class="mf-stat mf-summary__item mf-summary__item--link" href="?status=DONE{{ mine }}"><span class="mf-stat__label">{% translate "Done today" %}</span><span class="mf-stat__value mf-summary__value">{{ summary.done_today }}</span><span class="mf-summary__note">{% translate "See what was done" %}</span></a>
 </section>
 
-<div class="inv-toolbar crm-toolbar">
+<div class="mf-toolbar crm-toolbar">
   <div class="crm-toolbar__top">
-    <nav class="inv-tabs" aria-label="{% translate 'Status' %}"><div class="mf-seg">
+    <nav class="mf-tabs" aria-label="{% translate 'Status' %}"><div class="mf-seg">
       <a class="mf-seg__item" href="?status=PENDING{{ mine }}"{% if status == "PENDING" %} aria-current="page"{% endif %}>{% translate "To do" %}</a>
       <a class="mf-seg__item" href="?status=DONE{{ mine }}"{% if status == "DONE" %} aria-current="page"{% endif %}>{% translate "Done" %}</a>
       <a class="mf-seg__item" href="?status={{ mine }}"{% if not status %} aria-current="page"{% endif %}>{% translate "All" %}</a>
@@ -25,7 +25,7 @@
       <a class="mf-seg__item" href="?status={{ status }}"{% if not request.GET.mine %} aria-current="page"{% endif %}>{% translate "Everyone I can see" %}</a>
     </nav>
   </div>
-  {% if request.GET.overdue %}<div class="inv-chips" aria-label="{% translate 'Filters in use' %}"><a class="inv-chip" href="?status={{ status }}{{ mine }}">{% translate "Overdue only" %} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a></div>{% endif %}
+  {% if request.GET.overdue %}<div class="mf-chips" aria-label="{% translate 'Filters in use' %}"><a class="mf-chips__item" href="?status={{ status }}{{ mine }}">{% translate "Overdue only" %} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a></div>{% endif %}
 </div>
 {% endwith %}
 

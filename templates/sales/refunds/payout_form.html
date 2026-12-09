@@ -69,7 +69,7 @@
     </aside>
   </div>
 
-  <div class="pay-foot">
+  <div class="mf-form-foot">
     {% if refund %}<button class="btn btn-outline-secondary" type="submit" name="keep_as_credit" value="1" formnovalidate>{% translate "Keep as credit" %}</button>
     {% else %}<a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}">{% translate "Cancel" %}</a>{% endif %}
     <button class="btn btn-primary" type="submit"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Pay out and issue refund note" %}</button>

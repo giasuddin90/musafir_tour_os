@@ -502,6 +502,7 @@ a.mf-kpi:hover {
 .mf-status--rejected,
 .mf-status--withdrawn,
 .mf-status--expired,
+.mf-status--deleted,
 .mf-status--cancelled {
   background: var(--mf-danger-soft);
   color: var(--mf-danger);
@@ -1607,4 +1608,331 @@ textarea.form-control {
   margin-top: 0;
   border-top: 0;
   border-radius: var(--mf-radius);
+}
+
+/* ---------- List toolbar: summary strip, tabs, search + filters popover, filter chips ----------
+   Shared by Sales, CRM and Finance lists (first built for the invoice list). */
+
+/* Summary strip: two tiles across on a phone, auto-fit from 576px. */
+.mf-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-3);
+}
+
+.mf-summary__item {
+  gap: var(--mf-space-2);
+  min-width: 0;
+}
+
+.mf-summary__value {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.mf-summary__note {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.mf-summary__item--wide {
+  grid-column: 1 / -1;
+}
+
+.mf-summary__item--due {
+  background: var(--mf-accent-soft);
+  border-color: var(--mf-accent-line);
+}
+
+.mf-summary__item--due .mf-stat__label,
+.mf-summary__item--due .mf-summary__note {
+  color: var(--mf-orange-ink);
+}
+
+.mf-summary__item--link {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.mf-summary__item--link:hover {
+  border-color: var(--mf-border-strong);
+  color: var(--mf-ink);
+}
+
+.mf-summary__item--due.mf-summary__item--link:hover {
+  border-color: var(--mf-accent);
+}
+
+.mf-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+/* Status tabs scroll sideways on their own on a narrow screen; the page never does. */
+.mf-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mf-tabs .mf-seg {
+  flex-wrap: nowrap;
+}
+
+.mf-tabs .mf-seg__item {
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.mf-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mf-space-2);
+}
+
+.mf-filter__search {
+  flex: 1 1 100%;
+}
+
+.mf-filter__more {
+  position: relative;
+  flex: 1 1 auto;
+}
+
+.mf-filter__more > summary {
+  list-style: none;
+}
+
+.mf-filter__more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mf-filter__count {
+  min-width: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-ink);
+  color: var(--mf-on-dark);
+  font-size: var(--mf-text-2xs);
+  line-height: var(--mf-leading-none);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.25rem;
+}
+
+.mf-filter__panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--mf-space-3);
+  margin-top: var(--mf-space-2);
+  padding: var(--mf-space-3);
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+}
+
+.mf-filter__panel .mf-field {
+  margin-bottom: 0;
+}
+
+.mf-filter__panel .form-label {
+  font-size: var(--mf-text-xs);
+  color: var(--mf-ink-2);
+  margin-bottom: var(--mf-space-1);
+}
+
+.mf-filter__check {
+  align-self: end;
+  min-height: var(--mf-control-height-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-filter__apply {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.mf-chips__item {
+  min-height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+  padding: 0 0.375rem 0 0.75rem;
+  border: 1px solid var(--mf-accent-line);
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-accent-soft);
+  color: var(--mf-orange-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.mf-chips__item:hover {
+  border-color: var(--mf-accent);
+  color: var(--mf-orange-ink);
+}
+
+.mf-chips__clear {
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+}
+
+.mf-filter__clear {
+  min-height: var(--mf-control-height-sm);
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (min-width: 576px) {
+  .mf-summary {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+
+  .mf-summary__item--wide {
+    grid-column: auto;
+  }
+
+  .mf-filter__search {
+    flex: 1 1 18rem;
+  }
+
+  .mf-filter__more {
+    flex: 0 1 auto;
+  }
+
+  .mf-filter__panel {
+    position: absolute;
+    right: 0;
+    z-index: var(--mf-z-sticky);
+    width: min(40rem, calc(100vw - 2rem));
+    box-shadow: var(--mf-shadow-pop);
+  }
+}
+
+@media (min-width: 992px) {
+  .mf-summary {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .mf-summary__value {
+    font-size: var(--mf-text-2xl);
+  }
+}
+
+/* ---------- List cells and phone cards ----------
+   A table cell with a main value and a muted second line, and `.mf-list-cards`: below 768px each
+   row becomes a small card (the page sets `grid-template-areas` for its own columns), so the
+   table never scrolls sideways. Cells with `data-label` get that label above the value. */
+.mf-cell__main,
+.mf-cell__sub {
+  display: block;
+}
+
+.mf-cell__main {
+  font-weight: 500;
+}
+
+.mf-cell__sub {
+  max-width: 40ch;
+  overflow: hidden;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-list-cards .num {
+  font-family: var(--mf-font-mono);
+}
+
+/* The row's main link covers the whole row, so the row is the tap target. */
+.mf-list-cards tbody tr {
+  position: relative;
+}
+
+@media (max-width: 767.98px) {
+  .mf-list-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .mf-list-cards,
+  .mf-list-cards tbody {
+    display: block;
+  }
+
+  .mf-list-cards tr {
+    display: grid;
+    gap: var(--mf-space-2) var(--mf-space-3);
+    padding: var(--mf-space-3) var(--mf-space-4);
+    border-bottom: 1px solid var(--mf-row-line);
+  }
+
+  .mf-list-cards tr:last-child {
+    border-bottom: 0;
+  }
+
+  /* Beats the shared `.mf-table` cell padding, which is written for real table rows. */
+  .mf-list-cards.mf-table > tbody > tr > td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .mf-list-cards.mf-table > tbody > tr > td.num {
+    text-align: right;
+  }
+
+  .mf-list-cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--mf-ink-3);
+    font-family: var(--mf-font);
+    font-size: var(--mf-text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .mf-cell__sub {
+    max-width: none;
+    white-space: normal;
+  }
+}
+
+/* ---------- Form footer ----------
+   Cancel (outline) then the one primary action, right-aligned; full-width buttons on a phone. */
+.mf-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mf-space-2);
+}
+
+@media (max-width: 575.98px) {
+  .mf-form-foot .btn {
+    flex: 1 1 auto;
+  }
 }

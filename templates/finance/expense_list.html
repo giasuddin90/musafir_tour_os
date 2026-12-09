@@ -1,23 +1,100 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% translate "Expenses" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
 {% block page_title %}{% translate "Expenses" %}{% endblock %}
-{% block page_actions %}{% if perms.finance.add_expense %}<a class="btn btn-primary" href="{% url 'finance:expense-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New expense" %}</a>{% endif %}<a class="btn btn-outline-secondary" href="{% url 'finance:expense-report' %}">{% translate "Expense report" %}</a>{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'finance:expense-report' %}" aria-label="{% translate 'Expense report' %}"><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Expense report" %}</span></a>{% if perms.finance.add_expense %}<a class="btn btn-primary" href="{% url 'finance:expense-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New expense" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<form class="mf-filter-bar" method="get" role="search">
-  <div class="mf-field"><label class="form-label" for="e-q">{% translate "Number, payee or note" %}</label><input class="form-control" id="e-q" name="q" value="{{ request.GET.q }}"></div>
-  <div class="mf-field"><label class="form-label" for="e-s">{% translate "From" %}</label><input class="form-control" type="date" id="e-s" name="start" value="{{ request.GET.start }}"></div>
-  <div class="mf-field"><label class="form-label" for="e-e">{% translate "To" %}</label><input class="form-control" type="date" id="e-e" name="end" value="{{ request.GET.end }}"></div>
-  <div class="mf-field"><label class="form-label" for="e-c">{% translate "Category" %}</label><select class="form-select" id="e-c" name="category"><option value="">{% translate "All" %}</option>{% for c in categories %}<option value="{{ c.pk }}"{% if request.GET.category == c.pk|stringformat:"s" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
-  <div class="mf-field"><label class="form-label" for="e-a">{% translate "Paid from" %}</label><select class="form-select" id="e-a" name="account"><option value="">{% translate "All" %}</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if request.GET.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
-  <div class="mf-field form-check align-self-end"><input class="form-check-input" type="checkbox" id="e-d" name="deleted" value="1"{% if request.GET.deleted %} checked{% endif %}><label class="form-check-label" for="e-d">{% translate "Deleted" %}</label></div>
-  <button class="btn btn-outline-secondary" type="submit">{% translate "Filter" %}</button>
-</form>
-<p class="small">{% translate "Total of these expenses" %}: <strong>{{ filtered_total|bdt }}</strong></p>
-<div class="table-responsive mf-table-wrap"><table class="table mf-table table-hover align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Number" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Category" %}</th><th scope="col">{% translate "Payee" %}</th><th scope="col">{% translate "Paid from" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
-  <tbody>{% for e in page_obj %}<tr><td><a href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a>{% if e.receipt %} <i class="bi bi-paperclip" role="img" aria-label="{% translate 'Has receipt' %}"></i>{% endif %}</td><td>{{ e.spent_on|date:"d M Y" }}</td><td>{{ e.category }}</td><td>{{ e.payee }}</td><td>{{ e.paid_from }}</td><td class="num">{{ e.amount|bdt }}</td></tr>
-  {% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="wallet2" text=_("No expenses match.") %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
+<div class="mf-stack">
+
+  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
+    <a class="mf-stat mf-summary__item mf-summary__item--link" href="?start={{ summary.month_start|date:'Y-m-d' }}&amp;end={{ today|date:'Y-m-d' }}">
+      <span class="mf-stat__label">{% blocktranslate with m=today|date:"F" %}Spent in {{ m }}{% endblocktranslate %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.month_total|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=summary.month_count %}{{ n }} expense{% plural %}{{ n }} expenses{% endblocktranslate %}</span>
+    </a>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% if active_filters %}{% translate "These expenses" %}{% elif request.GET.deleted %}{% translate "Deleted" %}{% else %}{% translate "All expenses" %}{% endif %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.filtered_total|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=summary.filtered_count %}{{ n }} expense{% plural %}{{ n }} expenses{% endblocktranslate %}</span>
+    </div>
+    <a class="mf-stat mf-summary__item mf-summary__item--link mf-summary__item--wide{% if summary.missing_receipt_count %} mf-summary__item--due{% endif %}" href="?receipt=missing">
+      <span class="mf-stat__label">{% translate "Without receipt" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.missing_receipt_count }}</span>
+      <span class="mf-summary__note">{% if summary.missing_receipt_count %}{% blocktranslate with t=summary.missing_receipt_total|bdt %}{{ t }} with no receipt attached{% endblocktranslate %}{% else %}{% translate "Every expense has a receipt" %}{% endif %}</span>
+    </a>
+  </section>
+
+  <div class="mf-toolbar">
+    {% with dl=request.GET.deleted %}
+    <nav class="mf-tabs" aria-label="{% translate 'Expense state' %}">
+      <div class="mf-seg">
+        <a class="mf-seg__item" href="{% querystring deleted=None page=None %}"{% if not dl %} aria-current="page"{% endif %}>{% translate "Active" %} <span class="mf-seg__count">{{ summary.active_count }}</span></a>
+        <a class="mf-seg__item" href="{% querystring deleted=1 page=None %}"{% if dl %} aria-current="page"{% endif %}>{% translate "Deleted" %} <span class="mf-seg__count">{{ summary.deleted_count }}</span></a>
+      </div>
+    </nav>
+
+    <form class="mf-filter" method="get" role="search">
+      {% if dl %}<input type="hidden" name="deleted" value="1">{% endif %}
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="e-q">{% translate "Number, payee or note" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="e-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Number, payee or note' %}">
+      </div>
+      <details class="mf-filter__more" data-module="menu">
+        <summary class="btn btn-outline-secondary"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Filters" %}{% if more_filters %} <span class="mf-filter__count">{{ more_filters }}</span>{% endif %}</summary>
+        <div class="mf-filter__panel">
+          <div class="mf-field"><label class="form-label" for="e-s">{% translate "From" %}</label><input class="form-control" type="date" id="e-s" name="start" value="{{ request.GET.start }}"></div>
+          <div class="mf-field"><label class="form-label" for="e-e">{% translate "To" %}</label><input class="form-control" type="date" id="e-e" name="end" value="{{ request.GET.end }}"></div>
+          {% include "finance/_expense_filters.html" %}
+          <div class="form-check mf-filter__check"><input class="form-check-input" type="checkbox" id="e-r" name="receipt" value="missing"{% if request.GET.receipt == "missing" %} checked{% endif %}><label class="form-check-label" for="e-r">{% translate "Without receipt" %}</label></div>
+          <div class="mf-filter__apply"><button class="btn btn-outline-secondary" type="submit">{% translate "Apply filters" %}</button></div>
+        </div>
+      </details>
+      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+    </form>
+
+    {% if active_filters %}
+    <div class="mf-chips" aria-label="{% translate 'Filters in use' %}">
+      {% for label, url in active_filters %}<a class="mf-chips__item" href="{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
+      <a class="mf-chips__clear" href="{% url 'finance:expense-list' %}{% if dl %}?deleted=1{% endif %}">{% translate "Clear all" %}</a>
+    </div>
+    {% endif %}
+    {% endwith %}
+  </div>
+
+  {% if page_obj %}
+  <div class="table-responsive mf-table-wrap">
+    <table class="table mf-table table-hover align-middle mb-0 mf-list-cards exp-list">
+      <caption class="visually-hidden">{% translate "Expenses" %}</caption>
+      <thead><tr><th scope="col">{% translate "Expense" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Category" %}</th><th scope="col">{% translate "Paid from" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+      <tbody>
+      {% for e in page_obj %}
+        <tr>
+          <td class="exp-list__no"><a class="mf-id stretched-link" href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a>{% if e.receipt %} <i class="bi bi-paperclip exp-list__clip" role="img" aria-label="{% translate 'Has receipt' %}" title="{% translate 'Has receipt' %}"></i>{% endif %}</td>
+          <td class="exp-list__date text-nowrap" data-label="{% translate 'Date' %}">{{ e.spent_on|date:"d M Y" }}</td>
+          <td class="exp-list__what"><span class="mf-cell__main">{{ e.category }}</span>{% if e.payee %}<span class="mf-cell__sub" title="{{ e.payee }}">{{ e.payee }}</span>{% elif e.note %}<span class="mf-cell__sub" title="{{ e.note }}">{{ e.note|truncatechars:60 }}</span>{% endif %}</td>
+          <td class="exp-list__from" data-label="{% translate 'Paid from' %}">{{ e.paid_from }}</td>
+          <td class="num exp-list__amount">{{ e.amount|bdt }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+  {% else %}
+  <div class="mf-table-wrap">
+    {% if active_filters %}
+      {% include "includes/empty_state.html" with icon="search" text=_("No expenses match these filters. Remove one above, or clear them all.") %}
+    {% elif request.GET.deleted %}
+      {% include "includes/empty_state.html" with icon="trash" text=_("No deleted expenses. Deleted expenses appear here and can be restored.") %}
+    {% elif perms.finance.add_expense %}
+      {% url 'finance:expense-new' as new_url %}{% translate "Add the first expense" as new_label %}
+      {% include "includes/empty_state.html" with icon="wallet2" text=_("No expenses yet. Record office and operating costs here, with a receipt photo.") action_url=new_url action_label=new_label %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="wallet2" text=_("No expenses yet. Record office and operating costs here, with a receipt photo.") %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

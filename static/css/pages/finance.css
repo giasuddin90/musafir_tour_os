@@ -1,0 +1,202 @@
+/* Finance pages: expenses (list, detail, form). Shared list pieces come from components.css. */
+
+/* ---------- Expense list ----------
+   Summary strip, toolbar and phone cards come from components.css (mf-summary, mf-filter,
+   mf-chips, mf-list-cards); only the card layout of this table lives here. */
+.exp-list .mf-id {
+  font-size: var(--mf-text-base);
+}
+
+.exp-list__clip,
+.exp-list__from {
+  color: var(--mf-ink-2);
+}
+
+.exp-list__amount {
+  font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+  .exp-list tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "no amount"
+      "what what"
+      "date from";
+  }
+
+  .exp-list__no { grid-area: no; }
+  .exp-list__amount { grid-area: amount; }
+  .exp-list__what { grid-area: what; }
+  .exp-list__date { grid-area: date; }
+  .exp-list__from { grid-area: from; }
+}
+
+/* ---------- Expense detail ---------- */
+.exp-docno {
+  font-family: var(--mf-font-mono);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.exp-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+/* The amount is the one strong figure; the fact groups below it are quieter. */
+.exp-sheet__amount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+  padding-bottom: var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-row-line);
+}
+
+.exp-sheet__figure {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-3xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: var(--mf-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.exp-sheet__sub {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  font-weight: 400;
+}
+
+.exp-sheet .mf-label {
+  margin-top: var(--mf-space-2);
+}
+
+.exp-sheet__note {
+  max-width: 75ch;
+}
+
+.exp-sheet__file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+  min-height: var(--mf-control-height-sm);
+}
+
+.exp-sheet__missing {
+  color: var(--mf-ink-2);
+  font-weight: 400;
+}
+
+/* ---------- Expense form ---------- */
+.exp-form {
+  max-width: 48rem;
+}
+
+.exp-form__sec .card-body > .h6 {
+  margin-bottom: var(--mf-space-3);
+}
+
+.exp-form__sec .mf-field:last-child {
+  margin-bottom: 0;
+}
+
+.exp-form__optional {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+  font-weight: 400;
+}
+
+.exp-form__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3) var(--mf-space-4);
+}
+
+.exp-form__grid .mf-field {
+  margin-bottom: 0;
+}
+
+.exp-form__dup-text {
+  margin-bottom: var(--mf-space-2);
+}
+
+.exp-form__dup .mf-field {
+  margin-bottom: 0;
+}
+
+.exp-form__current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-1);
+  margin-bottom: var(--mf-space-3);
+  font-size: var(--mf-text-sm);
+}
+
+.exp-form__muted {
+  color: var(--mf-ink-2);
+}
+
+.exp-form__error {
+  color: var(--mf-danger);
+}
+
+.exp-form__results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mf-text-sm);
+}
+
+.exp-form__results:not(:empty) {
+  margin-top: var(--mf-space-2);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius);
+}
+
+.exp-form__results li + li {
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.exp-form__results li:not(:has(button)) {
+  padding: var(--mf-space-2) var(--mf-space-3);
+}
+
+.exp-form__pick {
+  width: 100%;
+  min-height: var(--mf-control-height);
+  padding: var(--mf-space-2) var(--mf-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--mf-ink);
+  text-align: left;
+  transition: background-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.exp-form__pick:hover,
+.exp-form__pick:focus-visible {
+  background: var(--mf-accent-soft);
+}
+
+.exp-form__linked {
+  color: var(--mf-success);
+  font-weight: 500;
+}
+
+.exp-form__another {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  margin: 0 auto 0 0;
+}
+
+@media (min-width: 768px) {
+  .exp-form__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

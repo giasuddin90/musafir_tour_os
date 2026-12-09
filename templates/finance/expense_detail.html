@@ -1,21 +1,71 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{{ expense.number }}{% endblock %}
-{% block page_title %}{{ expense.number }}{% endblock %}
-{% block page_meta %}{% translate "Expense" %}{% if expense.is_deleted %} · <span class="text-danger">{% translate "Deleted" %}</span>{% endif %}{% endblock %}
-{% block page_actions %}{% if expense.is_deleted %}{% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-restore' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" type="submit">{% translate "Restore" %}</button></form>{% endif %}
-{% else %}{% if perms.finance.change_expense %}<a class="btn btn-outline-secondary" href="{% url 'finance:expense-edit' expense.pk %}">{% translate "Edit" %}</a>{% endif %}
-{% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-delete' expense.pk %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Delete" %}</button></form>{% endif %}{% endif %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
+{% block page_title %}<span class="exp-docno">{{ expense.number }}</span>{% if expense.is_deleted %} {% include "includes/status_badge.html" with status="DELETED" label=_("Deleted") %}{% endif %}{% endblock %}
+{% block page_meta %}{% translate "Expense" %}{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary" href="{% url 'finance:expense-list' %}{% if expense.is_deleted %}?deleted=1{% endif %}" aria-label="{% translate 'Back to expenses' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Expenses" %}</span></a>
+{% if expense.is_deleted %}
+  {% if perms.finance.delete_expense %}<form method="post" action="{% url 'finance:expense-restore' expense.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {% translate "Restore expense" %}</button></form>{% endif %}
+{% else %}
+  {% if perms.finance.delete_expense %}
+  <details class="mf-menu" data-module="menu">
+    <summary class="btn btn-outline-secondary" aria-label="{% translate 'More actions' %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+    <div class="mf-menu__list">
+      <form method="post" action="{% url 'finance:expense-delete' expense.pk %}">{% csrf_token %}<button class="mf-menu__item mf-menu__item--danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete expense" %}</button></form>
+    </div>
+  </details>
+  {% endif %}
+  {% if perms.finance.change_expense %}<a class="btn btn-primary" href="{% url 'finance:expense-edit' expense.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit expense" %}</a>{% endif %}
+{% endif %}
+{% endblock %}
 {% block content %}
-<div class="row g-3"><div class="col-lg-6"><section class="card mf-card"><div class="card-body"><dl class="mf-dl">
-  <dt>{% translate "Date" %}</dt><dd>{{ expense.spent_on|date:"d M Y" }}</dd><dt>{% translate "Category" %}</dt><dd>{{ expense.category }}</dd>
-  <dt>{% translate "Amount" %}</dt><dd><strong>{{ expense.amount|bdt }}</strong></dd><dt>{% translate "Paid from" %}</dt><dd>{{ expense.paid_from }}</dd>
-  <dt>{% translate "Payee" %}</dt><dd>{{ expense.payee|default:"—" }}</dd><dt>{% translate "Note" %}</dt><dd>{{ expense.note|default:"—" }}</dd>
-  <dt>{% translate "Branch" %}</dt><dd>{{ expense.branch }}</dd><dt>{% translate "Recorded by" %}</dt><dd>{{ expense.owner }}</dd>
-  {% if expense.invoice_line %}<dt>{% translate "Booking" %}</dt><dd><a href="{% url 'sales:invoice-detail' expense.invoice_line.invoice_id %}">{{ expense.invoice_line.invoice }} · {{ expense.invoice_line.description }}</a></dd>{% endif %}
-  <dt>{% translate "Receipt" %}</dt><dd>{% if expense.receipt %}<a href="{% url 'finance:expense-receipt' expense.pk %}">{% translate "Open receipt" %}</a>{% else %}—{% endif %}</dd>
-</dl></div></section></div>
-<div class="col-lg-6"><section class="card mf-card"><div class="card-body"><h2 class="h6">{% translate "History" %}</h2>
-  <ol class="mf-timeline">{% for e in history %}<li class="mf-timeline__item"><time class="mf-timeline__time" datetime="{{ e.created_at|date:'c' }}">{{ e.created_at|date:"d M Y H:i" }}</time><div class="mf-timeline__body"><strong>{{ e.get_action_display }}</strong> · {{ e.actor|default:_("System") }}{% for f, pair in e.changes.items %}<div class="small">{{ f }}: {{ pair.0|default:"—" }} → {{ pair.1|default:"—" }}</div>{% endfor %}</div></li>{% endfor %}</ol>
-</div></section></div></div>
+<div class="mf-stack">
+  {% if expense.is_deleted %}
+  <div class="mf-warning-box" role="status">{% blocktranslate with d=expense.deleted_at|date:"d M Y" %}Deleted on {{ d }}. It is left out of totals and the profit and loss until it is restored.{% endblocktranslate %}</div>
+  {% endif %}
+
+  <div class="mf-split mf-split--top">
+    <div class="mf-split__main">
+      <section class="card mf-card" aria-labelledby="exp-what">
+        <div class="card-body exp-sheet">
+          <div class="exp-sheet__amount">
+            <span class="mf-label">{% translate "Amount" %}</span>
+            <span class="exp-sheet__figure">{{ expense.amount|bdt }}</span>
+            <span class="exp-sheet__sub">{% blocktranslate with a=expense.paid_from d=expense.spent_on|date:"d M Y" %}Paid from {{ a }} on {{ d }}{% endblocktranslate %}</span>
+          </div>
+
+          <h2 class="mf-label" id="exp-what">{% translate "What it was for" %}</h2>
+          <dl class="mf-facts">
+            <div><dt>{% translate "Category" %}</dt><dd>{{ expense.category }}</dd></div>
+            <div><dt>{% translate "Payee" %}</dt><dd>{{ expense.payee|default:_("Not recorded") }}</dd></div>
+            {% if expense.note %}<div class="mf-facts__full"><dt>{% translate "Note" %}</dt><dd class="exp-sheet__note">{{ expense.note|linebreaksbr }}</dd></div>{% endif %}
+          </dl>
+
+          <h2 class="mf-label">{% translate "Receipt and booking" %}</h2>
+          <dl class="mf-facts">
+            <div><dt>{% translate "Receipt" %}</dt><dd>{% if expense.receipt %}<a class="exp-sheet__file" href="{% url 'finance:expense-receipt' expense.pk %}"><i class="bi bi-paperclip" aria-hidden="true"></i> {% translate "Open receipt" %}</a>{% else %}<span class="exp-sheet__missing">{% translate "No receipt attached" %}</span>{% endif %}</dd></div>
+            <div><dt>{% translate "Booking" %}</dt><dd>{% if expense.invoice_line %}<a href="{% url 'sales:invoice-detail' expense.invoice_line.invoice_id %}"><span class="mf-id">{{ expense.invoice_line.invoice }}</span></a><span class="exp-sheet__sub">{{ expense.invoice_line.description }}</span>{% else %}<span class="exp-sheet__missing">{% translate "Not linked to a booking" %}</span>{% endif %}</dd></div>
+          </dl>
+
+          <h2 class="mf-label">{% translate "Record" %}</h2>
+          <dl class="mf-facts">
+            <div><dt>{% translate "Branch" %}</dt><dd>{{ expense.branch }}</dd></div>
+            <div><dt>{% translate "Recorded by" %}</dt><dd>{{ expense.owner }}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </div>
+
+    <aside class="mf-split__side">
+      <section class="card mf-card" aria-labelledby="exp-history">
+        <div class="card-body">
+          <h2 class="h6" id="exp-history">{% translate "History" %}</h2>
+          {% include "includes/history_timeline.html" with entries=history %}
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
 {% endblock %}

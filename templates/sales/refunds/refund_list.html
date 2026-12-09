@@ -6,25 +6,25 @@
 {% block content %}
 <div class="mf-stack">
 
-  <section class="inv-kpis" aria-label="{% translate 'Queues' %}">
-    <a class="mf-stat inv-kpi inv-kpi--link{% if summary.requested %} inv-kpi--due{% endif %}" href="?status=REQUESTED">
+  <section class="mf-summary" aria-label="{% translate 'Queues' %}">
+    <a class="mf-stat mf-summary__item mf-summary__item--link{% if summary.requested %} mf-summary__item--due{% endif %}" href="?status=REQUESTED">
       <span class="mf-stat__label">{% translate "Awaiting approval" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ summary.requested }}</span>
-      <span class="inv-kpi__note">{% if summary.requested %}{% translate "Approve or reject each one" %}{% else %}{% translate "Nothing waiting" %}{% endif %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.requested }}</span>
+      <span class="mf-summary__note">{% if summary.requested %}{% translate "Approve or reject each one" %}{% else %}{% translate "Nothing waiting" %}{% endif %}</span>
     </a>
-    <a class="mf-stat inv-kpi inv-kpi--link" href="?status=TO_SETTLE">
+    <a class="mf-stat mf-summary__item mf-summary__item--link" href="?status=TO_SETTLE">
       <span class="mf-stat__label">{% translate "To settle with customers" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ summary.to_settle_amount|bdt }}</span>
-      <span class="inv-kpi__note">{% blocktranslate count n=summary.to_settle %}{{ n }} refund{% plural %}{{ n }} refunds{% endblocktranslate %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.to_settle_amount|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=summary.to_settle %}{{ n }} refund{% plural %}{{ n }} refunds{% endblocktranslate %}</span>
     </a>
-    <a class="mf-stat inv-kpi inv-kpi--link inv-kpi--wide" href="?status=VENDOR_PENDING">
+    <a class="mf-stat mf-summary__item mf-summary__item--link mf-summary__item--wide" href="?status=VENDOR_PENDING">
       <span class="mf-stat__label">{% translate "Due from vendors" %}</span>
-      <span class="mf-stat__value inv-kpi__value">{{ summary.vendor_pending_amount|bdt }}</span>
-      <span class="inv-kpi__note">{% blocktranslate count n=summary.vendor_pending %}{{ n }} refund{% plural %}{{ n }} refunds{% endblocktranslate %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.vendor_pending_amount|bdt }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=summary.vendor_pending %}{{ n }} refund{% plural %}{{ n }} refunds{% endblocktranslate %}</span>
     </a>
   </section>
 
-  <nav class="inv-tabs" aria-label="{% translate 'Refund queue' %}">
+  <nav class="mf-tabs" aria-label="{% translate 'Refund queue' %}">
     <div class="mf-seg">
       <a class="mf-seg__item" href="?status=REQUESTED"{% if status == "REQUESTED" %} aria-current="page"{% endif %}>{% translate "Awaiting approval" %}{% if summary.requested %} <span class="inv-count">{{ summary.requested }}</span>{% endif %}</a>
       <a class="mf-seg__item" href="?status=TO_SETTLE"{% if status == "TO_SETTLE" %} aria-current="page"{% endif %}>{% translate "To settle" %}{% if summary.to_settle %} <span class="inv-count">{{ summary.to_settle }}</span>{% endif %}</a>

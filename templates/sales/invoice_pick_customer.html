@@ -7,8 +7,8 @@
 {% block page_actions %}{% if perms.customers.add_customer %}<a class="btn btn-outline-secondary" href="{% url 'customers:new' %}"><i class="bi bi-person-plus" aria-hidden="true"></i> {% translate "Add new customer" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack inv-pick">
-  <form method="get" role="search" class="inv-filter">
-    <div class="mf-search inv-filter__search">
+  <form method="get" role="search" class="mf-filter">
+    <div class="mf-search mf-filter__search">
       <label class="visually-hidden" for="bill-q">{% translate "Customer name, phone, email or passport" %}</label>
       <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
       <input class="form-control" type="search" id="bill-q" name="q" value="{{ q }}" placeholder="{% translate 'Customer name, phone, email or passport' %}" autofocus>

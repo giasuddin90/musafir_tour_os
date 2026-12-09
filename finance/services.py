@@ -181,6 +181,45 @@ def linked_expense_total(line_ref: str = "pk") -> Any:
     )
 
 
+def expense_summary(user: Any, filtered: Any, today: Any) -> dict[str, Any]:
+    """Figures for the expense list's summary strip and tabs; calculated, never stored.
+
+    `filtered` is the list's own queryset (current tab and filters). The other figures cover
+    every non-deleted expense the user may see, so they don't move as filters change.
+    """
+    from decimal import Decimal
+
+    from django.db.models import Count, Q, Sum
+
+    from core.dates import month_bounds
+    from finance.models import Expense
+
+    zero = Decimal("0.00")
+    start, end = month_bounds(today)
+    in_month = Q(spent_on__gte=start, spent_on__lte=end)
+    no_receipt = Q(receipt="")
+    base = Expense.objects.visible_to(user).aggregate(
+        active_count=Count("pk"),
+        month_count=Count("pk", filter=in_month),
+        month_total=Sum("amount", filter=in_month),
+        missing_receipt_count=Count("pk", filter=no_receipt),
+        missing_receipt_total=Sum("amount", filter=no_receipt),
+    )
+    shown = filtered.order_by().aggregate(filtered_count=Count("pk"), filtered_total=Sum("amount"))
+    deleted = Expense.all_objects.visible_to(user).filter(deleted_at__isnull=False).count()
+    return {
+        "month_start": start,
+        "active_count": base["active_count"],
+        "month_count": base["month_count"],
+        "month_total": base["month_total"] or zero,
+        "missing_receipt_count": base["missing_receipt_count"],
+        "missing_receipt_total": base["missing_receipt_total"] or zero,
+        "filtered_count": shown["filtered_count"],
+        "filtered_total": shown["filtered_total"] or zero,
+        "deleted_count": deleted,
+    }
+
+
 def dashboard_counts(user: Any, today: Any) -> list[dict[str, Any]]:
     """Home-page card for profit viewers: this month's net profit."""
     from core.dates import month_bounds

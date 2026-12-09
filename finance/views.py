@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib import messages
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -13,9 +13,11 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import ListView
 
+from audit.constants import AuditAction
 from audit.services import history_for
 from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
+from core.filters import filter_chips
 from core.mixins import ModulePermissionRequiredMixin
 from finance import services
 from finance.forms import ExpenseForm
@@ -33,12 +35,39 @@ def scoped_expense(request: HttpRequest, pk: Any, include_deleted: bool = False)
     )
 
 
+def expense_history(expense: Expense) -> list[dict[str, Any]]:
+    """Audit entries shaped for `includes/history_timeline.html`, newest first.
+
+    Only edits list their field changes; a create entry repeats the whole record (with raw ids),
+    which the page above already shows.
+    """
+    entries = []
+    for entry in history_for(expense)[:30]:
+        changes = ""
+        if entry.action == AuditAction.UPDATE:
+            changes = "; ".join(
+                f"{field.replace('_', ' ').capitalize()}: {pair[0] or '—'} → {pair[1] or '—'}"
+                for field, pair in (entry.changes or {}).items()
+            )
+        entries.append(
+            {
+                "at": entry.created_at,
+                "title": entry.get_action_display(),
+                "text": changes,
+                "user": entry.actor or _("System"),
+            }
+        )
+    return entries
+
+
 class ExpenseListView(ModulePermissionRequiredMixin, ListView):
-    """Filters, search and the filtered total."""
+    """Active/deleted tabs, search, filters (as removable chips) and the summary strip."""
 
     permission_required = "finance.view_expense"
     template_name = "finance/expense_list.html"
     paginate_by = PAGE_SIZE
+    # Filters behind the "Filters" toggle; search and the deleted tab sit outside it.
+    PANEL_FILTERS = ("start", "end", "category", "account", "receipt")
 
     def get_queryset(self) -> Any:
         """Scoped and filtered."""
@@ -57,17 +86,48 @@ class ExpenseListView(ModulePermissionRequiredMixin, ListView):
         ):
             if g.get(key):
                 qs = qs.filter(**{field: g[key]})
+        if g.get("receipt") == "missing":
+            qs = qs.filter(receipt="")
         q = (g.get("q") or "").strip()
         if q:
             qs = qs.filter(Q(number__icontains=q) | Q(payee__icontains=q) | Q(note__icontains=q))
         return qs.order_by("-spent_on", "-created_at")
 
+    def _filter_labels(self, categories: Any, accounts: Any) -> list[tuple[str, str]]:
+        """(label, query parameter) for each filter in use, for the chips row."""
+        g = self.request.GET
+        labels: list[tuple[str, str]] = []
+        if g.get("q"):
+            labels.append((f"“{g['q'].strip()}”", "q"))
+        if g.get("start"):
+            labels.append((_("From %(d)s") % {"d": g["start"]}, "start"))
+        if g.get("end"):
+            labels.append((_("To %(d)s") % {"d": g["end"]}, "end"))
+        for key, choices in (("category", categories), ("account", accounts)):
+            if g.get(key):
+                match = next((str(c) for c in choices if str(c.pk) == g[key]), g[key])
+                labels.append((match, key))
+        if g.get("receipt") == "missing":
+            labels.append((_("Without receipt"), "receipt"))
+        return labels
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Filtered total and filter choices."""
+        """Summary strip, tab counts, filter choices and chips."""
         ctx = super().get_context_data(**kwargs)
-        ctx["filtered_total"] = self.get_queryset().aggregate(t=Sum("amount"))["t"] or 0
-        ctx["categories"] = ExpenseCategory.objects.all()
-        ctx["accounts"] = MoneyAccount.objects.all()
+        categories = list(ExpenseCategory.objects.all())
+        accounts = list(MoneyAccount.objects.all())
+        labels = self._filter_labels(categories, accounts)
+        today = timezone.localdate()
+        ctx.update(
+            {
+                "summary": services.expense_summary(self.request.user, self.object_list, today),
+                "today": today,
+                "categories": categories,
+                "accounts": accounts,
+                "active_filters": filter_chips(self.request, labels),
+                "more_filters": sum(1 for _label, key in labels if key in self.PANEL_FILTERS),
+            }
+        )
         return ctx
 
 
@@ -146,7 +206,7 @@ class ExpenseDetailView(ModulePermissionRequiredMixin, View):
         return render(
             request,
             "finance/expense_detail.html",
-            {"expense": expense, "history": history_for(expense)[:30]},
+            {"expense": expense, "history": expense_history(expense)},
         )
 
 

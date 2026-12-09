@@ -1,22 +1,49 @@
 {% extends "base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block title %}{% if is_new %}{% translate "New expense" %}{% else %}{{ expense.number }}{% endif %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
 {% block page_title %}{% if is_new %}{% translate "New expense" %}{% else %}{% blocktranslate with n=expense.number %}Edit {{ n }}{% endblocktranslate %}{% endif %}{% endblock %}
+{% block page_meta %}{% if is_new %}{% translate "Expense" %}{% endif %}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-6">
-  <form method="post" enctype="multipart/form-data" class="card mf-card" data-module="expense"
-        data-duplicate-url="{% url 'finance:api-expense-duplicate' %}" data-line-url="{% url 'finance:api-line-search' %}"><div class="card-body">
-    {% csrf_token %}{% include "includes/form_errors.html" %}
-    {% if duplicates %}<div class="mf-warning-box mb-2">{% translate "Looks like" %} {% for d in duplicates %}<a href="{% url 'finance:expense-detail' d.pk %}">{{ d.number }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
-    <div class="mf-warning-box mb-2" data-duplicate-result hidden aria-live="polite"></div>
-    {% for field in form %}{% if field.name != "confirm_duplicate" and field.name != "line_query" %}{% include "includes/form_field.html" %}{% endif %}{% endfor %}
-    {% if line %}<p class="small">{% translate "Linked to" %}: <a href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice }} · {{ line.description }}</a></p>{% endif %}
-    {% include "includes/form_field.html" with field=form.line_query %}
-    <ul class="list-unstyled small" data-line-results></ul>
+<form method="post" enctype="multipart/form-data" class="mf-stack exp-form" data-module="expense"
+      data-duplicate-url="{% url 'finance:api-expense-duplicate' %}" data-line-url="{% url 'finance:api-line-search' %}">
+  {% csrf_token %}{% include "includes/form_errors.html" %}
+
+  <div class="mf-warning-box exp-form__dup" data-duplicate-result{% if not duplicates %} hidden{% endif %}>
+    <p class="exp-form__dup-text" data-duplicate-text aria-live="polite">{% if duplicates %}{% translate "This looks like an expense already saved:" %} {% for d in duplicates %}<a class="mf-id" href="{% url 'finance:expense-detail' d.pk %}">{{ d.number }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
     {% include "includes/form_field.html" with field=form.confirm_duplicate %}
-    <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
-      {% if is_new %}<button class="btn btn-outline-primary" type="submit" name="add_another" value="1">{% translate "Save and add another" %}</button>{% endif %}
-      <a class="btn btn-outline-secondary" href="{% url 'finance:expense-list' %}">{% translate "Cancel" %}</a></div>
-  </div></form>
-</div></div>
+  </div>
+
+  <section class="card mf-card exp-form__sec" aria-labelledby="exp-h-main"><div class="card-body">
+    <h2 class="h6" id="exp-h-main">{% translate "Expense" %}</h2>
+    <div class="exp-form__grid">
+      {% include "includes/form_field.html" with field=form.spent_on %}
+      {% include "includes/form_field.html" with field=form.amount %}
+      {% include "includes/form_field.html" with field=form.category %}
+      {% include "includes/form_field.html" with field=form.paid_from %}
+    </div>
+  </div></section>
+
+  <section class="card mf-card exp-form__sec" aria-labelledby="exp-h-details"><div class="card-body">
+    <h2 class="h6" id="exp-h-details">{% translate "Details" %} <span class="exp-form__optional">{% translate "optional" %}</span></h2>
+    {% include "includes/form_field.html" with field=form.payee %}
+    {% include "includes/form_field.html" with field=form.note %}
+  </div></section>
+
+  <section class="card mf-card exp-form__sec" aria-labelledby="exp-h-links"><div class="card-body">
+    <h2 class="h6" id="exp-h-links">{% translate "Receipt and booking" %} <span class="exp-form__optional">{% translate "optional" %}</span></h2>
+    {% if expense.receipt %}<p class="exp-form__current"><i class="bi bi-paperclip" aria-hidden="true"></i> <a href="{% url 'finance:expense-receipt' expense.pk %}">{% translate "Current receipt" %}</a></p>{% endif %}
+    {% include "includes/form_field.html" with field=form.receipt %}
+    {{ form.invoice_line }}
+    {% if line %}<p class="exp-form__current"><i class="bi bi-link-45deg" aria-hidden="true"></i> {% translate "Linked to" %} <a href="{% url 'sales:invoice-detail' line.invoice_id %}"><span class="mf-id">{{ line.invoice }}</span></a> <span class="exp-form__muted">{{ line.description }}</span></p>{% endif %}
+    {% include "includes/form_field.html" with field=form.line_query %}
+    <ul class="exp-form__results" data-line-results aria-live="polite"></ul>
+  </div></section>
+
+  <div class="mf-form-foot">
+    {% if is_new %}<div class="form-check exp-form__another"><input class="form-check-input" type="checkbox" id="exp-another" name="add_another" value="1"{% if request.POST.add_another %} checked{% endif %}><label class="form-check-label" for="exp-another">{% translate "Add another after saving" %}</label></div>{% endif %}
+    <a class="btn btn-outline-secondary" href="{% if is_new %}{% url 'finance:expense-list' %}{% else %}{% url 'finance:expense-detail' expense.pk %}{% endif %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save expense" %}</button>
+  </div>
+</form>
 {% endblock %}
