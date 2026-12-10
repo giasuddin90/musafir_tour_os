@@ -58,11 +58,18 @@ def notifications_read_all(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_GET
 def notification_list(request: HttpRequest) -> HttpResponse:
-    """All of the user's notifications (works without JavaScript)."""
-    page = Paginator(Notification.objects.filter(user=request.user), 25).get_page(
-        request.GET.get("page")
+    """All of the user's notifications, or only the unread ones (works without JavaScript)."""
+    qs = Notification.objects.filter(user=request.user)
+    unread_count = qs.filter(is_read=False).count()
+    unread_only = request.GET.get("unread") == "1"
+    if unread_only:
+        qs = qs.filter(is_read=False)
+    page = Paginator(qs, 25).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "core/notifications.html",
+        {"page_obj": page, "unread_count": unread_count, "unread_only": unread_only},
     )
-    return render(request, "core/notifications.html", {"page_obj": page})
 
 
 @require_GET

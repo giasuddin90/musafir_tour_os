@@ -2073,6 +2073,147 @@ textarea.form-control {
   }
 }
 
+/* Sections inside one settings card (no card-in-card): a titled block, each after the first set off
+   by a rule. `__trio` puts three short fields side by side from 576px. */
+.mf-settings-sec + .mf-settings-sec {
+  margin-top: var(--mf-space-2);
+  padding-top: var(--mf-space-4);
+  border-top: 1px solid var(--mf-border);
+}
+
+.mf-settings-sec__title {
+  margin: 0 0 var(--mf-space-3);
+  font-size: var(--mf-text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mf-settings-form__trio {
+  display: grid;
+  column-gap: var(--mf-space-3);
+}
+
+@media (min-width: 576px) {
+  .mf-settings-form__trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.mf-settings-sec__hint {
+  max-width: 75ch;
+  margin: calc(var(--mf-space-2) * -1) 0 var(--mf-space-3);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* Weekly hours: one row per day, the day name beside a short input (branch form). */
+.mf-hours {
+  display: grid;
+  gap: var(--mf-space-2);
+  max-width: 24rem;
+}
+
+.mf-hours__row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--mf-space-3);
+}
+
+.mf-hours__day {
+  display: flex;
+  align-items: center;
+  min-height: var(--mf-control-height);
+  color: var(--mf-ink-2);
+  font-weight: 500;
+}
+
+.mf-hours__input .form-control {
+  font-family: var(--mf-font-mono);
+}
+
+/* Message template help: each purpose with its placeholders as small mono tags that wrap. */
+.mf-placeholders {
+  display: grid;
+  gap: var(--mf-space-3);
+  margin: 0 0 var(--mf-space-3);
+}
+
+.mf-placeholders dt {
+  font-size: var(--mf-text-sm);
+  font-weight: 600;
+}
+
+.mf-placeholders dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1);
+  margin: var(--mf-space-1) 0 0;
+}
+
+.mf-placeholders code {
+  padding: 0 var(--mf-space-1);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-sm);
+  background: var(--mf-surface-alt);
+  color: var(--mf-ink);
+  font-size: var(--mf-text-xs);
+}
+
+/* Company logo field: a preview tile beside the file input (stacked on a phone). The image keeps
+   its aspect ratio inside the tile (object-fit: contain), on a white surface like the documents. */
+.mf-logo-field {
+  display: grid;
+  gap: var(--mf-space-3);
+}
+
+.mf-logo-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 10rem;
+  height: 7rem;
+  overflow: hidden;
+  padding: var(--mf-space-2);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface);
+}
+
+.mf-logo-preview__img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.mf-logo-preview__none {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+  line-height: var(--mf-leading-snug);
+  text-align: center;
+}
+
+.mf-logo-field__controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+  min-width: 0;
+}
+
+.mf-logo-field__controls .form-text,
+.mf-logo-field__controls .form-check {
+  margin: 0;
+}
+
+@media (min-width: 576px) {
+  .mf-logo-field {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
 /* Field errors listed above a form, each linking to its field (full tap target on a phone). */
 .mf-error-summary a {
   display: inline-flex;

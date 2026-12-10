@@ -85,6 +85,31 @@ SERVICE_ICONS = {
 }
 
 
+# Same icons as the sidebar entry each alert belongs to (core.constants.NotificationKind).
+KIND_ICONS = {
+    "FOLLOW_UP_DUE": "alarm",
+    "FOLLOW_UP_OVERDUE": "alarm",
+    "LEAD_ASSIGNED": "person-plus",
+    "LEAD_REASSIGNED": "arrow-left-right",
+    "UNASSIGNED_LEAD": "funnel",
+    "NEW_MESSAGE": "chat-dots",
+    "PASSPORT_EXPIRY": "passport",
+    "INVOICE_OVERDUE": "receipt",
+    "REFUND_AWAITING_APPROVAL": "arrow-counterclockwise",
+    "VENDOR_DUE": "hourglass-split",
+    "VENDOR_COST_MISSING": "building",
+    "MESSAGE_FAILED": "exclamation-triangle",
+    "LEAVE_REQUESTED": "calendar-minus",
+    "LEAVE_DECIDED": "calendar-check",
+    "PAYSLIP_READY": "cash-stack",
+    "TASK_ASSIGNED": "check2-square",
+    "TASK_OVERDUE": "check2-square",
+    "TICKET_TIME_LIMIT": "airplane",
+    "INVESTOR_STATEMENT": "piggy-bank",
+    "LOAN_INSTALMENT_DUE": "bank",
+}
+
+
 @register.filter
 def chat_time(value: Any) -> str:
     """Inbox-style time: `08:42` today, `Yesterday`, then `20 Nov`."""
@@ -138,6 +163,12 @@ def channel_icon(value: Any) -> str:
 def service_icon(value: Any) -> str:
     """`AIR_TICKET` → `airplane`: the Bootstrap icon for a lead service."""
     return SERVICE_ICONS.get(str(value or "").upper(), "suitcase")
+
+
+@register.filter
+def kind_icon(value: Any) -> str:
+    """`INVOICE_OVERDUE` → `receipt`: the Bootstrap icon for a notification kind."""
+    return KIND_ICONS.get(str(value or "").upper(), "bell")
 
 
 @register.filter

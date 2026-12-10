@@ -1,0 +1,45 @@
+{# Company profile fields for includes/settings_form.html (fields_template). The logo is previewed through
+   its view (core:company-logo), never from MEDIA_URL, so the file input is drawn here instead of by
+   Django's ClearableFileInput (which links to the stored file). Same field names: logo, logo-clear. #}
+{% load i18n %}
+<section class="mf-settings-sec" aria-labelledby="sec-identity">
+  <h2 class="mf-settings-sec__title" id="sec-identity">{% translate "Identity" %}</h2>
+  {% include "includes/form_field.html" with field=form.name %}
+  {% with field=form.logo %}
+  <div class="mf-field{% if field.errors %} mf-field--error{% endif %}">
+    <label class="form-label" for="{{ field.id_for_label }}">{% translate "Logo" %}</label>
+    <div class="mf-logo-field">
+      <div class="mf-logo-preview">
+        {% if form.instance.logo %}<img class="mf-logo-preview__img" src="{% url 'core:company-logo' %}?v={{ form.instance.updated_at|date:'U' }}" width="284" height="300" alt="Musafir Tours">
+        {% else %}<span class="mf-logo-preview__none">{% translate "No logo yet. Documents use the Musafir Tours logo." %}</span>{% endif %}
+      </div>
+      <div class="mf-logo-field__controls">
+        <input class="form-control" type="file" name="{{ field.html_name }}" id="{{ field.id_for_label }}" accept="image/png,image/jpeg" aria-describedby="{{ field.auto_id }}_help">
+        <div class="form-text" id="{{ field.auto_id }}_help">{% translate "PNG or JPG, up to 2 MB. Printed on invoices, receipts, refund notes and share pages." %}</div>
+        {% if form.instance.logo %}<div class="form-check">
+          <input class="form-check-input" type="checkbox" name="{{ field.html_name }}-clear" id="{{ field.html_name }}-clear_id">
+          <label class="form-check-label" for="{{ field.html_name }}-clear_id">{% translate "Remove logo" %}</label>
+        </div>{% endif %}
+        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endwith %}
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-licences">
+  <h2 class="mf-settings-sec__title" id="sec-licences">{% translate "Licences" %}</h2>
+  <div class="mf-settings-form__trio">
+    {% include "includes/form_field.html" with field=form.trade_licence_no %}
+    {% include "includes/form_field.html" with field=form.iata_code %}
+    {% include "includes/form_field.html" with field=form.atab_no %}
+  </div>
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-contact">
+  <h2 class="mf-settings-sec__title" id="sec-contact">{% translate "Contact" %}</h2>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.phone %}
+    {% include "includes/form_field.html" with field=form.email %}
+  </div>
+  {% include "includes/form_field.html" with field=form.website %}
+  {% include "includes/form_field.html" with field=form.address %}
+</section>

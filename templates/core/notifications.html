@@ -1,16 +1,45 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static core_tags %}
 {% block title %}{% translate "Notifications" %}{% endblock %}
 {% block page_title %}{% translate "Notifications" %}{% endblock %}
-{% block page_actions %}<form method="post" action="{% url 'core:notifications-read-all' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "Mark all read" %}</button></form>{% endblock %}
+{% block page_meta %}{% if unread_count %}{% blocktranslate count n=unread_count %}{{ n }} unread{% plural %}{{ n }} unread{% endblocktranslate %}{% else %}{% translate "All read" %}{% endif %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/notifications.css' %}">{% endblock %}
+{% block page_actions %}{% if unread_count %}<form method="post" action="{% url 'core:notifications-read-all' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit"><i class="bi bi-check2-all" aria-hidden="true"></i> {% translate "Mark all read" %}</button></form>{% endif %}{% endblock %}
 {% block content %}
-<div class="list-group">
+<nav class="mf-seg nt-tabs" aria-label="{% translate 'Show' %}">
+  <a class="mf-seg__item" href="{% url 'core:notification-list' %}"{% if not unread_only %} aria-current="page"{% endif %}>{% translate "All" %}</a>
+  <a class="mf-seg__item" href="{% url 'core:notification-list' %}?unread=1"{% if unread_only %} aria-current="page"{% endif %}>{% translate "Unread" %} <span class="mf-seg__count">{{ unread_count }}</span></a>
+</nav>
+<section class="card mf-card nt-card" aria-label="{% translate 'Notifications' %}">
+  {% if page_obj.object_list %}
   {% for n in page_obj %}
-  <div class="list-group-item d-flex justify-content-between align-items-start gap-3{% if not n.is_read %} list-group-item-warning{% endif %}">
-    <div><div>{{ n.text }}</div><small class="text-body-secondary">{{ n.created_at|date:"d M Y, H:i" }}</small></div>
-    <form method="post" action="{% url 'core:notification-read' n.pk %}">{% csrf_token %}<button class="btn btn-sm btn-link" type="submit">{% translate "Open" %}</button></form>
+    {% ifchanged n.created_at|chat_day %}{% if not forloop.first %}</ul>{% endif %}<h2 class="nt-day">{{ n.created_at|chat_day }}</h2><ul class="nt-list">{% endifchanged %}
+    <li class="nt-item{% if not n.is_read %} nt-item--unread{% endif %}">
+      <span class="nt-item__icon" aria-hidden="true"><i class="bi bi-{{ n.kind|kind_icon }}"></i></span>
+      <div class="nt-item__body">
+        {% if n.url or not n.is_read %}
+        <form method="post" action="{% url 'core:notification-read' n.pk %}">{% csrf_token %}
+          <button class="nt-item__text nt-item__link stretched-link" type="submit">{% if not n.is_read %}<span class="visually-hidden">{% translate "Unread:" %} </span>{% endif %}{{ n.text }}</button>
+        </form>
+        {% else %}<p class="nt-item__text">{{ n.text }}</p>{% endif %}
+        <span class="nt-item__meta"><span>{{ n.get_kind_display }}</span><time datetime="{{ n.created_at|date:'c' }}" title="{{ n.created_at|date:'j M Y, g:i a' }}">{{ n.created_at|short_age }}</time></span>
+      </div>
+      <span class="nt-item__end">{% if n.url %}<span class="nt-item__go">{% translate "Open" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></span>{% elif not n.is_read %}<span class="nt-item__go">{% translate "Mark read" %}</span>{% endif %}{% if not n.is_read %}<span class="nt-item__dot" aria-hidden="true"></span>{% endif %}</span>
+    </li>
+    {% if forloop.last %}</ul>{% endif %}
+  {% endfor %}
+  {% elif unread_only %}
+  <div class="card-body">
+    {% translate "You have read everything. New alerts show here as they come in." as none_unread %}
+    {% include "includes/empty_state.html" with icon="check2-circle" text=none_unread %}
+    <p class="nt-clear"><a href="{% url 'core:notification-list' %}">{% translate "Show all notifications" %}</a></p>
   </div>
-  {% empty %}{% include "includes/empty_state.html" with icon="bell" text=_("No notifications yet.") %}{% endfor %}
-</div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
+  {% else %}
+  <div class="card-body">
+    {% translate "No notifications yet. Follow-ups, new leads, overdue invoices and approvals you need to act on show here." as none_yet %}
+    {% include "includes/empty_state.html" with icon="bell" text=none_yet %}
+  </div>
+  {% endif %}
+</section>
+{% include "includes/pagination.html" %}
 {% endblock %}

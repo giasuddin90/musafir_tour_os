@@ -1,0 +1,161 @@
+/* Audit trail (audit/audit_list.html). Prefix: au-.
+   Dense, read-only table. Time, ids and IPs in Geist Mono; each change is a field row with the old
+   value struck through and muted, then the new value in ink. Long values wrap anywhere, so the diff
+   never pushes the page sideways. Below 768px each entry is a card (`.mf-list-cards`). */
+
+.au-intro {
+  max-width: 75ch;
+  margin: 0;
+}
+
+.au-table td {
+  vertical-align: top;
+}
+
+.au-when {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--mf-ink-2);
+}
+
+.au-who {
+  min-width: 6rem;
+}
+
+.au-system {
+  color: var(--mf-ink-2);
+  font-style: italic;
+}
+
+.au-action {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.au-record {
+  min-width: 8rem;
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+}
+
+.au-record__type {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.au-record__name {
+  display: block;
+  font-weight: 500;
+}
+
+.au-record__id {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.au-changes {
+  min-width: 12rem;
+}
+
+.au-diff {
+  display: grid;
+  gap: var(--mf-space-1);
+  margin: 0;
+  font-size: var(--mf-text-sm);
+}
+
+.au-diff__row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr);
+  gap: var(--mf-space-2);
+}
+
+.au-diff dt {
+  color: var(--mf-ink-2);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.au-diff dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.au-diff__old {
+  color: var(--mf-ink-2);
+  text-decoration-color: var(--mf-ink-3);
+}
+
+.au-diff__new {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.au-diff__arrow {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-xs);
+}
+
+.au-diff__empty {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.au-ip {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--mf-ink-2);
+}
+
+@media (max-width: 767.98px) {
+  .au-table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "when action"
+      "record record"
+      "who who"
+      "changes changes"
+      "ip ip";
+  }
+
+  .au-when {
+    grid-area: when;
+    width: auto;
+  }
+
+  .au-action {
+    grid-area: action;
+    width: auto;
+  }
+
+  .au-record {
+    grid-area: record;
+    max-width: none;
+  }
+
+  .au-who {
+    grid-area: who;
+    color: var(--mf-ink-2);
+  }
+
+  .au-changes {
+    grid-area: changes;
+    min-width: 0;
+  }
+
+  .au-ip {
+    grid-area: ip;
+    width: auto;
+  }
+
+  .au-diff__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

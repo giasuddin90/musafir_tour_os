@@ -1,0 +1,20 @@
+{# Company preferences for includes/settings_form.html (fields_template): VAT, then the alert windows. #}
+{% load i18n %}
+<section class="mf-settings-sec" aria-labelledby="sec-vat">
+  <h2 class="mf-settings-sec__title" id="sec-vat">{% translate "VAT" %}</h2>
+  {% include "includes/form_field.html" with field=form.vat_enabled %}
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.vat_rate %}
+  </div>
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-alerts">
+  <h2 class="mf-settings-sec__title" id="sec-alerts">{% translate "Alert windows" %}</h2>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.lead_response_minutes %}
+    {% include "includes/form_field.html" with field=form.follow_up_reminder_minutes %}
+  </div>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.passport_warning_months %}
+    {% include "includes/form_field.html" with field=form.vendor_due_alert_days %}
+  </div>
+</section>

@@ -40,6 +40,12 @@ class CompanyProfileForm(BootstrapModelForm):
             "website",
         ]
         widgets = {"address": forms.Textarea(attrs={"rows": 3})}
+        labels = {
+            "name": _("Company name"),
+            "trade_licence_no": _("Trade licence no."),
+            "iata_code": _("IATA code"),
+            "atab_no": _("ATAB no."),
+        }
 
 
 class PreferencesForm(BootstrapModelForm):
@@ -55,7 +61,21 @@ class PreferencesForm(BootstrapModelForm):
             "passport_warning_months",
             "vendor_due_alert_days",
         ]
-        help_texts = {"vat_enabled": _("Applies only to invoices confirmed after the change.")}
+        labels = {
+            "vat_enabled": _("Charge VAT on invoices"),
+            "vat_rate": _("VAT rate (%)"),
+            "lead_response_minutes": _("Lead response time (minutes)"),
+            "follow_up_reminder_minutes": _("Follow-up reminder (minutes before)"),
+            "passport_warning_months": _("Passport expiry warning (months)"),
+            "vendor_due_alert_days": _("Vendor due alert (days before)"),
+        }
+        help_texts = {
+            "vat_enabled": _("Applies only to invoices confirmed after the change."),
+            "lead_response_minutes": _(
+                "A new lead is reassigned if its owner doesn't answer in this many working minutes."
+            ),
+            "passport_warning_months": _("Flag passports that expire within this many months."),
+        }
 
 
 class BranchForm(BootstrapModelForm):

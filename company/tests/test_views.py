@@ -99,3 +99,70 @@ def test_templates_validate_placeholders(client, make_user):
     )
     assert good.status_code == 302
     assert MessageTemplate.objects.filter(key="BIRTHDAY").exists()
+
+
+def test_profile_logo_preview_goes_through_its_view(client, make_user):
+    """The logo is previewed from the logo view, never linked from MEDIA_URL."""
+    client.force_login(make_user(perms=["company.change_companyprofile"]))
+    html = client.get("/settings/company/").content.decode()
+    assert "mf-logo-preview__img" not in html
+    assert 'name="logo"' in html
+    assert 'name="logo-clear"' not in html
+    profile = CompanyProfile.load()
+    profile.logo = SimpleUploadedFile("logo.png", PNG, content_type="image/png")
+    profile.save()
+    html = client.get("/settings/company/").content.decode()
+    assert "/branding/logo/?v=" in html
+    assert 'name="logo-clear"' in html
+    assert "/media/" not in html
+    assert "Licences" in html
+
+
+def test_preferences_grouped(client, make_user):
+    client.force_login(make_user(perms=["company.change_companysettings"]))
+    html = client.get("/settings/preferences/").content.decode()
+    assert "Alert windows" in html
+
+
+def test_branch_list_rows(client, make_user):
+    client.force_login(make_user(perms=["company.view_branch", "company.add_branch"]))
+    Branch.objects.create(name="Sylhet", code="SYL", address="Zindabazar, Sylhet")
+    html = client.get("/settings/branches/").content.decode()
+    assert "Add branch" in html
+    assert "Zindabazar, Sylhet" in html
+    assert 'class="mono">SYL<' in html
+
+
+def test_profile_remove_logo(client, make_user):
+    """The hand-drawn "Remove logo" checkbox still clears the file."""
+    client.force_login(make_user(perms=["company.change_companyprofile"]))
+    profile = CompanyProfile.load()
+    profile.logo = SimpleUploadedFile("logo.png", PNG, content_type="image/png")
+    profile.save()
+    response = client.post(
+        "/settings/company/", {"name": "Musafir Tours", "logo-clear": "on", "address": "Gulshan"}
+    )
+    assert response.status_code == 302
+    assert not CompanyProfile.load().logo
+
+
+def test_branch_form_sections(client, make_user):
+    client.force_login(make_user(perms=["company.add_branch"]))
+    html = client.get("/settings/branches/new/").content.decode()
+    assert "Working hours" in html
+    assert 'name="hours_fri"' in html
+
+
+def test_template_list_and_help(client, make_user):
+    client.force_login(
+        make_user(perms=["company.view_messagetemplate", "company.add_messagetemplate"])
+    )
+    MessageTemplate.objects.create(
+        key="BIRTHDAY", channel="SMS", body="Happy birthday {customer_name}, from {company}"
+    )
+    html = client.get("/settings/templates/").content.decode()
+    assert "Add template" in html
+    assert "Happy birthday {customer_name}" in html
+    help_html = client.get("/settings/templates/new/").content.decode()
+    assert "Birthday greeting" in help_html
+    assert "<code>{customer_name}</code>" in help_html

@@ -1,5 +1,10 @@
-{% load i18n %}<div class="card mf-card"><div class="card-body small">
-  <h2 class="h6">{% translate "Placeholders you can use" %}</h2>
-  <dl class="mf-dl">{% for key, names in help_rows %}<dt>{{ key }}</dt><dd><code>{{ names }}</code></dd>{% endfor %}</dl>
-  <p class="mb-0 text-body-secondary">{% translate "WhatsApp templates must match a template approved by Meta; the parameters are sent in the order they appear." %}</p>
-</div></div>
+{# Help panel for the message template form: the placeholders each purpose may use. #}
+{% load i18n %}<aside class="card mf-card mb-0" aria-labelledby="tpl-help-h"><div class="card-body">
+  <h2 class="h6" id="tpl-help-h">{% translate "Placeholders you can use" %}</h2>
+  <p class="mf-settings-sec__hint mt-0">{% translate "Type them with the braces. Any other placeholder is refused when you save." %}</p>
+  <dl class="mf-placeholders">{% for label, names in help_rows %}
+    <dt>{{ label }}</dt>
+    <dd>{% for name in names %}<code>{{ name }}</code>{% endfor %}</dd>
+  {% endfor %}</dl>
+  <p class="mf-settings-sec__hint mb-0">{% translate "WhatsApp: the text must match a template Meta has approved. Parameters are sent in the order they appear." %}</p>
+</div></aside>

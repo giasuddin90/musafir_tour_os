@@ -1,0 +1,177 @@
+/* Notifications page (core/notifications.html). Prefix: nt-.
+   All / Unread switch, then one card with the alerts grouped by day. Unread rows: a soft accent
+   background, heavier text and an orange dot (plus a hidden "Unread:" for screen readers), so the
+   state never relies on colour alone. The whole row is the button that marks it read and opens it. */
+
+.nt-tabs {
+  margin-bottom: var(--mf-space-3);
+}
+
+.nt-card {
+  overflow: hidden;
+}
+
+.nt-day {
+  margin: 0;
+  padding: var(--mf-space-2) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-border);
+  background: var(--mf-surface-alt);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nt-list + .nt-day {
+  border-top: 1px solid var(--mf-border);
+}
+
+.nt-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--mf-space-3);
+  min-height: var(--mf-control-height);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-row-line);
+  transition: background-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.nt-list > .nt-item:last-child {
+  border-bottom: 0;
+}
+
+.nt-item:hover,
+.nt-item:focus-within {
+  background: var(--mf-surface-alt);
+}
+
+.nt-item--unread {
+  background: var(--mf-accent-soft);
+}
+
+.nt-item--unread:hover,
+.nt-item--unread:focus-within {
+  background: var(--mf-accent-soft);
+}
+
+.nt-item__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-md);
+}
+
+.nt-item--unread .nt-item__icon {
+  background: var(--mf-surface);
+  color: var(--mf-orange-ink);
+}
+
+.nt-item__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+  min-width: 0;
+}
+
+.nt-item__body form {
+  margin: 0;
+}
+
+.nt-item__text {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--mf-ink);
+  line-height: var(--mf-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.nt-item__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.nt-item__link:focus-visible {
+  outline: none;
+}
+
+.nt-item__link:focus-visible::after {
+  border-radius: var(--mf-radius-sm);
+  box-shadow: inset var(--mf-focus);
+}
+
+.nt-item--unread .nt-item__text {
+  font-weight: 600;
+}
+
+.nt-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1) var(--mf-space-3);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.nt-item__meta time {
+  font-family: var(--mf-font-mono);
+}
+
+.nt-item__end {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: 2.25rem;
+}
+
+.nt-item__go {
+  display: none;
+  color: var(--mf-accent-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+}
+
+.nt-item:hover .nt-item__go,
+.nt-item:focus-within .nt-item__go {
+  text-decoration: underline;
+}
+
+.nt-item__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-accent);
+}
+
+.nt-clear {
+  margin: 0;
+  text-align: center;
+}
+
+.nt-clear a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height);
+}
+
+@media (min-width: 576px) {
+  .nt-item__go {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mf-space-1);
+  }
+}

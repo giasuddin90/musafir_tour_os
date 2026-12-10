@@ -1,0 +1,27 @@
+{# Branch fields for includes/settings_form.html (fields_template): details, then one row per weekday. #}
+{% load i18n core_tags %}
+<section class="mf-settings-sec" aria-labelledby="sec-branch">
+  <h2 class="mf-settings-sec__title" id="sec-branch">{% translate "Branch" %}</h2>
+  <div class="mf-settings-form__pair mf-settings-form__pair--narrow-end">
+    {% include "includes/form_field.html" with field=form.name %}
+    {% include "includes/form_field.html" with field=form.code %}
+  </div>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.phone %}
+    {% include "includes/form_field.html" with field=form.email %}
+  </div>
+  {% include "includes/form_field.html" with field=form.address %}
+  {% include "includes/form_field.html" with field=form.is_active %}
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-hours">
+  <h2 class="mf-settings-sec__title" id="sec-hours">{% translate "Working hours" %}</h2>
+  <p class="mf-settings-sec__hint">{% translate "Opening and closing time as 09:30-18:00. Leave a day blank when the branch is closed. Lead response timers pause outside these hours." %}</p>
+  <div class="mf-hours">
+    {% for name in "hours_sat hours_sun hours_mon hours_tue hours_wed hours_thu hours_fri"|split %}{% with field=form|get_field:name %}
+    <div class="mf-hours__row{% if field.errors %} mf-field--error{% endif %}">
+      <label class="mf-hours__day" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      <div class="mf-hours__input">{{ field }}{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
+    </div>
+    {% endwith %}{% endfor %}
+  </div>
+</section>

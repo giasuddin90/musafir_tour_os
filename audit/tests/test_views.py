@@ -33,3 +33,28 @@ def test_audit_filters(client, make_user):
     )
     assert response.status_code == 200
     assert AuditEntry.objects.exists()
+
+
+def test_audit_record_type_filter_and_chips(client, make_user):
+    auditor = make_user(perms=["audit.view_auditentry"], levels={Module.AUDIT: DataLevel.COMPANY})
+    CustomerFactory()
+    client.force_login(auditor)
+    response = client.get("/settings/audit/")
+    models = dict(response.context["models"])
+    assert "customer" in models
+    assert "auditentry" not in models
+    filtered = client.get("/settings/audit/?model=customer&action=CREATE")
+    entries = list(filtered.context["page_obj"])
+    assert entries and all(e.content_type.model == "customer" for e in entries)
+    chips = dict(filtered.context["active_filters"])
+    assert "Create" in chips
+    assert chips["Create"] == "?model=customer"
+    html = filtered.content.decode()
+    assert "Clear all" in html
+
+
+def test_audit_filtered_empty(client, make_user):
+    auditor = make_user(perms=["audit.view_auditentry"], levels={Module.AUDIT: DataLevel.COMPANY})
+    client.force_login(auditor)
+    html = client.get("/settings/audit/?object=zzz-no-such-record").content.decode()
+    assert "No entries match these filters" in html
