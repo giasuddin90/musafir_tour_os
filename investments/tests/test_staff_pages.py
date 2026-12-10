@@ -152,3 +152,50 @@ def test_loan_list_query_count_does_not_grow_with_loans(client, now, owner, bank
     assert len(many) == len(few)
     assert response.context["owed"] == D("120000.00")
     assert response.context["receivable"] == D("480000.00")
+
+
+# ---------------------------------------------------------------- pagination
+
+
+def test_investor_list_is_paginated_in_name_order(client, now, owner, monkeypatch):
+    monkeypatch.setattr("investments.views.PAGE_SIZE", 2)
+    for name in ("Cyrus", "Anwar", "Badal"):
+        _investor(name)
+    client.force_login(owner)
+    url = reverse("investments:investor-list")
+    first = client.get(url)
+    assert [i.name for i, _paid in first.context["rows"]] == ["Anwar", "Badal"]
+    assert first.context["page_obj"].paginator.count == 3
+    second = client.get(url, {"page": 2})
+    assert [i.name for i, _paid in second.context["rows"]] == ["Cyrus"]
+    assert second.context["capital"] == D("300000.00")
+
+
+def test_loan_list_is_paginated_newest_first(client, now, owner, bank, monkeypatch):
+    monkeypatch.setattr("investments.views.PAGE_SIZE", 2)
+    loans = [_loan(owner, bank, start=dt.date(2026, m, 1)) for m in (3, 5, 4)]
+    client.force_login(owner)
+    url = reverse("investments:loan-list")
+    first = client.get(url)
+    assert [r.loan for r in first.context["rows"]] == [loans[1], loans[2]]
+    assert first.context["owed"] == D("360000.00")
+    second = client.get(url, {"page": 2})
+    assert [r.loan for r in second.context["rows"]] == [loans[0]]
+
+
+def test_distribution_list_is_paginated_newest_first(client, now, owner, profit, monkeypatch):
+    monkeypatch.setattr("investments.views.PAGE_SIZE", 2)
+    _investor("A")
+    quarters = [
+        (dt.date(2026, 1, 1), dt.date(2026, 3, 31), "Q1 2026"),
+        (dt.date(2026, 4, 1), dt.date(2026, 6, 30), "Q2 2026"),
+        (dt.date(2026, 7, 1), dt.date(2026, 9, 30), "Q3 2026"),
+    ]
+    runs = [services.prepare_distribution(*q, owner) for q in quarters]
+    client.force_login(owner)
+    url = reverse("investments:distribution-list")
+    first = client.get(url)
+    assert list(first.context["runs"]) == [runs[2], runs[1]]
+    assert first.context["runs"][0].distributed == D("100000.00")
+    second = client.get(url, {"page": 2})
+    assert list(second.context["runs"]) == [runs[0]]

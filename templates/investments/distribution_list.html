@@ -1,26 +1,46 @@
 {% extends "base.html" %}
-{% load i18n money core_tags %}
+{% load i18n static money %}
 {% block title %}{% translate "Profit distribution" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
 {% block page_title %}{% translate "Profit distribution" %}{% endblock %}
-{% block page_meta %}IL-02 · {% translate "from the profit & loss" %}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'investments:investor-list' %}">{% translate "Investors" %}</a>{% endblock %}
+{% block page_meta %}{% translate "Investor shares from the profit & loss" %}{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary" href="{% url 'investments:investor-list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span class="d-none d-sm-inline">{% translate "Investors" %}</span><span class="visually-hidden d-sm-none">{% translate "Back to investors" %}</span></a>
+{% if perms.investments.add_distributionrun %}<a class="btn btn-primary" href="?new=1#calc"><i class="bi bi-calculator" aria-hidden="true"></i> {% translate "Calculate shares" %}</a>{% endif %}
+{% endblock %}
 {% block content %}
 <div class="mf-stack">
   {% if perms.investments.add_distributionrun %}
-  <form method="post" class="mf-filter-bar">{% csrf_token %}
-    {% for field in form %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endfor %}
-    <button type="submit" class="btn btn-primary">{% translate "Calculate shares" %}</button>
-  </form>
-  <p class="small text-body-secondary mb-0">{% translate "Each investment gets its share of the period's net profit, pro rata for the days its capital was invested. A loss gives nothing to distribute unless the agreement shares losses." %}</p>
+  <details class="card mf-card ivs-calc" id="calc"{% if not runs or request.GET.new == "1" %} open{% endif %}>
+    <summary class="ivs-add__toggle"><i class="bi bi-calculator" aria-hidden="true"></i> {% translate "Calculate a new distribution" %}</summary>
+    <form method="post" class="ivs-add__form">{% csrf_token %}
+      <p class="ivs-calc__hint">{% translate "Each investment gets its share of the period's net profit, pro rata for the days its capital was invested. A loss gives nothing to distribute unless the agreement shares losses. The result is a draft you can check before approving." %}</p>
+      <div class="ivs-add__grid">
+        {% include "includes/form_field.html" with field=form.period_start %}
+        {% include "includes/form_field.html" with field=form.period_end %}
+        {% include "includes/form_field.html" with field=form.label %}
+      </div>
+      <div class="mf-form-foot"><button type="submit" class="btn btn-primary">{% translate "Calculate shares" %}</button></div>
+    </form>
+  </details>
   {% endif %}
-  <div class="table-responsive mf-table-wrap"><table class="table mf-table table-hover align-middle mb-0">
-    <thead><tr><th scope="col">{% translate "Period" %}</th><th scope="col">{% translate "Dates" %}</th><th scope="col" class="num">{% translate "Net profit" %}</th><th scope="col" class="num">{% translate "To investors" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
-    <tbody>{% for run in runs %}<tr>
-      <td><a class="fw-semibold" href="{% url 'investments:distribution-detail' run.pk %}">{{ run.label }}</a></td>
-      <td class="text-nowrap">{{ run.period_start|date:"j M Y" }} – {{ run.period_end|date:"j M Y" }}</td>
-      <td class="num">{{ run.net_profit|bdt:0 }}</td><td class="num">{{ run.distributed|default:0|bdt:0 }}</td>
-      <td><span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span></td>
-    </tr>{% empty %}<tr><td colspan="5">{% include "includes/empty_state.html" with icon="pie-chart" text=_("No distributions yet.") %}</td></tr>{% endfor %}</tbody>
-  </table></div>
+
+  <section class="card mf-card" aria-labelledby="runs-h">
+    <header class="card-header mf-card__head"><h2 id="runs-h" class="mf-card__title">{% translate "Distributions" %}</h2><span class="ivs-count">{{ page_obj.paginator.count }}</span></header>
+    {% if runs %}
+    <div class="table-responsive"><table class="table mf-table mf-list-cards table-hover ivs-runs align-middle mb-0">
+      <thead><tr><th scope="col">{% translate "Period" %}</th><th scope="col" class="num">{% translate "Company net profit" %}</th><th scope="col" class="num">{% translate "To investors" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+      <tbody>{% for run in runs %}<tr>
+        <td class="ivs-runs__name"><a class="mf-cell__main stretched-link" href="{% url 'investments:distribution-detail' run.pk %}">{{ run.label }}</a><span class="mf-cell__sub ivs-mono">{{ run.period_start|date:"j M Y" }} – {{ run.period_end|date:"j M Y" }}</span></td>
+        <td class="num ivs-runs__profit{% if run.net_profit < 0 %} ivs-loss{% endif %}" data-label="{% translate 'Net profit' %}">{% if run.net_profit < 0 %}<span class="visually-hidden">{% translate "Loss" %} </span>{% endif %}{{ run.net_profit|bdt }}</td>
+        <td class="num ivs-runs__out" data-label="{% translate 'To investors' %}">{{ run.distributed|default:0|bdt }}</td>
+        <td class="ivs-runs__status">{% include "includes/status_badge.html" with status=run.status label=run.get_status_display %}<span class="mf-cell__sub">{% if run.status == "DRAFT" %}{% translate "Needs approval" %}{% elif run.status == "APPROVED" %}{% translate "Needs payment" %}{% else %}{% blocktranslate with d=run.paid_on|date:"j M Y" %}Paid {{ d }}{% endblocktranslate %}{% endif %}</span></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if page_obj.has_other_pages %}<div class="ivs-pager"><span class="ivs-count">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=page_obj.paginator.count %}Showing {{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>{% include "includes/pagination.html" %}</div>{% endif %}
+    {% else %}
+    <div class="card-body">{% include "includes/empty_state.html" with icon="pie-chart" text=_("No distributions yet. Calculate the first one from a finished quarter above.") %}</div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

@@ -1,14 +1,43 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% if investor %}{{ investor }}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
-{% block page_title %}{% if investor %}{% blocktranslate with n=investor %}Edit {{ n }}{% endblocktranslate %}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
-{% block page_meta %}{% translate "Investors" %}{% endblock %}
+{% block title %}{% if investor %}{% blocktranslate with n=investor %}Edit {{ n }}{% endblocktranslate %}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
+{% block page_title %}{% if investor %}{{ investor.name }}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
+{% block page_meta %}{% if investor %}{% translate "Edit investor" %}{% else %}{% translate "Investors" %}{% endif %}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-7">
-  <form method="post" class="card mf-card"><div class="card-body">
-    {% csrf_token %}{% include "includes/form_errors.html" %}
-    {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
-    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% if investor %}{% url 'investments:investor-detail' investor.pk %}{% else %}{% url 'investments:investor-list' %}{% endif %}">{% translate "Cancel" %}</a></div>
-  </div></form>
-</div><div class="col-lg-5"><div class="mf-note small">{% translate "An investor's sign-in only opens their own read-only portal: their investments, profit payments and statements. It must not have any staff role." %}</div></div></div>
+<div class="mf-settings-form mf-settings-form--help">
+  <form method="post" class="mf-form-stack">
+    {% csrf_token %}
+    {% include "includes/form_errors.html" %}
+    {% include "includes/form_error_summary.html" %}
+    <section class="card mf-card mf-form-sec" aria-labelledby="sec-who"><div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-who">{% translate "Investor" %}</h2>
+      {% include "includes/form_field.html" with field=form.name %}
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.phone %}
+        {% include "includes/form_field.html" with field=form.email %}
+      </div>
+      {% include "includes/form_field.html" with field=form.address %}
+      {% include "includes/form_field.html" with field=form.is_active %}
+    </div></section>
+    <section class="card mf-card mf-form-sec" aria-labelledby="sec-portal"><div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-portal">{% translate "Investor portal" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+      {% include "includes/form_field.html" with field=form.user %}
+    </div></section>
+    <section class="card mf-card mf-form-sec" aria-labelledby="sec-notes"><div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-notes">{% translate "Notes" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+      {% include "includes/form_field.html" with field=form.notes %}
+    </div></section>
+    <div class="mf-form-foot mf-form-foot--sticky">
+      <a class="btn btn-outline-secondary" href="{% if investor %}{% url 'investments:investor-detail' investor.pk %}{% else %}{% url 'investments:investor-list' %}{% endif %}">{% translate "Cancel" %}</a>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% if investor %}{% translate "Save changes" %}{% else %}{% translate "Add investor" %}{% endif %}</button>
+    </div>
+  </form>
+  <aside class="mf-note" aria-label="{% translate 'About the investor portal' %}">
+    <ul class="mf-settings-help">
+      <li>{% translate "The code (IVR-…) is given automatically when you save." %}</li>
+      <li>{% translate "A portal sign-in opens only this investor's own read-only page: their investments, profit payments and statements." %}</li>
+      <li>{% translate "The sign-in must not have any staff role. The super admin creates it under Staff and sets the password." %}</li>
+    </ul>
+  </aside>
+</div>
 {% endblock %}

@@ -4,15 +4,48 @@
 {% block page_title %}{% translate "Record loan" %}{% endblock %}
 {% block page_meta %}{% translate "Loans" %}{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-7">
-  <form method="post" class="card mf-card"><div class="card-body">
-    {% csrf_token %}{% include "includes/form_errors.html" %}
-    <div class="row g-2">{% for field in form %}<div class="col-md-6">{% include "includes/form_field.html" %}</div>{% endfor %}</div>
-    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save and build schedule" %}</button><a class="btn btn-outline-secondary" href="{% url 'investments:loan-list' %}">{% translate "Cancel" %}</a></div>
-  </div></form>
-</div><div class="col-lg-5"><div class="mf-note small">
-  <p class="fw-semibold text-body mb-1">{% translate "How the schedule works" %}</p>
-  <p>{% translate "Equal monthly instalments on the reducing balance. Without interest, the amount is split evenly. The first instalment defaults to one month after the loan date." %}</p>
-  <p class="mb-0">{% translate "When you record an instalment of a loan taken, its interest is booked as a “Loan interest” expense, so it appears in the profit & loss. The principal is not an expense." %}</p>
-</div></div></div>
+<div class="mf-settings-form mf-settings-form--help">
+  <form method="post" class="mf-form-stack">
+    {% csrf_token %}
+    {% include "includes/form_errors.html" %}
+    {% include "includes/form_error_summary.html" %}
+    <section class="card mf-card mf-form-sec" aria-labelledby="sec-who"><div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-who">{% translate "Loan" %}</h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.direction %}
+        {% include "includes/form_field.html" with field=form.counterparty %}
+      </div>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.principal %}
+        {% include "includes/form_field.html" with field=form.account %}
+      </div>
+    </div></section>
+    <section class="card mf-card mf-form-sec" aria-labelledby="sec-sched"><div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-sched">{% translate "Interest and schedule" %}</h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.annual_interest_percent %}
+        {% include "includes/form_field.html" with field=form.instalments %}
+      </div>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.start_date %}
+        {% include "includes/form_field.html" with field=form.first_due_date %}
+      </div>
+    </div></section>
+    <section class="card mf-card mf-form-sec" aria-labelledby="sec-note"><div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-note">{% translate "Note" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+      {% include "includes/form_field.html" with field=form.note %}
+    </div></section>
+    <div class="mf-form-foot mf-form-foot--sticky">
+      <a class="btn btn-outline-secondary" href="{% url 'investments:loan-list' %}">{% translate "Cancel" %}</a>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save and build schedule" %}</button>
+    </div>
+  </form>
+  <aside class="mf-note" aria-label="{% translate 'How the schedule works' %}">
+    <ul class="mf-settings-help">
+      <li>{% translate "Equal monthly instalments on the reducing balance. Without interest, the amount is split evenly." %}</li>
+      <li>{% translate "The first instalment is due one month after the loan date unless you set another date." %}</li>
+      <li>{% translate "For a loan taken, each instalment's interest is booked as a “Loan interest” expense, so it shows in the profit & loss. The principal is not an expense." %}</li>
+    </ul>
+  </aside>
+</div>
 {% endblock %}

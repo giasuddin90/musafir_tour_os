@@ -6,6 +6,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,6 +15,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
 
+from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from core.money import ZERO
@@ -49,12 +51,17 @@ class InvestorListView(ModulePermissionRequiredMixin, View):
             .values_list("pk")
             .annotate(t=Sum("distributions__amount"))
         )
-        rows = [(i, paid.get(i.pk, ZERO)) for i in investors]
+        # Meta.ordering is dropped from a grouped query, so order again.
+        page = Paginator(investors.order_by("name", "pk"), PAGE_SIZE).get_page(
+            request.GET.get("page")
+        )
+        rows = [(i, paid.get(i.pk, ZERO)) for i in page.object_list]
         return render(
             request,
             "investments/investor_list.html",
             {
                 "rows": rows,
+                "page_obj": page,
                 "query": query,
                 "capital": sum((i.capital or ZERO for i in everyone if i.is_active), ZERO),
                 "paid_total": sum(paid.values(), ZERO),
@@ -166,11 +173,17 @@ class DistributionListView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest) -> HttpResponse:
         """List."""
         start, end, label = services.previous_quarter()
+        runs = DistributionRun.objects.annotate(distributed=Sum("distributions__amount"))
+        # Meta.ordering is dropped from a grouped query, so order again.
+        page = Paginator(runs.order_by("-period_end", "pk"), PAGE_SIZE).get_page(
+            request.GET.get("page")
+        )
         return render(
             request,
             "investments/distribution_list.html",
             {
-                "runs": DistributionRun.objects.annotate(distributed=Sum("distributions__amount")),
+                "runs": page.object_list,
+                "page_obj": page,
                 "form": DistributionForm(
                     initial={"period_start": start, "period_end": end, "label": label}
                 ),
@@ -206,7 +219,7 @@ class DistributionDetailView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render."""
         run = get_object_or_404(
-            DistributionRun.objects.select_related("paid_from", "approved_by"), pk=pk
+            DistributionRun.objects.select_related("paid_from", "approved_by", "created_by"), pk=pk
         )
         return render(
             request,
@@ -311,7 +324,8 @@ class LoanListView(ModulePermissionRequiredMixin, View):
             loans = loans.filter(direction=direction)
         if status:
             loans = loans.filter(status=status)
-        rows = services.loan_rows(loans)
+        page = Paginator(services.with_balances(loans), PAGE_SIZE).get_page(request.GET.get("page"))
+        rows = services.balance_rows(page.object_list)
         active = services.loan_rows(Loan.objects.filter(status=LoanStatus.ACTIVE))
         owed = sum((r.outstanding for r in active if r.loan.direction == LoanDirection.TAKEN), ZERO)
         due = sum((r.outstanding for r in active if r.loan.direction == LoanDirection.GIVEN), ZERO)
@@ -323,6 +337,7 @@ class LoanListView(ModulePermissionRequiredMixin, View):
             "investments/loan_list.html",
             {
                 "rows": rows,
+                "page_obj": page,
                 "direction": direction,
                 "status": status,
                 "owed": owed,

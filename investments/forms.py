@@ -27,6 +27,7 @@ class InvestorForm(BootstrapModelForm):
         model = Investor
         fields = ["name", "phone", "email", "address", "user", "is_active", "notes"]
         widgets = {
+            "phone": forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"}),
             "address": forms.Textarea(attrs={"rows": 2}),
             "notes": forms.Textarea(attrs={"rows": 2}),
         }

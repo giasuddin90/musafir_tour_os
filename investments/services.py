@@ -6,7 +6,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any
+from typing import Any, Iterable
 
 from django.db import transaction
 from django.db.models import OuterRef, Q, QuerySet, Subquery, Sum
@@ -343,15 +343,19 @@ class LoanRow:
     next_due: LoanInstalment | None
 
 
-def loan_rows(loans: QuerySet[Loan]) -> list[LoanRow]:
-    """`outstanding()` and `next_due()` for many loans in two queries, however many loans."""
+def with_balances(loans: QuerySet[Loan]) -> QuerySet[Loan]:
+    """Annotate repaid principal and the next unpaid instalment's pk; safe to paginate."""
     unpaid = LoanInstalment.objects.filter(loan=OuterRef("pk"), paid_on__isnull=True)
-    annotated = list(
-        loans.annotate(
-            repaid=Sum("schedule__principal_part", filter=Q(schedule__paid_on__isnull=False)),
-            next_pk=Subquery(unpaid.order_by("number").values("pk")[:1]),
-        )
-    )
+    # Meta.ordering is dropped from a grouped query, so order again.
+    return loans.annotate(
+        repaid=Sum("schedule__principal_part", filter=Q(schedule__paid_on__isnull=False)),
+        next_pk=Subquery(unpaid.order_by("number").values("pk")[:1]),
+    ).order_by(*Loan._meta.ordering, "pk")
+
+
+def balance_rows(loans: Iterable[Any]) -> list[LoanRow]:
+    """Rows for loans annotated by `with_balances()` (`repaid`, `next_pk`): one more query."""
+    annotated = list(loans)
     nexts = LoanInstalment.objects.in_bulk([loan.next_pk for loan in annotated if loan.next_pk])
     return [
         LoanRow(
@@ -361,6 +365,11 @@ def loan_rows(loans: QuerySet[Loan]) -> list[LoanRow]:
         )
         for loan in annotated
     ]
+
+
+def loan_rows(loans: QuerySet[Loan]) -> list[LoanRow]:
+    """`outstanding()` and `next_due()` for many loans in two queries, however many loans."""
+    return balance_rows(with_balances(loans))
 
 
 @transaction.atomic
