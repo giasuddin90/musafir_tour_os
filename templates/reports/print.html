@@ -1,21 +1,45 @@
 {% extends "base.html" %}
 {% load i18n static %}
-{% block title %}{{ report.name }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}">{% endblock %}
+{% block title %}{% translate report.name %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}"><link rel="stylesheet" href="{% static 'css/pages/reports.css' %}">{% endblock %}
 {% block body_class %}print-body{% endblock %}
 {% block shell %}<main id="main" class="print-page">
-  <div class="print-actions"><a href="{% url 'reports:report' report.key %}?{{ query }}">{% translate "Back to report" %}</a> · {% translate "Use your browser's Print command and choose “Save as PDF”." %}</div>
-  {% include "includes/company_header.html" with doc_title=report.name doc_number=summary %}
-  <p class="small">{% blocktranslate with when=generated|date:"d M Y, H:i" by=request.user %}Generated {{ when }} by {{ by }}.{% endblocktranslate %}</p>
-  <table class="print-table">
-    <tbody><tr>{% for label, value in tiles %}<td><div class="small">{{ label }}</div><strong>{{ value }}</strong></td>{% endfor %}</tr></tbody>
-  </table>
-  <table class="print-table">
-    <thead><tr>{% for c in result.columns %}<th scope="col"{% if c.kind != "text" and c.kind != "date" %} class="num"{% endif %}>{{ c.label }}</th>{% endfor %}</tr></thead>
+  {% url 'reports:report' report.key as report_url %}{% with back_url=report_url|add:"?"|add:query %}{% include "sales/print/_toolbar.html" with back_label=_("Back to the report") %}{% endwith %}
+  {% include "includes/company_header.html" with doc_title=report.name branch=filters.branch %}
+  <dl class="doc-facts rp-print-facts">
+    {% if report.periodic %}
+    <div><dt>{% translate "Period" %}</dt><dd class="doc-num">{{ filters.start|date:"d M Y" }} – {{ filters.end|date:"d M Y" }}</dd></div>
+    {% else %}
+    <div><dt>{% translate "As of" %}</dt><dd class="doc-num">{{ filters.end|date:"d M Y" }}</dd></div>
+    {% endif %}
+    <div><dt>{% translate "Branch" %}</dt><dd>{% if filters.branch %}{{ filters.branch }}{% else %}{% translate "All branches" %}{% endif %}</dd></div>
+    {% if filters.service %}<div><dt>{% translate "Service" %}</dt><dd>{% for v, l in services %}{% if v == filters.service %}{{ l }}{% endif %}{% endfor %}</dd></div>{% endif %}
+    {% if filters.employee %}<div><dt>{% translate "Employee" %}</dt><dd>{{ filters.employee }}</dd></div>{% endif %}
+    <div><dt>{% translate "Generated" %}</dt><dd><span class="doc-num">{{ generated|date:"d M Y, g:i a" }}</span> · {{ request.user }}</dd></div>
+  </dl>
+
+  {% if tiles %}
+  <dl class="rp-print-figures">
+    {% for label, value in tiles %}<div{% if forloop.first %} class="rp-print-figures__focal"{% endif %}><dt>{% translate label %}</dt><dd class="doc-num">{{ value }}</dd></div>{% endfor %}
+  </dl>
+  {% endif %}
+
+  {% if rows %}
+  <table class="print-table rp-print-table">
+    <thead><tr>{% for c in result.columns %}<th scope="col"{% if c.kind != "text" and c.kind != "date" %} class="num"{% endif %}>{% translate c.label %}</th>{% endfor %}</tr></thead>
     <tbody>
-    {% for r in rows %}<tr>{% for text, kind in r.cells %}<td{% if kind != "text" and kind != "date" %} class="num"{% endif %}>{{ text }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ result.columns|length }}">{% translate "No data for these filters." %}</td></tr>{% endfor %}
-    {% if total %}<tr>{% for text, kind in total %}<th scope="row"{% if kind != "text" and kind != "date" %} class="num"{% endif %}>{{ text }}</th>{% endfor %}</tr>{% endif %}
+    {% for r in rows %}<tr>{% for text, kind in r.cells %}{% if forloop.first %}<th scope="row">{{ text }}</th>{% else %}<td class="{% if kind != 'text' and kind != 'date' %}num{% endif %}{% if kind != 'text' %} rp-fig{% endif %}">{{ text }}</td>{% endif %}{% endfor %}</tr>{% endfor %}
     </tbody>
+    {% if total %}<tfoot><tr class="print-total-row">{% for text, kind in total %}{% if forloop.first %}<th scope="row">{% translate text %}</th>{% else %}<td class="{% if kind != 'text' and kind != 'date' %}num{% endif %}{% if kind != 'text' %} rp-fig{% endif %}">{{ text }}</td>{% endif %}{% endfor %}</tr></tfoot>{% endif %}
   </table>
-  {% for n in result.notes %}<p class="small">{{ n }}</p>{% endfor %}
+  {% else %}
+  <p>{% translate "No figures match these filters." %}</p>
+  {% endif %}
+
+  {% if result.notes or result.ignored %}
+  <div class="rp-notes">
+    {% for n in result.notes %}<p>{{ n }}</p>{% endfor %}
+    {% if result.ignored %}<p>{% translate "This report cannot be split by" %} {{ result.ignored|join:" or " }}.</p>{% endif %}
+  </div>
+  {% endif %}
 </main>{% endblock %}
