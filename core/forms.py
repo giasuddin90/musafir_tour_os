@@ -65,7 +65,11 @@ class CountryForm(BootstrapModelForm):
     class Meta:
         model = Country
         fields = ["name", "code", "is_active"]
-        help_texts = {"code": _("Two-letter ISO code, e.g. DE. Leave empty if there is none.")}
+        labels = {"code": _("ISO code"), "is_active": _("Active")}
+        help_texts = {
+            "code": _("Two letters, e.g. DE. Leave empty if there is none."),
+            "is_active": _("Inactive countries can’t be picked for new records. Old ones keep it."),
+        }
 
     def clean_code(self) -> str | None:
         """Upper-case; empty means no code (stored as null so several rows may lack one)."""

@@ -8,7 +8,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -836,7 +836,16 @@ class ChecklistListView(SettingsListView):
 
     model = ChecklistTemplate
     permission_required = "operations.view_checklisttemplate"
+    rows_template = "operations/settings/_checklist_rows.html"
     title = _("Document checklists")
+    intro = _(
+        "The documents each kind of case needs. A new case copies the best match, so a change "
+        "here doesn't touch cases already open."
+    )
+    create_label = _("Add checklist")
+    empty_text = _("No checklists yet. Add one for the visa you process most.")
+    empty_icon = "card-checklist"
+    search_label = _("Checklist or country")
     columns = [
         (_("Name"), "name"),
         (_("Service"), "get_service_type_display"),
@@ -850,28 +859,44 @@ class ChecklistListView(SettingsListView):
     search_fields = ("name", "countries__name")
 
     def get_queryset(self) -> Any:
-        """With items and countries (a country search would repeat rows without `distinct`)."""
-        return super().get_queryset().distinct().prefetch_related(Prefetch("items"), "countries")
+        """With countries and document counts (`distinct` counts, because a country search
+        joins the countries too)."""
+        return (
+            super()
+            .get_queryset()
+            .prefetch_related("countries")
+            .annotate(
+                doc_count=Count("items", distinct=True),
+                optional_count=Count("items", filter=Q(items__is_mandatory=False), distinct=True),
+            )
+            # Meta.ordering is dropped from GROUP BY queries, so order again.
+            .order_by("service_type", "name")
+        )
 
 
-class ChecklistCreateView(SettingsCreateView):
+class _ChecklistForm:
+    """Shared wording of the checklist forms."""
+
+    model = ChecklistTemplate
+    form_class = ChecklistTemplateForm
+    fields_template = "operations/settings/_checklist_fields.html"
+    help_template = "operations/settings/_checklist_help.html"
+    list_url_name = "operations:checklist-list"
+
+
+class ChecklistCreateView(_ChecklistForm, SettingsCreateView):
     """New checklist."""
 
-    model = ChecklistTemplate
-    form_class = ChecklistTemplateForm
     permission_required = "operations.add_checklisttemplate"
     title = _("New document checklist")
-    list_url_name = "operations:checklist-list"
+    submit_label = _("Add checklist")
 
 
-class ChecklistUpdateView(SettingsUpdateView):
+class ChecklistUpdateView(_ChecklistForm, SettingsUpdateView):
     """Edit checklist (cases already open keep their copy)."""
 
-    model = ChecklistTemplate
-    form_class = ChecklistTemplateForm
     permission_required = "operations.change_checklisttemplate"
     title = _("Document checklist")
-    list_url_name = "operations:checklist-list"
 
 
 # --------------------------------------------------------------------------- vouchers (Feature Scope 003)

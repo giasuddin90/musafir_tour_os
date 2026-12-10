@@ -1,0 +1,26 @@
+{# Staff fields for includes/settings_form.html (fields_template): person, role and branch, sign-in. #}
+{% load i18n %}
+<section class="mf-settings-sec" aria-labelledby="sec-person">
+  <h2 class="mf-settings-sec__title" id="sec-person">{% translate "Person" %}</h2>
+  {% include "includes/form_field.html" with field=form.full_name %}
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.email %}
+    {% include "includes/form_field.html" with field=form.mobile %}
+  </div>
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-role">
+  <h2 class="mf-settings-sec__title" id="sec-role">{% translate "Role and branch" %}</h2>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.role %}
+    {% include "includes/form_field.html" with field=form.branch %}
+  </div>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.designation %}
+    {% include "includes/form_field.html" with field=form.reports_to %}
+  </div>
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-signin">
+  <h2 class="mf-settings-sec__title" id="sec-signin">{% translate "Sign-in" %}</h2>
+  {% if form.password %}{% include "includes/form_field.html" with field=form.password %}{% endif %}
+  {% include "includes/form_field.html" with field=form.is_active %}
+</section>

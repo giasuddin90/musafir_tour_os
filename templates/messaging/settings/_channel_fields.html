@@ -1,0 +1,18 @@
+{# Channel fields for includes/settings_form.html (fields_template): the channel, then how it connects. #}
+{% load i18n %}
+<section class="mf-settings-sec" aria-labelledby="sec-channel">
+  <h2 class="mf-settings-sec__title" id="sec-channel">{% translate "Channel" %}</h2>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.channel %}
+    {% include "includes/form_field.html" with field=form.display_name %}
+  </div>
+  {% include "includes/form_field.html" with field=form.branch %}
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-connection">
+  <h2 class="mf-settings-sec__title" id="sec-connection">{% translate "Connection" %}</h2>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.external_id %}
+    {% include "includes/form_field.html" with field=form.env_prefix %}
+  </div>
+  {% include "includes/form_field.html" with field=form.is_active %}
+</section>

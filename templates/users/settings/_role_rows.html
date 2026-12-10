@@ -1,0 +1,15 @@
+{# Role rows for includes/settings_list.html (rows_template): name with its kind, active staff and discount limit. #}
+{% load i18n %}
+<thead><tr><th scope="col">{% translate "Role" %}</th><th scope="col" class="num">{% translate "Active staff" %}</th><th scope="col" class="num">{% translate "Discount limit" %}</th></tr></thead>
+<tbody>
+{% for row in rows %}{% with r=row.obj %}
+  <tr>
+    <td class="mf-settings-list__main"><span class="mf-settings-list__name">
+      <span class="mf-settings-list__icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+      <span><a class="mf-settings-list__link stretched-link" href="{{ row.url }}">{{ r.name }}</a><span class="mf-cell__sub">{% if r.is_system %}{% translate "System role" %}{% else %}{% translate "Custom role" %}{% endif %}</span></span>
+    </span></td>
+    <td class="num" data-label="{% translate 'Active staff' %}">{{ r.active_staff }}</td>
+    <td class="num" data-label="{% translate 'Discount limit' %}">{% if r.discount_limit_percent %}{{ r.discount_limit_percent|floatformat:"-2" }}%{% else %}<span class="mf-settings-list__none">{% translate "No discount" %}</span>{% endif %}</td>
+  </tr>
+{% endwith %}{% endfor %}
+</tbody>

@@ -1,0 +1,20 @@
+{# Assignment rule fields for includes/settings_form.html (fields_template): which leads, who gets them. #}
+{% load i18n %}
+<section class="mf-settings-sec" aria-labelledby="sec-match">
+  <h2 class="mf-settings-sec__title" id="sec-match">{% translate "Which leads" %}</h2>
+  <div class="mf-settings-form__pair mf-settings-form__pair--narrow-end">
+    {% include "includes/form_field.html" with field=form.name %}
+    {% include "includes/form_field.html" with field=form.priority %}
+  </div>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.service %}
+    {% include "includes/form_field.html" with field=form.branch %}
+  </div>
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-owner">
+  <h2 class="mf-settings-sec__title" id="sec-owner">{% translate "Who gets them" %}</h2>
+  {% include "includes/form_field.html" with field=form.strategy %}
+  {% include "includes/check_group.html" with field=form.pool %}
+  {% include "includes/form_field.html" with field=form.response_minutes %}
+  {% include "includes/form_field.html" with field=form.is_active %}
+</section>

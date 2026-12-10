@@ -7,6 +7,7 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -27,7 +28,15 @@ class UserListView(SettingsListView):
 
     model = User
     permission_required = "users.view_user"
+    rows_template = "users/settings/_staff_rows.html"
     title = gettext_lazy("Staff")
+    intro = gettext_lazy(
+        "Everyone who signs in. The role decides which modules they see and how much data."
+    )
+    create_label = gettext_lazy("Add staff member")
+    empty_text = gettext_lazy("No staff yet. Add the people who will sign in.")
+    empty_icon = "people"
+    search_label = gettext_lazy("Name or email")
     columns = [
         (gettext_lazy("Name"), "full_name"),
         (gettext_lazy("Email"), "email"),
@@ -72,7 +81,10 @@ class UserCreateView(_StaffSave, SettingsCreateView):
     model = User
     form_class = StaffUserForm
     permission_required = "users.add_user"
+    fields_template = "users/settings/_staff_fields.html"
+    help_template = "users/settings/_staff_help.html"
     title = gettext_lazy("New staff member")
+    submit_label = gettext_lazy("Add staff member")
     list_url_name = "users:user-list"
 
 
@@ -82,6 +94,8 @@ class UserUpdateView(_StaffSave, SettingsUpdateView):
     model = User
     form_class = StaffUserForm
     permission_required = "users.change_user"
+    fields_template = "users/settings/_staff_fields.html"
+    help_template = "users/settings/_staff_help.html"
     title = gettext_lazy("Staff member")
     list_url_name = "users:user-list"
 
@@ -137,7 +151,15 @@ class RoleListView(SettingsListView):
 
     model = Role
     permission_required = "users.change_role"
+    rows_template = "users/settings/_role_rows.html"
     title = gettext_lazy("Roles")
+    intro = gettext_lazy(
+        "A role decides which modules staff open, what they can do there and how much data "
+        "they see."
+    )
+    create_label = gettext_lazy("Add role")
+    empty_text = gettext_lazy("No roles yet. Add one for each kind of job, such as sales.")
+    empty_icon = "shield-lock"
     columns = [
         (gettext_lazy("Name"), "name"),
         (gettext_lazy("Discount limit %"), "discount_limit_percent"),
@@ -146,6 +168,16 @@ class RoleListView(SettingsListView):
     create_url_name = "users:role-new"
     create_perm = "users.add_role"
     edit_url_name = "users:role-edit"
+
+    def get_queryset(self) -> Any:
+        """With the number of active staff in each role."""
+        return (
+            super()
+            .get_queryset()
+            .annotate(active_staff=Count("users", filter=Q(users__is_active=True)))
+            # Meta.ordering is dropped from GROUP BY queries, so order again.
+            .order_by("name")
+        )
 
 
 class _RoleSave:

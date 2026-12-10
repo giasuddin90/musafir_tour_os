@@ -14,7 +14,16 @@ class CountryListView(SettingsListView):
 
     model = Country
     permission_required = "core.view_country"
+    rows_template = "core/settings/_country_rows.html"
     title = _("Countries")
+    intro = _(
+        "Staff pick countries for document checklists and knowledge base articles. The ISO "
+        "list comes ready; add a place it lacks or switch off ones you never use."
+    )
+    create_label = _("Add country")
+    empty_text = _("No countries yet. Add the destinations you sell.")
+    empty_icon = "globe2"
+    search_label = _("Country name or ISO code")
     columns = [(_("Name"), "name"), (_("ISO code"), "code"), (_("Active"), "is_active")]
     create_url_name = "core:country-new"
     create_perm = "core.add_country"
@@ -22,21 +31,26 @@ class CountryListView(SettingsListView):
     search_fields = ("name", "code")
 
 
-class CountryCreateView(SettingsCreateView):
+class _CountryForm:
+    """Shared wording of the country forms."""
+
+    model = Country
+    form_class = CountryForm
+    fields_template = "core/settings/_country_fields.html"
+    help_template = "core/settings/_country_help.html"
+    list_url_name = "core:country-list"
+
+
+class CountryCreateView(_CountryForm, SettingsCreateView):
     """New country (for a place the ISO list lacks)."""
 
-    model = Country
-    form_class = CountryForm
     permission_required = "core.add_country"
     title = _("New country")
-    list_url_name = "core:country-list"
+    submit_label = _("Add country")
 
 
-class CountryUpdateView(SettingsUpdateView):
+class CountryUpdateView(_CountryForm, SettingsUpdateView):
     """Edit country."""
 
-    model = Country
-    form_class = CountryForm
     permission_required = "core.change_country"
     title = _("Country")
-    list_url_name = "core:country-list"

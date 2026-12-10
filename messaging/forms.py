@@ -51,6 +51,24 @@ class ChannelAccountForm(BootstrapModelForm):
     class Meta:
         model = ChannelAccount
         fields = ["channel", "display_name", "external_id", "branch", "env_prefix", "is_active"]
+        labels = {
+            "display_name": _("Name"),
+            "external_id": _("Account id"),
+            "env_prefix": _("Environment prefix"),
+            "is_active": _("Active"),
+        }
+        # The model's help texts are not translated, so the form gives its own.
+        help_texts = {
+            "display_name": _("As staff see it in the inbox, e.g. Main WhatsApp."),
+            "external_id": _("The WhatsApp phone-number id or Facebook page id from Meta."),
+            "branch": _("New chats and leads from this channel are filed under this branch."),
+            "env_prefix": _("Letters, digits and underscores, e.g. WA_MAIN."),
+            "is_active": _("Inactive channels stop receiving messages."),
+        }
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["branch"].empty_label = _("First branch")  # type: ignore[attr-defined]
 
     def clean_env_prefix(self) -> str:
         """Upper-case env prefix."""

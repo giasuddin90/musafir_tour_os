@@ -1,0 +1,8 @@
+{% load i18n %}{% firstof object.env_prefix "PREFIX" as prefix %}<aside class="card mf-card mb-0" aria-labelledby="channel-help-h"><div class="card-body">
+  <h2 class="h6" id="channel-help-h">{% translate "Where the secrets go" %}</h2>
+  <ul class="mf-settings-help">
+    <li>{% translate "Tokens are never saved here. Ask whoever runs the server to set these in its environment:" %} <code>{{ prefix }}_ACCESS_TOKEN</code>, <code>{{ prefix }}_APP_SECRET</code>, <code>{{ prefix }}_VERIFY_TOKEN</code>.</li>
+    {% with path=object.webhook_path %}{% if path %}<li>{% translate "In Meta’s developer dashboard, set the webhook to this site’s address followed by" %} <code>{{ path }}</code>.</li>{% elif not object %}<li>{% translate "Save the channel to get its webhook address for Meta." %}</li>{% endif %}{% endwith %}
+    <li>{% translate "Turn off Active to stop receiving messages on this channel. Its past chats are kept." %}</li>
+  </ul>
+</div></aside>

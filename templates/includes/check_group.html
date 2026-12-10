@@ -1,0 +1,9 @@
+{# A multiple-choice field as a group of checkboxes: legend, one tap-sized row per choice, help and errors. Pass `layout="days"` for seven short choices (weekdays). The widget needs attrs={"class": "form-check-input"}. #}
+<fieldset class="mf-field mf-checks{% if field.errors %} mf-field--error{% endif %}">
+  <legend class="form-label">{{ field.label }}{% if field.field.required %} <span class="mf-required" aria-hidden="true">*</span>{% endif %}</legend>
+  <div class="mf-checks__list{% if layout %} mf-checks__list--{{ layout }}{% endif %}">
+    {% for box in field %}<div class="form-check mf-checks__item">{{ box.tag }}<label class="form-check-label" for="{{ box.id_for_label }}">{{ box.choice_label }}</label></div>{% endfor %}
+  </div>
+  {% if field.help_text %}<div class="form-text" id="{{ field.auto_id }}_help">{{ field.help_text }}</div>{% endif %}
+  {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</fieldset>

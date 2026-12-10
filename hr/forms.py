@@ -173,13 +173,29 @@ class LeaveRequestForm(BootstrapForm):
         return data
 
 
+WEEKDAY_LABELS = {
+    "MON": _("Monday"),
+    "TUE": _("Tuesday"),
+    "WED": _("Wednesday"),
+    "THU": _("Thursday"),
+    "FRI": _("Friday"),
+    "SAT": _("Saturday"),
+    "SUN": _("Sunday"),
+}
+
+
 class LeaveTypeForm(BootstrapModelForm):
     """Leave type settings."""
 
     class Meta:
         model = LeaveType
         fields = ["name", "days_per_year", "is_paid", "is_active"]
-        help_texts = {"days_per_year": _("0 = no yearly limit (for example unpaid leave).")}
+        labels = {"is_paid": _("Paid leave"), "is_active": _("Active")}
+        help_texts = {
+            "days_per_year": _("Each person’s yearly allowance. Leave 0 for no limit."),
+            "is_paid": _("Turn off for unpaid leave: payroll deducts one day’s pay per day."),
+            "is_active": _("Inactive leave types can’t be asked for. Past leave keeps it."),
+        }
 
 
 class HRPolicyForm(BootstrapModelForm):
@@ -187,14 +203,31 @@ class HRPolicyForm(BootstrapModelForm):
 
     weekend = forms.MultipleChoiceField(
         label=_("Weekly days off"),
-        choices=[(c, c.title()) for c in WEEKDAY_CODES],
-        widget=forms.CheckboxSelectMultiple,
+        choices=[(c, WEEKDAY_LABELS[c]) for c in WEEKDAY_CODES],
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "form-check-input"}),
         required=False,
+        help_text=_("Not counted as leave or absence."),
     )
 
     class Meta:
         model = HRPolicy
         fields = ["late_grace_minutes", "lates_per_deduction", "days_per_month", "weekend"]
+        labels = {
+            "late_grace_minutes": _("Late after (minutes)"),
+            "lates_per_deduction": _("Late days per deduction"),
+            "days_per_month": _("Days per month"),
+        }
+        # The model's help texts are not translated, so the form gives its own.
+        help_texts = {
+            "late_grace_minutes": _(
+                "Minutes after the shift starts before a check-in counts as late."
+            ),
+            "lates_per_deduction": _(
+                "Every this many late days in a month deducts one day’s basic salary. Leave 0 "
+                "for no late deduction."
+            ),
+            "days_per_month": _("One day’s salary is the basic salary divided by this number."),
+        }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

@@ -1,0 +1,12 @@
+{# Country rows for includes/settings_list.html (rows_template): name, ISO code in mono, status. #}
+{% load i18n %}
+<thead><tr><th scope="col">{% translate "Country" %}</th><th scope="col">{% translate "ISO code" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+<tbody>
+{% for row in rows %}{% with c=row.obj %}
+  <tr>
+    <td class="mf-settings-list__main"><a class="mf-settings-list__link stretched-link" href="{{ row.url }}">{{ c.name }}</a></td>
+    <td data-label="{% translate 'ISO code' %}">{% if c.code %}<span class="mono">{{ c.code }}</span>{% else %}<span class="mf-settings-list__none">—</span>{% endif %}</td>
+    <td class="mf-settings-list__status">{% include "includes/active_badge.html" with active=c.is_active %}</td>
+  </tr>
+{% endwith %}{% endfor %}
+</tbody>

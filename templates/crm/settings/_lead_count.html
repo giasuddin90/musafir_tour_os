@@ -1,0 +1,1 @@
+{% load i18n %}{% if n %}{% blocktranslate count n=n %}Used by {{ n }} lead{% plural %}Used by {{ n }} leads{% endblocktranslate %}{% else %}{% translate "Not used yet" %}{% endif %}

@@ -34,6 +34,12 @@ Pilot: Company branches list + company profile (Core/Audit/Company run). Earlier
   same names (`<field>`, `<field>-clear`) and preview through the file's view; see
   `company/settings/_profile_fields.html` (`mf-logo-field`, `mf-logo-preview`).
 - Help panel (`help_template`): short `mf-settings-help` card, placeholders/codes in `<code>`.
+- Create + update share one plain `_<Thing>Form` class (model, form_class, fields/help templates,
+  list_url_name) mixed in first; each view adds only permission, title and `submit_label`.
+- Multiple choice: `includes/check_group.html` (`mf-checks`, 44px rows; `layout="days"` for weekdays).
+  The widget needs `attrs={"class": "form-check-input"}`.
+- Model help texts are often untranslated: override them in the form's `Meta.help_texts`.
+- Every settings list and form now has its own rows/fields/help partials (Dec 2026).
 
 ## Shared-template rule
 

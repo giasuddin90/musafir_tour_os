@@ -147,9 +147,14 @@ class StaffUserForm(BootstrapModelForm):
         queryset=Branch.objects.filter(is_active=True), label=_("Branch")
     )
     reports_to = forms.ModelChoiceField(
-        queryset=User.objects.filter(is_active=True), required=False, label=_("Reports to")
+        queryset=User.objects.filter(is_active=True),
+        required=False,
+        label=_("Reports to"),
+        help_text=_("A manager whose role has Team data level sees this person’s records."),
     )
-    designation = forms.CharField(required=False, label=_("Designation"))
+    designation = forms.CharField(
+        required=False, label=_("Designation"), help_text=_("Job title, e.g. Senior consultant.")
+    )
     password = forms.CharField(
         required=False,
         label=_("Initial password"),
@@ -160,6 +165,16 @@ class StaffUserForm(BootstrapModelForm):
     class Meta:
         model = User
         fields = ["email", "full_name", "mobile", "role", "is_active"]
+        labels = {"email": _("Email"), "is_active": _("Active")}
+        help_texts = {
+            "email": _("They sign in with this address."),
+            "is_active": _("Inactive staff can’t sign in. Their past records keep their name."),
+        }
+        widgets = {
+            "mobile": forms.TextInput(
+                attrs={"type": "tel", "inputmode": "tel", "autocomplete": "off"}
+            ),
+        }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

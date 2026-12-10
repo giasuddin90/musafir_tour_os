@@ -1,0 +1,7 @@
+{# Leave type fields for includes/settings_form.html (fields_template): name with a narrow yearly allowance. #}
+<div class="mf-settings-form__pair mf-settings-form__pair--narrow-end">
+  {% include "includes/form_field.html" with field=form.name %}
+  {% include "includes/form_field.html" with field=form.days_per_year %}
+</div>
+{% include "includes/form_field.html" with field=form.is_paid %}
+{% include "includes/form_field.html" with field=form.is_active %}

@@ -152,7 +152,31 @@ class AssignmentRuleForm(BootstrapModelForm):
             "response_minutes",
             "is_active",
         ]
-        widgets = {"pool": forms.CheckboxSelectMultiple}
+        widgets = {"pool": forms.CheckboxSelectMultiple(attrs={"class": "form-check-input"})}
+        labels = {
+            "pool": _("Staff pool"),
+            "response_minutes": _("Response time (minutes)"),
+            "is_active": _("Active"),
+        }
+        # The model's help texts are not translated, so the form gives its own.
+        help_texts = {
+            "priority": _("Lower numbers are checked first."),
+            "service": _("Leave blank to match any service."),
+            "branch": _("Leave blank to match any branch."),
+            "strategy": _(
+                "Round robin takes turns through the pool. Fixed user always picks the first "
+                "active person in it."
+            ),
+            "pool": _("Only active staff get leads."),
+            "response_minutes": _(
+                "A new lead moves to the next person if its owner doesn't answer in this many "
+                "working minutes. Leave blank for the company default."
+            ),
+        }
+
+
+ORDER_LABELS = {"sort_order": _("Order"), "is_active": _("Active")}
+ORDER_HELP = _("Lower numbers come first in the lists staff pick from.")
 
 
 class LeadSourceForm(BootstrapModelForm):
@@ -161,6 +185,8 @@ class LeadSourceForm(BootstrapModelForm):
     class Meta:
         model = LeadSource
         fields = ["name", "sort_order", "is_active"]
+        labels = ORDER_LABELS
+        help_texts = {"sort_order": ORDER_HELP}
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -177,6 +203,8 @@ class CampaignTagForm(BootstrapModelForm):
     class Meta:
         model = CampaignTag
         fields = ["name", "sort_order", "is_active"]
+        labels = ORDER_LABELS
+        help_texts = {"sort_order": ORDER_HELP}
 
 
 class LossReasonForm(BootstrapModelForm):
@@ -185,3 +213,5 @@ class LossReasonForm(BootstrapModelForm):
     class Meta:
         model = LossReason
         fields = ["name", "sort_order", "is_active"]
+        labels = ORDER_LABELS
+        help_texts = {"sort_order": ORDER_HELP}

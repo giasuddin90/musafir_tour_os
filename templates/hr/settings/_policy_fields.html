@@ -1,0 +1,19 @@
+{# HR policy fields for includes/settings_form.html (fields_template): lateness, salary, working week. #}
+{% load i18n %}
+<section class="mf-settings-sec" aria-labelledby="sec-late">
+  <h2 class="mf-settings-sec__title" id="sec-late">{% translate "Lateness" %}</h2>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.late_grace_minutes %}
+    {% include "includes/form_field.html" with field=form.lates_per_deduction %}
+  </div>
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-salary">
+  <h2 class="mf-settings-sec__title" id="sec-salary">{% translate "Salary" %}</h2>
+  <div class="mf-settings-form__pair">
+    {% include "includes/form_field.html" with field=form.days_per_month %}
+  </div>
+</section>
+<section class="mf-settings-sec" aria-labelledby="sec-week">
+  <h2 class="mf-settings-sec__title" id="sec-week">{% translate "Working week" %}</h2>
+  {% include "includes/check_group.html" with field=form.weekend layout="days" %}
+</section>

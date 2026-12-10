@@ -891,7 +891,12 @@ class LeaveTypeListView(SettingsListView):
 
     model = LeaveType
     permission_required = "hr.view_leavetype"
+    rows_template = "hr/settings/_leave_type_rows.html"
     title = _("Leave types")
+    intro = _("The kinds of leave staff can ask for, and how many days each person gets a year.")
+    create_label = _("Add leave type")
+    empty_text = _("No leave types yet. Add annual and sick leave first.")
+    empty_icon = "calendar2-x"
     columns = [
         (_("Name"), "name"),
         (_("Days per year"), "days_per_year"),
@@ -903,24 +908,29 @@ class LeaveTypeListView(SettingsListView):
     edit_url_name = "hr:leavetype-edit"
 
 
-class LeaveTypeCreateView(SettingsCreateView):
+class _LeaveTypeForm:
+    """Shared wording of the leave type forms."""
+
+    model = LeaveType
+    form_class = LeaveTypeForm
+    fields_template = "hr/settings/_leave_type_fields.html"
+    help_template = "hr/settings/_leave_type_help.html"
+    list_url_name = "hr:leavetype-list"
+
+
+class LeaveTypeCreateView(_LeaveTypeForm, SettingsCreateView):
     """Add a leave type."""
 
-    model = LeaveType
-    form_class = LeaveTypeForm
     permission_required = "hr.add_leavetype"
     title = _("New leave type")
-    list_url_name = "hr:leavetype-list"
+    submit_label = _("Add leave type")
 
 
-class LeaveTypeUpdateView(SettingsUpdateView):
+class LeaveTypeUpdateView(_LeaveTypeForm, SettingsUpdateView):
     """Edit a leave type."""
 
-    model = LeaveType
-    form_class = LeaveTypeForm
     permission_required = "hr.change_leavetype"
     title = _("Leave type")
-    list_url_name = "hr:leavetype-list"
 
 
 class HRPolicyView(ModulePermissionRequiredMixin, View):
@@ -934,7 +944,14 @@ class HRPolicyView(ModulePermissionRequiredMixin, View):
         return render(
             request,
             "includes/settings_form.html",
-            {"form": form, "title": _("HR policy"), "back_url": reverse("hr:overview")},
+            {
+                "form": form,
+                "title": _("HR policy"),
+                "back_url": reverse("hr:overview"),
+                "fields_template": "hr/settings/_policy_fields.html",
+                "help_template": "hr/settings/_policy_help.html",
+                "submit_label": _("Save policy"),
+            },
         )
 
     def get(self, request: HttpRequest) -> HttpResponse:

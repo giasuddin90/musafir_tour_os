@@ -1966,6 +1966,12 @@ textarea.form-control {
   gap: var(--mf-space-3);
 }
 
+/* The text beside the icon or avatar may shrink, so a long second line (an email) ellipses
+   inside the cell instead of pushing past it. */
+.mf-settings-list__name > :last-child {
+  min-width: 0;
+}
+
 .mf-settings-list__icon {
   display: inline-grid;
   flex: none;
@@ -2104,6 +2110,50 @@ textarea.form-control {
   margin: calc(var(--mf-space-2) * -1) 0 var(--mf-space-3);
   color: var(--mf-ink-2);
   font-size: var(--mf-text-sm);
+}
+
+/* Checkbox group (`includes/check_group.html`): a fieldset whose choices are 44px rows on a phone,
+   two per row from 576px; `--days` fits seven weekdays four per row. */
+.mf-checks {
+  min-width: 0;
+  margin: 0 0 var(--mf-space-4);
+  padding: 0;
+  border: 0;
+}
+
+.mf-checks__list {
+  display: grid;
+  column-gap: var(--mf-space-3);
+}
+
+.mf-checks__item {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  margin: 0;
+  padding-left: 0;
+}
+
+.mf-checks__item .form-check-input {
+  float: none;
+  flex: none;
+  margin: 0;
+}
+
+.mf-checks__item .form-check-label {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 576px) {
+  .mf-checks__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mf-checks__list--days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* Weekly hours: one row per day, the day name beside a short input (branch form). */

@@ -105,10 +105,14 @@ class ChecklistTemplateForm(BootstrapModelForm):
         model = ChecklistTemplate
         fields = ["name", "service_type", "countries", "visa_type", "is_active"]
         widgets = {"countries": forms.SelectMultiple(attrs={"size": 8})}
+        labels = {"service_type": _("Service"), "is_active": _("Active")}
+        # The model's help texts are not translated, so the form gives its own.
         help_texts = {
             "countries": _(
                 "Leave empty for any country. Hold Ctrl (Cmd on a Mac) to pick more than one."
-            )
+            ),
+            "visa_type": _("Only for this visa type. Leave blank for any."),
+            "is_active": _("Inactive checklists aren’t offered to new cases."),
         }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

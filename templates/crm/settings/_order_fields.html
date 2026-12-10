@@ -1,0 +1,6 @@
+{# Fields of a simple CRM list item (loss reason, lead source, campaign tag) for includes/settings_form.html: name with a narrow order field. #}
+<div class="mf-settings-form__pair mf-settings-form__pair--narrow-end">
+  {% include "includes/form_field.html" with field=form.name %}
+  {% include "includes/form_field.html" with field=form.sort_order %}
+</div>
+{% include "includes/form_field.html" with field=form.is_active %}

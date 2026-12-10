@@ -1,0 +1,6 @@
+{# Country fields for includes/settings_form.html (fields_template): name with a narrow ISO code. #}
+<div class="mf-settings-form__pair mf-settings-form__pair--narrow-end">
+  {% include "includes/form_field.html" with field=form.name %}
+  {% include "includes/form_field.html" with field=form.code %}
+</div>
+{% include "includes/form_field.html" with field=form.is_active %}

@@ -7,6 +7,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import Q
+from django.urls import reverse
 
 from audit.mixins import AuditedModel
 from core.models import SoftDeleteModel, TimeStampedModel, UUIDModel
@@ -25,6 +26,12 @@ from messaging.constants import (
     MessageType,
     OutboundStatus,
 )
+
+# Channels whose provider posts events to a webhook, and the URL that receives them.
+WEBHOOK_URL_NAMES: dict[str, str] = {
+    Channel.WHATSAPP: "messaging:webhook-whatsapp",
+    Channel.MESSENGER: "messaging:webhook-messenger",
+}
 
 
 class ChannelAccount(TimeStampedModel, AuditedModel):
@@ -59,6 +66,11 @@ class ChannelAccount(TimeStampedModel, AuditedModel):
 
     def __str__(self) -> str:
         return f"{self.display_name} ({self.get_channel_display()})"
+
+    def webhook_path(self) -> str:
+        """The path Meta posts this channel's events to ("" for channels without a webhook)."""
+        name = WEBHOOK_URL_NAMES.get(self.channel)
+        return reverse(name, args=[self.pk]) if name and self.pk else ""
 
 
 class Conversation(UUIDModel):

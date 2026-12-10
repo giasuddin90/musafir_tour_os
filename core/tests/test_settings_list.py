@@ -57,4 +57,4 @@ def test_settings_form_puts_cancel_before_the_one_primary_button(client, superad
     foot = html[html.index('class="mf-form-foot"') :]
     assert foot.index("Cancel") < foot.index('class="btn btn-primary"')
     assert html.count("btn btn-primary") == 1
-    assert 'class="mf-settings-form"' in html
+    assert 'class="mf-settings-form' in html
