@@ -518,7 +518,7 @@ def investor_overview(investor: Investor) -> InvestorOverview:
         .annotate(share=Sum("distributions__amount"))
         .order_by("-period_end")
     )
-    shares = [(run, run.share) for run in runs]
+    shares: list[tuple[DistributionRun, Decimal]] = [(run, run.share) for run in runs]
 
     def total(status: str) -> Decimal:
         return sum((amount for run, amount in shares if run.status == status), ZERO)

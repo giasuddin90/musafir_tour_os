@@ -101,7 +101,8 @@ def test_investor_detail_needs_permission(client, now, make_user):
 
 
 def test_investor_list_search_by_name_or_code(client, now, owner):
-    anwar, _rahim = _investor("Anwar Hossain"), _investor("Rahim Uddin")
+    anwar = _investor("Anwar Hossain")
+    _investor("Rahim Uddin")
     client.force_login(owner)
     url = reverse("investments:investor-list")
     names = [i.name for i, _paid in client.get(url, {"q": "anwar"}).context["rows"]]

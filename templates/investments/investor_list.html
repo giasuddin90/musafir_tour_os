@@ -17,7 +17,7 @@
       <td><a class="fw-semibold" href="{% url 'investments:investor-detail' i.pk %}">{{ i.name }}</a>{% if not i.is_active %} <span class="mf-chip">{% translate "Inactive" %}</span>{% endif %}</td>
       <td><span class="mf-id">{{ i.code }}</span></td><td class="num">{{ i.n }}</td><td class="num">{{ i.capital|default:0|bdt:0 }}</td><td class="num">{{ paid|bdt:0 }}</td>
       <td>{% if i.user %}<span class="mf-chip mf-chip--success">{% translate "Sign-in linked" %}</span>{% else %}<span class="mf-chip">{% translate "No sign-in" %}</span>{% endif %}</td>
-    </tr>{% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="piggy-bank" text=_("No investors yet.") %}</td></tr>{% endfor %}</tbody>
+    </tr>{% empty %}<tr><td colspan="6">{% if query %}{% blocktranslate asvar no_match %}No investor matches “{{ query }}”. Check the spelling, or search by investor code.{% endblocktranslate %}{% include "includes/empty_state.html" with icon="search" text=no_match %}{% else %}{% include "includes/empty_state.html" with icon="piggy-bank" text=_("No investors yet.") %}{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
 {% endblock %}
