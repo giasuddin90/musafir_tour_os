@@ -32,7 +32,7 @@ class KnowledgeArticleForm(BootstrapModelForm):
         widgets = {
             "countries": forms.SelectMultiple(attrs={"size": 8}),
             "valid_until": DateInput(),
-            "body": forms.Textarea(attrs={"rows": 12}),
+            "body": forms.Textarea(attrs={"rows": 20}),
         }
         labels = {"kind": _("Type"), "service_type": _("Service")}
         help_texts = {

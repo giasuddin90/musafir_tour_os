@@ -1,0 +1,245 @@
+/* Knowledge base pages: reading view, list rows, form. Prefix: kb-. */
+
+/* ---------- Reading view (article detail) ---------- */
+.kb-read {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  align-items: start;
+}
+
+.kb-read .mf-card {
+  margin-bottom: 0;
+}
+
+.kb-article {
+  padding: var(--mf-space-4);
+}
+
+.kb-article__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+  padding-bottom: var(--mf-space-4);
+  margin-bottom: var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.kb-article__title {
+  margin: 0;
+  max-width: 40ch;
+  font-size: var(--mf-text-xl);
+  font-weight: 700;
+  line-height: var(--mf-leading-snug);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.kb-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.kb-meta__date {
+  font-size: var(--mf-text-sm);
+  color: var(--mf-ink-2);
+}
+
+.kb-article__notice {
+  max-width: 70ch;
+  margin-bottom: var(--mf-space-4);
+  font-size: var(--mf-text-sm);
+}
+
+/* Prose: ~70 characters a line and 16px at every width, so long rules read comfortably. */
+.kb-prose {
+  max-width: 70ch;
+  font-size: var(--mf-text-md);
+  line-height: var(--mf-leading-normal);
+  color: var(--mf-ink);
+  overflow-wrap: anywhere;
+}
+
+.kb-prose p {
+  margin: 0 0 var(--mf-space-4);
+}
+
+.kb-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.kb-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+}
+
+.kb-facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kb-facts dd {
+  font-weight: 500;
+}
+
+/* Delete: a <details> box that names what happens, so it confirms without JavaScript. */
+.kb-danger > summary {
+  list-style: none;
+  width: 100%;
+}
+
+.kb-danger > summary::-webkit-details-marker {
+  display: none;
+}
+
+.kb-danger[open] > summary {
+  margin-bottom: var(--mf-space-2);
+}
+
+.kb-danger__ask {
+  padding: var(--mf-space-3);
+  border: 1px solid var(--mf-danger-line);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-danger-soft);
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+}
+
+.kb-danger__ask p {
+  margin: 0 0 var(--mf-space-3);
+}
+
+.kb-danger__ask .btn {
+  width: 100%;
+}
+
+@media (min-width: 576px) {
+  .kb-article {
+    padding: var(--mf-space-5);
+  }
+
+  .kb-article__title {
+    font-size: var(--mf-text-2xl);
+  }
+
+  .kb-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .kb-read {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+
+  .kb-article {
+    padding: var(--mf-space-6);
+  }
+
+  .kb-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
+  .kb-read {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+/* ---------- List ---------- */
+.kb-range {
+  margin: 0;
+  padding: var(--mf-space-2) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-row-line);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.kb-list .kb-list__title {
+  min-width: 16rem;
+}
+
+.kb-list__link {
+  display: block;
+  color: var(--mf-ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.kb-list__link:hover,
+.kb-list__link:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
+.kb-list__sub,
+.kb-list__muted {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.kb-list__sub {
+  display: block;
+}
+
+/* Below 768px each row becomes a card: title across the top, the rest in labelled pairs. */
+@media (max-width: 767.98px) {
+  .kb-list thead {
+    display: none;
+  }
+
+  .kb-list,
+  .kb-list tbody,
+  .kb-list td {
+    display: block;
+  }
+
+  .kb-list tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mf-space-2) var(--mf-space-3);
+    padding: var(--mf-space-3) var(--mf-space-4);
+    border-bottom: 1px solid var(--mf-row-line);
+  }
+
+  .kb-list td {
+    padding: 0;
+    border: 0;
+    font-size: var(--mf-text-sm);
+  }
+
+  .kb-list .kb-list__title {
+    grid-column: 1 / -1;
+    min-width: 0;
+    font-size: var(--mf-text-md);
+  }
+
+  .kb-list__link {
+    display: flex;
+    align-items: center;
+    min-height: var(--mf-control-height);
+  }
+
+  .kb-list td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--mf-ink-3);
+    font-size: var(--mf-text-xs);
+    font-weight: 500;
+  }
+}
+
+/* ---------- Form ---------- */
+.kb-form__body textarea {
+  min-height: 20rem;
+  font-size: var(--mf-text-md);
+  line-height: var(--mf-leading-normal);
+}
+
+.kb-form select[multiple] {
+  max-width: 28rem;
+}

@@ -1,41 +1,65 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{{ article.title }}{% endblock %}
-{% block page_title %}{{ article.title }}{% endblock %}
-{% block page_meta %}{{ article.get_kind_display }}{% endblock %}
-{% block page_actions %}{% if perms.knowledge.change_knowledgearticle %}<a class="btn btn-outline-secondary" href="{% url 'knowledge:edit' article.pk %}">{% translate "Edit" %}</a>{% endif %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/knowledge.css' %}">{% endblock %}
+{% block page_title %}{% translate "Knowledge base" %}{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary" href="{% url 'knowledge:list' %}" aria-label="{% translate 'All articles' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "All articles" %}</span></a>
+{% if perms.knowledge.change_knowledgearticle %}<a class="btn btn-outline-secondary" href="{% url 'knowledge:edit' article.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}</a>{% endif %}
+{% endblock %}
 {% block content %}
-<div class="row g-3">
-  <div class="col-lg-8">
-    <article class="card mf-card" aria-labelledby="kb-body-title">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="kb-body-title">{% translate "Article" %}</h2>
-        <span>{% include "includes/status_badge.html" with status=article.status label=article.get_status_display %}{% if article.is_expired %} {% translate "Expired" as expired %}{% include "includes/status_badge.html" with status="expired" label=expired %}{% endif %}</span>
-      </header>
-      <div class="card-body" lang="{{ article.language|lower }}">{{ article.body|linebreaksbr }}</div>
-    </article>
-  </div>
-  <div class="col-lg-4">
-    <section class="card mf-card" aria-labelledby="kb-facts-title">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="kb-facts-title">{% translate "Details" %}</h2></header>
-      <div class="card-body"><dl class="mf-facts">
-        <div><dt>{% translate "Service" %}</dt><dd>{{ article.get_service_type_display|default:"—" }}</dd></div>
-        <div><dt>{% translate "Language" %}</dt><dd>{{ article.get_language_display }}</dd></div>
-        <div class="mf-facts__full"><dt>{% translate "Countries" %}</dt><dd>{% for c in countries %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Any" %}{% endfor %}</dd></div>
-        <div><dt>{% translate "Valid until" %}</dt><dd class="mono">{{ article.valid_until|date:"d M Y"|default:_("No expiry") }}</dd></div>
-        <div><dt>{% translate "Owner" %}</dt><dd>{{ article.owner|default:"—" }}</dd></div>
-      </dl></div>
-    </section>
-    <section class="card mf-card" aria-labelledby="kb-history-title">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="kb-history-title">{% translate "History" %}</h2></header>
-      <div class="card-body">{% include "includes/history_timeline.html" with entries=history %}</div>
-    </section>
-    {% if perms.knowledge.delete_knowledgearticle %}
-    <form method="post" action="{% url 'knowledge:delete' article.pk %}" class="card mf-card"><div class="card-body">
-      {% csrf_token %}
-      <p class="small text-body-secondary">{% translate "Deleting hides the article from everyone. The history keeps a record of it." %}</p>
-      <button class="btn btn-outline-danger" type="submit">{% translate "Delete article" %}</button>
-    </div></form>
+<div class="kb-read">
+  <article class="mf-card kb-article" aria-labelledby="kb-article-title">
+    <header class="kb-article__head">
+      <h2 class="kb-article__title" id="kb-article-title">{{ article.title }}</h2>
+      <div class="kb-meta">
+        <span class="mf-chip">{{ article.get_kind_display }}</span>
+        {% include "includes/status_badge.html" with status=article.status label=article.get_status_display %}
+        {% if article.is_expired %}{% translate "Expired" as expired %}{% include "includes/status_badge.html" with status="expired" label=expired %}{% endif %}
+        <span class="kb-meta__date">{% translate "Updated" %} <time class="mono" datetime="{{ article.updated_at|date:'c' }}" title="{{ article.updated_at|date:'j M Y, g:i a' }}">{{ article.updated_at|date:"j M Y" }}</time></span>
+      </div>
+    </header>
+
+    {% if article.is_expired %}
+    <p class="mf-warning-box kb-article__notice" role="status"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {% blocktranslate with d=article.valid_until|date:"j M Y" %}This article expired on {{ d }}.{% endblocktranslate %} {% translate "Check the rule is still right before you quote it to a customer." %}</p>
+    {% elif article.status == "DRAFT" %}
+    <p class="mf-note kb-article__notice" role="status"><i class="bi bi-eye-slash" aria-hidden="true"></i> {% translate "Only editors can see this draft." %} {% translate "Publish it to show it to all staff." %}</p>
     {% endif %}
-  </div>
+
+    <div class="kb-prose" lang="{{ article.language|lower }}">{{ article.body|linebreaks }}</div>
+  </article>
+
+  <aside class="kb-aside" aria-label="{% translate 'About this article' %}">
+    <section class="mf-card" aria-labelledby="kb-facts-title">
+      <div class="card-body">
+        <h2 class="h6" id="kb-facts-title">{% translate "Details" %}</h2>
+        <dl class="mf-facts kb-facts">
+          <div><dt>{% translate "Service" %}</dt><dd>{{ article.get_service_type_display|default:"—" }}</dd></div>
+          <div><dt>{% translate "Language" %}</dt><dd>{{ article.get_language_display }}</dd></div>
+          <div class="mf-facts__full"><dt>{% translate "Countries" %}</dt><dd>{% for c in countries %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Any country" %}{% endfor %}</dd></div>
+          <div><dt>{% translate "Valid until" %}</dt><dd>{% if article.valid_until %}<span class="mono">{{ article.valid_until|date:"j M Y" }}</span>{% else %}{% translate "No expiry" %}{% endif %}</dd></div>
+          <div><dt>{% translate "Owner" %}</dt><dd>{{ article.owner|default:"—" }}</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="mf-card" aria-labelledby="kb-history-title">
+      <div class="card-body">
+        <h2 class="h6" id="kb-history-title">{% translate "History" %}</h2>
+        {% include "includes/history_timeline.html" with entries=history %}
+      </div>
+    </section>
+
+    {% if perms.knowledge.delete_knowledgearticle %}
+    <details class="kb-danger">
+      <summary class="btn btn-outline-danger kb-danger__toggle"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete article" %}</summary>
+      <form class="kb-danger__ask" method="post" action="{% url 'knowledge:delete' article.pk %}">
+        {% csrf_token %}
+        <p>{% blocktranslate with t=article.title %}Delete “{{ t }}”? It is hidden from everyone at once. The history keeps a record of it.{% endblocktranslate %}</p>
+        <button class="btn btn-danger" type="submit">{% translate "Yes, delete it" %}</button>
+      </form>
+    </details>
+    {% endif %}
+  </aside>
 </div>
 {% endblock %}
