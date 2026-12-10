@@ -1,15 +1,41 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "My profile" %}{% endblock %}
 {% block page_title %}{% translate "My profile" %}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'users:password-change' %}">{% translate "Change password" %}</a>{% endblock %}
+{% block page_meta %}{{ request.user.email }}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/users.css' %}">{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-6">
-  <form method="post" class="card mf-card"><div class="card-body">
-    {% csrf_token %}
-    <dl class="mf-dl mb-3"><dt>{% translate "Email" %}</dt><dd>{{ request.user.email }}</dd><dt>{% translate "Role" %}</dt><dd>{{ request.user.role|default:"—" }}</dd><dt>{% translate "Branch" %}</dt><dd>{{ request.user.branch|default:"—" }}</dd></dl>
-    {% include "includes/form_fields.html" %}
-    <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
-  </div></form>
-</div></div>
+<div class="mf-form-stack usr-narrow">
+  <section class="card mf-card mf-form-sec" aria-labelledby="usr-me-account">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="usr-me-account">{% translate "Account" %}</h2>
+      <dl class="usr-facts">
+        <div class="usr-facts__item"><dt>{% translate "Email" %}</dt><dd>{{ request.user.email }}</dd></div>
+        <div class="usr-facts__item"><dt>{% translate "Role" %}</dt><dd>{{ request.user.role|default:"—" }}</dd></div>
+        <div class="usr-facts__item"><dt>{% translate "Branch" %}</dt><dd>{{ request.user.branch|default:"—" }}</dd></div>
+      </dl>
+      <p class="mf-form-sec__hint">{% translate "An administrator changes your email, role and branch." %}</p>
+    </div>
+  </section>
+
+  <form method="post" class="card mf-card mf-form-sec" aria-labelledby="usr-me-contact">
+    <div class="card-body">
+      {% csrf_token %}
+      <h2 class="mf-form-sec__title" id="usr-me-contact">{% translate "Contact details" %}</h2>
+      {% include "includes/form_errors.html" %}
+      <div class="mf-form-grid">{% for field in form %}{% include "includes/form_field.html" %}{% endfor %}</div>
+      <div class="mf-form-foot"><button type="submit" class="btn btn-primary">{% translate "Save changes" %}</button></div>
+    </div>
+  </form>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="usr-me-password">
+    <div class="card-body usr-row">
+      <div>
+        <h2 class="mf-form-sec__title" id="usr-me-password">{% translate "Password" %}</h2>
+        <p class="mf-hint">{% translate "Change it if someone else may know it. Your other sessions end." %}</p>
+      </div>
+      <a class="btn btn-outline-secondary" href="{% url 'users:password-change' %}"><i class="bi bi-key" aria-hidden="true"></i> {% translate "Change password" %}</a>
+    </div>
+  </section>
+</div>
 {% endblock %}

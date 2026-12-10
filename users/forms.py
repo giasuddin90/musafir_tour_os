@@ -7,6 +7,8 @@ from typing import Any
 from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.models import Permission
+from django.utils.functional import lazy
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
 from company.models import Branch
@@ -25,6 +27,39 @@ APP_LABELS = {
     "users": _("Users"),
     "audit": _("Audit"),
 }
+
+# Layout of the role screen: areas → modules → the apps whose permissions sit under each module's
+# data level. Every Module appears once; Operations has a data level but no actions here yet.
+ROLE_AREAS: list[tuple[Any, list[str]]] = [
+    (_("Sales and customers"), [Module.CRM, Module.CUSTOMERS, Module.SALES]),
+    (_("Money"), [Module.VENDORS, Module.FINANCE]),
+    (_("Operations"), [Module.OPERATIONS]),
+    (_("Administration"), [Module.SETTINGS, Module.USERS, Module.AUDIT]),
+]
+MODULE_APPS: dict[str, list[str]] = {
+    Module.CRM: ["crm", "messaging"],
+    Module.CUSTOMERS: ["customers"],
+    Module.SALES: ["sales"],
+    Module.VENDORS: ["vendors"],
+    Module.FINANCE: ["finance"],
+    Module.SETTINGS: ["company"],
+    Module.USERS: ["users"],
+    Module.AUDIT: ["audit"],
+    Module.OPERATIONS: [],
+}
+LEVEL_HINTS = {
+    DataLevel.OWN: _("only their own records"),
+    DataLevel.TEAM: _("their records and those of people who report to them"),
+    DataLevel.BRANCH: _("every record in their branch"),
+    DataLevel.COMPANY: _("every record in every branch"),
+}
+# Columns of the permission matrix, in display order (Django's default model permissions).
+PERM_ACTIONS: list[tuple[str, Any]] = [
+    ("view", _("View")),
+    ("add", _("Add")),
+    ("change", _("Change")),
+    ("delete", _("Delete")),
+]
 
 
 class SignInForm(BootstrapForm):
@@ -56,7 +91,11 @@ class NewPasswordMixin(forms.Form):
     """Two matching new passwords that pass Django's validators."""
 
     new_password1 = forms.CharField(
-        label=_("New password"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"})
+        label=_("New password"),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text=lazy(
+            lambda: " ".join(password_validation.password_validators_help_texts()), str
+        )(),
     )
     new_password2 = forms.CharField(
         label=_("Repeat new password"),
@@ -188,6 +227,8 @@ class RoleForm(BootstrapModelForm):
             else {}
         )
         self.perm_fields: list[tuple[str, Any]] = []
+        # pk → (app, record type, action or None for a special permission, label); layout only.
+        self._perm_meta: dict[str, tuple[str, str, str | None, str]] = {}
         for app, label in APP_LABELS.items():
             perms = (
                 Permission.objects.filter(content_type__app_label=app)
@@ -196,6 +237,17 @@ class RoleForm(BootstrapModelForm):
             )
             if not perms:
                 continue
+            for p in perms:
+                model = p.content_type.model
+                action = p.codename.split("_", 1)[0]
+                std = p.codename == f"{action}_{model}" and action in dict(PERM_ACTIONS)
+                perm_label = str(p.name).removeprefix("Can ")
+                self._perm_meta[str(p.pk)] = (
+                    app,
+                    str(capfirst(p.content_type.name)),
+                    action if std else None,
+                    str(capfirst(perm_label)),
+                )
             name = f"perms_{app}"
             self.fields[name] = forms.MultipleChoiceField(
                 label=label,
@@ -208,13 +260,68 @@ class RoleForm(BootstrapModelForm):
         self.level_fields = []
         for module, module_label in Module.choices:
             name = f"level_{module}"
+            # Radios, not a select: the role screen shows the four levels side by side.
             self.fields[name] = forms.ChoiceField(
                 label=module_label,
                 choices=DataLevel.choices,
                 initial=levels.get(module, DataLevel.OWN),
+                widget=forms.RadioSelect,
             )
-            self.fields[name].widget.attrs["class"] = "form-select"
             self.level_fields.append(name)
+
+    def permission_sections(self) -> list[dict[str, Any]]:
+        """Group the level radios and permission checkboxes for the role screen's matrix.
+
+        Areas hold modules; a module holds its data-level field and one group of rows per app;
+        a row is one record type with a cell per PERM_ACTIONS column (widget None when the record
+        has no such permission), then its
+        special permissions. Only regroups the existing bound fields: the POST is unchanged.
+        """
+        app_rows: dict[str, dict[str, dict[str, Any]]] = {}
+        columns = [a for a, _l in PERM_ACTIONS]
+        for name, _label in self.perm_fields:
+            for widget in self[name]:
+                app, record, action, label = self._perm_meta[str(widget.data["value"])]
+                row = app_rows.setdefault(app, {}).setdefault(
+                    record,
+                    {
+                        "name": record,
+                        "cells": [{"label": lbl, "widget": None} for _a, lbl in PERM_ACTIONS],
+                        "special": [],
+                    },
+                )
+                if action is None:
+                    row["special"].append({"widget": widget, "label": label})
+                else:
+                    row["cells"][columns.index(action)]["widget"] = widget
+        labels = dict(self.perm_fields)
+        areas = []
+        for area_label, modules in ROLE_AREAS:
+            items = []
+            for module in modules:
+                groups = [
+                    {"label": labels[f"perms_{app}"], "rows": list(app_rows[app].values())}
+                    for app in MODULE_APPS[module]
+                    if app in app_rows
+                ]
+                items.append(
+                    {
+                        "key": module,
+                        "label": Module(module).label,
+                        "level": self[f"level_{module}"],
+                        "groups": groups,
+                    }
+                )
+            areas.append({"label": area_label, "modules": items})
+        return areas
+
+    def level_hints(self) -> list[tuple[Any, Any]]:
+        """(level label, what it means) for the legend above the matrix."""
+        return [(label, LEVEL_HINTS[DataLevel(value)]) for value, label in DataLevel.choices]
+
+    def perm_actions(self) -> list[Any]:
+        """Column headings of the permission matrix."""
+        return [label for _a, label in PERM_ACTIONS]
 
     def selected_permission_ids(self) -> list[int]:
         """Every ticked permission."""

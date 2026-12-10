@@ -15,6 +15,7 @@ const KNOWN_MODULES = new Set([
   "cursor-glow",
   "menu",
   "report-picker",
+  "role-matrix",
 ]);
 
 const requested = new Set();

@@ -1,33 +1,93 @@
 {% extends "base.html" %}
-{% load i18n core_tags %}
+{% load i18n static %}
 {% block title %}{{ title }}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
-{% block page_meta %}{% translate "Settings" %}{% endblock %}
+{% block page_meta %}<a href="{{ back_url }}">{% translate "Roles" %}</a>{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/users.css' %}">{% endblock %}
 {% block content %}
-<form method="post">
+<form method="post" class="mf-form-stack usr-role" data-module="role-matrix" data-tick-label="{% translate 'Tick all' %}" data-clear-label="{% translate 'Clear' %}">
   {% csrf_token %}
+  {% include "includes/form_error_summary.html" %}
   {% include "includes/form_errors.html" %}
-  <div class="card mf-card"><div class="card-body row">
-    <div class="col-md-6">{% include "includes/form_field.html" with field=form.name %}</div>
-    <div class="col-md-6">{% include "includes/form_field.html" with field=form.discount_limit_percent %}</div>
-  </div></div>
-  <div class="card mf-card">
-    <div class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Data level per module" %}</h2></div>
-    <div class="card-body row">
-      {% for name in form.level_fields %}{% with field=form|get_field:name %}<div class="col-sm-6 col-lg-3">{% include "includes/form_field.html" %}</div>{% endwith %}{% endfor %}
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="usr-role-basics">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="usr-role-basics">{% translate "Role" %}</h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.name %}
+        {% include "includes/form_field.html" with field=form.discount_limit_percent %}
+      </div>
     </div>
-  </div>
-  <div class="card mf-card">
-    <div class="card-header mf-card__head"><h2 class="mf-card__title">{% translate "Module actions" %}</h2></div>
-    <div class="card-body row">
-      {% for name, label in form.perm_fields %}{% with field=form|get_field:name %}
-      <fieldset class="col-md-6 col-xl-4 mb-3">
-        <legend class="h6">{{ label }}</legend>
-        {% for checkbox in field %}<div class="form-check">{{ checkbox.tag }}<label class="form-check-label small" for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label></div>{% endfor %}
-      </fieldset>
-      {% endwith %}{% endfor %}
+  </section>
+
+  <section class="usr-access" aria-labelledby="usr-access-title">
+    <div class="usr-access__intro">
+      <h2 class="mf-form-sec__title" id="usr-access-title">{% translate "Access per module" %}</h2>
+      <p class="mf-form-sec__hint">{% translate "The data level sets which records this role sees in a module. The ticks set what it can do with them." %}</p>
+      <dl class="usr-levels">
+        {% for label, hint in form.level_hints %}<div class="usr-levels__item"><dt>{{ label }}</dt><dd>{{ hint }}</dd></div>{% endfor %}
+      </dl>
     </div>
+
+    {% for area in form.permission_sections %}
+    <div class="usr-area">
+      <h3 class="usr-area__title">{{ area.label }}</h3>
+      {% for module in area.modules %}
+      <div class="card mf-card usr-mod">
+        <div class="usr-mod__head">
+          <h4 class="usr-mod__title" id="usr-mod-{{ module.key }}">{{ module.label }}</h4>
+          <fieldset class="usr-level">
+            <legend class="usr-level__legend">{% translate "Data level" %}<span class="visually-hidden"> {% blocktranslate with name=module.label %}for {{ name }}{% endblocktranslate %}</span></legend>
+            <div class="mf-seg usr-level__seg">
+              {% for radio in module.level %}<label class="mf-seg__item usr-level__opt" for="{{ radio.id_for_label }}">{{ radio.tag }}{{ radio.choice_label }}</label>{% endfor %}
+            </div>
+            {% for error in module.level.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </fieldset>
+        </div>
+        {% if module.groups %}
+        <table class="usr-perm" aria-labelledby="usr-mod-{{ module.key }}">
+          <thead>
+            <tr>
+              <th scope="col" class="usr-perm__name">{% translate "Record" %}</th>
+              {% for heading in form.perm_actions %}<th scope="col" class="usr-perm__col">{{ heading }}</th>{% endfor %}
+              <th scope="col" class="usr-perm__special">{% translate "Special actions" %}</th>
+              <th scope="col" class="usr-perm__all"><span class="visually-hidden">{% translate "Tick all in row" %}</span></th>
+            </tr>
+          </thead>
+          {% for group in module.groups %}
+          <tbody>
+            {% if module.groups|length > 1 %}<tr class="usr-perm__group"><th colspan="7" scope="colgroup">{{ group.label }}</th></tr>{% endif %}
+            {% for row in group.rows %}
+            <tr class="usr-perm__row" data-role-row>
+              <th scope="row" class="usr-perm__name">{{ row.name }}</th>
+              {% for cell in row.cells %}
+              {% if cell.widget %}
+              <td class="usr-perm__cell"><label class="usr-perm__check" for="{{ cell.widget.id_for_label }}">{{ cell.widget.tag }}<span class="usr-perm__verb">{{ cell.label }}</span><span class="visually-hidden"> {{ row.name }}</span></label></td>
+              {% else %}
+              <td class="usr-perm__cell usr-perm__cell--none"><span aria-hidden="true">–</span></td>
+              {% endif %}
+              {% endfor %}
+              <td class="usr-perm__special{% if not row.special %} usr-perm__special--none{% endif %}">
+                {% for special in row.special %}<label class="usr-perm__check usr-perm__check--special" for="{{ special.widget.id_for_label }}">{{ special.widget.tag }}<span>{{ special.label }}</span></label>{% endfor %}
+              </td>
+              <td class="usr-perm__all"></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% endfor %}
+        </table>
+        {% else %}
+        <p class="usr-mod__note">{% translate "No actions to tick for this module yet. The data level still applies." %}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </section>
+
+  <div class="mf-form-foot mf-form-foot--sticky">
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save role" %}</button>
   </div>
-  <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save role" %}</button><a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a></div>
 </form>
 {% endblock %}

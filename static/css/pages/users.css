@@ -1,0 +1,378 @@
+/* Users pages: role permission matrix, profile, password screens. Prefix: usr-. */
+
+/* ---------- Role: access per module ---------- */
+.usr-role {
+  max-width: 68rem;
+}
+
+.usr-access {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-5);
+}
+
+.usr-access__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+.usr-access__intro .mf-form-sec__hint {
+  margin: 0;
+}
+
+/* What each data level means: a compact legend, one line per level. */
+.usr-levels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1) var(--mf-space-4);
+  margin: 0;
+  font-size: var(--mf-text-sm);
+}
+
+.usr-levels__item {
+  display: flex;
+  gap: var(--mf-space-2);
+}
+
+.usr-levels dt {
+  flex: 0 0 4.5rem;
+  font-weight: 600;
+}
+
+.usr-levels dd {
+  margin: 0;
+  color: var(--mf-ink-2);
+}
+
+.usr-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+.usr-area__title {
+  margin: 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.usr-mod {
+  margin-bottom: 0;
+}
+
+.usr-mod__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2) var(--mf-space-4);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.usr-mod__title {
+  margin: 0;
+  font-size: var(--mf-text-md);
+  font-weight: 700;
+}
+
+.usr-mod__note {
+  margin: 0;
+  padding: var(--mf-space-3) var(--mf-space-4);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* Data level: radios drawn as a segmented control. */
+.usr-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2) var(--mf-space-3);
+  min-width: 0;
+  margin: 0;
+}
+
+.usr-level__legend {
+  float: left;
+  width: auto;
+  margin: 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+}
+
+.usr-level__seg {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.usr-level__opt {
+  position: relative;
+  flex: 1 1 0;
+  justify-content: center;
+  padding: 0 var(--mf-space-2);
+  cursor: pointer;
+}
+
+.usr-level__opt input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.usr-level__opt:has(input:checked) {
+  background: var(--mf-surface);
+  color: var(--mf-ink);
+  box-shadow: var(--mf-shadow-seg);
+}
+
+.usr-level__opt:has(input:focus-visible) {
+  box-shadow: var(--mf-focus);
+}
+
+/* Permission matrix: record types as rows, actions as columns. */
+.usr-perm {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--mf-text-sm);
+}
+
+/* No z-index: a sticky cell already paints over the plain rows, and a raised layer would cover
+   the top bar's menus. */
+.usr-perm thead th {
+  position: sticky;
+  top: var(--mf-topbar-height);
+  padding: var(--mf-space-2) var(--mf-space-3);
+  background: var(--mf-surface-alt);
+  border-bottom: 1px solid var(--mf-border);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+  font-weight: 600;
+  text-align: left;
+}
+
+.usr-perm th,
+.usr-perm td {
+  vertical-align: middle;
+}
+
+.usr-perm__row > * {
+  padding: 0 var(--mf-space-3);
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.usr-perm tbody:last-child .usr-perm__row:last-child > * {
+  border-bottom: 0;
+}
+
+.usr-perm__row:hover > * {
+  background: var(--mf-surface-alt);
+}
+
+.usr-perm__group th {
+  padding: var(--mf-space-3) var(--mf-space-3) var(--mf-space-1);
+  border-bottom: 1px solid var(--mf-border);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+  font-weight: 600;
+}
+
+.usr-perm__row .usr-perm__name {
+  font-weight: 500;
+}
+
+.usr-perm__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height-sm);
+  cursor: pointer;
+}
+
+.usr-perm__check .form-check-input,
+.usr-perm__check input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.usr-perm__check--special {
+  margin-right: var(--mf-space-3);
+}
+
+.usr-perm__cell--none {
+  color: var(--mf-ink-3);
+}
+
+/* "Tick all" column exists only once the module script has added its buttons. */
+.usr-perm__all {
+  display: none;
+}
+
+.usr-perm--js .usr-perm__all {
+  display: table-cell;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.usr-perm__tick {
+  min-height: var(--mf-control-height-sm);
+  padding: 0 var(--mf-space-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* Below 768px every record is a small card: name, then the action ticks with their own words. */
+@media (max-width: 767.98px) {
+  .usr-perm,
+  .usr-perm tbody {
+    display: block;
+  }
+
+  .usr-perm thead {
+    display: none;
+  }
+
+  .usr-perm__group {
+    display: block;
+  }
+
+  .usr-perm__group th {
+    display: block;
+    padding-left: var(--mf-space-4);
+  }
+
+  .usr-perm__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--mf-space-4);
+    padding: var(--mf-space-2) var(--mf-space-4);
+    border-bottom: 1px solid var(--mf-border);
+  }
+
+  .usr-perm tbody:last-child .usr-perm__row:last-child {
+    border-bottom: 0;
+  }
+
+  .usr-perm__row > *,
+  .usr-perm__row:hover > * {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .usr-perm__row .usr-perm__name {
+    flex: 1 0 100%;
+    padding-top: var(--mf-space-1);
+  }
+
+  .usr-perm__cell--none {
+    display: none;
+  }
+
+  .usr-perm__special {
+    flex: 1 0 100%;
+  }
+
+  .usr-perm__special--none {
+    display: none;
+  }
+
+  .usr-perm__row {
+    position: relative;
+  }
+
+  .usr-perm--js .usr-perm__row .usr-perm__name {
+    padding-right: 4.5rem;
+  }
+
+  .usr-perm--js .usr-perm__all {
+    display: block;
+    position: absolute;
+    top: var(--mf-space-1);
+    right: var(--mf-space-4);
+  }
+}
+
+/* From 768px the action words live in the column headings; the tick's label keeps them for
+   screen readers. */
+@media (min-width: 768px) {
+  .usr-level__seg {
+    width: auto;
+  }
+
+  .usr-level__opt {
+    flex: 0 0 auto;
+    padding: 0 0.875rem;
+  }
+
+  .usr-levels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .usr-perm__col,
+  .usr-perm__cell {
+    width: 4.5rem;
+    text-align: center;
+  }
+
+  .usr-perm__verb {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .usr-perm__row .usr-perm__name {
+    width: 14rem;
+  }
+}
+
+/* ---------- Profile and password pages ---------- */
+.usr-narrow {
+  max-width: 40rem;
+}
+
+/* Read-only facts (label above value), e.g. the account on My profile. */
+.usr-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-3) var(--mf-space-4);
+  margin: 0;
+}
+
+.usr-facts dt {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+}
+
+.usr-facts dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Text on the left, one action on the right; stacks on phones. */
+.usr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+}
+
+@media (min-width: 576px) {
+  .usr-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
