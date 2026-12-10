@@ -1,0 +1,1 @@
+{% load i18n %}{% if c.outcome %}{% include "includes/status_badge.html" with status=c.outcome label=c.get_outcome_display %}{% elif c.is_open %}<span class="mf-chip mf-chip--info">{{ c.stage_label }}</span>{% else %}<span class="mf-chip">{% translate "Closed" %}</span>{% endif %}

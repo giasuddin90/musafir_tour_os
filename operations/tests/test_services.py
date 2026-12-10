@@ -227,3 +227,30 @@ def test_backfill_opens_missing_cases(now, checklists, customer, seller):
     assert services.open_missing_cases() == 1
     assert services.open_missing_cases() == 0
     assert timezone.localdate() == dt.date(2026, 11, 24)
+
+
+# ---------------------------------------------------------------- case list summary strip
+
+
+def test_case_summary_counts_open_cases_in_scope(now, checklists, customer, seller, officer):
+    from operations.constants import CaseStatus, DocStatus
+
+    soon = _visa_case(customer, seller)
+    soon.appointment_at = timezone.now() + dt.timedelta(days=3)
+    soon.travel_date = timezone.localdate() + dt.timedelta(days=5)
+    soon.save()
+    ready = _visa_case(customer, seller)
+    ready.documents.update(status=DocStatus.VERIFIED)
+    ready.appointment_at = timezone.now() - dt.timedelta(days=1)
+    ready.travel_date = timezone.localdate() + dt.timedelta(days=30)
+    ready.save()
+    closed = _visa_case(customer, seller)
+    closed.status = CaseStatus.CLOSED
+    closed.save()
+    assert soon.documents.filter(is_mandatory=True).exists()
+
+    summary = services.case_summary(officer, "VISA")
+
+    assert summary == {"open": 2, "appointments": 1, "travelling": 1, "waiting": 1}
+    assert services.case_summary(officer, "TOUR")["open"] == 0
+    assert services.case_summary(officer, "")["open"] == 2

@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
@@ -602,6 +602,35 @@ def escalate_overdue_tasks(now: dt.datetime | None = None) -> int:
     return count
 
 
+def case_summary(user: Any, service: str = "") -> dict[str, int]:
+    """Figures for the case list strip, calculated (never stored) over the open cases in scope.
+
+    `appointments` and `travelling` look 7 days ahead; `waiting` counts cases with a mandatory
+    document that is not verified yet.
+    """
+    now = timezone.now()
+    today = timezone.localdate()
+    week = dt.timedelta(days=7)
+    qs = ServiceCase.objects.visible_to(user).open()
+    if service:
+        qs = qs.filter(service_type=service)
+    unverified = CaseDocument.objects.filter(case=OuterRef("pk"), is_mandatory=True).exclude(
+        status=DocStatus.VERIFIED
+    )
+    return qs.aggregate(
+        open=Count("pk", distinct=True),
+        appointments=Count(
+            "pk",
+            filter=Q(appointment_at__gte=now, appointment_at__lt=now + week),
+            distinct=True,
+        ),
+        travelling=Count(
+            "pk", filter=Q(travel_date__gte=today, travel_date__lte=today + week), distinct=True
+        ),
+        waiting=Count("pk", filter=Q(Exists(unverified)), distinct=True),
+    )
+
+
 def tasks_for(user: Any, scope: str = "mine") -> Any:
     """Open tasks first: mine, my team's, or all (with the case permission at company level)."""
     from users.services import team_user_ids
@@ -611,7 +640,8 @@ def tasks_for(user: Any, scope: str = "mine") -> Any:
         qs = qs.filter(assigned_to_id__in=list(team_user_ids(user)))
     elif scope != "all":
         qs = qs.filter(assigned_to=user)
-    return qs.order_by("status", "due_at")
+    # "OPEN" sorts after "DONE", so a descending status puts open tasks first.
+    return qs.order_by("-status", "due_at")
 
 
 # --------------------------------------------------------------------------- calendar

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import Any
 
 from django.contrib import messages
@@ -12,11 +13,13 @@ from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.views import View
 
 from core.constants import PAGE_SIZE, ServiceType
 from core.exceptions import DomainError
+from core.filters import filter_chips
 from core.mixins import ModulePermissionRequiredMixin
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
 from operations import services
@@ -96,9 +99,7 @@ def _route(case: ServiceCase) -> tuple[str, str]:
         return route, f"{airline} {first.flight_no}".strip()
     route = details.get("route", "") or details.get("hotel", "") or details.get("package", "")
     return (
-        str(route).replace("-", " → ", 1)
-        if case.service_type == ServiceType.AIR_TICKET
-        else str(route)
+        _tidy_route(str(route)) if case.service_type == ServiceType.AIR_TICKET else str(route)
     ), airline
 
 
@@ -255,11 +256,13 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                 "label": _("On hold"),
                 "value": len(holds),
                 "note": (
-                    (_("%(n)s expire today") % {"n": len(expiring)})
+                    (_("%(n)s due today or passed") % {"n": len(expiring)})
                     if expiring
                     else (_("Issue before the time limit") if holds else _("Nothing waiting"))
                 ),
                 "tone": "warning" if holds else "success",
+                "filter": "hold",
+                "due": bool(expiring),
             },
             {
                 "label": _("Issued this month"),
@@ -267,12 +270,15 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                 "note": _("%(amount)s sold")
                 % {"amount": _bdt(sum((r["fare"] for r in issued), ZERO))},
                 "tone": "success",
+                "filter": "issued",
             },
             {
                 "label": _("Refunds open"),
                 "value": len(changes),
                 "note": _("Needs a manager") if changes else _("None waiting"),
                 "tone": "info" if changes else "neutral",
+                "filter": "changes",
+                "due": bool(changes),
             },
         ]
         if request.user.has_perm("sales.view_cost_price"):
@@ -281,7 +287,7 @@ class BookingsView(ModulePermissionRequiredMixin, View):
             air_dues = [d for d in dues() if d.line.service_type == ServiceType.AIR_TICKET]
             owed = sum((d.remaining for d in air_dues), ZERO)
             note = (
-                _("Next due %(d)s") % {"d": air_dues[0].due_date.strftime("%d %b")}
+                _("Next due %(d)s") % {"d": date_format(air_dues[0].due_date, "j M Y")}
                 if air_dues
                 else _("All paid")
             )
@@ -291,6 +297,11 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                     "value": _bdt(owed),
                     "note": note,
                     "tone": "danger" if owed else "success",
+                    "url": (
+                        reverse("vendors:dues")
+                        if request.user.has_perm("vendors.view_vendor")
+                        else ""
+                    ),
                 }
             )
         else:
@@ -319,7 +330,21 @@ class BookingsView(ModulePermissionRequiredMixin, View):
 def _bdt(value: Any) -> str:
     from core.money import format_bdt
 
-    return format_bdt(value, 0)
+    return format_bdt(value)
+
+
+AIRPORT_ROUTE = re.compile(r"^[A-Z]{3}(\s*[-–]\s*[A-Z]{3})+$")
+
+
+def _tidy_route(route: str) -> str:
+    """'DAC-MAA-DAC' or 'DAC–DOH' as 'DAC → MAA → DAC', like routes built from flights.
+
+    Anything that is not a plain list of airport codes (a hotel or package name) stays as it is.
+    """
+    route = route.strip()
+    if not AIRPORT_ROUTE.match(route):
+        return route
+    return " → ".join(code.strip() for code in re.split(r"[-–]", route))
 
 
 class BookingActionView(ModulePermissionRequiredMixin, View):
@@ -422,6 +447,8 @@ class CaseListView(ModulePermissionRequiredMixin, View):
         qs = qs.order_by("appointment_at", "travel_date", "-created_at")
         page = Paginator(qs, PAGE_SIZE).get_page(g.get("page"))
         service_choices = [(code, label) for code, label in ServiceType.choices if code in STAGES]
+        stages = STAGES.get(service, [])
+        labels = _case_filter_labels(g, service_choices, stages)
         return render(
             request,
             "operations/case_list.html",
@@ -431,13 +458,31 @@ class CaseListView(ModulePermissionRequiredMixin, View):
                 "service": service,
                 "status": status,
                 "service_choices": service_choices,
-                "stages": STAGES.get(service, []),
-                "open_count": ServiceCase.objects.visible_to(request.user)
-                .open()
-                .filter(**({"service_type": service} if service else {}))
-                .count(),
+                "stages": stages,
+                "summary": services.case_summary(request.user, service),
+                "active_filters": filter_chips(request, labels),
+                "more_filters": sum(1 for _label, key in labels if key != "q"),
+                "now": timezone.now(),
             },
         )
+
+
+def _case_filter_labels(
+    params: Any, service_choices: list[tuple[str, Any]], stages: list[tuple[str, str]]
+) -> list[tuple[str, str]]:
+    """(label, query parameter) for each case-list filter in use, shown as removable chips."""
+    labels: list[tuple[str, str]] = []
+    if params.get("q"):
+        labels.append((f"“{params['q'].strip()}”", "q"))
+    if params.get("service") and params["service"] != ServiceType.VISA:  # Visa is the default
+        labels.append(
+            (str(dict(service_choices).get(params["service"], params["service"])), "service")
+        )
+    if params.get("stage"):
+        labels.append((str(dict(stages).get(params["stage"], params["stage"])), "stage"))
+    if params.get("mine"):
+        labels.append((_("Assigned to me"), "mine"))
+    return labels
 
 
 class CaseDetailView(ModulePermissionRequiredMixin, View):
@@ -499,7 +544,7 @@ class CaseDetailView(ModulePermissionRequiredMixin, View):
                 "advance_label": _advance_label(case),
                 "is_decision": case.stage == "DECISION" and not case.outcome and case.is_open,
                 "events": case.events.select_related("by")[:15],
-                "tasks": case.tasks.select_related("assigned_to").order_by("status", "due_at"),
+                "tasks": case.tasks.select_related("assigned_to").order_by("-status", "due_at"),
                 "task_form": TaskForm(
                     initial={"assigned_to": case.assigned_to_id or request.user.pk}
                 ),
@@ -510,6 +555,7 @@ class CaseDetailView(ModulePermissionRequiredMixin, View):
                     service_type=case.service_type, is_active=True
                 ),
                 "can_change": can_change,
+                "now": timezone.now(),
                 "show_ids": request.user.has_perm("customers.view_identity_documents"),
                 **_voucher_panel(case),
             },
@@ -676,18 +722,24 @@ class TaskListView(ModulePermissionRequiredMixin, View):
         scope = request.GET.get("scope", "mine")
         if scope == "all" and not request.user.has_perm("operations.change_task"):
             scope = "mine"
+        now = timezone.now()
         qs = services.tasks_for(request.user, scope)
+        overdue = qs.filter(status=TaskStatus.OPEN, due_at__lt=now).count()
         if not request.GET.get("done"):
             qs = qs.filter(status=TaskStatus.OPEN)
         page = Paginator(qs, PAGE_SIZE).get_page(request.GET.get("page"))
+        today = timezone.localdate()
+        rows = [(task, _task_bucket(task, now, today)) for task in page.object_list]
         return render(
             request,
             "operations/tasks.html",
             {
                 "page_obj": page,
                 "paginator": page.paginator,
+                "rows": rows,
                 "scope": scope,
-                "now": timezone.now(),
+                "now": now,
+                "overdue_count": overdue,
                 "form": TaskForm(initial={"assigned_to": request.user.pk}),
             },
         )
@@ -703,6 +755,20 @@ class TaskListView(ModulePermissionRequiredMixin, View):
         else:
             messages.error(request, _("Give the task a title, due time and person."))
         return redirect("operations:tasks")
+
+
+def _task_bucket(task: Task, now: dt.datetime, today: dt.date) -> str:
+    """The heading a task is listed under: overdue, today, tomorrow, later or done."""
+    if task.status == TaskStatus.DONE:
+        return "done"
+    if task.due_at < now:
+        return "overdue"
+    day = timezone.localtime(task.due_at).date()
+    if day == today:
+        return "today"
+    if day == today + dt.timedelta(days=1):
+        return "tomorrow"
+    return "later"
 
 
 class TaskDoneView(ModulePermissionRequiredMixin, View):

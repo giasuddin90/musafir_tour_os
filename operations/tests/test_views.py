@@ -20,7 +20,7 @@ def test_bookings_page_matches_prototype(client, now, customer, seller, abc, off
     html = client.get(reverse("operations:bookings")).content.decode()
     for text in (
         "Bookings & tickets",
-        "OP-02",
+        "Air tickets",
         "On hold",
         "Issued this month",
         "ABC123",
@@ -48,7 +48,7 @@ def test_visa_case_page_and_actions(client, now, checklists, customer, seller, o
     html = client.get(url).content.decode()
     for text in (
         "Visa case",
-        "VS-03",
+        case.number,
         "Document checklist",
         "Bank statement",
         "Next step",
@@ -81,7 +81,7 @@ def test_sales_exec_sees_only_own_cases(client, now, checklists, customer, selle
         name="Exec",
     )
     client.force_login(other)
-    assert "No cases match" in client.get(reverse("operations:case-list")).content.decode()
+    assert "No open cases" in client.get(reverse("operations:case-list")).content.decode()
     case = ServiceCase.objects.get()
     assert client.get(reverse("operations:case-detail", args=[case.pk])).status_code == 404
 
@@ -120,3 +120,53 @@ def test_tasks_calendar_and_checklist_settings(client, now, officer):
         ("Passport", True),
         ("Cover letter", False),
     ]
+
+
+@pytest.mark.parametrize(
+    "raw, shown",
+    [
+        ("DAC-DXB", "DAC → DXB"),
+        ("DAC–DOH", "DAC → DOH"),
+        ("DAC - MAA - DAC", "DAC → MAA → DAC"),
+        ("Hotel Sea Crown", "Hotel Sea Crown"),
+        ("Dhaka-Dubai", "Dhaka-Dubai"),
+    ],
+)
+def test_ticket_routes_are_written_one_way(raw, shown):
+    from operations.views import _tidy_route
+
+    assert _tidy_route(raw) == shown
+
+
+def test_tasks_page_groups_tasks_by_due_day(client, now, officer):
+    from operations.models import Task
+
+    client.force_login(officer)
+    for title, due in (
+        ("Late one", "2026-11-23T09:00"),
+        ("Today one", "2026-11-24T16:00"),
+        ("Next week", "2026-12-01T10:00"),
+    ):
+        client.post(
+            reverse("operations:tasks"), {"title": title, "due_at": due, "assigned_to": officer.pk}
+        )
+    html = client.get(reverse("operations:tasks")).content.decode()
+    order = [
+        'ops-group__title--overdue">Overdue',
+        "Late one",
+        'ops-group__title--today">Today',
+        "Today one",
+        'ops-group__title--later">Later',
+        "Next week",
+    ]
+    assert [html.index(text) for text in order] == sorted(html.index(text) for text in order)
+    assert "1 overdue" in html
+
+    done = Task.objects.get(title="Late one")
+    client.post(reverse("operations:task-done", args=[done.pk]))
+    html = client.get(reverse("operations:tasks") + "?done=1").content.decode()
+    assert (
+        html.index("Next week")
+        < html.index('ops-group__title--done">Done')
+        < html.index("Late one")
+    )
