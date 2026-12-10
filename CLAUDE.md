@@ -45,10 +45,14 @@ Use the virtualenv: `.venv/bin/python`, not bare `python`.
 .venv/bin/black . && .venv/bin/flake8 && .venv/bin/mypy .
 PATH=.venv/bin:$PATH scripts/check_quality.sh        # every gate: black, flake8, mypy, migrations, tests + coverage
 .venv/bin/python manage.py simulate_inbound whatsapp --from +8801711000001 --text "Umrah for 2"   # fake inbound message
+scripts/preview_server.sh [port]                     # throwaway preview on :8010, own SQLite + demo data
 ```
 
 - Sign in locally with an account from `.env.demo` (e.g. `owner@musafir.test`). The browser preview config is
   `musafir-dev` in `.claude/launch.json`.
+- **Visual checks use `musafir-preview`** (`scripts/preview_server.sh`, port 8010): its own SQLite database in
+  `.claude/state/preview/` with demo data, sign-ins in `.claude/state/preview/passwords.env`. It never touches
+  the development database; `FRESH=1` rebuilds it (about 10 seconds), `MONTHS=6` adds more demo business.
 - With `CELERY_TASK_ALWAYS_EAGER=true` background jobs run inline, so no Redis is needed locally. A real worker
   on macOS needs `celery -A core worker --pool=solo`.
 - Run the tests on PostgreSQL too before changing queries, locking or migrations:

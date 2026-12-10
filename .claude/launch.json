@@ -12,6 +12,14 @@
       "port": 8000
     },
     {
+      "name": "musafir-preview",
+      "runtimeExecutable": "scripts/preview_server.sh",
+      "runtimeArgs": [
+        "8010"
+      ],
+      "port": 8010
+    },
+    {
       "name": "musafir-dev-8001",
       "runtimeExecutable": ".venv/bin/python",
       "runtimeArgs": [

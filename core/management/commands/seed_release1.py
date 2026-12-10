@@ -38,6 +38,11 @@ class Command(BaseCommand):
         parser.add_argument(
             "--demo", action="store_true", help="Also create demo branches, users and records."
         )
+        parser.add_argument(
+            "--passwords-file",
+            default="",
+            help="Where to write the demo sign-ins (default: .env.demo in the project folder).",
+        )
 
     @transaction.atomic
     def handle(self, *args: Any, **options: Any) -> None:
@@ -53,7 +58,7 @@ class Command(BaseCommand):
                 continue
             module.seed(context, self.stdout)
         if options["demo"] and context["passwords"]:
-            path = Path(settings.BASE_DIR) / ".env.demo"
+            path = Path(options["passwords_file"] or Path(settings.BASE_DIR) / ".env.demo")
             lines = [f"{email}={password}" for email, password in context["passwords"].items()]
             path.write_text("# Demo sign-ins (not committed)\n" + "\n".join(lines) + "\n")
             self.stdout.write(f"Demo passwords written to {path.name}")

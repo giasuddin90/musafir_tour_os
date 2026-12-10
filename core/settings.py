@@ -102,7 +102,8 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            # DB_SQLITE_PATH lets a throwaway copy (scripts/preview_server.sh) use its own file.
+            "NAME": env_str("DB_SQLITE_PATH") or BASE_DIR / "db.sqlite3",
         }
     }
 
