@@ -38,6 +38,14 @@ export async function fetchJSON(url, { method = "GET", body, signal } = {}) {
   return data;
 }
 
+// GET a server-rendered page as text, so a module can swap one part of it in place.
+export async function fetchHTML(url, { signal } = {}) {
+  const headers = { Accept: "text/html", "X-Requested-With": "XMLHttpRequest" };
+  const response = await fetch(url, { headers, signal, credentials: "same-origin" });
+  if (!response.ok) throw new ApiError(response.status);
+  return response.text();
+}
+
 // Show exactly one of the .js-loading / .js-empty / .js-error helpers inside `container`.
 export function setState(container, state) {
   if (!container) return;

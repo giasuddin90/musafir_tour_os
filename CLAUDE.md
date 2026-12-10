@@ -327,7 +327,8 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
 `#6E5300` (due soon, needs attention). Use them through `includes/status_badge.html` where it fits.
 
 - Orange is the only brand hue in the UI. Use it sparingly: one primary (orange) button per view or form;
-  other actions are outline or ghost buttons.
+  other actions are outline or ghost buttons, or `btn-soft` (muted fill) for a panel's actions.
+  A panel's one key action (lead panel: Open lead) may use `btn-soft-primary` (orange tint, never filled).
 - Don't add new hues. Need a shade? Use an existing token; if none fits, add a tint of an existing hue to
   `tokens.css` and this table in the same change. The logo palette (navy, blues, gold) is not used in the UI
   unless this section is changed first.

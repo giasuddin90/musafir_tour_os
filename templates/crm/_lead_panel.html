@@ -5,6 +5,7 @@
       <h2 class="lead-panel__name">{{ lead.display_name }}</h2>
       <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% translate "via" %} {{ lead.source }}{% if lead.customer %}{% with conv=lead.customer.conversations.first %}{% if conv %} · <a href="{% url 'messaging:conversation' conv.pk %}">{% translate "Open chat" %}</a>{% endif %}{% endwith %}{% endif %}</p>
     </div>
+    <a class="btn btn-soft-primary lead-panel__open" href="{% url 'crm:lead-detail' lead.pk %}">{% translate "Open lead" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
   </header>
   <section class="mf-section">
     <span class="mf-label" id="score-label-{{ lead.pk }}">{% translate "Lead score (set manually)" %}</span>

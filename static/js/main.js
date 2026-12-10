@@ -16,6 +16,7 @@ const KNOWN_MODULES = new Set([
   "menu",
   "report-picker",
   "role-matrix",
+  "lead-split",
 ]);
 
 const requested = new Set();

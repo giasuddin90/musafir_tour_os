@@ -70,3 +70,21 @@ def test_template_helpers():
     assert initials("+880 1755-319087") == "#"
     assert channel_icon("WHATSAPP") == "whatsapp" and channel_icon("???") == "chat-dots"
     assert short_age(None) == ""
+
+
+def test_list_rows_are_compact_and_panel_swaps_in_place(client, exec_, branch):
+    lead = make_lead(exec_, branch, score="WARM", destination="Sri Lanka")
+    client.force_login(exec_)
+    html = client.get(f"/leads/?lead={lead.pk}").content.decode()
+    # The lead-split module swaps the panel in place, so the list keeps its scroll position.
+    assert 'data-module="lead-split"' in html
+    assert f'data-lead="{lead.pk}"' in html
+    assert f'data-lead-panel="{lead.pk}"' in html
+    # Rows show name, score, service and age only; stage and source live in the panel.
+    assert "lead-row__side" not in html
+    assert "Visa · Sri Lanka" in html
+    # Open lead sits in the panel header as a tinted button, not at the bottom of the panel.
+    head = html.split('class="lead-panel__head"', 1)[1].split("</header>", 1)[0]
+    assert f'class="btn btn-soft-primary lead-panel__open" href="/leads/{lead.pk}/"' in head
+    # No customer yet, so no Create invoice and no empty footer under the panel.
+    assert "crm-split__actions" not in html

@@ -66,6 +66,37 @@
   --bs-btn-disabled-border-color: var(--mf-border);
 }
 
+/* Soft button: a muted fill instead of a white outline, for secondary actions that sit in a
+   panel's footer (lead panel: Open lead, Create invoice). Not a second primary. */
+.btn-soft {
+  --bs-btn-bg: var(--mf-surface-muted);
+  --bs-btn-color: var(--mf-ink);
+  --bs-btn-border-color: var(--mf-surface-muted);
+  --bs-btn-hover-bg: var(--mf-border);
+  --bs-btn-hover-color: var(--mf-ink);
+  --bs-btn-hover-border-color: var(--mf-border);
+  --bs-btn-active-bg: var(--mf-border);
+  --bs-btn-active-color: var(--mf-ink);
+  --bs-btn-active-border-color: var(--mf-border-strong);
+  --bs-btn-disabled-bg: var(--mf-surface-alt);
+  --bs-btn-disabled-color: var(--mf-ink-3);
+  --bs-btn-disabled-border-color: var(--mf-surface-alt);
+}
+
+/* Soft orange: the one key action of a panel (lead panel: Open lead). Tinted, never filled,
+   so the view's filled orange button stays the only primary. */
+.btn-soft-primary {
+  --bs-btn-bg: var(--mf-accent-soft);
+  --bs-btn-color: var(--mf-orange-ink);
+  --bs-btn-border-color: var(--mf-accent-line);
+  --bs-btn-hover-bg: var(--mf-accent-soft);
+  --bs-btn-hover-color: var(--mf-orange-ink);
+  --bs-btn-hover-border-color: var(--mf-accent);
+  --bs-btn-active-bg: var(--mf-accent-soft);
+  --bs-btn-active-color: var(--mf-orange-ink);
+  --bs-btn-active-border-color: var(--mf-accent);
+}
+
 .btn-outline-primary {
   --bs-btn-bg: var(--mf-surface);
   --bs-btn-color: var(--mf-accent-ink);
