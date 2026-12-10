@@ -18,6 +18,7 @@ from core.mixins import ModulePermissionRequiredMixin
 from crm.constants import LeadStage
 from customers.constants import DocType
 from messaging import services
+from messaging.constants import DeliveryStatus
 from messaging.forms import NoteForm, ReplyForm, SaveAttachmentForm
 from messaging.models import ChannelAccount, Conversation, Interaction, MessageAttachment
 
@@ -46,6 +47,28 @@ def inbox_filters(params: Any) -> dict[str, Any]:
     }
 
 
+def inbox_js_strings() -> dict[str, Any]:
+    """Translated labels for rows and messages that `inbox.js` builds after a poll."""
+    return {
+        "statuses": dict(DeliveryStatus.choices),
+        "stages": dict(LeadStage.choices),
+        "internal_note": _("Internal note"),
+        "deleted": _("Deleted by customer"),
+        "attachment": _("Attachment"),
+        "downloading": _("Downloading…"),
+        "edited": _("Edited"),
+        "no_lead": _("No lead yet"),
+        "unassigned": _("Unassigned"),
+        "unread": _("Unread"),
+        "today": _("Today"),
+        "yesterday": _("Yesterday"),
+        "attached": _("Attached:"),
+        "send_failed": _("The reply could not be sent. Check your connection and try again."),
+        "typing": _("%(name)s is typing"),
+        "viewing": _("%(name)s is viewing"),
+    }
+
+
 def inbox_list_context(request: HttpRequest) -> dict[str, Any]:
     """The conversation list pane, shared by the inbox and an open conversation."""
     filters = request.GET.copy()
@@ -55,6 +78,7 @@ def inbox_list_context(request: HttpRequest) -> dict[str, Any]:
     tab_base = filters.copy()
     for key in ("channel", "unread", "page"):
         tab_base.pop(key, None)
+    unread = services.unread_total(request.user)
     tabs = []
     for label, extra in (
         (_("All"), {}),
@@ -67,9 +91,11 @@ def inbox_list_context(request: HttpRequest) -> dict[str, Any]:
         active = all(request.GET.get(k) == v for k, v in extra.items()) and (
             bool(extra) or not (request.GET.get("channel") or request.GET.get("unread"))
         )
-        tabs.append({"label": label, "query": query.urlencode(), "active": active})
+        count = unread if extra.get("unread") and unread else None
+        tabs.append({"label": label, "query": query.urlencode(), "active": active, "count": count})
     return {
         "tabs": tabs,
+        "inbox_strings": inbox_js_strings(),
         "page_obj": services.inbox(
             request.user, inbox_filters(request.GET), request.GET.get("page")
         ),
@@ -77,7 +103,7 @@ def inbox_list_context(request: HttpRequest) -> dict[str, Any]:
         "now": timezone.now(),
         "filter_qs": filters.urlencode(),
         "channel_accounts": ChannelAccount.objects.filter(is_active=True).order_by("channel"),
-        "more_filters": any(request.GET.get(k) for k in ("mine", "unassigned", "stage")),
+        "more_filters": sum(1 for k in ("mine", "unassigned", "stage") if request.GET.get(k)),
     }
 
 

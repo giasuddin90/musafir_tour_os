@@ -1,36 +1,43 @@
-{% load i18n %}<li class="msg msg--{{ m.direction|lower }}{% if m.channel == 'NOTE' %} msg--note{% endif %}" data-message-id="{{ m.pk }}">
+{% load i18n core_tags %}<li class="msg msg--{{ m.direction|lower }}{% if m.channel == 'NOTE' %} msg--note{% endif %}" data-message-id="{{ m.pk }}">
   <div class="msg__bubble">
     {% if m.channel == 'NOTE' %}<div class="msg__label"><i class="bi bi-sticky" aria-hidden="true"></i> {% translate "Internal note" %}</div>{% endif %}
-    {% if m.deleted_by_customer_at %}<div class="msg__flag msg__flag--danger">{% translate "Deleted by customer" %}</div>{% endif %}
+    {% if m.deleted_by_customer_at %}<div class="msg__flag msg__flag--danger"><i class="bi bi-trash3" aria-hidden="true"></i> {% translate "Deleted by customer" %}</div>{% endif %}
     {% if m.body %}<div class="msg__body">{{ m.body|linebreaksbr }}</div>{% endif %}
     {% for a in m.attachments.all %}
       <div class="msg__attachment">
-        <span class="msg__file">
-          <i class="bi bi-{% if a.kind == 'IMAGE' %}image{% elif a.kind == 'DOCUMENT' %}file-earmark-text{% elif a.kind == 'AUDIO' %}mic{% else %}film{% endif %}" aria-hidden="true"></i>
-          {% if a.file and m.conversation_id %}<a href="{% url 'messaging:attachment' m.conversation_id a.pk %}">{{ a.original_name|default:a.get_kind_display }}</a>{% elif a.download_status == "PENDING" %}<span>{% translate "Downloading…" %}</span>{% else %}<span class="text-danger">{% translate "File not available" %}</span>{% endif %}
-        </span>
+        {% if a.file and m.conversation_id %}{% url 'messaging:attachment' m.conversation_id a.pk as att_url %}
+          {% if in_chat and a.kind == 'IMAGE' %}<a class="msg__image-link" href="{{ att_url }}" title="{% translate 'Open full size' %}"><img class="msg__image" src="{{ att_url }}" alt="{{ a.original_name|default:_('Photo from the customer') }}" width="240" height="180" loading="lazy"></a>
+          {% else %}<a class="msg__file" href="{{ att_url }}"><i class="bi bi-{% if a.kind == 'IMAGE' %}image{% elif a.kind == 'DOCUMENT' %}file-earmark-text{% elif a.kind == 'AUDIO' %}mic{% else %}film{% endif %}" aria-hidden="true"></i><span class="msg__file-name">{{ a.original_name|default:a.get_kind_display }}</span></a>{% endif %}
+        {% elif a.download_status == "PENDING" %}<span class="msg__file msg__file--muted"><i class="bi bi-hourglass-split" aria-hidden="true"></i>{% translate "Downloading…" %}</span>
+        {% else %}<span class="msg__file msg__file--error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{% translate "File not available" %}</span>{% endif %}
         {% if a.saved_document_id %}<span class="mf-chip mf-chip--success"><i class="bi bi-check2" aria-hidden="true"></i>{% translate "Saved to documents" %}</span>
         {% elif can_save and a.file and m.direction == "INBOUND" %}
-          <form class="msg__save" method="post" action="{% url 'messaging:attachment-save' m.conversation_id a.pk %}">{% csrf_token %}
+        <details class="msg__save">
+          <summary><i class="bi bi-folder-plus" aria-hidden="true"></i> {% translate "Save to documents" %}</summary>
+          <form class="msg__save-form" method="post" action="{% url 'messaging:attachment-save' m.conversation_id a.pk %}">{% csrf_token %}
             <label class="visually-hidden" for="doctype-{{ a.pk }}">{% translate "Document type" %}</label>
             <select class="form-select form-select-sm" id="doctype-{{ a.pk }}" name="doc_type">{% for v, l in doc_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
             {% if travellers %}<label class="visually-hidden" for="trav-{{ a.pk }}">{% translate "Traveller" %}</label><select class="form-select form-select-sm" id="trav-{{ a.pk }}" name="traveller"><option value="">{% translate "No traveller" %}</option>{% for t in travellers %}<option value="{{ t.pk }}">{{ t.full_name }}</option>{% endfor %}</select>{% endif %}
-            <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Save to documents" %}</button>
+            <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Save" %}</button>
           </form>
+        </details>
         {% endif %}
       </div>
     {% endfor %}
   </div>
   <div class="msg__meta">
-    <time datetime="{{ m.occurred_at|date:'c' }}">{{ m.occurred_at|date:"d M, H:i" }}</time>
+    <time datetime="{{ m.occurred_at|date:'c' }}" title="{{ m.occurred_at|date:'j M Y, H:i' }}">{% if in_chat %}{{ m.occurred_at|date:"H:i" }}{% else %}{{ m.occurred_at|date:"j M Y, H:i" }}{% endif %}</time>
     <span class="msg__author">{% if m.direction == "INBOUND" %}{% translate "Customer" %}{% elif m.author %}{{ m.author }}{% elif m.direction == "OUTBOUND" %}{% translate "Sent outside the system" %}{% else %}{% translate "System" %}{% endif %}</span>
-    {% if not in_chat and m.channel != 'NOTE' %}<span>{{ m.get_channel_display }}</span>{% endif %}
+    {% if not in_chat and m.channel != 'NOTE' %}<span class="msg__channel"><i class="bi bi-{{ m.channel|channel_icon }}" aria-hidden="true"></i> {{ m.get_channel_display }}</span>{% endif %}
     {% if m.edited_at %}<span>{% translate "Edited" %}</span>{% endif %}
     {% if m.direction == "OUTBOUND" and m.delivery_status %}
-      <span class="msg__status" data-status>{% include "includes/status_badge.html" with status=m.delivery_status label=m.get_delivery_status_display %}</span>
-      {% if m.delivery_status == "FAILED" %}<span class="text-danger">{{ m.outbound.last_error }}</span>
-        {% if can_reply and m.conversation_id %}<form class="d-inline" method="post" action="{% url 'messaging:retry' m.conversation_id m.pk %}">{% csrf_token %}<button class="btn btn-sm btn-link p-0 align-baseline" type="submit">{% translate "Retry" %}</button></form>{% endif %}
-      {% endif %}
+      <span class="msg__status msg__status--{{ m.delivery_status|lower }}" data-status><i class="bi bi-{% if m.delivery_status == 'QUEUED' %}clock{% elif m.delivery_status == 'SENT' %}check2{% elif m.delivery_status == 'FAILED' %}x-circle{% else %}check2-all{% endif %}" aria-hidden="true"></i><span data-status-label>{{ m.get_delivery_status_display }}</span></span>
     {% endif %}
   </div>
+  {% if m.direction == "OUTBOUND" and m.delivery_status == "FAILED" %}
+  <div class="msg__failed">
+    {% if m.outbound.last_error %}<span>{{ m.outbound.last_error }}</span>{% endif %}
+    {% if can_reply and m.conversation_id %}<form method="post" action="{% url 'messaging:retry' m.conversation_id m.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {% translate "Retry" %}</button></form>{% endif %}
+  </div>
+  {% endif %}
 </li>

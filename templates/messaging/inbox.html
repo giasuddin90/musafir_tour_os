@@ -6,11 +6,14 @@
 {% block page_meta %}{% blocktranslate count n=channel_accounts|length %}{{ n }} channel active{% plural %}{{ n }} channels active{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% include "messaging/includes/inbox_head.html" %}{% endblock %}
 {% block content %}
-<p class="mf-lede">{% translate "Every WhatsApp and Messenger chat is saved here and linked to its lead. Reply from Musafir and the customer gets it in their app." %}</p>
 <div class="inbox">
   {% include "messaging/includes/conversation_list.html" %}
   <section class="mf-pane inbox__placeholder" aria-label="{% translate 'Conversation' %}">
-    {% include "includes/empty_state.html" with icon="chat-dots" text=_("Pick a conversation on the left to read the chat and reply.") %}
+    <div class="inbox__placeholder-body">
+      <i class="bi bi-chat-dots inbox__placeholder-icon" aria-hidden="true"></i>
+      <p class="inbox__placeholder-title">{% translate "Pick a conversation to read the chat and reply." %}</p>
+      <p class="mf-hint mb-0">{% translate "Every WhatsApp and Messenger chat is saved here and linked to its lead. Reply from Musafir and the customer gets it in their app." %}</p>
+    </div>
   </section>
 </div>
 {% endblock %}

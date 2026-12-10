@@ -9,6 +9,7 @@ from typing import Any
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
@@ -53,7 +54,11 @@ def message_json(m: Interaction) -> dict[str, Any]:
                 "id": a.pk,
                 "kind": a.kind,
                 "name": a.original_name or a.get_kind_display(),
-                "url": f"/inbox/{m.conversation_id}/attachments/{a.pk}/" if a.file else None,
+                "url": (
+                    reverse("messaging:attachment", args=[m.conversation_id, a.pk])
+                    if a.file and m.conversation_id
+                    else None
+                ),
                 "saved": a.saved_document_id is not None,
             }
             for a in m.attachments.all()
@@ -101,7 +106,7 @@ def inbox_poll(request: HttpRequest) -> JsonResponse:
                 "owner": owner,
                 "lead_stage": c.lead_stage,
                 "window_open": services.window_open(c.last_inbound_at),
-                "url": f"/inbox/{c.pk}/",
+                "url": reverse("messaging:conversation", args=[c.pk]),
             }
         )
     return JsonResponse(
