@@ -26,6 +26,14 @@ FIGURES: tuple[str, ...] = (
     "present_today",
 )
 FOCAL = "receivable"
+# Each tile's icon matches its sidebar link, so a figure and its page read as one thing.
+FIGURE_ICONS: dict[str, str] = {
+    "receivable": "receipt",
+    "net_profit": "graph-up",
+    "open_leads": "funnel",
+    "open_visa_cases": "passport",
+    "present_today": "person-check",
+}
 
 # "Needs attention" rows, most urgent first: key -> (label, tone, icon). Only counts above zero show.
 ATTENTION: dict[str, tuple[Any, str, str]] = {
@@ -48,9 +56,28 @@ SOURCES: tuple[tuple[str, str], ...] = (
     ("operations.view_servicecase", "operations.services"),
 )
 
-# Modules card: a group with more links than fit one row shows the first few, then "+N more".
-MODULES_FOLD_AFTER = 7
-MODULES_SHOWN = 6
+# Quick actions under the greeting: (label, url name, icon, permission). The permission is the
+# one the target page asks for, so a user never sees a link that answers 404. The sidebar keeps
+# every module; these are only the everyday jobs. "New lead" is the page's own header button.
+QUICK_ACTIONS: tuple[tuple[Any, str, str, str], ...] = (
+    (_("New invoice"), "sales:invoice-new", "receipt", "sales.add_invoice"),
+    (_("New customer"), "customers:new", "person-plus", "customers.add_customer"),
+    (_("Add expense"), "finance:expense-new", "wallet2", "finance.add_expense"),
+    (_("Bookings"), "operations:bookings", "airplane", "operations.view_servicecase"),
+    (_("Travel calendar"), "operations:calendar", "calendar3", "operations.view_servicecase"),
+    (_("Visa cases"), "operations:case-list", "passport", "operations.view_servicecase"),
+)
+
+# Pipeline bar shade per open stage: pale grey early, darker ink as a lead moves on, and the
+# brand orange only on the last stage before "Won" (the prototype's funnel).
+PIPELINE_SHADES: dict[str, str] = {
+    "NEW": "soft",
+    "CONTACTED": "soft",
+    "REQUIREMENT_COLLECTED": "mid",
+    "QUALIFIED": "mid",
+    "OFFER_SENT": "ink",
+    "FOLLOW_UP": "accent",
+}
 
 RECENT_INVOICES = 6
 TODAY_FOLLOW_UPS = 5
@@ -98,6 +125,9 @@ def _figures(cards: dict[str, dict[str, Any]], today: Any) -> list[dict[str, Any
         card["focal"] = key == FOCAL
         card["note"] = notes.get(key, "")
         card["loss"] = bool(card.get("money")) and card["value"] < 0
+        card["icon"] = FIGURE_ICONS[key]
+        # Icons stay neutral; only the focal figure takes the accent, and a loss the danger tone.
+        card["tone"] = "danger" if card["loss"] else "accent" if card["focal"] else ""
         if key == "net_profit" and card["loss"]:
             card["label"] = _("Net loss this month")
         figures.append(card)
@@ -114,21 +144,13 @@ def _attention(cards: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
-def _modules(user: Any) -> list[dict[str, Any]]:
-    """Sidebar groups for the Modules card, with long groups split into shown and folded links."""
-    from core.templatetags.menu import visible_menu
-
-    groups = []
-    for label, items in visible_menu(user):
-        fold = len(items) > MODULES_FOLD_AFTER
-        groups.append(
-            {
-                "label": label,
-                "items": items[:MODULES_SHOWN] if fold else items,
-                "more": items[MODULES_SHOWN:] if fold else [],
-            }
-        )
-    return groups
+def _quick_actions(user: Any) -> list[dict[str, Any]]:
+    """The quick actions the user's role may open, in the order of `QUICK_ACTIONS`."""
+    return [
+        {"label": label, "url": reverse(url_name), "icon": icon}
+        for label, url_name, icon, perm in QUICK_ACTIONS
+        if user.has_perm(perm)
+    ]
 
 
 def _pipeline(user: Any) -> dict[str, Any]:
@@ -144,17 +166,20 @@ def _pipeline(user: Any) -> dict[str, Any]:
         .values_list("stage", "n")
     )
     top = max(counts.values(), default=0) or 1
+    total = sum(counts.values())
     leads_url = reverse("crm:lead-list")
     rows = [
         {
             "label": LeadStage(stage).label,
             "count": counts.get(stage, 0),
             "max": top,
+            "share": round(counts.get(stage, 0) * 100 / total) if total else 0,
+            "shade": PIPELINE_SHADES[stage],
             "url": f"{leads_url}?stage={stage}",
         }
         for stage in OPEN_STAGES
     ]
-    return {"rows": rows, "total": sum(counts.values())}
+    return {"rows": rows, "total": total}
 
 
 def _follow_ups(user: Any, today: Any) -> dict[str, Any]:
@@ -188,7 +213,7 @@ def _recent_invoices(user: Any) -> list[Any]:
 
 
 def dashboard_context(user: Any) -> dict[str, Any]:
-    """Figure tiles, the attention list, panels and shortcut links for the home page."""
+    """Figure tiles, the attention list, panels and quick actions for the home page."""
     now = timezone.now()
     today = timezone.localdate()
     cards = _cards(user, today)
@@ -197,7 +222,7 @@ def dashboard_context(user: Any) -> dict[str, Any]:
         "figures": _figures(cards, today),
         "attention": _attention(cards),
         "attention_checked": any(key in cards for key in ATTENTION),
-        "modules": _modules(user),
+        "quick_actions": _quick_actions(user),
         "greeting": _greeting(now),
         "today": today,
         "now": now,

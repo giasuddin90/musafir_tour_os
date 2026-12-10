@@ -6,11 +6,20 @@
 {% block page_actions %}{% if perms.crm.add_lead %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New lead" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack dash-page">
-  <div class="mf-intro">
+  <div class="mf-intro dash-intro">
     <div>
       <h2 class="mf-intro__title">{{ greeting }}, {{ request.user.get_short_name }}</h2>
       <p class="mf-intro__lead">{{ today|date:"l, j F Y" }}{% if request.user.branch %} · {{ request.user.branch }}{% endif %}</p>
     </div>
+    {% if quick_actions %}
+    <nav class="dash-actions" aria-label="{% translate 'Quick actions' %}">
+      <ul class="dash-actions__list">
+        {% for a in quick_actions %}
+        <li><a class="dash-actions__link" href="{{ a.url }}"><i class="bi bi-{{ a.icon }}" aria-hidden="true"></i> {{ a.label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    {% endif %}
   </div>
 
   {% if figures %}
@@ -19,7 +28,10 @@
     <div class="dash-figures">
       {% for f in figures %}
       <a class="mf-stat mf-summary__item mf-summary__item--link dash-tile{% if f.focal %} dash-tile--focal{% endif %}{% if f.loss %} dash-tile--loss{% endif %}" href="{{ f.url }}">
-        <span class="mf-stat__label">{{ f.label }}</span>
+        <span class="mf-stat__head">
+          <span class="mf-stat__icon dash-tile__icon{% if f.tone %} mf-stat__icon--{{ f.tone }}{% endif %}" aria-hidden="true"><i class="bi bi-{{ f.icon }}"></i></span>
+          <span class="mf-stat__label">{{ f.label }}</span>
+        </span>
         <span class="mf-stat__value mf-summary__value dash-tile__value">{% if f.money %}{{ f.value|bdt:0 }}{% else %}{{ f.value }}{% endif %}</span>
         {% if f.note %}<span class="mf-summary__note">{{ f.note }}</span>{% endif %}
       </a>
@@ -49,7 +61,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="dash-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Nothing needs attention. No overdue invoices or follow-ups, and nothing waiting for approval." %}</p>
+      {% include "includes/empty_state.html" with icon="check2-circle" tone="success" text=_("Nothing needs attention. No overdue invoices or follow-ups, and nothing waiting for approval.") %}
       {% endif %}
     </section>
     {% endif %}
@@ -67,7 +79,7 @@
         <p class="dash-more">{% blocktranslate with shown=follow_ups.items|length total=follow_ups.total %}Showing the first {{ shown }} of {{ total }}.{% endblocktranslate %} <a href="{% url 'crm:followup-list' %}">{% translate "See them all" %}</a></p>
         {% endif %}
         {% else %}
-        <p class="dash-empty">{% translate "No follow-ups due today or overdue. Upcoming ones are on the follow-ups page." %}</p>
+        {% include "includes/empty_state.html" with icon="calendar-check" text=_("No follow-ups due today or overdue. Upcoming ones are on the follow-ups page.") %}
         {% endif %}
       </section>
     </div>
@@ -87,13 +99,12 @@
       <div class="table-responsive">
         <table class="table mf-table mf-list-cards table-hover align-middle mb-0 dash-inv">
           <caption class="visually-hidden">{% translate "The latest confirmed invoices" %}</caption>
-          <thead><tr><th scope="col">{% translate "Invoice" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Issued" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col" class="num">{% translate "Total" %}</th></tr></thead>
+          <thead><tr><th scope="col" class="dash-inv__no">{% translate "Invoice" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col" class="dash-inv__status">{% translate "Status" %}</th><th scope="col" class="num dash-inv__total">{% translate "Total" %}</th></tr></thead>
           <tbody>
           {% for inv in recent_invoices %}
             <tr>
-              <td class="dash-inv__no"><a class="mf-id stretched-link" href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv.number|default:inv }}</a></td>
+              <td class="dash-inv__no"><a class="mf-id stretched-link" href="{% url 'sales:invoice-detail' inv.pk %}">{{ inv.number|default:inv }}</a><span class="dash-inv__date mono"><span class="visually-hidden">{% translate "Issued" %} </span>{{ inv.issue_date|date:"d M Y" }}</span></td>
               <td class="dash-inv__cust"><span class="dash-inv__name" title="{{ inv.customer }}">{{ inv.customer }}</span></td>
-              <td class="dash-inv__date text-nowrap mono">{{ inv.issue_date|date:"d M Y" }}</td>
               <td class="dash-inv__status">{% if inv.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=inv.status %}{% endif %}</td>
               <td class="num dash-inv__total">{{ inv.total|bdt }}</td>
             </tr>
@@ -102,7 +113,7 @@
         </table>
       </div>
       {% else %}
-      <p class="dash-empty">{% translate "No confirmed invoices yet. They show here as soon as one is issued." %}</p>
+      {% include "includes/empty_state.html" with icon="receipt" text=_("No confirmed invoices yet. They show here as soon as one is issued.") %}
       {% endif %}
     </section>
     {% endif %}
@@ -119,42 +130,18 @@
           {% for row in pipeline.rows %}
           <li class="mf-bars__row mf-bars__row--stacked">
             <a class="mf-bars__name dash-pipe__name" href="{{ row.url }}">{{ row.label }}</a>
-            <span class="mf-bars__value">{{ row.count }}</span>
-            <progress class="mf-bar" value="{{ row.count }}" max="{{ row.max }}" aria-label="{{ row.label }}">{{ row.count }}</progress>
+            <span class="mf-bars__value dash-pipe__value">{{ row.count }}<span class="dash-pipe__share"> · {{ row.share }}%</span></span>
+            <progress class="mf-bar {% if row.shade == 'accent' %}mf-bar--accent{% else %}dash-pipe__bar--{{ row.shade }}{% endif %}" value="{{ row.count }}" max="{{ row.max }}" aria-label="{{ row.label }}">{{ row.count }}</progress>
           </li>
           {% endfor %}
         </ul>
         {% else %}
-        <p class="dash-empty">{% translate "No open leads. Leads from WhatsApp, Messenger and the lead form show here by stage." %}</p>
+        {% include "includes/empty_state.html" with icon="funnel" text=_("No open leads. Leads from WhatsApp, Messenger and the lead form show here by stage.") %}
         {% endif %}
       </section>
     </div>
     {% endif %}
   </div>
   {% endif %}
-
-  <section class="card mf-card" aria-labelledby="modulesHeading">
-    <header class="card-header mf-card__head">
-      <h2 id="modulesHeading" class="mf-card__title">{% translate "Modules" %}</h2>
-    </header>
-    <div class="card-body dash-modules">
-      {% for group in modules %}
-      <div class="dash-modules__group">
-        <h3 class="mf-label dash-modules__label">{{ group.label }}</h3>
-        <ul class="dash-modules__list">
-          {% for item in group.items %}{% include "core/_module_link.html" %}{% endfor %}
-          {% if group.more %}
-          <li class="dash-modules__more-item">
-            <details class="dash-modules__more">
-              <summary class="dash-modules__link dash-modules__toggle"><span class="visually-hidden">{{ group.label }}: </span>{% blocktranslate count n=group.more|length %}{{ n }} more{% plural %}{{ n }} more{% endblocktranslate %} <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
-              <ul class="dash-modules__list">{% for item in group.more %}{% include "core/_module_link.html" %}{% endfor %}</ul>
-            </details>
-          </li>
-          {% endif %}
-        </ul>
-      </div>
-      {% endfor %}
-    </div>
-  </section>
 </div>
 {% endblock %}

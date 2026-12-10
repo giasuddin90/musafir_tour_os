@@ -260,7 +260,12 @@ a.mf-stat:hover {
   color: var(--mf-success);
 }
 
-.mf-stat__icon--warning,
+/* Warning is a status, so it uses the warning tones; orange stays the brand accent. */
+.mf-stat__icon--warning {
+  background: var(--mf-warning-soft);
+  color: var(--mf-warning);
+}
+
 .mf-stat__icon--accent {
   background: var(--mf-accent-soft);
   color: var(--mf-accent-ink);
@@ -1092,6 +1097,12 @@ textarea.form-control {
   justify-content: center;
 }
 
+/* "All clear" empty states (nothing needs attention) say so in the success tone. */
+.mf-empty--success .mf-empty__icon {
+  background: var(--mf-success-soft);
+  color: var(--mf-success);
+}
+
 .mf-empty__text {
   margin-bottom: var(--mf-space-3);
 }
@@ -1893,8 +1904,10 @@ textarea.form-control {
     border-bottom: 0;
   }
 
-  /* Beats the shared `.mf-table` cell padding, which is written for real table rows. */
-  .mf-list-cards.mf-table > tbody > tr > td {
+  /* Beats the shared `.mf-table` cell padding, which is written for real table rows (inside a
+     card too, where the first and last cells get an extra inset). */
+  .mf-list-cards.mf-table > tbody > tr > td,
+  .mf-card .mf-list-cards.mf-table > tbody > tr > td {
     display: block;
     padding: 0;
     border: 0;
