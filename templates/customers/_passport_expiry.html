@@ -1,0 +1,1 @@
+{% load i18n %}{% if date %}{% if date < today %} <span class="mf-chip mf-chip--danger">{% translate "Expired" %}</span>{% elif date <= passport_warn_by %} <span class="mf-chip mf-chip--warning">{% translate "Expires soon" %}</span>{% endif %}{% endif %}

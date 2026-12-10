@@ -644,6 +644,76 @@ def customer_balance(customer: Any) -> Decimal:
     return sum((row.amount for row in customer_ledger_rows(customer)), ZERO)
 
 
+def customer_balances(customers: Any) -> dict[Any, Decimal]:
+    """`customer_balance()` for a page of customers, in a fixed number of grouped queries.
+
+    The customer list shows one balance per row; building every row's ledger would cost
+    several queries per customer. Each sum below mirrors one kind of `customer_ledger_rows()`
+    entry, and the tests pin the result to `customer_balance()`.
+    """
+    from django.db.models import ExpressionWrapper, F, Sum
+
+    from customers.constants import BalanceDirection
+    from customers.models import CustomerOpeningBalance
+    from sales.querysets import DEC
+
+    ids = [c.pk for c in customers]
+    balances: dict[Any, Decimal] = {pk: ZERO for pk in ids}
+
+    def add(qs: Any, key: str, expr: Any, sign: int) -> None:
+        rows = qs.order_by().values(key).annotate(total=Sum(expr, output_field=DEC))
+        for row in rows:
+            balances[row[key]] += sign * row["total"]
+
+    if not ids:
+        return balances
+    openings = CustomerOpeningBalance.objects.filter(customer_id__in=ids)
+    add(openings.filter(direction=BalanceDirection.CUSTOMER_OWES), "customer_id", "amount", 1)
+    add(openings.filter(direction=BalanceDirection.MUSAFIR_OWES), "customer_id", "amount", -1)
+    # A cancellation row reverses its invoice row, so only invoices still standing count.
+    standing = Invoice.objects.filter(customer_id__in=ids).filter(
+        Q(state=InvoiceState.CONFIRMED) | Q(state=InvoiceState.CANCELLED, cancelled_at__isnull=True)
+    )
+    at_confirm = ExpressionWrapper(
+        F("quantity") * F("unit_price") - F("discount") + F("vat_amount"), output_field=DEC
+    )
+    add(InvoiceLine.objects.filter(invoice__in=standing), "invoice__customer_id", at_confirm, 1)
+    of_customers = {"line__invoice__customer_id__in": ids}
+    add(
+        LineReissue.objects.filter(**of_customers, line__invoice__state=InvoiceState.CONFIRMED),
+        "line__invoice__customer_id",
+        F("customer_charge") + F("vat_amount"),
+        1,
+    )
+    add(
+        LineRefund.objects.filter(**of_customers, status=RefundStatus.APPROVED),
+        "line__invoice__customer_id",
+        F("revenue_reversed") + F("vat_reversed"),
+        -1,
+    )
+    payments = Payment.objects.filter(customer_id__in=ids).exclude(
+        method=CustomerPaymentMethod.CUSTOMER_CREDIT
+    )
+    add(payments, "customer_id", "amount", -1)
+    add(CustomerRefundPayout.objects.filter(customer_id__in=ids), "customer_id", "amount", 1)
+    return balances
+
+
+def customer_invoice_summary(customer: Any) -> dict[str, Any]:
+    """Outstanding and overdue figures for one customer's invoices (the profile's balance tile)."""
+    from sales.querysets import invoice_summary
+
+    qs = Invoice.objects.with_totals().filter(customer=customer)
+    return invoice_summary(qs, timezone.localdate())
+
+
+def ledger_totals(rows: list[LedgerRow]) -> dict[str, Decimal]:
+    """Totals for the ledger page: what raised the balance, what lowered it, and the balance."""
+    charged = sum((row.amount for row in rows if row.amount > 0), ZERO)
+    credited = sum((-row.amount for row in rows if row.amount < 0), ZERO)
+    return {"charged": charged, "credited": credited, "balance": charged - credited}
+
+
 def customer_credit(customer: Any) -> Decimal:
     """Unallocated payments + approved refunds owed + opening owed to the customer − credit used − payouts."""
     from django.db.models import Sum

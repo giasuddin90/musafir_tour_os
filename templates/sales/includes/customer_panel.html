@@ -1,16 +1,17 @@
-{% load i18n money %}{% if mode == "actions" %}{% if perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}?customer={{ customer.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}{% if perms.sales.add_payment %}<a class="btn btn-outline-secondary" href="{% url 'sales:payment-new' %}?customer={{ customer.pk }}">{% translate "Record payment" %}</a>{% endif %}
-{% elif mode == "bookings" and sales_panel %}{% if sales_panel.lines %}<div class="table-responsive mf-table-wrap">
+{% load i18n money %}{% if mode == "actions" %}{% if perms.sales.add_payment %}<a class="btn btn-outline-secondary d-none d-sm-inline-flex" href="{% url 'sales:payment-new' %}?customer={{ customer.pk }}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Record payment" %}</a>{% endif %}{% if perms.sales.add_invoice %}<a class="btn btn-primary" href="{% url 'sales:invoice-new' %}?customer={{ customer.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
+{% elif mode == "menu" %}{% if perms.sales.add_payment %}<a class="mf-menu__item d-sm-none" href="{% url 'sales:payment-new' %}?customer={{ customer.pk }}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Record payment" %}</a>{% endif %}
+{% elif mode == "bookings" and sales_panel %}{% if sales_panel.lines %}<div class="table-responsive">
   <table class="table mf-table table-hover align-middle mb-0 inv-list inv-list--book cust-bookings">
     <caption class="visually-hidden">{% translate "Bookings" %}</caption>
-    <thead><tr><th scope="col">{% translate "Service" %}</th><th scope="col">{% translate "Invoice" %}</th><th scope="col">{% translate "Travel" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+    <thead><tr><th scope="col">{% translate "Service" %}</th><th scope="col">{% translate "Invoice" %}</th><th scope="col">{% translate "Travel" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
     <tbody>{% for line in sales_panel.lines %}
       <tr>
-        <td class="book__svc"><span class="inv-list__name">{{ line.description }}</span><span class="inv-list__sub">{{ line.get_service_type_display }}</span></td>
+        <td class="book__svc"><span class="inv-list__name">{{ line.description }}</span>{% with kind=line.get_service_type_display %}{% if kind not in line.description %}<span class="inv-list__sub">{{ kind }}</span>{% endif %}{% endwith %}</td>
         <td class="book__no" data-label="{% translate 'Invoice' %}"><a class="mf-id stretched-link" href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice }}</a></td>
-        <td class="book__travel text-nowrap" data-label="{% translate 'Travel' %}">{{ line.travel_date|date:"d M Y"|default:"—" }}</td>
-        <td class="num book__amt" data-label="{% translate 'Amount' %}">{{ line.current_total|bdt }}</td>
+        <td class="book__travel text-nowrap" data-label="{% translate 'Travel' %}">{% if line.travel_date %}{{ line.travel_date|date:"d M Y" }}{% else %}<span class="text-body-secondary">{% translate "Not set" %}</span>{% endif %}</td>
         <td class="book__status">{% include "includes/status_badge.html" with status=line.status %}</td>
+        <td class="num book__amt" data-label="{% translate 'Amount' %}">{{ line.current_total|bdt }}</td>
       </tr>{% endfor %}
     </tbody>
   </table>
-</div>{% else %}<div class="card-body">{% include "includes/empty_state.html" with icon="airplane" text=_("No bookings yet.") %}</div>{% endif %}{% endif %}
+</div>{% else %}<div class="cust-tab-body">{% include "includes/empty_state.html" with icon="airplane" text=_("No bookings yet. Create an invoice to add the first one.") %}</div>{% endif %}{% endif %}

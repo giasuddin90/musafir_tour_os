@@ -1,0 +1,728 @@
+/* Customers: list pane rows, the profile header, summary strip, tabs and tab panels.
+   The split layout itself (`crm-split--list-left`) is shared with the lead list and stays in
+   crm.css. */
+
+/* ---------- Header actions ---------- */
+.cust-head__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-accent-soft);
+  color: var(--mf-orange-ink);
+  font-size: var(--mf-text-2xs);
+  font-weight: 700;
+  line-height: var(--mf-leading-snug);
+}
+
+/* ---------- List pane ---------- */
+.cust-row {
+  align-items: center;
+}
+
+.cust-row__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mf-space-2);
+}
+
+/* Settled rows stay quiet; only money owed either way gets a figure. */
+.cust-row__bal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  font-size: var(--mf-text-xs);
+  color: var(--mf-ink-3);
+  white-space: nowrap;
+}
+
+.cust-row__bal--due,
+.cust-row__bal--credit {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cust-row__bal--due {
+  color: var(--mf-orange-ink);
+}
+
+.cust-row__bal--credit {
+  color: var(--mf-info);
+}
+
+.cust-row__bal small {
+  font-family: var(--mf-font);
+  font-size: var(--mf-text-2xs);
+  font-weight: 500;
+  color: var(--mf-ink-2);
+}
+
+.cust-pane__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+}
+
+.cust-pane__count {
+  font-size: var(--mf-text-xs);
+  color: var(--mf-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The shared pager is compact; on a phone its links are full 44px tap targets. */
+.cust-pane__foot .page-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--mf-control-height);
+}
+
+@media (min-width: 576px) {
+  .cust-pane__foot .page-link {
+    min-height: 0;
+  }
+}
+
+.cust-placeholder {
+  justify-content: center;
+  min-height: 24rem;
+}
+
+@media (max-width: 991.98px) {
+  .cust-placeholder {
+    display: none;
+  }
+}
+
+/* ---------- Profile header ---------- */
+/* The profile column's width depends on the sidebar and the list pane, not just the screen,
+   so the summary strip responds to the column (container queries below). */
+.cust-main {
+  min-width: 0;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+}
+
+.cust-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mf-space-3) var(--mf-space-4);
+}
+
+.cust-hero__back {
+  flex-shrink: 0;
+}
+
+.cust-hero__who {
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+}
+
+.cust-hero__name {
+  margin: 0;
+  font-size: var(--mf-text-2xl);
+  font-weight: 700;
+  line-height: var(--mf-leading-tight);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cust-hero__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cust-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.cust-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1) var(--mf-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.cust-contact li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cust-contact .bi {
+  color: var(--mf-ink-3);
+}
+
+.cust-contact a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cust-contact a:hover,
+.cust-contact a:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
+.cust-contact__email a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phone: the call and email links are full tap targets; the main button takes the row. */
+@media (max-width: 575.98px) {
+  .cust-contact a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--mf-control-height);
+  }
+
+  .cust-hero__actions {
+    width: 100%;
+  }
+
+  .cust-hero__actions .btn-primary {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- Summary strip: the balance leads ---------- */
+.cust-balance {
+  grid-column: 1 / -1;
+}
+
+.cust-balance__value {
+  font-size: var(--mf-text-2xl);
+}
+
+.cust-balance__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1) var(--mf-space-3);
+  font-size: var(--mf-text-sm);
+  color: var(--mf-ink-2);
+}
+
+/* We owe the customer: info colours, and the label says so in words. */
+.cust-balance--credit {
+  background: var(--mf-info-soft);
+  border-color: var(--mf-info-line);
+}
+
+.cust-balance--credit .mf-stat__label,
+.cust-balance--credit .cust-balance__value {
+  color: var(--mf-info);
+}
+
+.cust-summary__none {
+  font-family: var(--mf-font);
+  color: var(--mf-ink-3);
+}
+
+/* A crore-sized figure may wrap rather than overflow its tile. */
+.cust-summary .mf-summary__value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 35.98rem) {
+  .cust-summary .mf-stat {
+    gap: var(--mf-space-1);
+  }
+
+  .cust-summary .mf-summary__value:not(.cust-balance__value) {
+    font-size: var(--mf-text-md);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .cust-balance__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--mf-control-height);
+  }
+}
+
+@container (min-width: 40rem) {
+  .cust-summary--money {
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  }
+
+  .cust-summary--money .cust-balance {
+    grid-column: auto;
+  }
+}
+
+/* ---------- Tabs ---------- */
+.cust-tabs {
+  display: flex;
+  gap: var(--mf-space-1);
+  padding: 0 var(--mf-space-3);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--mf-border);
+  scrollbar-width: thin;
+}
+
+.cust-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 3rem;
+  margin-bottom: -1px;
+  padding: 0 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--mf-ink-2);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--mf-duration-fast) var(--mf-ease),
+    border-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.cust-tabs__item:hover {
+  color: var(--mf-ink);
+}
+
+/* The strip clips overflow, so the focus ring sits inside the tab. */
+.cust-tabs__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.cust-tabs__item[aria-current="page"] {
+  color: var(--mf-ink);
+  font-weight: 700;
+  border-bottom-color: var(--mf-accent);
+}
+
+.cust-tabs__count {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tab panels ---------- */
+.cust-tab-body {
+  padding: var(--mf-space-4);
+}
+
+.cust-tab-foot {
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-top: 1px solid var(--mf-border);
+}
+
+.cust-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-5);
+}
+
+.cust-stack .mf-label,
+.cust-details .mf-label {
+  margin-bottom: var(--mf-space-2);
+}
+
+/* Travellers: on a phone each row is a card (name across the top, passport and expiry under it). */
+@media (max-width: 767.98px) {
+  .cust-travellers tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "name name"
+      "passport expiry"
+      "nid nid";
+  }
+
+  .cust-trav__name { grid-area: name; }
+
+  .cust-trav__passport { grid-area: passport; }
+
+  .cust-trav__expiry { grid-area: expiry; }
+
+  .cust-trav__nid { grid-area: nid; }
+}
+
+.cust-trav__expiry .mf-chip {
+  margin-left: var(--mf-space-1);
+}
+
+/* Documents, leads, follow-ups and conversations: one compact row each, the title is the link. */
+.cust-docs,
+.cust-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cust-docs__item,
+.cust-list__item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-3) 0;
+  border-top: 1px solid var(--mf-border);
+}
+
+.cust-docs__item:first-child,
+.cust-list__item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.cust-docs__icon,
+.cust-list__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-md);
+}
+
+.cust-docs__body,
+.cust-list__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.cust-docs__title,
+.cust-list__title {
+  color: var(--mf-ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.cust-docs__title:hover,
+a.cust-list__title:hover {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
+.cust-docs__who {
+  color: var(--mf-ink-2);
+  font-weight: 400;
+}
+
+.cust-docs__meta,
+.cust-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mf-space-3);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.cust-docs__expiry,
+.cust-list__aside {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+@media (max-width: 575.98px) {
+  .cust-docs__item,
+  .cust-list__item {
+    flex-wrap: wrap;
+  }
+
+  .cust-docs__expiry,
+  .cust-list__aside {
+    margin-left: calc(2rem + var(--mf-space-3));
+  }
+}
+
+/* ---------- Activity: a compact note composer above the timeline ---------- */
+.cust-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+  margin-bottom: var(--mf-space-4);
+  padding-bottom: var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-border);
+}
+
+.cust-composer .mf-field {
+  margin-bottom: 0;
+}
+
+.cust-composer__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-2);
+}
+
+.cust-composer__kind {
+  flex: 1 1 12rem;
+}
+
+.cust-composer__channel {
+  flex: 1 1 9rem;
+}
+
+.cust-composer__save {
+  flex: 0 0 auto;
+}
+
+/* ---------- Details ---------- */
+.cust-details {
+  display: grid;
+  gap: var(--mf-space-5);
+}
+
+@media (min-width: 1200px) {
+  .cust-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cust-details__notes {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--mf-ink);
+}
+
+.cust-consent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-2);
+  margin-top: var(--mf-space-3);
+}
+
+.cust-consent__field {
+  flex: 1 1 9rem;
+}
+
+.cust-consent .mf-field {
+  margin-bottom: 0;
+}
+
+/* ---------- Ledger page ---------- */
+@media (min-width: 992px) {
+  .cust-summary--ledger {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .cust-summary--ledger .cust-balance {
+    grid-column: auto;
+  }
+}
+
+.cust-ledger__hint {
+  padding: var(--mf-space-3) var(--mf-space-4) 0;
+}
+
+.cust-led__credit {
+  color: var(--mf-success);
+}
+
+.cust-led__balance {
+  font-weight: 600;
+}
+
+.cust-led__cr {
+  color: var(--mf-info);
+  font-family: var(--mf-font);
+  font-size: var(--mf-text-xs);
+  text-decoration: none;
+}
+
+/* Phone: the entry across the top; its date, the one amount it moved and the balance under it. */
+@media (max-width: 767.98px) {
+  .cust-ledger tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "entry entry"
+      "date move"
+      ". balance";
+  }
+
+  .cust-led__entry { grid-area: entry; }
+
+  .cust-led__date { grid-area: date; align-self: end; }
+
+  .cust-led__move { grid-area: move; }
+
+  .cust-led__balance { grid-area: balance; }
+
+  .cust-ledger td.cust-led__move:empty {
+    display: none;
+  }
+}
+
+/* ---------- Upload form: one short card ---------- */
+.cust-upload {
+  max-width: 40rem;
+}
+
+/* ---------- Duplicates: the two records side by side, each with its own "keep" step ---------- */
+.cust-dup__intro {
+  max-width: 75ch;
+}
+
+.cust-dup__pair {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+@media (min-width: 768px) {
+  .cust-dup__pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cust-dup__rec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  min-width: 0;
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-surface-alt);
+}
+
+.cust-dup__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+  color: var(--mf-ink);
+  font-size: var(--mf-text-lg);
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.cust-dup__name:hover,
+.cust-dup__name:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
+.cust-dup__confirm > summary {
+  list-style: none;
+}
+
+.cust-dup__confirm > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cust-dup__confirm[open] > summary {
+  margin-bottom: var(--mf-space-2);
+}
+
+.cust-dup__ask {
+  padding: var(--mf-space-3);
+  border: 1px solid var(--mf-danger-line);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-danger-soft);
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+}
+
+.cust-dup__foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 575.98px) {
+  .cust-dup__name {
+    min-height: var(--mf-control-height);
+  }
+
+  .cust-dup__confirm .btn,
+  .cust-dup__foot form,
+  .cust-dup__foot .btn {
+    width: 100%;
+  }
+}
+
+/* ---------- Due for a repeat service ---------- */
+.cust-rep__ch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+  margin: 0 var(--mf-space-2) var(--mf-space-1) 0;
+  font-size: var(--mf-text-sm);
+  white-space: nowrap;
+}
+
+.cust-rep__act {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Phone: name and phone across the top, then booking and date, owner and consent, the action last. */
+@media (max-width: 767.98px) {
+  .cust-rep tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "who who"
+      "booking date"
+      "owner consent"
+      "act act";
+  }
+
+  .cust-rep__who { grid-area: who; }
+
+  .cust-rep__booking { grid-area: booking; }
+
+  .cust-rep__date { grid-area: date; }
+
+  .cust-rep__owner { grid-area: owner; }
+
+  .cust-rep__consent { grid-area: consent; }
+
+  .cust-rep__act { grid-area: act; }
+
+  .cust-rep a.mf-cell__main,
+  .cust-rep a.mf-id {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--mf-control-height);
+  }
+
+  .mf-list-cards.mf-table > tbody > tr > td.cust-rep__act {
+    text-align: left;
+  }
+
+  .cust-rep__act .btn {
+    width: 100%;
+  }
+}

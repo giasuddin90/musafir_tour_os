@@ -1,19 +1,29 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Possible duplicates" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/customers.css' %}">{% endblock %}
 {% block page_title %}{% translate "Possible duplicates" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=flags|length %}{{ n }} to review{% plural %}{{ n }} to review{% endblocktranslate %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'customers:list' %}" aria-label="{% translate 'All customers' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "All customers" %}</span></a>{% endblock %}
 {% block content %}
-<p class="text-body-secondary">{% translate "Nothing is merged automatically. Choose which record to keep; everything from the other moves to it." %}</p>
-{% for flag in flags %}
-<section class="card mf-card"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
-  <div><strong>{% translate "Matched on" %}:</strong> {{ flag.get_matched_on_display }}<br>
-    <a href="{% url 'customers:detail' flag.customer_a.pk %}">{{ flag.customer_a }}</a> {{ flag.customer_a.primary_phone }} &nbsp;~&nbsp;
-    <a href="{% url 'customers:detail' flag.customer_b.pk %}">{{ flag.customer_b }}</a> {{ flag.customer_b.primary_phone }}</div>
-  <div class="d-flex gap-2 flex-wrap">
-    <form method="post" action="{% url 'customers:merge' flag.pk %}">{% csrf_token %}<input type="hidden" name="keep" value="{{ flag.customer_a_id }}"><button class="btn btn-sm btn-outline-primary" type="submit">{% blocktranslate with n=flag.customer_a %}Keep {{ n }}{% endblocktranslate %}</button></form>
-    <form method="post" action="{% url 'customers:merge' flag.pk %}">{% csrf_token %}<input type="hidden" name="keep" value="{{ flag.customer_b_id }}"><button class="btn btn-sm btn-outline-primary" type="submit">{% blocktranslate with n=flag.customer_b %}Keep {{ n }}{% endblocktranslate %}</button></form>
-    <form method="post" action="{% url 'customers:not-duplicate' flag.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Not a duplicate" %}</button></form>
-  </div>
-</div></section>
-{% empty %}{% include "includes/empty_state.html" with icon="people" text=_("No open duplicate flags.") %}{% endfor %}
+<div class="mf-stack">
+  <p class="mf-hint cust-dup__intro">{% translate "Nothing is merged automatically. Keep the right record and everything from the other moves to it, or mark the pair as not a duplicate." %}</p>
+  {% for flag in flags %}
+  <section class="card mf-card cust-dup" aria-labelledby="dup-h-{{ flag.pk }}">
+    <div class="card-header mf-card__head">
+      <h2 class="mf-card__title" id="dup-h-{{ flag.pk }}">{% blocktranslate with what=flag.get_matched_on_display|lower %}Same {{ what }}{% endblocktranslate %}</h2>
+      <span class="cust-pane__count">{% blocktranslate with d=flag.created_at|date:"d M Y" %}Flagged {{ d }}{% endblocktranslate %}</span>
+    </div>
+    <div class="card-body cust-dup__pair">
+      {% include "customers/_dup_record.html" with c=flag.customer_a other=flag.customer_b %}
+      {% include "customers/_dup_record.html" with c=flag.customer_b other=flag.customer_a %}
+    </div>
+    <div class="card-footer cust-dup__foot">
+      <form method="post" action="{% url 'customers:not-duplicate' flag.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Not a duplicate" %}</button></form>
+    </div>
+  </section>
+  {% empty %}
+  <div class="card mf-card">{% include "includes/empty_state.html" with icon="intersect" text=_("No possible duplicates to review. New ones appear here when a customer is added with a phone or email that is already on file.") %}</div>
+  {% endfor %}
+</div>
 {% endblock %}

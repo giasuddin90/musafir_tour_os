@@ -1,12 +1,52 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Traveller" %}{% endblock %}
-{% block page_title %}{% translate "Traveller" %}{% endblock %}
-{% block page_meta %}{{ customer }}{% endblock %}
+{% block title %}{% if form.instance.pk %}{{ form.instance.full_name }}{% else %}{% translate "Add traveller" %}{% endif %}{% endblock %}
+{% block page_title %}{% if form.instance.pk %}{{ form.instance.full_name }}{% else %}{% translate "Add traveller" %}{% endif %}{% endblock %}
+{% block page_meta %}<a href="{% url 'customers:detail' customer.pk %}?tab=travellers">{{ customer }}</a>{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-8"><form method="post" class="card mf-card"><div class="card-body">
-  {% csrf_token %}{% include "includes/form_errors.html" %}
-  <div class="row">{% for field in form %}<div class="col-md-6">{% include "includes/form_field.html" %}</div>{% endfor %}</div>
-  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}">{% translate "Cancel" %}</a></div>
-</div></form></div></div>
+<form method="post" class="mf-form-stack">
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-person">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-person">{% translate "Traveller" %}</h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.full_name %}
+        {% include "includes/form_field.html" with field=form.relation %}
+      </div>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.gender %}
+        {% include "includes/form_field.html" with field=form.date_of_birth %}
+        {% include "includes/form_field.html" with field=form.nationality %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-passport">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-passport">{% translate "Passport" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.passport_number %}
+        {% include "includes/form_field.html" with field=form.passport_issue_date %}
+        {% include "includes/form_field.html" with field=form.passport_expiry_date %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-nid">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-nid">{% translate "National ID" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.nid_number %}
+      </div>
+    </div>
+  </section>
+
+  <div class="mf-form-foot mf-form-foot--sticky">
+    <a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}?tab=travellers">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if form.instance.pk %}{% translate "Save changes" %}{% else %}{% translate "Add traveller" %}{% endif %}</button>
+  </div>
+</form>
 {% endblock %}

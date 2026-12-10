@@ -1,4 +1,4 @@
-{% load i18n core_tags %}<aside class="mf-pane crm-split__list" aria-label="{% translate 'Customer list' %}">
+{% load i18n core_tags money %}<aside class="mf-pane crm-split__list cust-pane" aria-label="{% translate 'Customer list' %}">
   <div class="mf-pane__head">
     <form method="get" action="{% url 'customers:list' %}" role="search">
       {% if request.GET.type %}<input type="hidden" name="type" value="{{ request.GET.type }}">{% endif %}
@@ -16,18 +16,22 @@
     <ul class="mf-rows">
       {% for c in rows %}
       <li>
-        <a class="mf-row{% if customer and c.pk == customer.pk %} mf-row--active{% endif %}" href="{% url 'customers:detail' c.pk %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"{% if customer and c.pk == customer.pk %} aria-current="page"{% endif %}>
+        <a class="mf-row cust-row{% if customer and c.pk == customer.pk %} mf-row--active{% endif %}" href="{% url 'customers:detail' c.pk %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"{% if customer and c.pk == customer.pk %} aria-current="page"{% endif %}>
           <span class="mf-avatar mf-avatar--{% if c.customer_type == 'CORPORATE' %}info{% elif c.customer_type == 'FAMILY' %}success{% else %}soft{% endif %}" aria-hidden="true">{{ c.name|initials }}</span>
           <span class="mf-row__main">
-            <span class="mf-row__name">{{ c.name }}</span>
-            <span class="mf-row__sub">{{ c.get_customer_type_display }}{% if c.city %} · {{ c.city }}{% endif %}</span>
+            <span class="mf-row__name" title="{{ c.name }}">{{ c.name }}</span>
+            <span class="mf-row__sub cust-row__sub">{% if c.primary_phone %}<span class="mono">{{ c.primary_phone }}</span>{% endif %}<span>{{ c.city|default:c.get_customer_type_display }}</span></span>
           </span>
-          <span class="mf-row__aside">{{ c.branch.code }}</span>
+          {% if c.pane_balance is not None %}
+          <span class="cust-row__bal{% if c.pane_balance > 0 %} cust-row__bal--due{% elif c.pane_balance < 0 %} cust-row__bal--credit{% endif %}">
+            {% if c.pane_balance > 0 %}{{ c.pane_balance|bdt }}<small>{% translate "due" %}</small>{% elif c.pane_balance < 0 %}{{ c.pane_balance|bdt|cut:"-" }}<small>{% translate "we owe" %}</small>{% else %}{% translate "Settled" %}{% endif %}
+          </span>
+          {% endif %}
         </a>
       </li>
-      {% empty %}<li>{% include "includes/empty_state.html" with icon="people" text=_("No customers match.") %}</li>{% endfor %}
+      {% empty %}<li>{% if request.GET.q or request.GET.type %}{% include "includes/empty_state.html" with icon="search" text=_("No customers match this search. Try a phone number, or clear the search.") %}{% else %}{% include "includes/empty_state.html" with icon="people" text=_("No customers yet. Add the first one with New customer.") %}{% endif %}</li>{% endfor %}
     </ul>
   </div>
-  {% if paginate and page_obj.has_other_pages %}<div class="mf-pane__foot">{% include "includes/pagination.html" %}</div>
+  {% if paginate and page_obj.has_other_pages %}<div class="mf-pane__foot cust-pane__foot"><span class="cust-pane__count">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=page_obj.paginator.count %}{{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>{% include "includes/pagination.html" %}</div>
   {% elif not paginate %}<div class="mf-pane__foot text-center"><a class="small fw-semibold" href="{% url 'customers:list' %}{% if filter_qs %}?{{ filter_qs }}{% endif %}">{% translate "Browse all customers" %}</a></div>{% endif %}
 </aside>

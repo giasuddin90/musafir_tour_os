@@ -2089,3 +2089,66 @@ textarea.form-control {
     flex: 1 1 auto;
   }
 }
+
+/* ---------- Form sections ----------
+   A long form as a column of titled cards: `.mf-form-stack` > `.mf-card.mf-form-sec`, the title
+   in `.mf-form-sec__title` (with `.mf-optional` after it), fields in `.mf-form-grid`. End with
+   `.mf-form-foot`; its `--sticky` variant keeps Cancel and Save in reach at the bottom of a phone
+   screen. (The vendor form still uses its own `ven-sec` copy of this.) */
+.mf-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+  max-width: 60rem;
+}
+
+.mf-form-stack > .mf-card {
+  margin-bottom: 0;
+}
+
+.mf-form-sec .card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
+}
+
+.mf-form-sec .mf-field {
+  margin-bottom: 0;
+}
+
+.mf-form-sec__title {
+  margin: 0;
+  font-size: var(--mf-text-lg);
+  font-weight: 700;
+}
+
+.mf-form-sec__hint {
+  max-width: 75ch;
+  margin: calc(var(--mf-space-2) * -1) 0 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.mf-optional {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-sm);
+  font-weight: 400;
+}
+
+.mf-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: var(--mf-space-4);
+}
+
+@media (max-width: 575.98px) {
+  .mf-form-foot--sticky {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--mf-z-sticky);
+    margin: 0 calc(var(--mf-space-4) * -1);
+    padding: var(--mf-space-3) var(--mf-space-4);
+    background: var(--mf-bg);
+    border-top: 1px solid var(--mf-border);
+  }
+}

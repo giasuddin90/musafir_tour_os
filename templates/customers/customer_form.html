@@ -1,35 +1,87 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% if is_new %}{% translate "New customer" %}{% else %}{{ customer }}{% endif %}{% endblock %}
-{% block page_title %}{% if is_new %}{% translate "New customer" %}{% else %}{% blocktranslate with name=customer %}Edit {{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
+{% block title %}{% if is_new %}{% translate "New customer" %}{% else %}{% blocktranslate with name=customer %}Edit {{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
+{% block page_title %}{% if is_new %}{% translate "New customer" %}{% else %}{{ customer }}{% endif %}{% endblock %}
+{% block page_meta %}{% if not is_new %}{% translate "Edit details" %}{% endif %}{% endblock %}
 {% block content %}
-<form method="post" class="row" data-module="search" data-duplicate-url="{% url 'customers:api-duplicate-check' %}">
+<form method="post" class="mf-form-stack" data-module="search" data-duplicate-url="{% url 'customers:api-duplicate-check' %}">
   {% csrf_token %}
-  <div class="col-lg-8">
-    {% if matches %}
-      <div class="mf-warning-box mb-3" role="alert">
-        <p class="mb-1"><strong>{% translate "Possible duplicate." %}</strong> {% translate "These customers have the same phone or email:" %}</p>
-        <ul class="mb-2">{% for m in matches %}<li><a href="{% url 'customers:detail' m.pk %}">{{ m.name }}</a> {{ m.primary_phone }}</li>{% endfor %}</ul>
-        <div class="form-check"><input class="form-check-input" type="checkbox" name="confirm_duplicate" id="confirm-dup" value="1"><label class="form-check-label" for="confirm-dup">{% translate "Create a new customer anyway (a duplicate flag is recorded)" %}</label></div>
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
+  {% if matches %}
+  <div class="mf-warning-box" role="alert">
+    <p class="mb-1"><strong>{% translate "Possible duplicate." %}</strong> {% translate "These customers have the same phone or email. Open one to use it instead, or tick the box to add a new customer anyway." %}</p>
+    <ul class="mb-2">{% for m in matches %}<li><a href="{% url 'customers:detail' m.pk %}">{{ m.name }}</a> <span class="mono">{{ m.primary_phone }}</span></li>{% endfor %}</ul>
+    <div class="form-check"><input class="form-check-input" type="checkbox" name="confirm_duplicate" id="confirm-dup" value="1"><label class="form-check-label" for="confirm-dup">{% translate "Create a new customer anyway (a duplicate flag is recorded)" %}</label></div>
+  </div>
+  {% endif %}
+  <div class="mf-warning-box" data-duplicate-result hidden aria-live="polite"></div>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-who">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-who">{% translate "Customer" %}</h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.name %}
+        {% include "includes/form_field.html" with field=form.customer_type %}
       </div>
-    {% endif %}
-    <div class="mf-warning-box mb-3" data-duplicate-result hidden aria-live="polite"></div>
-    <div class="card mf-card"><div class="card-body">
-      {% include "includes/form_errors.html" %}
-      <div class="row">{% for field in form %}{% if not field.name|slice:":8" == "opening_" %}<div class="col-md-6">{% include "includes/form_field.html" %}</div>{% endif %}{% endfor %}</div>
-    </div></div>
-    {% if is_new %}
-    <fieldset class="card mf-card"><div class="card-body">
-      <legend class="h6">{% translate "Old due (opening balance)" %}</legend>
-      <div class="row">
-        <div class="col-md-6">{% include "includes/form_field.html" with field=form.opening_direction %}</div>
-        <div class="col-md-6">{% include "includes/form_field.html" with field=form.opening_amount %}</div>
-        <div class="col-md-6">{% include "includes/form_field.html" with field=form.opening_as_of %}</div>
-        <div class="col-md-6">{% include "includes/form_field.html" with field=form.opening_note %}</div>
+    </div>
+  </section>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-contact">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-contact">{% translate "Contact" %}</h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.primary_phone %}
+        {% include "includes/form_field.html" with field=form.email %}
       </div>
-    </div></fieldset>
-    {% endif %}
-    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button><a class="btn btn-outline-secondary" href="{% if customer %}{% url 'customers:detail' customer.pk %}{% else %}{% url 'customers:list' %}{% endif %}">{% translate "Cancel" %}</a></div>
+      {% include "includes/form_field.html" with field=form.address %}
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.city %}
+        {% include "includes/form_field.html" with field=form.country %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-corp">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-corp">{% translate "Company billing" %} <span class="mf-optional">{% translate "corporate customers only" %}</span></h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.corporate_contact_person %}
+        {% include "includes/form_field.html" with field=form.corporate_billing_email %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-dates">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-dates">{% translate "Dates and notes" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+      <p class="mf-form-sec__hint">{% translate "Birthday and anniversary greetings go out only to customers who agreed to messages." %}</p>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.date_of_birth %}
+        {% include "includes/form_field.html" with field=form.anniversary %}
+      </div>
+      {% include "includes/form_field.html" with field=form.notes %}
+    </div>
+  </section>
+
+  {% if is_new %}
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-opening">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-opening">{% translate "Old due (opening balance)" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+      <p class="mf-form-sec__hint">{% translate "Only for money owed from before this system. It becomes the first line of the customer ledger." %}</p>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.opening_direction %}
+        {% include "includes/form_field.html" with field=form.opening_amount %}
+        {% include "includes/form_field.html" with field=form.opening_as_of %}
+      </div>
+      {% include "includes/form_field.html" with field=form.opening_note %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="mf-form-foot mf-form-foot--sticky">
+    <a class="btn btn-outline-secondary" href="{% if customer %}{% url 'customers:detail' customer.pk %}{% else %}{% url 'customers:list' %}{% endif %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if is_new %}{% translate "Add customer" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
   </div>
 </form>
 {% endblock %}

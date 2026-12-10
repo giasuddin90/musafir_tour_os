@@ -1,0 +1,16 @@
+{% load i18n %}<article class="cust-dup__rec" aria-labelledby="dup-{{ flag.pk }}-{{ c.pk }}">
+  <a class="cust-dup__name" id="dup-{{ flag.pk }}-{{ c.pk }}" href="{% url 'customers:detail' c.pk %}">{{ c.name }}</a>
+  <dl class="mf-facts">
+    <div><dt>{% translate "Phone" %}</dt><dd class="mono">{{ c.primary_phone|default:"—" }}</dd></div>
+    <div><dt>{% translate "Email" %}</dt><dd class="text-break">{{ c.email|default:"—" }}</dd></div>
+    <div><dt>{% translate "Type" %}</dt><dd>{{ c.get_customer_type_display }}</dd></div>
+    <div><dt>{% translate "Added" %}</dt><dd class="mono">{{ c.created_at|date:"d M Y" }}</dd></div>
+  </dl>
+  <details class="cust-dup__confirm">
+    <summary class="btn btn-outline-secondary">{% translate "Keep this record" %}</summary>
+    <div class="cust-dup__ask" role="group" aria-label="{% translate 'Confirm merge' %}">
+      <p class="mb-2">{% blocktranslate with keep=c.name gone=other.name %}Everything from {{ gone }} moves to {{ keep }}, and {{ gone }} is removed. This can't be undone.{% endblocktranslate %}</p>
+      <form method="post" action="{% url 'customers:merge' flag.pk %}">{% csrf_token %}<input type="hidden" name="keep" value="{{ c.pk }}"><button class="btn btn-danger" type="submit">{% blocktranslate with keep=c.name %}Merge into {{ keep }}{% endblocktranslate %}</button></form>
+    </div>
+  </details>
+</article>

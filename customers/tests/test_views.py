@@ -85,3 +85,34 @@ def test_consent_form(client, staff, branch):
     client.force_login(staff)
     client.post(f"/customers/{customer.pk}/consent/", {"channel": "SMS", "status": "GRANTED"})
     assert customer.consents.get().status == "GRANTED"
+
+
+def test_profile_flags_passport_expiry_in_words(client, staff, branch):
+    """A passport inside the warning window says "Expires soon"; a past one says "Expired"."""
+    customer = CustomerFactory(owner=staff, branch=branch)
+    TravellerFactory(
+        customer=customer,
+        relation="SELF",
+        passport_number="EB1111111",
+        passport_expiry_date=timezone.localdate() + dt.timedelta(days=30),
+    )
+    TravellerFactory(
+        customer=customer,
+        relation="SPOUSE",
+        passport_number="EB2222222",
+        passport_expiry_date=timezone.localdate() - dt.timedelta(days=3),
+    )
+    client.force_login(staff)
+    html = client.get(f"/customers/{customer.pk}/").content.decode()
+    assert "Expires soon" in html
+    travellers = client.get(f"/customers/{customer.pk}/?tab=travellers").content.decode()
+    assert "Expires soon" in travellers and "Expired" in travellers
+
+
+def test_list_hides_balance_without_sales_access(client, staff, branch):
+    """Staff who can't see invoices get no balance column in the list pane."""
+    CustomerFactory(owner=staff, branch=branch, name="Nasima Akter")
+    client.force_login(staff)
+    html = client.get("/customers/").content.decode()
+    assert "Nasima Akter" in html
+    assert "cust-row__bal" not in html

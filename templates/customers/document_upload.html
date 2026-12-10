@@ -1,12 +1,33 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Upload document" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/customers.css' %}">{% endblock %}
 {% block page_title %}{% translate "Upload document" %}{% endblock %}
-{% block page_meta %}{{ customer }}{% endblock %}
+{% block page_meta %}<a href="{% url 'customers:detail' customer.pk %}?tab=documents">{{ customer }}</a>{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-6"><form method="post" enctype="multipart/form-data" class="card mf-card"><div class="card-body">
-  {% csrf_token %}{% include "includes/form_fields.html" %}
-  <p class="small text-body-secondary">{% translate "PDF, JPEG or PNG up to 10 MB. Files are private and shown only to authorised roles." %}</p>
-  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">{% translate "Upload" %}</button><a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}">{% translate "Cancel" %}</a></div>
-</div></form></div></div>
+<form method="post" enctype="multipart/form-data" class="mf-form-stack cust-upload">
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-doc">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="sec-doc">{% translate "Document" %}</h2>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.doc_type %}
+        {% include "includes/form_field.html" with field=form.traveller %}
+      </div>
+      <div>
+        {% include "includes/form_field.html" with field=form.file %}
+        <p class="mf-hint mt-1">{% translate "PDF, JPEG or PNG up to 10 MB. Files are private and shown only to authorised roles." %}</p>
+      </div>
+      <div class="mf-form-grid">
+        {% include "includes/form_field.html" with field=form.expiry_date %}
+      </div>
+    </div>
+  </section>
+  <div class="mf-form-foot">
+    <a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}?tab=documents">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload" %}</button>
+  </div>
+</form>
 {% endblock %}

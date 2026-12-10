@@ -14,11 +14,19 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import ListView
 
+from company.services import get_settings
 from core.constants import PAGE_SIZE
+from core.dates import add_months
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from customers import services
-from customers.constants import IDENTITY_DOC_TYPES, ConsentChannel, ConsentSource, CustomerType
+from customers.constants import (
+    IDENTITY_DOC_TYPES,
+    ConsentChannel,
+    ConsentSource,
+    CustomerType,
+    DuplicateStatus,
+)
 from customers.forms import (
     ConsentForm,
     CustomerForm,
@@ -26,7 +34,7 @@ from customers.forms import (
     NewCustomerForm,
     TravellerForm,
 )
-from customers.models import Customer, CustomerDocument, Traveller
+from customers.models import Customer, CustomerDocument, DuplicateFlag, Traveller
 from customers.normalise import normalise_email, normalise_id, normalise_phone
 
 
@@ -78,11 +86,28 @@ def customer_pane_context(request: HttpRequest) -> dict[str, Any]:
         if value:
             query["type"] = value
         tabs.append({"label": label, "query": query.urlencode(), "active": current == value})
+    open_duplicates = None
+    if request.user.has_perm("customers.merge_customer"):
+        open_duplicates = DuplicateFlag.objects.filter(status=DuplicateStatus.OPEN).count()
     return {
         "filter_qs": params.urlencode(),
         "type_tabs": tabs,
         "customer_total": Customer.objects.visible_to(request.user).count(),
+        "open_duplicates": open_duplicates,
     }
+
+
+def with_balances(request: HttpRequest, customers: Any) -> list[Customer]:
+    """The list pane's rows, each with `pane_balance` (None when the user can't see sales)."""
+    rows = list(customers)
+    balances: dict[Any, Any] = {}
+    if request.user.has_perm("sales.view_invoice"):
+        from sales import services as sales
+
+        balances = sales.customer_balances(rows)
+    for customer in rows:
+        setattr(customer, "pane_balance", balances.get(customer.pk))
+    return rows
 
 
 class CustomerListView(ModulePermissionRequiredMixin, ListView):
@@ -97,8 +122,11 @@ class CustomerListView(ModulePermissionRequiredMixin, ListView):
         return filtered_customers(self.request)
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Tabs for the list pane."""
-        return {**super().get_context_data(**kwargs), **customer_pane_context(self.request)}
+        """Tabs for the list pane, and each row's balance."""
+        context = super().get_context_data(**kwargs)
+        page = context["page_obj"]
+        page.object_list = with_balances(self.request, page.object_list)
+        return {**context, **customer_pane_context(self.request)}
 
 
 PROFILE_TABS = ("bookings", "travellers", "documents", "timeline", "leads", "details")
@@ -171,7 +199,11 @@ class CustomerDetailView(ModulePermissionRequiredMixin, View):
         documents = customer.documents.select_related("traveller", "uploaded_by")
         if not can_id:
             documents = documents.exclude(doc_type__in=IDENTITY_DOC_TYPES)
-        consents = {c: services.consent_status(customer, c) for c, _l in ConsentChannel.choices}
+        consents = [
+            (label, services.consent_status(customer, channel))
+            for channel, label in ConsentChannel.choices
+        ]
+        today = timezone.localdate()
         context = {
             "customer": customer,
             "travellers": customer.travellers.all(),
@@ -193,7 +225,9 @@ class CustomerDetailView(ModulePermissionRequiredMixin, View):
             )[:10],
             "sales_panel": sales_panel(customer, request.user),
             **customer_pane_context(request),
-            "pane_customers": filtered_customers(request)[:PAGE_SIZE],
+            "pane_customers": with_balances(request, filtered_customers(request)[:PAGE_SIZE]),
+            "today": today,
+            "passport_warn_by": add_months(today, get_settings().passport_warning_months),
         }
         panel = context["sales_panel"]
         tab = request.GET.get("tab", "")
@@ -309,7 +343,7 @@ class DocumentUploadView(ModulePermissionRequiredMixin, View):
                     document.expiry_date = form.cleaned_data["expiry_date"]
                     document.save(update_fields=["expiry_date", "updated_at"])
                 messages.success(request, _("Document uploaded."))
-                return redirect(f"/customers/{customer.pk}/?tab=documents")
+                return redirect(f"{reverse('customers:detail', args=[customer.pk])}?tab=documents")
         return render(
             request, "customers/document_upload.html", {"form": form, "customer": customer}
         )
@@ -369,6 +403,7 @@ def sales_panel(customer: Customer, user: Any) -> dict[str, Any] | None:
     return {
         "balance": sales.customer_balance(customer),
         "credit": sales.customer_credit(customer),
+        "invoices": sales.customer_invoice_summary(customer),
         "lines": list(services.service_history(customer, user)[:50]),
     }
 
@@ -384,13 +419,16 @@ class CustomerLedgerView(ModulePermissionRequiredMixin, View):
 
         customer = scoped_customer(request, pk)
         page = sales.customer_ledger(customer, request.GET.get("page"))
+        # The paginator holds every row, so the totals need no second pass over the ledger.
+        totals = sales.ledger_totals(list(page.paginator.object_list))
         return render(
             request,
             "customers/ledger.html",
             {
                 "customer": customer,
                 "page_obj": page,
-                "balance": sales.customer_balance(customer),
+                "totals": totals,
+                "balance": totals["balance"],
                 "credit": sales.customer_credit(customer),
             },
         )
@@ -416,12 +454,19 @@ class RepeatServiceView(ModulePermissionRequiredMixin, View):
         except (ValueError, TypeError):
             month_date = dt.date(today.year - 1, today.month, 1)
         rows = services.due_for_repeat(service, month_date, request.user)
+        channel_labels = dict(ConsentChannel.choices)
+        for row in rows:
+            row["consents"] = [
+                (channel_labels.get(channel, channel), status)
+                for channel, status in row["consent"].items()
+            ]
         return render(
             request,
             "customers/repeat.html",
             {
                 "rows": rows,
                 "service": service,
+                "service_label": dict(ServiceType.choices).get(service, service),
                 "month": month_date,
                 "services": ServiceType.choices,
             },

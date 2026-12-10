@@ -1,15 +1,61 @@
 {% extends "base.html" %}
-{% load i18n money %}
-{% block title %}{% translate "Ledger" %}{% endblock %}
+{% load i18n money static %}
+{% block title %}{% blocktranslate with name=customer %}Ledger · {{ name }}{% endblocktranslate %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/customers.css' %}">{% endblock %}
 {% block page_title %}{% translate "Customer ledger" %}{% endblock %}
 {% block page_meta %}<a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a>{% endblock %}
-{% block page_actions %}<span>{% translate "Balance" %}: <strong>{{ balance|bdt }}</strong></span><span>{% translate "Credit" %}: <strong>{{ credit|bdt }}</strong></span>{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}" aria-label="{% translate 'Back to profile' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Back to profile" %}</span></a>{% if perms.sales.add_payment %}<a class="btn btn-primary" href="{% url 'sales:payment-new' %}?customer={{ customer.pk }}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Record payment" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<p class="small text-body-secondary">{% translate "Positive = the customer owes Musafir; negative = Musafir owes the customer." %}</p>
-<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Entry" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num">{% translate "Running balance" %}</th></tr></thead>
-  <tbody>{% for row in page_obj %}<tr><td class="text-nowrap">{{ row.date|date:"d M Y" }}</td><td>{% if row.url %}<a href="{{ row.url }}">{{ row.description }}</a>{% else %}{{ row.description }}{% endif %}</td><td class="num">{% include "includes/money.html" with amount=row.amount %}</td><td class="num">{% include "includes/money.html" with amount=row.running %}</td></tr>
-  {% empty %}<tr><td colspan="4">{% include "includes/empty_state.html" with text=_("No entries yet.") %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
+<div class="mf-stack">
+  <section class="mf-summary cust-summary cust-summary--ledger" aria-label="{% translate 'Summary' %}">
+    <div class="mf-stat mf-summary__item cust-balance{% if balance < 0 %} cust-balance--credit{% endif %}">
+      <span class="mf-stat__label">{% if balance < 0 %}{% translate "We owe the customer" %}{% else %}{% translate "Balance due" %}{% endif %}</span>
+      <span class="mf-summary__value cust-balance__value">{{ balance|bdt|cut:"-" }}</span>
+      <span class="mf-summary__note">{% if balance > 0 %}{% translate "The customer owes Musafir" %}{% elif balance < 0 %}{% translate "Credit or refund to settle" %}{% else %}{% translate "Settled" %}{% endif %}</span>
+    </div>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Credit held" %}</span>
+      <span class="mf-summary__value">{{ credit|bdt }}</span>
+      <span class="mf-summary__note">{% if credit and perms.sales.add_customerrefundpayout %}<a href="{% url 'sales:credit-payout' customer.pk %}">{% translate "Pay out credit" %}</a>{% else %}{% translate "Unused payments and refunds" %}{% endif %}</span>
+    </div>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Total charged" %}</span>
+      <span class="mf-summary__value">{{ totals.charged|bdt }}</span>
+      <span class="mf-summary__note">{% translate "Invoices, reissues, old dues, payouts" %}</span>
+    </div>
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Total paid or credited" %}</span>
+      <span class="mf-summary__value">{{ totals.credited|bdt }}</span>
+      <span class="mf-summary__note">{% translate "Payments, refunds, cancellations" %}</span>
+    </div>
+  </section>
+
+  <section class="card mf-card" aria-labelledby="entries-h">
+    <div class="card-header mf-card__head">
+      <h2 class="mf-card__title" id="entries-h">{% translate "Entries" %}</h2>
+      {% if page_obj.paginator.count %}<span class="cust-pane__count">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=page_obj.paginator.count %}{{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>{% endif %}
+    </div>
+    {% if page_obj.paginator.count %}
+    <p class="mf-hint cust-ledger__hint">{% translate "Charged raises what the customer owes; paid or credited lowers it. Cr means Musafir owes the customer." %}</p>
+    <div class="table-responsive">
+      <table class="table mf-table align-middle mb-0 mf-list-cards cust-ledger">
+        <caption class="visually-hidden">{% translate "Every invoice, payment, refund and payout for this customer, oldest first. The last column is the balance after each entry." %}</caption>
+        <thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Entry" %}</th><th scope="col" class="num">{% translate "Charged" %}</th><th scope="col" class="num">{% translate "Paid or credited" %}</th><th scope="col" class="num">{% translate "Balance" %}</th></tr></thead>
+        <tbody>{% for row in page_obj %}
+          <tr>
+            <td class="cust-led__date mono text-nowrap">{{ row.date|date:"d M Y" }}</td>
+            <td class="cust-led__entry">{% if row.url %}<a class="mf-cell__main stretched-link" href="{{ row.url }}">{{ row.description }}</a>{% else %}<span class="mf-cell__main">{{ row.description }}</span>{% endif %}</td>
+            <td class="num cust-led__move"{% if row.amount > 0 %} data-label="{% translate 'Charged' %}"{% endif %}>{% if row.amount > 0 %}{{ row.amount|bdt }}{% endif %}</td>
+            <td class="num cust-led__move cust-led__credit"{% if row.amount < 0 %} data-label="{% translate 'Paid or credited' %}"{% endif %}>{% if row.amount < 0 %}{{ row.amount|bdt|cut:"-" }}{% endif %}</td>
+            <td class="num cust-led__balance" data-label="{% translate 'Balance' %}">{% if row.running < 0 %}{{ row.running|bdt|cut:"-" }} <abbr class="cust-led__cr" title="{% translate 'Credit: Musafir owes the customer' %}">{% translate "Cr" %}</abbr>{% else %}{{ row.running|bdt }}{% endif %}</td>
+          </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}<div class="card-footer">{% include "includes/pagination.html" %}</div>{% endif %}
+    {% else %}
+    {% include "includes/empty_state.html" with icon="journal-text" text=_("No entries yet. Invoices and payments for this customer show here once they are confirmed.") %}
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
