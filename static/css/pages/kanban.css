@@ -82,38 +82,6 @@
   margin: 0;
 }
 
-.kanban__dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: var(--mf-radius-pill);
-  background: var(--mf-ink-3);
-}
-
-.kanban__dot--contacted,
-.kanban__dot--requirement_collected {
-  background: var(--mf-ink-2);
-}
-
-.kanban__dot--qualified {
-  background: var(--mf-info);
-}
-
-.kanban__dot--offer_sent {
-  background: var(--mf-ink);
-}
-
-.kanban__dot--follow_up {
-  background: var(--mf-ink);
-}
-
-.kanban__dot--won {
-  background: var(--mf-accent);
-}
-
-.kanban__dot--lost {
-  background: var(--mf-danger);
-}
-
 .kanban__count {
   font-size: var(--mf-text-2xs);
   font-weight: 700;

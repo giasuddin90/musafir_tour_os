@@ -30,13 +30,8 @@
   {% if selected %}
   <aside class="mf-pane crm-split__detail" aria-label="{% translate 'Selected lead' %}" data-lead-panel="{{ selected.pk }}">
     <div class="mf-pane__body">
-      {% include "crm/_lead_panel.html" with lead=selected steps=selected_steps activity=selected_activity %}
+      {% include "crm/_lead_panel.html" with lead=selected activity=selected_activity activity_more=selected_activity_more %}
     </div>
-    {% if selected.customer and perms.sales.add_invoice %}
-    <div class="mf-pane__foot crm-split__actions">
-      <a class="btn btn-soft" href="{% url 'sales:invoice-new' %}?lead={{ selected.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>
-    </div>
-    {% endif %}
   </aside>
   {% endif %}
 </div>

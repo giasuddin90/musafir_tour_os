@@ -3,37 +3,43 @@
     <span class="mf-avatar mf-avatar--lg mf-avatar--soft" aria-hidden="true">{{ lead.display_name|initials }}</span>
     <div class="lead-panel__who">
       <h2 class="lead-panel__name">{{ lead.display_name }}</h2>
-      <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% translate "via" %} {{ lead.source }}{% if lead.customer %}{% with conv=lead.customer.conversations.first %}{% if conv %} · <a href="{% url 'messaging:conversation' conv.pk %}">{% translate "Open chat" %}</a>{% endif %}{% endwith %}{% endif %}</p>
+      <p class="lead-panel__sub">{% with phone=lead.customer.primary_phone|default:lead.contact_phone %}{% if phone %}<span class="mono">{{ phone }}</span> · {% endif %}{% endwith %}{% translate "via" %} {{ lead.source }}{% if lead.campaign_tag %} · {{ lead.campaign_tag }}{% endif %}{% if lead.customer %}{% with conv=lead.customer.conversations.first %}{% if conv %} · <a href="{% url 'messaging:conversation' conv.pk %}">{% translate "Open chat" %}</a>{% endif %}{% endwith %}{% endif %}</p>
     </div>
-    <a class="btn btn-soft-primary lead-panel__open" href="{% url 'crm:lead-detail' lead.pk %}">{% translate "Open lead" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    <div class="lead-panel__actions">
+      {% if lead.customer and perms.sales.add_invoice %}<a class="btn btn-soft" href="{% url 'sales:invoice-new' %}?lead={{ lead.pk }}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Create invoice" %}</a>{% endif %}
+      <a class="btn btn-soft-primary lead-panel__open" href="{% url 'crm:lead-detail' lead.pk %}">{% translate "Open lead" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
   </header>
-  <section class="mf-section">
-    <span class="mf-label" id="score-label-{{ lead.pk }}">{% translate "Lead score (set manually)" %}</span>
-    {% if perms.crm.change_lead %}
-    <form class="mf-seg mf-seg--block lead-score-seg" method="post" action="{% url 'crm:lead-score-set' lead.pk %}" aria-labelledby="score-label-{{ lead.pk }}">{% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      {% for v, l in scores %}<button class="mf-seg__item lead-score-seg__btn lead-score-seg__btn--{{ v|lower }}" type="submit" name="score" value="{{ v }}" aria-pressed="{% if lead.score == v %}true{% else %}false{% endif %}">{{ l }}</button>{% endfor %}
-    </form>
-    {% elif lead.score %}<span class="mf-chip mf-chip--{{ lead.score|lower }}">{{ lead.get_score_display }}</span>{% else %}<span class="mf-hint">{% translate "Not scored yet." %}</span>{% endif %}
+  {# Read-only: stage and score are changed on the lead page, which also shows the whole pipeline. #}
+  <section class="mf-section lead-panel__status">
+    <div class="lead-panel__field">
+      <span class="mf-label">{% translate "Stage" %}</span>
+      <span class="lead-tag"><span class="kanban__dot kanban__dot--{{ lead.stage|lower }}" aria-hidden="true"></span>{{ lead.get_stage_display }}</span>
+    </div>
+    <div class="lead-panel__field">
+      <span class="mf-label">{% translate "Lead score" %}</span>
+      {% if lead.score %}<span class="lead-tag"><span class="kanban__dot kanban__dot--{{ lead.score|lower }}" aria-hidden="true"></span>{{ lead.get_score_display }}</span>{% else %}<span class="lead-tag lead-tag--muted"><span class="kanban__dot" aria-hidden="true"></span>{% translate "Not scored" %}</span>{% endif %}
+    </div>
   </section>
-  <section class="mf-section">
-    <span class="mf-label" id="stage-label-{{ lead.pk }}">{% translate "Stage" %}</span>
-    <ol class="lead-pipeline lead-pipeline--grid" aria-labelledby="stage-label-{{ lead.pk }}">{% for s in steps %}<li class="lead-pipeline__step lead-pipeline__step--{{ s.state }}{% if s.value == 'LOST' %} lead-pipeline__step--lost{% endif %}"{% if s.state == "current" %} aria-current="step"{% endif %}><span>{{ s.label }}</span></li>{% endfor %}</ol>
-  </section>
-  <section class="mf-section">
-    <dl class="mf-facts">
+  {# Details on the left, activity on the right (stacked when the panel is narrow). #}
+  <div class="mf-section lead-panel__body">
+    <dl class="mf-facts lead-panel__facts">
       <div><dt>{% translate "Service line" %}</dt><dd>{{ lead.get_service_display }}</dd></div>
+      <div><dt>{% translate "Destination" %}</dt><dd>{{ lead.destination|default:"—" }}</dd></div>
       <div><dt>{% translate "Travel" %}</dt><dd>{{ lead.travel_date|date:"d M Y"|default:"—" }}</dd></div>
       <div><dt>{% translate "Travellers" %}</dt><dd>{% if lead.travellers_count %}{% blocktranslate count n=lead.travellers_count %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}{% else %}—{% endif %}</dd></div>
-      <div><dt>{% translate "Budget" %}</dt><dd>{% if lead.budget %}{{ lead.budget|bdt:0 }}{% else %}—{% endif %}</dd></div>
-      <div class="mf-facts__full"><dt>{% translate "Requirement" %}</dt><dd>{{ lead.get_service_display }}{% if lead.destination %} · {{ lead.destination }}{% endif %}{% if lead.campaign_tag %} · {{ lead.campaign_tag }}{% endif %}</dd></div>
-      <div class="mf-facts__full"><dt>{% translate "Owner" %}</dt><dd><strong>{{ lead.owner|default:_("Unassigned") }}</strong></dd></div>
+      <div><dt>{% translate "Budget" %}</dt><dd class="mono">{% if lead.budget %}{{ lead.budget|bdt:0 }}{% else %}—{% endif %}</dd></div>
+      <div><dt>{% translate "Owner" %}</dt><dd>{{ lead.owner|default:_("Unassigned") }}</dd></div>
     </dl>
-  </section>
-  {% if activity is not None %}
-  <section class="mf-section">
-    <span class="mf-label">{% translate "Activity" %}</span>
-    <ul class="mf-dots">{% for a in activity %}<li class="mf-dots__item"><div><div>{{ a.text|truncatechars:90 }}</div><time class="lead-panel__time" datetime="{{ a.at|date:'c' }}">{{ a.at|chat_day }}, {{ a.at|date:"H:i" }}{% if a.channel %} · {{ a.channel }}{% endif %}</time></div></li>{% empty %}<li class="mf-hint">{% translate "Nothing yet." %}</li>{% endfor %}</ul>
-  </section>
-  {% endif %}
+    {% if activity is not None %}
+    <section class="lead-panel__activity" aria-labelledby="activity-h-{{ lead.pk }}">
+      <div class="lead-panel__activity-head">
+        <h3 class="mf-label" id="activity-h-{{ lead.pk }}">{% translate "Activity" %}</h3>
+        {% if activity_more %}<a class="mf-card__link" href="{% url 'crm:lead-detail' lead.pk %}#activity">{% translate "View all activity" %}</a>{% endif %}
+      </div>
+      {# One line per entry and a fixed count keep the card the same height. #}
+      <ul class="mf-dots">{% for a in activity %}<li class="mf-dots__item"><div class="lead-activity"><span class="lead-activity__text">{{ a.text|truncatechars:90 }}</span><time class="lead-activity__time" datetime="{{ a.at|date:'c' }}">{{ a.at|chat_day }}, {{ a.at|date:"H:i" }}{% if a.channel %} · {{ a.channel }}{% endif %}</time></div></li>{% empty %}<li class="mf-hint">{% translate "Nothing yet." %}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </div>
 </div>

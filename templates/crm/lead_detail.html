@@ -102,7 +102,7 @@
       {% endif %}
     </section>
 
-    <section class="card mf-card" aria-labelledby="tl-title">
+    <section class="card mf-card lead-jump" id="activity" aria-labelledby="tl-title">
       <header class="card-header mf-card__head"><h2 class="mf-card__title" id="tl-title">{% translate "Conversation" %}</h2>{% if lead.customer %}<a class="mf-card__link" href="{% url 'customers:detail' lead.customer.pk %}?tab=timeline">{% translate "Full customer timeline" %}</a>{% endif %}</header>
       {% if timeline %}
       <div class="card-body lead-thread"><ol class="msg-list">{% for m in timeline reversed %}{% include "messaging/includes/message.html" %}{% endfor %}</ol></div>

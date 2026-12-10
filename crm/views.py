@@ -8,7 +8,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -32,6 +32,10 @@ from crm.forms import (
     MoveStageForm,
 )
 from crm.models import FollowUp, Lead, LeadSource, LossReason
+
+# The list's lead panel shows only the newest few entries, so its height stays the same as a
+# lead's history grows; the lead page shows everything.
+PANEL_ACTIVITY_LIMIT = 3
 
 
 def scoped_lead(request: HttpRequest, pk: Any) -> Lead:
@@ -218,11 +222,12 @@ class LeadListView(ModulePermissionRequiredMixin, LeadFilterContext, ListView):
             selected = self.get_queryset().filter(pk=wanted).first() if is_uuid(wanted) else None
         selected = selected or (rows[0] if rows else None)
         if selected is not None:
+            # One extra row tells the panel whether to link to the rest on the lead page.
+            activity = lead_activity(selected, limit=PANEL_ACTIVITY_LIMIT + 1)
             context.update(
                 selected=selected,
-                selected_steps=stage_steps(selected),
-                selected_activity=lead_activity(selected),
-                scores=LeadScore.choices,
+                selected_activity=activity[:PANEL_ACTIVITY_LIMIT],
+                selected_activity_more=len(activity) > PANEL_ACTIVITY_LIMIT,
             )
         return context
 
@@ -251,9 +256,9 @@ def lead_activity(lead: Lead, limit: int = 5) -> list[dict[str, Any]]:
         }
         for m in Interaction.objects.filter(lead=lead).order_by("-occurred_at")[:limit]
     ]
-    for change in lead.stage_changes.order_by("-created_at")[:limit]:
-        if change.from_stage == change.to_stage:
-            continue
+    # Owner-only changes keep the stage; they are not activity, so skip them before the limit.
+    changes = lead.stage_changes.exclude(from_stage=F("to_stage")).order_by("-created_at")
+    for change in changes[:limit]:
         text = (
             _("Lead created")
             if not change.from_stage

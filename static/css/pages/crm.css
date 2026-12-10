@@ -137,11 +137,6 @@
   }
 }
 
-/* The facts run in as many columns as the panel's width allows. */
-.crm-split__detail .mf-facts {
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-}
-
 /* While the lead-split module loads another lead, the old one fades. */
 .crm-split__detail .mf-pane__body {
   transition: opacity var(--mf-duration-fast) var(--mf-ease);
@@ -158,17 +153,6 @@
     /* Gap above the panel when the lead-split module scrolls to it (plus the pinned top bar). */
     scroll-margin-top: var(--mf-space-3);
   }
-}
-
-.crm-split__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mf-space-2);
-  padding: var(--mf-space-3) var(--mf-space-4);
-}
-
-.crm-split__actions .btn {
-  flex: 1 1 8rem;
 }
 
 /* Customers use a narrow list on the left and the profile on the right. */
@@ -214,6 +198,54 @@
   flex-shrink: 0;
 }
 
+/* ---------- Stage and score dots ----------
+   One colour per pipeline stage, shared by the board (columns, stage jump bar) and the lead panel;
+   the score dots are for the lead panel. */
+.kanban__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-ink-3);
+}
+
+.kanban__dot--contacted,
+.kanban__dot--requirement_collected {
+  background: var(--mf-ink-2);
+}
+
+.kanban__dot--qualified {
+  background: var(--mf-info);
+}
+
+.kanban__dot--offer_sent {
+  background: var(--mf-ink);
+}
+
+.kanban__dot--follow_up {
+  background: var(--mf-ink);
+}
+
+.kanban__dot--won {
+  background: var(--mf-accent);
+}
+
+.kanban__dot--lost {
+  background: var(--mf-danger);
+}
+
+/* Score dots use the score chips' status colours (lead rows). */
+.kanban__dot--hot {
+  background: var(--mf-danger);
+}
+
+.kanban__dot--warm {
+  background: var(--mf-warning);
+}
+
+.kanban__dot--cold {
+  background: var(--mf-info);
+}
+
 /* ---------- Lead panel ---------- */
 .lead-panel {
   padding: var(--mf-space-4);
@@ -235,14 +267,22 @@
   flex: 1 1 10rem;
 }
 
-.lead-panel__open {
+/* Create invoice (when the lead has a customer) and Open lead, top right. */
+.lead-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
   flex-shrink: 0;
   margin-left: auto;
 }
 
 @media (max-width: 575.98px) {
-  .lead-panel__open {
+  .lead-panel__actions {
     flex: 1 1 100%;
+  }
+
+  .lead-panel__actions .btn {
+    flex: 1 1 0;
   }
 }
 
@@ -274,12 +314,122 @@
   font-weight: 600;
 }
 
-.lead-panel__time {
+/* The panel's width depends on the list beside it, not just the screen, so its layout
+   responds to the panel (container queries below). */
+.lead-panel {
+  container-type: inline-size;
+}
+
+/* Stage and score stay together as one group, like the header's buttons. */
+.lead-panel__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-3) var(--mf-space-5);
+}
+
+.lead-panel__field {
+  min-width: 0;
+}
+
+/* Details and activity: stacked in a narrow panel, side by side once there is room. */
+.lead-panel__activity {
+  min-width: 0;
+  margin-top: var(--mf-space-4);
+  padding-top: var(--mf-space-4);
+  border-top: 1px solid var(--mf-border);
+}
+
+@container (min-width: 32rem) {
+  .lead-panel__body {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+
+  .lead-panel__facts {
+    padding-right: var(--mf-space-5);
+  }
+
+  .lead-panel__activity {
+    align-self: stretch;
+    margin-top: 0;
+    padding: 0 0 0 var(--mf-space-5);
+    border-top: 0;
+    border-left: 1px solid var(--mf-border);
+  }
+}
+
+/* Stage and score as matching read-only badges: a status dot and the value, small corners. */
+.lead-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  max-width: 100%;
+  padding: var(--mf-space-1) var(--mf-space-2);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-sm);
+  background: var(--mf-surface-alt);
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 600;
+  line-height: var(--mf-leading-tight);
+}
+
+.lead-tag--muted {
+  color: var(--mf-ink-2);
+  font-weight: 500;
+}
+
+.lead-tag .kanban__dot {
+  flex-shrink: 0;
+}
+
+/* Activity label with "View all activity" on the right when there is more than fits. */
+.lead-panel__activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--mf-space-3);
+  margin-bottom: var(--mf-space-2);
+}
+
+.lead-panel__activity-head .mf-label {
+  margin: 0;
+}
+
+/* A 44px tap target for the link without making the label row taller. */
+.lead-panel__activity-head a {
+  padding-block: var(--mf-space-3);
+  margin-block: calc(-1 * var(--mf-space-3));
+}
+
+/* Activity: each entry's time sits right under its text, on one line each, so every entry is
+   the same height. The full text is on the lead page. */
+.lead-activity {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lead-activity__text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lead-activity__time {
   font-size: var(--mf-text-xs);
   color: var(--mf-ink-3);
 }
 
 /* ---------- Lead detail ---------- */
+/* "View all activity" in the list's panel lands here, clear of the pinned top bar. */
+.lead-jump {
+  scroll-margin-top: calc(var(--mf-topbar-height) + var(--mf-space-4));
+}
+
 /* Summary card: contact, pipeline, score and the less-used stage moves. The forward move is the
    page's one primary button, in the header. */
 .lead-summary .card-body {
@@ -416,19 +566,6 @@
   background: var(--mf-danger-soft);
   border-color: var(--mf-danger-line);
   color: var(--mf-danger);
-}
-
-/* In the narrow list panel the pipeline always wraps into a grid. */
-.lead-pipeline--grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
-  overflow: visible;
-}
-
-.lead-pipeline--grid .lead-pipeline__step span,
-.lead-pipeline--grid .lead-pipeline__step:first-child span,
-.lead-pipeline--grid .lead-pipeline__step:last-child span {
-  border-radius: var(--mf-radius-sm);
 }
 
 /* Score as a segmented control; the pressed state carries the score's own status tint. */
