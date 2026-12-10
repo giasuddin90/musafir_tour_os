@@ -144,3 +144,1193 @@
 .hr-num {
   font-variant-numeric: tabular-nums;
 }
+
+/* People */
+/* Employee list, profile, form, overview and My HR (part 1 of the HR polish). */
+
+/* Employee list: "Showing 1–25 of 40" above the table. */
+.hr-staff__range {
+  margin: 0;
+  padding: var(--mf-space-2) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-row-line);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* The name's link covers the whole row, so the row is the tap target. */
+.hr-staff tbody tr {
+  position: relative;
+}
+
+.hr-staff__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hr-staff .hr-person__name {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.hr-staff .hr-person__name:hover {
+  text-decoration: underline;
+}
+
+.hr-staff__sub {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.hr-staff__avatar--left {
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink-2);
+}
+
+.hr-staff__shift,
+.hr-staff .num {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hr-staff__chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1);
+}
+
+/* Phone and tablet: each employee becomes a small card; the table never scrolls sideways. */
+@media (max-width: 991.98px) {
+  .hr-staff thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hr-staff,
+  .hr-staff tbody {
+    display: block;
+  }
+
+  .hr-staff tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "who status"
+      "id shift"
+      "branch gross";
+    gap: var(--mf-space-2) var(--mf-space-3);
+    padding: var(--mf-space-3) var(--mf-space-4);
+    border-bottom: 1px solid var(--mf-row-line);
+  }
+
+  .hr-staff tr:last-child {
+    border-bottom: 0;
+  }
+
+  /* Beats the shared `.mf-table` cell padding, which is written for real table rows. */
+  .hr-staff.mf-table > tbody > tr > td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .hr-staff__who { grid-area: who; }
+
+  .hr-staff__branch { grid-area: branch; }
+
+  .hr-staff__id { grid-area: id; }
+
+  .hr-staff.mf-table > tbody > tr > td.hr-staff__shift {
+    grid-area: shift;
+    text-align: right;
+  }
+
+  .hr-staff.mf-table > tbody > tr > td.hr-staff__gross {
+    grid-area: gross;
+    text-align: right;
+  }
+
+  .hr-staff.mf-table > tbody > tr > td.hr-staff__status {
+    grid-area: status;
+    text-align: right;
+  }
+
+  /* Chips stack so the right column stays narrow and the name keeps most of the width. */
+  .hr-staff__chips {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  /* Only the gross amount needs a label: ID, branch and shift read clearly on their own. */
+  .hr-staff td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--mf-ink-3);
+    font-family: var(--mf-font);
+    font-size: var(--mf-text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+/* Wide screens: "Reports to …" and the chips stay on one line, so rows keep two lines at most. */
+@media (min-width: 1200px) {
+  .hr-staff__branch {
+    white-space: nowrap;
+  }
+
+  .hr-staff__chips {
+    flex-wrap: nowrap;
+  }
+}
+
+/* Shared small pieces: mono figures, card notes and links. */
+.hr-mono {
+  font-family: var(--mf-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hr-card-note {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.hr-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+  min-height: var(--mf-control-height-sm);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+}
+
+/* A card body that stacks its blocks on one rhythm. */
+.hr-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+/* Leave rows (hr/_leave_row.html): dates are content, so ink-2 rather than the meta grey. */
+.hr-leave__when {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.hr-leave__reason {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hr-leave__side {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+.hr-leave__cancel {
+  padding-inline: 0;
+}
+
+/* Overview: today's attendance board and the payroll card. */
+/* The name's link covers the whole row, so the row is the tap target. */
+.hr-board tbody tr {
+  position: relative;
+}
+
+.hr-board__name {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.hr-board__name:hover {
+  text-decoration: underline;
+}
+
+.hr-board__role {
+  color: var(--mf-ink-2);
+}
+
+.hr-board__time {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hr-pay__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+}
+
+.hr-pay__sent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mf-space-2);
+  border-radius: var(--mf-radius);
+}
+
+/* Employee profile: the summary strip under the title. */
+.hr-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mf-space-4);
+}
+
+.hr-head__avatar {
+  width: 3rem;
+  height: 3rem;
+  font-size: var(--mf-text-md);
+}
+
+.hr-head__facts {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-3) var(--mf-space-5);
+  margin: 0;
+  min-width: 0;
+}
+
+.hr-head__facts dt {
+  margin: 0;
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hr-head__facts dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* A short text link, padded to a full tap target (44px on phones). */
+.hr-head__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+  color: var(--mf-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--mf-border-strong);
+  text-underline-offset: 0.2em;
+}
+
+.hr-head__link:hover,
+.hr-head__link:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration-color: currentColor;
+}
+
+.hr-head__muted {
+  color: var(--mf-ink-2);
+  font-weight: 400;
+}
+
+/* "Contact and work": two groups of facts, side by side from 768px. */
+.hr-groups {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+/* Days this month, above the attendance table. */
+.hr-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-row-line);
+}
+
+.hr-days__source {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* Advances still to recover: the one figure that card is about. */
+.hr-owed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+  padding: var(--mf-space-3);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface-alt);
+}
+
+.hr-owed--due {
+  border-color: var(--mf-warning-line);
+  background: var(--mf-warning-soft);
+}
+
+.hr-owed__value {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Compact record rows (advances, documents, payslips). */
+.hr-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-rows__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-2) 0;
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.hr-rows__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hr-rows__main .hr-staff__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hr-rows__end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hr-doc {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Rare forms (advance, target, upload) stay folded behind a 44px toggle. */
+.hr-more > summary {
+  list-style: none;
+}
+
+.hr-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.hr-more__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height-sm);
+  color: var(--mf-accent-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hr-more__toggle:hover {
+  text-decoration: underline;
+}
+
+.hr-more__form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+  margin-top: var(--mf-space-2);
+}
+
+.hr-more__form .mf-field {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+/* Sales target progress (hr/_target.html). */
+.hr-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+}
+
+.hr-target__figures {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+}
+
+.hr-target__achieved {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hr-target__percent {
+  font-family: var(--mf-font-mono);
+  font-weight: 600;
+}
+
+.hr-target__of {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+/* My HR: today's check-in, the one thing most people open the page for. */
+.hr-today {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+.hr-today__info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-1);
+}
+
+.hr-today__times {
+  display: flex;
+  gap: var(--mf-space-6);
+  margin: 0;
+}
+
+.hr-today__times dt {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hr-today__times dd {
+  margin: 0;
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-3xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mf-leading-tight);
+}
+
+.hr-today__action .btn {
+  width: 100%;
+}
+
+.hr-today__done {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  color: var(--mf-success);
+  font-weight: 600;
+}
+
+@media (min-width: 576px) {
+  .hr-head__facts {
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  }
+
+  .hr-today {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+
+  .hr-today__action .btn {
+    width: auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .hr-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Time & pay */
+/* Attendance, leave, payroll and payslip (part 2 of the HR polish). Keep these rules below this line. */
+
+/* Payroll run: the next step, with the Calculated → Approved → Paid pills. */
+.hr-next {
+  border-color: var(--mf-accent-line);
+}
+
+.hr-next--done {
+  border-color: var(--mf-border);
+}
+
+.hr-next__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+}
+
+.hr-next__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: var(--mf-space-2) var(--mf-space-3);
+}
+
+.hr-next__hint {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--mf-ink);
+  font-size: var(--mf-text-md);
+  font-weight: 500;
+}
+
+.hr-next--done .hr-next__hint .bi {
+  color: var(--mf-success);
+}
+
+.hr-step-date {
+  font-family: var(--mf-font-mono);
+  font-weight: 500;
+}
+
+/* An action that can't be undone: the button opens a panel that says what happens, with the real
+   submit inside. Works without JavaScript. The open button turns outline, so one orange shows. */
+.hr-confirm {
+  align-self: stretch;
+}
+
+.hr-confirm > summary {
+  width: 100%;
+  list-style: none;
+}
+
+.hr-confirm > summary::-webkit-details-marker {
+  display: none;
+}
+
+.hr-confirm[open] > summary {
+  --bs-btn-bg: var(--mf-surface);
+  --bs-btn-color: var(--mf-ink);
+  --bs-btn-border-color: var(--mf-border-strong);
+  --bs-btn-hover-bg: var(--mf-surface-alt);
+  --bs-btn-hover-color: var(--mf-ink);
+  --bs-btn-hover-border-color: var(--mf-border-strong);
+  --bs-btn-active-bg: var(--mf-surface-muted);
+  --bs-btn-active-color: var(--mf-ink);
+  --bs-btn-active-border-color: var(--mf-border-strong);
+}
+
+.hr-confirm__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  max-width: 34rem;
+  margin-top: var(--mf-space-3);
+  padding: var(--mf-space-4);
+  border: 1px solid var(--mf-accent-line);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-accent-soft);
+}
+
+.hr-confirm__text {
+  margin: 0;
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+}
+
+@media (min-width: 576px) {
+  .hr-confirm > summary {
+    width: auto;
+  }
+
+  .hr-confirm__panel .btn {
+    align-self: flex-start;
+  }
+}
+
+/* Card heading count and note ("Payslips 24"). */
+.hr-count {
+  margin-left: var(--mf-space-1);
+  color: var(--mf-ink-2);
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+}
+
+.hr-head-note {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.hr-nil {
+  color: var(--mf-ink-3);
+}
+
+/* Payslips table: a totals row under it; each payslip a two-column card on phones. */
+.hr-slips__net .mf-cell__main {
+  font-weight: 700;
+}
+
+.hr-slips__foot th,
+.hr-slips__foot td {
+  border-top: 1px solid var(--mf-border);
+  border-bottom: 0;
+  background: var(--mf-surface-alt);
+  font-weight: 700;
+}
+
+.hr-slips__foot .mf-cell__sub {
+  font-weight: 400;
+}
+
+@media (max-width: 767.98px) {
+  .hr-slips tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "who who"
+      "salary comm"
+      "ded net";
+  }
+
+  .hr-slips__who { grid-area: who; }
+
+  .hr-slips__salary { grid-area: salary; }
+
+  .hr-slips__comm { grid-area: comm; }
+
+  .hr-slips__ded { grid-area: ded; }
+
+  .hr-slips__net { grid-area: net; }
+
+  .hr-slips.mf-list-cards.mf-table > tbody > tr > td.hr-slips__salary,
+  .hr-slips.mf-list-cards.mf-table > tbody > tr > td.hr-slips__ded {
+    text-align: left;
+  }
+
+  /* The Totals card below the table carries the same sums on phones. */
+  .hr-slips__foot {
+    display: none;
+  }
+}
+
+/* Totals block (payroll run and the overview's payroll card): net to pay is the strongest figure. */
+.hr-sum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  margin: 0;
+}
+
+.hr-sum__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+}
+
+.hr-sum dt {
+  min-width: 0;
+  color: var(--mf-ink-2);
+  font-weight: 400;
+}
+
+.hr-sum dd {
+  margin: 0;
+  font-family: var(--mf-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hr-sum__sub {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.hr-sum__minus {
+  color: var(--mf-ink-2);
+}
+
+.hr-sum__net {
+  padding-top: var(--mf-space-3);
+  border-top: 1px solid var(--mf-border);
+}
+
+.hr-sum__net dt {
+  color: var(--mf-ink);
+  font-weight: 700;
+}
+
+.hr-sum__net dd {
+  font-size: var(--mf-text-xl);
+  font-weight: 700;
+}
+
+.hr-sum__note {
+  margin: var(--mf-space-3) 0 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+/* Expenses the approval booked, as a compact list. */
+.hr-booked {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-booked__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.hr-booked__row:first-child {
+  border-top: 0;
+}
+
+.hr-booked__what {
+  min-width: 0;
+}
+
+.hr-booked__amount {
+  font-family: var(--mf-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Payroll list: the month form on one row, and the run still waiting, pinned above the table. */
+.hr-calc__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-3);
+}
+
+.hr-calc__field,
+.hr-calc__body .btn,
+.hr-calc__hint {
+  flex: 1 1 100%;
+}
+
+.hr-calc__field {
+  margin-bottom: 0;
+}
+
+.hr-calc__hint {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.hr-next__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+@media (min-width: 576px) {
+  .hr-calc__field {
+    flex: 0 0 14rem;
+  }
+
+  .hr-calc__body .btn {
+    flex: 0 0 auto;
+  }
+
+  .hr-calc__hint {
+    flex: 1 1 16rem;
+    align-self: center;
+  }
+
+  .hr-next__row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.hr-runs__net {
+  font-weight: 700;
+}
+
+@media (max-width: 767.98px) {
+  .hr-runs tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "month status"
+      "gross ded"
+      "n net";
+  }
+
+  .hr-runs__month { grid-area: month; }
+
+  .hr-runs__status { grid-area: status; }
+
+  .hr-runs__gross { grid-area: gross; }
+
+  .hr-runs__ded { grid-area: ded; }
+
+  .hr-runs__n { grid-area: n; }
+
+  .hr-runs__net { grid-area: net; }
+
+  .hr-runs.mf-list-cards.mf-table > tbody > tr > td.hr-runs__gross,
+  .hr-runs.mf-list-cards.mf-table > tbody > tr > td.hr-runs__n {
+    text-align: left;
+  }
+
+  .hr-runs.mf-list-cards.mf-table > tbody > tr > td.hr-runs__status {
+    text-align: right;
+  }
+}
+
+/* Attendance: day picker (previous / date / next, branch). */
+.hr-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  background: var(--mf-surface);
+}
+
+.hr-day__nav {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: flex-end;
+  gap: var(--mf-space-2);
+}
+
+.hr-day__field {
+  flex: 1 1 100%;
+  margin-bottom: 0;
+}
+
+.hr-day__nav .hr-day__field {
+  flex: 1 1 auto;
+}
+
+.hr-day__field .form-label {
+  margin-bottom: var(--mf-space-1);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.hr-day__step {
+  flex-shrink: 0;
+  width: var(--mf-control-height);
+  padding-inline: 0;
+}
+
+.hr-day__go {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+}
+
+@media (min-width: 576px) {
+  .hr-day__nav {
+    flex: 0 1 auto;
+  }
+
+  .hr-day__nav .hr-day__field {
+    flex: 0 0 11rem;
+  }
+
+  .hr-day__field {
+    flex: 0 0 14rem;
+  }
+}
+
+/* Attendance sheet: one row per employee; a card per employee on phones. */
+.hr-att .hr-person__name {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.hr-att .hr-person__name:hover,
+.hr-att .hr-person__name:focus-visible {
+  text-decoration: underline;
+}
+
+.hr-att__shift {
+  color: var(--mf-ink-2);
+  white-space: nowrap;
+}
+
+.hr-att__chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mf-space-1);
+}
+
+.hr-att__src {
+  color: var(--mf-ink-2);
+}
+
+.hr-att__note .form-control {
+  min-width: 10rem;
+}
+
+/* The save bar stays in reach at the bottom of a long sheet. */
+.hr-att__save {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--mf-z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2) var(--mf-space-3);
+  margin-top: var(--mf-space-3);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  background: var(--mf-surface);
+}
+
+.hr-att__hint {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.hr-att__save .btn {
+  flex: 1 1 100%;
+}
+
+@media (min-width: 576px) {
+  .hr-att__save .btn {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .hr-att tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "who who"
+      "status shift"
+      "in out";
+  }
+
+  .hr-att--edit tr {
+    grid-template-areas:
+      "who who"
+      "status shift"
+      "in out"
+      "mark mark"
+      "note note";
+  }
+
+  .hr-att__who { grid-area: who; }
+
+  .hr-att__shift { grid-area: shift; }
+
+  .hr-att__in { grid-area: in; }
+
+  .hr-att__out { grid-area: out; }
+
+  .hr-att__status { grid-area: status; }
+
+  .hr-att__mark { grid-area: mark; }
+
+  .hr-att__note { grid-area: note; }
+
+  /* Full-size inputs on phones: 44px tall and 16px text, so iOS doesn't zoom in. */
+  .hr-att .form-control-sm,
+  .hr-att .form-select-sm {
+    min-height: var(--mf-control-height);
+    font-size: var(--mf-input-font-size);
+  }
+
+  .hr-att .hr-time,
+  .hr-att__note .form-control {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Attendance import: the form, with the file format beside it from 992px. */
+.hr-import {
+  display: grid;
+  align-items: start;
+  gap: var(--mf-space-4);
+}
+
+.hr-import__ok {
+  color: var(--mf-success);
+}
+
+.hr-import__help p {
+  font-size: var(--mf-text-sm);
+}
+
+.hr-import__sample {
+  margin: var(--mf-space-2) 0;
+  padding: var(--mf-space-3);
+  overflow-x: auto;
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius);
+  background: var(--mf-surface);
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+}
+
+@media (min-width: 992px) {
+  .hr-import {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+/* Leave requests table. */
+.hr-leaves__name {
+  color: var(--mf-ink);
+  text-decoration: none;
+}
+
+.hr-leaves__name:hover,
+.hr-leaves__name:focus-visible {
+  text-decoration: underline;
+}
+
+.hr-leaves__dates {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  white-space: nowrap;
+}
+
+.hr-leaves__text {
+  display: block;
+  max-width: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hr-leaves__decide {
+  justify-content: flex-end;
+}
+
+.hr-leaves__decide .btn {
+  min-height: var(--mf-control-height-sm);
+}
+
+@media (max-width: 767.98px) {
+  .hr-leaves tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "who status"
+      "dates dates"
+      "reason reason"
+      "act act";
+  }
+
+  .hr-leaves__who { grid-area: who; }
+
+  .hr-leaves__status { grid-area: status; }
+
+  .hr-leaves__dates { grid-area: dates; }
+
+  .hr-leaves__reason { grid-area: reason; }
+
+  .hr-leaves__act { grid-area: act; }
+
+  .hr-leaves.mf-list-cards.mf-table > tbody > tr > td.hr-leaves__status {
+    text-align: right;
+  }
+
+  .hr-leaves.mf-list-cards.mf-table > tbody > tr > td.hr-leaves__act:empty {
+    display: none;
+  }
+
+  .hr-leaves__text {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .hr-leaves__decide .btn {
+    flex: 1 1 0;
+  }
+}
+
+/* Leave form: date inputs sized to a date, not the full width. */
+.hr-form__dates {
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 16rem));
+}
+
+/* Payslip (print): earnings and deductions side by side, a "not final" note for unpaid runs. */
+.hr-slip__draft {
+  margin: 0 0 var(--mf-space-4);
+  padding: var(--mf-space-2) var(--mf-space-3);
+  border: 1px dashed var(--mf-border-strong);
+  border-radius: var(--mf-radius);
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+}
+
+.hr-slip__cols {
+  display: grid;
+  gap: 0 var(--mf-space-5);
+}
+
+.hr-slip__sum th,
+.hr-slip__sum td {
+  border-top: 1px solid var(--mf-ink);
+  font-weight: 700;
+}
+
+@media (min-width: 576px) {
+  .hr-slip__cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .hr-slip__cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    break-inside: avoid;
+  }
+}
+
+/* Name links in rows with their own controls (no stretched link): a full tap target on phones. */
+.hr-att__name,
+.hr-leaves__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+}

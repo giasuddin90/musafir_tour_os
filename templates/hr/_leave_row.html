@@ -1,0 +1,20 @@
+{% load i18n core_tags %}{# One leave request. With: leave; show_name (title is the person); decide (Decline/Approve form, needs request); cancel (own request, needs today). #}
+<div class="hr-leave">
+  <span class="hr-leave__body">
+    <span class="hr-leave__title">{% if show_name %}{{ leave.employee.full_name }}{% else %}{{ leave.leave_type }}{% endif %}</span>
+    <span class="hr-leave__when">{% if show_name %}{{ leave.leave_type }}, {% endif %}{% include "hr/_leave_dates.html" %}</span>
+    {% if leave.reason %}<span class="hr-leave__reason" title="{{ leave.reason }}">{{ leave.reason }}</span>{% endif %}
+  </span>
+  {% if decide %}
+  <form method="post" action="{% url 'hr:leave-decide' leave.pk %}" class="hr-leave__actions">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button type="submit" name="decision" value="decline" class="btn btn-outline-secondary btn-sm">{% translate "Decline" %}</button>
+    <button type="submit" name="decision" value="approve" class="btn btn-outline-secondary btn-sm"><i class="bi bi-check-lg" aria-hidden="true"></i> {% translate "Approve" %}</button>
+  </form>
+  {% else %}
+  <span class="hr-leave__side">
+    <span class="mf-chip mf-chip--{{ tones|get_item:leave.status }}">{{ leave.get_status_display }}</span>
+    {% if cancel and leave.start_date > today %}{% if leave.status == "PENDING" or leave.status == "APPROVED" %}<form method="post" action="{% url 'hr:me-leave-cancel' leave.pk %}">{% csrf_token %}<button type="submit" class="btn btn-link btn-sm hr-leave__cancel">{% translate "Cancel request" %}</button></form>{% endif %}{% endif %}
+  </span>
+  {% endif %}
+</div>

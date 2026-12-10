@@ -3,29 +3,65 @@
 {% block title %}{% translate "Leave" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Leave requests" %}{% endblock %}
-{% block page_meta %}{% blocktranslate count n=pending_count %}{{ n }} waiting{% plural %}{{ n }} waiting{% endblocktranslate %}{% endblock %}
+{% block page_meta %}{% if pending_count %}{% blocktranslate count n=pending_count %}{{ n }} waiting for a decision{% plural %}{{ n }} waiting for a decision{% endblocktranslate %}{% else %}{% translate "Nothing waiting for a decision" %}{% endif %}{% endblock %}
 {% block page_actions %}{% if perms.hr.view_leavetype %}<a class="btn btn-outline-secondary" href="{% url 'hr:leavetype-list' %}">{% translate "Leave types" %}</a>{% endif %}{% if perms.hr.add_leaverequest %}<a class="btn btn-primary" href="{% url 'hr:leave-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Record leave" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<form class="mf-filter-bar" method="get" role="search">
-  <div class="mf-field"><label class="form-label" for="lv-q">{% translate "Employee" %}</label><input class="form-control" id="lv-q" name="q" value="{{ request.GET.q }}"></div>
-  <div class="mf-field"><label class="form-label" for="lv-s">{% translate "Status" %}</label><select class="form-select" id="lv-s" name="status"><option value="">{% translate "All" %}</option>{% for value, label in statuses %}<option value="{{ value }}"{% if request.GET.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <button class="btn btn-outline-secondary" type="submit">{% translate "Filter" %}</button>
-</form>
-<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "Type" %}</th><th scope="col">{% translate "Dates" %}</th><th scope="col">{% translate "Reason" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th></tr></thead>
-  <tbody>{% for l in page_obj %}<tr>
-    <td><a class="fw-semibold" href="{% url 'hr:employee-detail' l.employee.pk %}">{{ l.employee }}</a></td>
-    <td>{{ l.leave_type }}{% if not l.leave_type.is_paid %} <span class="mf-chip">{% translate "Unpaid" %}</span>{% endif %}</td>
-    <td class="text-nowrap">{% include "hr/_leave_dates.html" with leave=l %}</td>
-    <td class="small">{{ l.reason|default:"—" }}{% if l.decision_note %}<div class="text-body-secondary">{{ l.decision_note }}</div>{% endif %}</td>
-    <td><span class="mf-chip mf-chip--{{ tones|get_item:l.status }}">{{ l.get_status_display }}</span>{% if l.decided_by %}<div class="small text-body-secondary">{{ l.decided_by }} · {{ l.decided_at|date:"d M" }}</div>{% endif %}</td>
-    <td class="text-end">{% if l.status == "PENDING" and can_decide and l.employee.user_id != request.user.pk %}
-      <form method="post" action="{% url 'hr:leave-decide' l.pk %}" class="hr-leave__actions justify-content-end">{% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <button type="submit" name="decision" value="approve" class="btn btn-primary btn-sm">{% translate "Approve" %}</button>
-        <button type="submit" name="decision" value="decline" class="btn btn-outline-secondary btn-sm">{% translate "Decline" %}</button>
-      </form>{% endif %}</td>
-  </tr>{% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="calendar-minus" text=_("No leave requests match.") %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
+<div class="mf-stack">
+  <div class="mf-toolbar">
+    {% with st=request.GET.status|default:"" %}
+    <nav class="mf-tabs" aria-label="{% translate 'Leave status' %}">
+      <div class="mf-seg">
+        {% for value, label, n in status_tabs %}<a class="mf-seg__item" href="{% if value %}{% querystring status=value page=None %}{% else %}{% querystring status=None page=None %}{% endif %}"{% if st == value %} aria-current="page"{% endif %}>{{ label }} <span class="mf-seg__count">{{ n }}</span></a>{% endfor %}
+      </div>
+    </nav>
+    <form class="mf-filter" method="get" role="search">
+      {% if st %}<input type="hidden" name="status" value="{{ st }}">{% endif %}
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="lv-q">{% translate "Employee name or ID" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="lv-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Employee name or ID' %}">
+      </div>
+      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+    </form>
+    {% endwith %}
+  </div>
+
+  {% if page_obj %}
+  <div class="mf-table-wrap">
+    <p class="hr-staff__range">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=paginator.count %}Showing {{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</p>
+    <div class="table-responsive">
+      <table class="table mf-table align-middle mb-0 mf-list-cards hr-leaves">
+        <caption class="visually-hidden">{% translate "Leave requests" %}</caption>
+        <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "Dates" %}</th><th scope="col">{% translate "Reason" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col"><span class="visually-hidden">{% translate "Decision" %}</span></th></tr></thead>
+        <tbody>
+        {% for l in page_obj %}
+          <tr>
+            <td class="hr-leaves__who"><a class="mf-cell__main hr-leaves__name" href="{% url 'hr:employee-detail' l.employee.pk %}">{{ l.employee }}</a><span class="hr-staff__sub">{{ l.leave_type }}{% if not l.leave_type.is_paid %} <span class="mf-chip">{% translate "Unpaid" %}</span>{% endif %}</span></td>
+            <td class="hr-leaves__dates" data-label="{% translate 'Dates' %}">{% include "hr/_leave_dates.html" with leave=l %}</td>
+            <td class="hr-leaves__reason" data-label="{% translate 'Reason' %}">{% if l.reason %}<span class="hr-leaves__text" title="{{ l.reason }}">{{ l.reason }}</span>{% else %}<span class="hr-nil">{% translate "No reason given" %}</span>{% endif %}{% if l.decision_note %}<span class="mf-cell__sub" title="{{ l.decision_note }}">{% blocktranslate with note=l.decision_note %}Note: {{ note }}{% endblocktranslate %}</span>{% endif %}</td>
+            <td class="hr-leaves__status"><span class="mf-chip mf-chip--{{ tones|get_item:l.status }}">{{ l.get_status_display }}</span>{% if l.decided_by %}<span class="mf-cell__sub">{% blocktranslate with who=l.decided_by d=l.decided_at|date:"j M" %}by {{ who }}, {{ d }}{% endblocktranslate %}</span>{% endif %}</td>
+            <td class="hr-leaves__act">{% if l.status == "PENDING" and can_decide and l.employee.user_id != request.user.pk %}
+              <form method="post" action="{% url 'hr:leave-decide' l.pk %}" class="hr-leave__actions hr-leaves__decide">{% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" name="decision" value="decline" class="btn btn-outline-secondary btn-sm" aria-label="{% blocktranslate with who=l.employee %}Decline {{ who }}’s leave{% endblocktranslate %}">{% translate "Decline" %}</button>
+                <button type="submit" name="decision" value="approve" class="btn btn-outline-secondary btn-sm" aria-label="{% blocktranslate with who=l.employee %}Approve {{ who }}’s leave{% endblocktranslate %}"><i class="bi bi-check-lg" aria-hidden="true"></i> {% translate "Approve" %}</button>
+              </form>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "includes/pagination.html" %}
+  {% else %}
+  <div class="mf-table-wrap">
+    {% if request.GET.q or request.GET.status %}
+      {% include "includes/empty_state.html" with icon="search" text=_("No leave requests match. Try another name or tab.") %}
+      <p class="text-center mb-4"><a href="{% url 'hr:leave-list' %}">{% translate "Show all leave requests" %}</a></p>
+    {% else %}
+      {% include "includes/empty_state.html" with icon="calendar-minus" text=_("No leave requests yet. Record one for an employee, or staff can ask from My HR.") %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

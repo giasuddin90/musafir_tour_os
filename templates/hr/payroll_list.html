@@ -1,27 +1,63 @@
 {% extends "base.html" %}
-{% load i18n money core_tags %}
+{% load i18n static money core_tags %}
 {% block title %}{% translate "Payroll" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Payroll" %}{% endblock %}
 {% block page_meta %}{% translate "Monthly salary runs" %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
+
   {% if perms.hr.add_payrollrun %}
-  <form method="post" action="{% url 'hr:payroll-prepare' %}" class="mf-filter-bar">{% csrf_token %}
-    {% for field in form %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endfor %}
-    <button type="submit" class="btn btn-primary">{% translate "Calculate payroll" %}</button>
-    <span class="small text-body-secondary align-self-center">{% translate "A draft can be recalculated as often as needed until it is approved." %}</span>
+  <form method="post" action="{% url 'hr:payroll-prepare' %}" class="card mf-card hr-calc" aria-labelledby="calc-h">{% csrf_token %}
+    <div class="card-body hr-calc__body">
+      <h2 id="calc-h" class="visually-hidden">{% translate "Calculate a month" %}</h2>
+      <div class="mf-field hr-calc__field"><label class="form-label" for="{{ form.month.id_for_label }}">{% translate "Month to calculate" %}</label>{{ form.month }}</div>
+      <button type="submit" class="btn btn-primary">{% translate "Calculate payroll" %}</button>
+      <p class="hr-calc__hint">{% translate "Salaries come from attendance, approved leave, advances and paid sales. A draft can be recalculated as often as needed until it is approved." %}</p>
+    </div>
   </form>
   {% endif %}
-  <div class="table-responsive mf-table-wrap"><table class="table mf-table table-hover align-middle mb-0">
-    <thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col" class="num">{% translate "Employees" %}</th><th scope="col" class="num">{% translate "Gross" %}</th><th scope="col" class="num">{% translate "Deductions" %}</th><th scope="col" class="num">{% translate "Net to pay" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
-    <tbody>{% for run, t in rows %}<tr>
-      <td><a class="fw-semibold" href="{% url 'hr:payroll-detail' run.pk %}">{{ run.month|date:"F Y" }}</a></td>
-      <td class="num">{{ t.n }}</td><td class="num">{{ t.gross|bdt:0 }}</td>
-      <td class="num">{{ t.deductions|bdt:0 }}</td>
-      <td class="num fw-semibold">{{ t.net|bdt:0 }}</td>
-      <td><span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span></td>
-    </tr>{% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="cash-stack" text=_("No payroll has been run yet.") %}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  <div>{% include "includes/pagination.html" %}</div>
+
+  {% if unpaid_run %}
+  <section class="card mf-card hr-next" aria-labelledby="next-h">
+    <div class="card-body hr-next__row">
+      <div>
+        <h2 id="next-h" class="mf-label mb-1">{% translate "Next step" %}</h2>
+        <p class="hr-next__hint">{% with m=unpaid_run.month|date:"F Y" %}{% if unpaid_run.status == "DRAFT" %}{% blocktranslate %}{{ m }} is a draft waiting for approval.{% endblocktranslate %}{% else %}{% blocktranslate %}{{ m }} is approved and waiting to be marked paid.{% endblocktranslate %}{% endif %}{% endwith %}</p>
+      </div>
+      <a class="btn btn-outline-secondary" href="{% url 'hr:payroll-detail' unpaid_run.pk %}">{% blocktranslate with m=unpaid_run.month|date:"F Y" %}Open {{ m }}{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if page_obj %}
+  <div class="table-responsive mf-table-wrap">
+    <table class="table mf-table table-hover align-middle mb-0 mf-list-cards hr-runs">
+      <caption class="visually-hidden">{% translate "Payroll runs" %}</caption>
+      <thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col" class="num">{% translate "Employees" %}</th><th scope="col" class="num">{% translate "Gross" %}</th><th scope="col" class="num">{% translate "Deductions" %}</th><th scope="col" class="num">{% translate "Net to pay" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+      <tbody>
+      {% for run in page_obj %}
+        <tr>
+          <td class="hr-runs__month"><a class="mf-cell__main stretched-link" href="{% url 'hr:payroll-detail' run.pk %}">{{ run.month|date:"F Y" }}</a></td>
+          <td class="num hr-runs__n" data-label="{% translate 'Employees' %}">{{ run.slip_count }}</td>
+          <td class="num hr-runs__gross" data-label="{% translate 'Gross' %}">{{ run.gross_total|bdt }}</td>
+          <td class="num hr-runs__ded" data-label="{% translate 'Deductions' %}">{% if run.deductions_total %}−{{ run.deductions_total|bdt }}{% else %}<span class="hr-nil">—</span>{% endif %}</td>
+          <td class="num hr-runs__net" data-label="{% translate 'Net to pay' %}">{{ run.net_total|bdt }}</td>
+          <td class="hr-runs__status"><span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span>{% if run.paid_at %}<span class="mf-cell__sub">{% blocktranslate with d=run.paid_at|date:"j M Y" %}Paid {{ d }}{% endblocktranslate %}</span>{% elif run.approved_at %}<span class="mf-cell__sub">{% blocktranslate with d=run.approved_at|date:"j M Y" %}Approved {{ d }}{% endblocktranslate %}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+  {% else %}
+  <div class="mf-table-wrap">
+    {% if perms.hr.add_payrollrun %}
+      {% include "includes/empty_state.html" with icon="cash-stack" text=_("No payroll yet. Choose a month above and calculate the first draft.") %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="cash-stack" text=_("No payroll has been run yet.") %}
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

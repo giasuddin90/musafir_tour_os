@@ -60,6 +60,8 @@ class EmployeeForm(BootstrapModelForm):
             "left_on": DateInput(),
             "shift_start": TimeInput(),
             "shift_end": TimeInput(),
+            "mobile": forms.TextInput(attrs={"type": "tel", "inputmode": "tel"}),
+            "email": forms.EmailInput(attrs={"inputmode": "email"}),
         }
         labels = {
             "code": _("Employee ID"),

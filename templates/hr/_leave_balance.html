@@ -1,0 +1,12 @@
+{% load i18n %}{# Leave left this year per type. With: balances (services.leave_balances). #}
+<ul class="mf-bars">
+  {% for b in balances %}
+  <li class="mf-bars__row mf-bars__row--stacked">
+    <span class="mf-bars__name">{{ b.type }}</span>
+    <span class="mf-bars__value">{% if b.remaining is None %}{% blocktranslate count n=b.taken %}{{ n }} day taken{% plural %}{{ n }} days taken{% endblocktranslate %}{% else %}{% blocktranslate with r=b.remaining a=b.allowed %}{{ r }} of {{ a }} days left{% endblocktranslate %}{% endif %}</span>
+    {% if b.remaining is not None %}<progress class="mf-bar{% if not b.remaining %} mf-bar--muted{% endif %}" value="{{ b.remaining }}" max="{{ b.allowed }}" aria-label="{% blocktranslate with t=b.type %}{{ t }} left{% endblocktranslate %}">{{ b.remaining }}</progress>{% endif %}
+  </li>
+  {% empty %}
+  <li class="text-body-secondary">{% translate "No leave types are set up yet." %}</li>
+  {% endfor %}
+</ul>

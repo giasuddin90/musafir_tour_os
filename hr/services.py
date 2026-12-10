@@ -14,7 +14,8 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
@@ -114,6 +115,19 @@ def approved_leave_on(employee: Employee, day: dt.date) -> LeaveRequest | None:
         .select_related("leave_type")
         .first()
     )
+
+
+def approved_leaves_on(employees: Any, day: dt.date) -> dict[Any, LeaveRequest]:
+    """Approved leave covering `day` for a page of employees, keyed by employee id (one query)."""
+    return {
+        leave.employee_id: leave
+        for leave in LeaveRequest.objects.filter(
+            status=LeaveStatus.APPROVED,
+            start_date__lte=day,
+            end_date__gte=day,
+            employee__in=[employee.pk for employee in employees],
+        )
+    }
 
 
 def record_attendance(
@@ -742,6 +756,32 @@ def mark_payroll_paid(run: PayrollRun, by_user: Any) -> int:
     return sent
 
 
+def payroll_runs_with_totals() -> Any:
+    """Payroll runs, newest first, with payslip count, gross, net and deductions in one query.
+
+    The explicit order matters: a grouped query drops `Meta.ordering`.
+    """
+    money = DecimalField(max_digits=14, decimal_places=2)
+    return (
+        PayrollRun.objects.annotate(
+            slip_count=Count("payslips"),
+            gross_total=Coalesce(Sum("payslips__gross"), Value(ZERO), output_field=money),
+            net_total=Coalesce(Sum("payslips__net"), Value(ZERO), output_field=money),
+        )
+        .annotate(
+            deductions_total=ExpressionWrapper(
+                F("gross_total") - F("net_total"), output_field=money
+            )
+        )
+        .order_by("-month")
+    )
+
+
+def unpaid_payroll() -> PayrollRun | None:
+    """The oldest run that isn't paid yet: the payroll list pins it as the next step."""
+    return PayrollRun.objects.exclude(status=PayrollStatus.PAID).order_by("month").first()
+
+
 # --------------------------------------------------------------------------- overview and home cards
 
 
@@ -777,6 +817,35 @@ def overview(today: dt.date | None = None) -> dict[str, Any]:
         "month": today.replace(day=1),
         "earliest_shift": min((e.shift_start for e in employees), default=dt.time(9, 30)),
     }
+
+
+def employee_summary(today: dt.date | None = None) -> dict[str, Any]:
+    """Employee list strip: active headcount, branches, on leave today, no sign-in, monthly gross.
+
+    Calculated on every request (never stored). Gross is basic + allowances of active employees;
+    the template shows it only to staff who may see salaries.
+    """
+    today = today or timezone.localdate()
+    active = Employee.objects.filter(status=EmploymentStatus.ACTIVE)
+    figures = active.aggregate(
+        active=Count("pk"),
+        branches=Count("branch", distinct=True),
+        no_signin=Count("pk", filter=Q(user__isnull=True)),
+        gross=Sum(F("basic_salary") + F("allowances")),
+    )
+    figures["gross"] = to_money(figures["gross"])
+    figures["on_leave"] = (
+        LeaveRequest.objects.filter(
+            status=LeaveStatus.APPROVED,
+            start_date__lte=today,
+            end_date__gte=today,
+            employee__in=active,
+        )
+        .values("employee")
+        .distinct()
+        .count()
+    )
+    return figures
 
 
 def dashboard_counts(user: Any, today: dt.date) -> list[dict[str, Any]]:

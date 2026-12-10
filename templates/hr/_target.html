@@ -1,0 +1,9 @@
+{% load i18n money %}{# Sales target progress. With: progress (services.target_progress). #}
+<div class="hr-target">
+  <div class="hr-target__figures">
+    <span class="hr-target__achieved">{{ progress.achieved|bdt }}</span>
+    <span class="hr-target__percent">{{ progress.percent }}%</span>
+  </div>
+  <progress class="mf-bar mf-bar--accent" value="{{ progress.achieved }}" max="{{ progress.target }}" aria-label="{% translate 'Target achieved' %}">{{ progress.percent }}%</progress>
+  <span class="hr-target__of">{% blocktranslate with t=progress.target|bdt m=progress.month|date:"F" %}of the {{ t }} target for {{ m }}. Counts fully paid invoices.{% endblocktranslate %}</span>
+</div>

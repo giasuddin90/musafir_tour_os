@@ -30,7 +30,8 @@ def test_overview_matches_prototype_sections(client, now, hr_officer, make_emplo
         "November payroll",
         "Imran Hossain",
         "Late",
-        "Nadia Rahman · Casual leave",
+        "Nadia Rahman",
+        "Casual leave, 2 Dec–3 Dec",
         "Approve",
         "Run November payroll",
     ):

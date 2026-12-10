@@ -7,11 +7,12 @@ roles without `hr.view_salary` (US9-4).
 from __future__ import annotations
 
 import datetime as dt
+from collections import Counter
 from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -22,6 +23,7 @@ from django.views.generic import ListView
 from core.constants import PAGE_SIZE
 from core.dates import month_bounds
 from core.exceptions import DomainError
+from core.filters import filter_chips
 from core.mixins import ModulePermissionRequiredMixin
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
 from hr import services
@@ -92,6 +94,7 @@ class HROverviewView(ModulePermissionRequiredMixin, View):
                 "accounts": _money_accounts(),
                 "month_form": PayrollMonthForm(),
                 "can_decide": request.user.has_perm("hr.approve_leave"),
+                "tones": STATUS_TONE,
             }
         )
         return render(request, "hr/overview.html", ctx)
@@ -100,22 +103,25 @@ class HROverviewView(ModulePermissionRequiredMixin, View):
 # --------------------------------------------------------------------------- employees (FR-064)
 
 
+# `?signin=` value → `user__isnull` (the list's "Sign-in" filter).
+SIGNIN_FILTERS = {"linked": False, "none": True}
+
+
 class EmployeeListView(ModulePermissionRequiredMixin, ListView):
-    """Search and filter employees."""
+    """Search and filter employees; status tabs with counts and a summary strip."""
 
     permission_required = "hr.view_employee"
     template_name = "hr/employee_list.html"
     paginate_by = PAGE_SIZE
 
-    def get_queryset(self) -> Any:
-        """Filtered by search, branch and status (active by default)."""
+    def _filtered(self) -> Any:
+        """Search, branch and sign-in filters, but not status: the tabs count across statuses."""
         g = self.request.GET
         qs = Employee.objects.select_related("branch", "reports_to", "user")
-        status = g.get("status", EmploymentStatus.ACTIVE)
-        if status:
-            qs = qs.filter(status=status)
         if g.get("branch"):
             qs = qs.filter(branch_id=g["branch"])
+        if g.get("signin") in SIGNIN_FILTERS:
+            qs = qs.filter(user__isnull=SIGNIN_FILTERS[g["signin"]])
         q = (g.get("q") or "").strip()
         if q:
             qs = qs.filter(
@@ -124,23 +130,62 @@ class EmployeeListView(ModulePermissionRequiredMixin, ListView):
                 | Q(designation__icontains=q)
                 | Q(mobile__icontains=q)
             )
+        return qs
+
+    def get_queryset(self) -> Any:
+        """Filtered list, active employees by default (`?status=` with no value shows everyone)."""
+        qs = self._filtered()
+        status = self.request.GET.get("status", EmploymentStatus.ACTIVE)
+        if status:
+            qs = qs.filter(status=status)
         return qs.order_by("full_name")
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Filter choices."""
+        """Tabs, filter chips, the summary strip, and each row's leave today."""
         from company.models import Branch
 
         ctx = super().get_context_data(**kwargs)
+        today = timezone.localdate()
+        page = ctx["page_obj"]
+        rows = list(page.object_list)
+        leaves = services.approved_leaves_on(rows, today)
+        for row in rows:
+            setattr(row, "leave_today", leaves.get(row.pk))
+        page.object_list = rows
+        branches = list(Branch.objects.all())
+        labels = _employee_filter_labels(self.request.GET, branches)
         ctx.update(
             {
-                "branches": Branch.objects.all(),
-                "statuses": EmploymentStatus.choices,
+                "branches": branches,
                 "status": self.request.GET.get("status", EmploymentStatus.ACTIVE),
+                "status_counts": self._filtered().aggregate(
+                    active=Count("pk", filter=Q(status=EmploymentStatus.ACTIVE)),
+                    left=Count("pk", filter=Q(status=EmploymentStatus.LEFT)),
+                    all=Count("pk"),
+                ),
+                "summary": services.employee_summary(today),
+                "active_filters": filter_chips(self.request, labels),
+                "more_filters": sum(1 for _label, key in labels if key != "q"),
                 "can_salary": self.request.user.has_perm("hr.view_salary"),
                 "tones": STATUS_TONE,
             }
         )
         return ctx
+
+
+def _employee_filter_labels(params: Any, branches: list[Any]) -> list[tuple[str, str]]:
+    """(label, query parameter) for each employee-list filter in use, shown as removable chips."""
+    labels: list[tuple[str, str]] = []
+    if params.get("signin") in SIGNIN_FILTERS:
+        labels.append(
+            (_("No sign-in") if params["signin"] == "none" else _("Sign-in linked"), "signin")
+        )
+    if params.get("branch"):
+        name = next((b.name for b in branches if str(b.pk) == params["branch"]), params["branch"])
+        labels.append((name, "branch"))
+    if (params.get("q") or "").strip():
+        labels.append((f"“{params['q'].strip()}”", "q"))
+    return labels
 
 
 class EmployeeCreateView(ModulePermissionRequiredMixin, View):
@@ -234,13 +279,19 @@ class EmployeeDetailView(ModulePermissionRequiredMixin, View):
         today = timezone.localdate()
         start, end = month_bounds(today)
         can_salary = request.user.has_perm("hr.view_salary")
+        attendance = list(
+            AttendanceRecord.objects.filter(
+                employee=employee, date__gte=start, date__lte=end
+            ).order_by("-date")
+        )
         ctx: dict[str, Any] = {
             "employee": employee,
             "today": today,
             "balances": services.leave_balances(employee),
-            "attendance": AttendanceRecord.objects.filter(
-                employee=employee, date__gte=start, date__lte=end
-            ).order_by("-date"),
+            "attendance": attendance,
+            "month_counts": _attendance_counts(attendance),
+            "today_record": next((a for a in attendance if a.date == today), None),
+            "today_leave": services.approved_leave_on(employee, today),
             "leaves": employee.leave_requests.select_related("leave_type")[:10],
             "documents": employee.documents.all(),
             "reports": employee.direct_reports.filter(status=EmploymentStatus.ACTIVE),
@@ -260,6 +311,16 @@ class EmployeeDetailView(ModulePermissionRequiredMixin, View):
                 }
             )
         return render(request, "hr/employee_detail.html", ctx)
+
+
+def _attendance_counts(records: list[AttendanceRecord]) -> list[tuple[str, str, int]]:
+    """(label, chip tone, days) for each attendance status in `records`, in sheet order."""
+    counts = Counter(record.status for record in records)
+    return [
+        (str(label), STATUS_TONE[value], counts[value])
+        for value, label in AttendanceStatus.choices
+        if counts[value]
+    ]
 
 
 class EmployeeDocumentUploadView(ModulePermissionRequiredMixin, View):
@@ -369,7 +430,9 @@ class AttendanceView(ModulePermissionRequiredMixin, View):
             "row_statuses": ROW_STATUSES,
             "can_edit": request.user.has_perm("hr.add_attendancerecord")
             and day <= timezone.localdate(),
+            "is_future": day > timezone.localdate(),
             "counts": {
+                "total": len(board),
                 "present": sum(
                     r.status in (AttendanceStatus.PRESENT, AttendanceStatus.LATE) for r in board
                 ),
@@ -467,22 +530,31 @@ class LeaveListView(ModulePermissionRequiredMixin, ListView):
     template_name = "hr/leave_list.html"
     paginate_by = PAGE_SIZE
 
-    def get_queryset(self) -> Any:
-        """Filtered by status."""
+    def _searched(self) -> Any:
+        """Search by name or employee ID, but not status: the tabs count across statuses."""
         qs = LeaveRequest.objects.select_related("employee", "leave_type", "decided_by")
-        if self.request.GET.get("status"):
-            qs = qs.filter(status=self.request.GET["status"])
         q = (self.request.GET.get("q") or "").strip()
         if q:
             qs = qs.filter(Q(employee__full_name__icontains=q) | Q(employee__code__icontains=q))
+        return qs
+
+    def get_queryset(self) -> Any:
+        """Filtered by search and status."""
+        qs = self._searched()
+        if self.request.GET.get("status"):
+            qs = qs.filter(status=self.request.GET["status"])
         return qs.order_by("-created_at")
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Choices."""
+        """Status tabs with counts (one grouped query) and the decide permission."""
         ctx = super().get_context_data(**kwargs)
+        counts = dict(self._searched().order_by().values_list("status").annotate(n=Count("pk")))
+        tabs = [("", _("All"), sum(counts.values()))]
+        tabs += [(value, label, counts.get(value, 0)) for value, label in LeaveStatus.choices]
         ctx.update(
             {
                 "statuses": LeaveStatus.choices,
+                "status_tabs": tabs,
                 "tones": STATUS_TONE,
                 "can_decide": self.request.user.has_perm("hr.approve_leave"),
                 "pending_count": LeaveRequest.objects.filter(status=LeaveStatus.PENDING).count(),
@@ -561,15 +633,15 @@ class PayrollListView(ModulePermissionRequiredMixin, ListView):
     paginate_by = 12
 
     def get_queryset(self) -> Any:
-        """Newest first."""
-        return PayrollRun.objects.all()
+        """Newest first, each run with its totals summed in the same query."""
+        return services.payroll_runs_with_totals()
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """With totals and the month form."""
+        """With the month form and the oldest run still waiting to be approved or paid."""
         ctx = super().get_context_data(**kwargs)
-        ctx["rows"] = [(run, run.totals()) for run in ctx["object_list"]]
         ctx["form"] = PayrollMonthForm()
         ctx["tones"] = STATUS_TONE
+        ctx["unpaid_run"] = services.unpaid_payroll()
         return ctx
 
 
@@ -600,7 +672,10 @@ class PayrollDetailView(ModulePermissionRequiredMixin, View):
 
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render."""
-        run = get_object_or_404(PayrollRun.objects.select_related("paid_from"), pk=pk)
+        run = get_object_or_404(
+            PayrollRun.objects.select_related("paid_from", "created_by", "approved_by", "paid_by"),
+            pk=pk,
+        )
         return render(
             request,
             "hr/payroll_detail.html",

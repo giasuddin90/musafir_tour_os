@@ -1,15 +1,36 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Record leave" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Record leave" %}{% endblock %}
-{% block page_meta %}{% translate "HR & payroll" %}{% endblock %}
+{% block page_meta %}{% translate "For any employee, waiting for approval" %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'hr:leave-list' %}" aria-label="{% translate 'Back to leave requests' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Leave requests" %}</span></a>{% endblock %}
 {% block content %}
-<div class="row"><div class="col-lg-6">
-  <form method="post" class="card mf-card"><div class="card-body">
-    {% csrf_token %}{% include "includes/form_errors.html" %}
-    {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
-    <p class="small text-body-secondary">{% translate "Weekly days off are not counted. The request waits for approval and is checked against the leave balance." %}</p>
-    <div class="d-flex gap-2"><button type="submit" class="btn btn-primary">{% translate "Save request" %}</button><a class="btn btn-outline-secondary" href="{% url 'hr:leave-list' %}">{% translate "Cancel" %}</a></div>
-  </div></form>
-</div></div>
+<form method="post" class="mf-form-stack hr-form">{% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-who"><div class="card-body">
+    <h2 class="mf-form-sec__title" id="sec-who">{% translate "Leave" %}</h2>
+    <div class="mf-form-grid">
+      {% if "employee" in form.fields %}{% include "includes/form_field.html" with field=form.employee %}{% endif %}
+      {% include "includes/form_field.html" with field=form.leave_type %}
+    </div>
+  </div></section>
+
+  <section class="card mf-card mf-form-sec" aria-labelledby="sec-when"><div class="card-body">
+    <h2 class="mf-form-sec__title" id="sec-when">{% translate "Dates and reason" %}</h2>
+    <p class="mf-form-sec__hint">{% translate "Weekly days off are not counted. The request is checked against the employee's leave balance." %}</p>
+    <div class="mf-form-grid hr-form__dates">
+      {% include "includes/form_field.html" with field=form.start_date %}
+      {% include "includes/form_field.html" with field=form.end_date %}
+    </div>
+    {% include "includes/form_field.html" with field=form.reason %}
+  </div></section>
+
+  <div class="mf-form-foot mf-form-foot--sticky">
+    <a class="btn btn-link" href="{% url 'hr:leave-list' %}">{% translate "Cancel" %}</a>
+    <button type="submit" class="btn btn-primary">{% translate "Save request" %}</button>
+  </div>
+</form>
 {% endblock %}

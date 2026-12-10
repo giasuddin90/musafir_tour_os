@@ -3,27 +3,120 @@
 {% block title %}{% translate "Employees" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Employees" %}{% endblock %}
-{% block page_meta %}{% blocktranslate count n=paginator.count %}{{ n }} employee{% plural %}{{ n }} employees{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% if perms.hr.add_employee %}<a class="btn btn-primary" href="{% url 'hr:employee-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add employee" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<form class="mf-filter-bar" method="get" role="search">
-  <div class="mf-field"><label class="form-label" for="em-q">{% translate "Name, ID, role or mobile" %}</label><input class="form-control" id="em-q" name="q" value="{{ request.GET.q }}"></div>
-  <div class="mf-field"><label class="form-label" for="em-b">{% translate "Branch" %}</label><select class="form-select" id="em-b" name="branch"><option value="">{% translate "All" %}</option>{% for b in branches %}<option value="{{ b.pk }}"{% if request.GET.branch == b.pk|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
-  <div class="mf-field"><label class="form-label" for="em-s">{% translate "Status" %}</label><select class="form-select" id="em-s" name="status"><option value=""{% if not status %} selected{% endif %}>{% translate "All" %}</option>{% for value, label in statuses %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <button class="btn btn-outline-secondary" type="submit">{% translate "Filter" %}</button>
-</form>
-<div class="table-responsive mf-table-wrap"><table class="table mf-table table-hover align-middle mb-0">
-  <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "ID" %}</th><th scope="col">{% translate "Branch" %}</th><th scope="col">{% translate "Reports to" %}</th><th scope="col">{% translate "Shift" %}</th>{% if can_salary %}<th scope="col" class="num">{% translate "Gross salary" %}</th>{% endif %}<th scope="col">{% translate "Status" %}</th></tr></thead>
-  <tbody>{% for e in page_obj %}<tr>
-    <td><span class="hr-person"><span class="hr-person__avatar" aria-hidden="true">{{ e.full_name|initials }}</span><span><a class="hr-person__name" href="{% url 'hr:employee-detail' e.pk %}">{{ e.full_name }}</a><span class="hr-person__sub">{{ e.designation }}</span></span></span></td>
-    <td><span class="mf-id">{{ e.code }}</span></td>
-    <td>{{ e.branch }}</td>
-    <td>{{ e.reports_to|default:"—" }}</td>
-    <td class="text-nowrap">{{ e.shift_start|time:"H:i" }}–{{ e.shift_end|time:"H:i" }}</td>
-    {% if can_salary %}<td class="num">{{ e.gross_salary|bdt:0 }}</td>{% endif %}
-    <td><span class="mf-chip mf-chip--{{ tones|get_item:e.status }}">{{ e.get_status_display }}</span>{% if not e.user %} <span class="mf-chip" title="{% translate 'No sign-in linked' %}">{% translate "No sign-in" %}</span>{% endif %}</td>
-  </tr>
-  {% empty %}<tr><td colspan="7">{% include "includes/empty_state.html" with icon="person-vcard" text=_("No employees match.") %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<div class="mt-3">{% include "includes/pagination.html" %}</div>
+<div class="mf-stack">
+
+  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
+    <a class="mf-stat mf-summary__item mf-summary__item--link" href="{% url 'hr:employee-list' %}">
+      <span class="mf-stat__label">{% translate "Active" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.active }}</span>
+      <span class="mf-summary__note">{% blocktranslate count n=summary.branches %}In {{ n }} branch{% plural %}In {{ n }} branches{% endblocktranslate %}</span>
+    </a>
+    {% if perms.hr.view_attendancerecord %}<a class="mf-stat mf-summary__item mf-summary__item--link" href="{% url 'hr:attendance' %}">{% else %}<div class="mf-stat mf-summary__item">{% endif %}
+      <span class="mf-stat__label">{% translate "On leave today" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.on_leave }}</span>
+      <span class="mf-summary__note">{% if summary.on_leave %}{% translate "Approved leave" %}{% else %}{% translate "Nobody is on leave" %}{% endif %}</span>
+    {% if perms.hr.view_attendancerecord %}</a>{% else %}</div>{% endif %}
+    <a class="mf-stat mf-summary__item mf-summary__item--link{% if summary.no_signin %} mf-summary__item--due{% endif %}" href="?signin=none">
+      <span class="mf-stat__label">{% translate "No sign-in" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.no_signin }}</span>
+      <span class="mf-summary__note">{% if summary.no_signin %}{% translate "Can't check in or see payslips" %}{% else %}{% translate "Everyone can sign in" %}{% endif %}</span>
+    </a>
+    {% if can_salary %}
+    <div class="mf-stat mf-summary__item">
+      <span class="mf-stat__label">{% translate "Monthly gross" %}</span>
+      <span class="mf-stat__value mf-summary__value">{{ summary.gross|bdt }}</span>
+      <span class="mf-summary__note">{% translate "Basic and allowances, active staff" %}</span>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="mf-toolbar">
+    <nav class="mf-tabs" aria-label="{% translate 'Employment status' %}">
+      <div class="mf-seg">
+        <a class="mf-seg__item" href="{% querystring status=None page=None %}"{% if status == "ACTIVE" %} aria-current="page"{% endif %}>{% translate "Active" %} <span class="mf-seg__count">{{ status_counts.active }}</span></a>
+        <a class="mf-seg__item" href="{% querystring status='LEFT' page=None %}"{% if status == "LEFT" %} aria-current="page"{% endif %}>{% translate "Left" %} <span class="mf-seg__count">{{ status_counts.left }}</span></a>
+        <a class="mf-seg__item" href="{% querystring status='' page=None %}"{% if not status %} aria-current="page"{% endif %}>{% translate "All" %} <span class="mf-seg__count">{{ status_counts.all }}</span></a>
+      </div>
+    </nav>
+
+    <form class="mf-filter" method="get" role="search">
+      {% if "status" in request.GET %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="em-q">{% translate "Name, ID, role or mobile" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="em-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, ID, role or mobile' %}">
+      </div>
+      <details class="mf-filter__more" data-module="menu">
+        <summary class="btn btn-outline-secondary"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Filters" %}{% if more_filters %} <span class="mf-filter__count">{{ more_filters }}</span>{% endif %}</summary>
+        <div class="mf-filter__panel">
+          <div class="mf-field"><label class="form-label" for="em-b">{% translate "Branch" %}</label><select class="form-select" id="em-b" name="branch"><option value="">{% translate "Any" %}</option>{% for b in branches %}<option value="{{ b.pk }}"{% if request.GET.branch == b.pk|stringformat:"s" %} selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+          <div class="mf-field"><label class="form-label" for="em-si">{% translate "Sign-in" %}</label><select class="form-select" id="em-si" name="signin"><option value="">{% translate "Any" %}</option><option value="linked"{% if request.GET.signin == "linked" %} selected{% endif %}>{% translate "Linked" %}</option><option value="none"{% if request.GET.signin == "none" %} selected{% endif %}>{% translate "Not linked" %}</option></select></div>
+          <div class="mf-filter__apply"><button class="btn btn-outline-secondary" type="submit">{% translate "Apply filters" %}</button></div>
+        </div>
+      </details>
+      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+    </form>
+
+    {% if active_filters %}
+    <div class="mf-chips" aria-label="{% translate 'Filters in use' %}">
+      {% for label, url in active_filters %}<a class="mf-chips__item" href="{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
+      <a class="mf-chips__clear" href="{% querystring q=None branch=None signin=None page=None %}">{% translate "Clear all" %}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if page_obj %}
+  <div class="mf-table-wrap">
+    <p class="hr-staff__range">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=paginator.count %}Showing {{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</p>
+    <div class="table-responsive">
+      <table class="table mf-table table-hover align-middle mb-0 hr-staff">
+        <caption class="visually-hidden">{% translate "Employees" %}</caption>
+        <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "ID" %}</th><th scope="col">{% translate "Branch" %}</th><th scope="col">{% translate "Shift" %}</th>{% if can_salary %}<th scope="col" class="num">{% translate "Gross / month" %}</th>{% endif %}<th scope="col">{% translate "Status" %}</th></tr></thead>
+        <tbody>
+        {% for e in page_obj %}
+          <tr>
+            <td class="hr-staff__who">
+              <span class="hr-person">
+                <span class="hr-person__avatar{% if e.status == 'LEFT' %} hr-staff__avatar--left{% endif %}" aria-hidden="true">{{ e.full_name|initials }}</span>
+                <span class="hr-staff__text">
+                  <a class="hr-person__name stretched-link" href="{% url 'hr:employee-detail' e.pk %}" title="{{ e.full_name }}">{{ e.full_name }}</a>
+                  <span class="hr-staff__sub" title="{{ e.designation }}">{{ e.designation }}</span>
+                </span>
+              </span>
+            </td>
+            <td class="hr-staff__id"><span class="mf-id">{{ e.code }}</span></td>
+            <td class="hr-staff__branch">{{ e.branch.name }}{% if e.reports_to %}<span class="hr-staff__sub">{% blocktranslate with m=e.reports_to %}Reports to {{ m }}{% endblocktranslate %}</span>{% endif %}</td>
+            <td class="hr-staff__shift">{{ e.shift_start|time:"H:i" }}–{{ e.shift_end|time:"H:i" }}</td>
+            {% if can_salary %}<td class="num hr-staff__gross" data-label="{% translate 'Gross / month' %}">{{ e.gross_salary|bdt }}</td>{% endif %}
+            <td class="hr-staff__status">
+              <span class="hr-staff__chips">
+                {% if e.status == "LEFT" %}<span class="mf-chip">{% translate "Left" %}</span>
+                {% elif e.leave_today %}<span class="mf-chip mf-chip--info" title="{% blocktranslate with d=e.leave_today.end_date|date:'j M Y' %}On leave until {{ d }}{% endblocktranslate %}">{% translate "On leave" %}</span>
+                {% else %}<span class="mf-chip mf-chip--success">{% translate "Active" %}</span>{% endif %}
+                {% if not e.user and e.status != "LEFT" %}<span class="mf-chip">{% translate "No sign-in" %}</span>{% endif %}
+              </span>
+              {% if e.status == "LEFT" and e.left_on %}<span class="hr-staff__sub">{% blocktranslate with d=e.left_on|date:"j M Y" %}on {{ d }}{% endblocktranslate %}</span>
+              {% elif e.status != "LEFT" and e.leave_today %}<span class="hr-staff__sub">{% blocktranslate with d=e.leave_today.end_date|date:"j M" %}until {{ d }}{% endblocktranslate %}</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "includes/pagination.html" %}
+  {% else %}
+  <div class="mf-table-wrap">
+    {% if active_filters %}
+      {% include "includes/empty_state.html" with icon="search" text=_("No employees match these filters. Remove one above, or clear them all.") %}
+    {% elif status == "LEFT" %}
+      {% include "includes/empty_state.html" with icon="person-vcard" text=_("Nobody has left. Former employees are listed here once their status is set to Left.") %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="person-vcard" text=_("No employees yet. Add the first one to track attendance, leave and payroll.") %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
 {% endblock %}
