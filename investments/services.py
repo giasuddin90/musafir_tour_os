@@ -9,7 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import OuterRef, Q, QuerySet, Subquery, Sum
 from django.utils import timezone
 
 from core.constants import NotificationKind
@@ -334,6 +334,35 @@ def next_due(loan: Loan) -> LoanInstalment | None:
     return loan.schedule.filter(paid_on__isnull=True).order_by("number").first()
 
 
+@dataclass
+class LoanRow:
+    """A loan with its outstanding principal and next unpaid instalment (loan list)."""
+
+    loan: Loan
+    outstanding: Decimal
+    next_due: LoanInstalment | None
+
+
+def loan_rows(loans: QuerySet[Loan]) -> list[LoanRow]:
+    """`outstanding()` and `next_due()` for many loans in two queries, however many loans."""
+    unpaid = LoanInstalment.objects.filter(loan=OuterRef("pk"), paid_on__isnull=True)
+    annotated = list(
+        loans.annotate(
+            repaid=Sum("schedule__principal_part", filter=Q(schedule__paid_on__isnull=False)),
+            next_pk=Subquery(unpaid.order_by("number").values("pk")[:1]),
+        )
+    )
+    nexts = LoanInstalment.objects.in_bulk([loan.next_pk for loan in annotated if loan.next_pk])
+    return [
+        LoanRow(
+            loan=loan,
+            outstanding=loan.principal - (loan.repaid or ZERO),
+            next_due=nexts.get(loan.next_pk),
+        )
+        for loan in annotated
+    ]
+
+
 @transaction.atomic
 def record_instalment(
     instalment: LoanInstalment, paid_on: dt.date, account: Any, reference: str, by_user: Any
@@ -460,4 +489,48 @@ def portal_summary(investor: Investor, today: dt.date | None = None) -> PortalSu
         next_statement=end + dt.timedelta(days=15),
         next_label=f"For {label}",
         quarters=quarters,
+    )
+
+
+@dataclass
+class InvestorOverview:
+    """What the staff investor page shows: capital by state and every run's share (drafts too)."""
+
+    investments: list[Investment]
+    capital: Decimal
+    active_count: int
+    withdrawn: Decimal
+    shares: list[tuple[DistributionRun, Decimal]]
+    profit_paid: Decimal
+    payments: int
+    pending: Decimal
+    draft: Decimal
+
+
+def investor_overview(investor: Investor) -> InvestorOverview:
+    """Capital in the business, withdrawn capital, and profit shares paid, approved and in draft."""
+    investments = list(investor.investments.select_related("received_into"))
+    active = [i for i in investments if i.status == InvestmentStatus.ACTIVE]
+    # The filter comes before the annotation, so each run's sum covers this investor only.
+    # Meta.ordering is dropped from a grouped query, so order again.
+    runs = (
+        DistributionRun.objects.filter(distributions__investor=investor)
+        .annotate(share=Sum("distributions__amount"))
+        .order_by("-period_end")
+    )
+    shares = [(run, run.share) for run in runs]
+
+    def total(status: str) -> Decimal:
+        return sum((amount for run, amount in shares if run.status == status), ZERO)
+
+    return InvestorOverview(
+        investments=investments,
+        capital=sum((i.amount for i in active), ZERO),
+        active_count=len(active),
+        withdrawn=sum((i.amount for i in investments if i not in active), ZERO),
+        shares=shares,
+        profit_paid=total(RunStatus.PAID),
+        payments=sum(1 for run, _a in shares if run.status == RunStatus.PAID),
+        pending=total(RunStatus.APPROVED),
+        draft=total(RunStatus.DRAFT),
     )

@@ -18,10 +18,10 @@
   </form>
   <div class="table-responsive mf-table-wrap"><table class="table mf-table table-hover align-middle mb-0">
     <thead><tr><th scope="col">{% translate "Loan" %}</th><th scope="col">{% translate "Lender / borrower" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num">{% translate "Interest" %}</th><th scope="col" class="num">{% translate "Outstanding" %}</th><th scope="col">{% translate "Next instalment" %}</th></tr></thead>
-    <tbody>{% for loan, left, nxt in rows %}<tr>
+    <tbody>{% for row in rows %}{% with loan=row.loan left=row.outstanding nxt=row.next_due %}<tr>
       <td><a class="mf-id" href="{% url 'investments:loan-detail' loan.pk %}">{{ loan.number }}</a><div class="small text-body-secondary">{{ loan.get_direction_display }}</div></td>
       <td>{{ loan.counterparty }}</td><td class="num">{{ loan.principal|bdt:0 }}</td><td class="num">{{ loan.annual_interest_percent|floatformat:"-2" }}%</td><td class="num fw-semibold">{{ left|bdt:0 }}</td>
-      <td>{% if nxt %}{{ nxt.amount|bdt:0 }} · {{ nxt.due_date|date:"j M Y" }}{% if nxt.due_date < today %} <span class="mf-chip mf-chip--danger">{% translate "Overdue" %}</span>{% endif %}{% else %}<span class="mf-chip mf-chip--success">{% translate "Repaid" %}</span>{% endif %}</td>
+      <td>{% if nxt %}{{ nxt.amount|bdt:0 }} · {{ nxt.due_date|date:"j M Y" }}{% if nxt.due_date < today %} <span class="mf-chip mf-chip--danger">{% translate "Overdue" %}</span>{% endif %}{% else %}<span class="mf-chip mf-chip--success">{% translate "Repaid" %}</span>{% endif %}</td>{% endwith %}
     </tr>{% empty %}<tr><td colspan="6">{% include "includes/empty_state.html" with icon="bank2" text=_("No loans recorded.") %}</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>

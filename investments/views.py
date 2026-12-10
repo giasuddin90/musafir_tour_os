@@ -9,6 +9,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
@@ -31,6 +32,7 @@ class InvestorListView(ModulePermissionRequiredMixin, View):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """List."""
+        query = request.GET.get("q", "").strip()
         investors = Investor.objects.annotate(
             capital=Sum(
                 "investments__amount", filter=Q(investments__status=InvestmentStatus.ACTIVE)
@@ -39,6 +41,9 @@ class InvestorListView(ModulePermissionRequiredMixin, View):
                 "investments", filter=Q(investments__status=InvestmentStatus.ACTIVE), distinct=True
             ),
         ).select_related("user")
+        everyone = investors
+        if query:
+            investors = investors.filter(Q(name__icontains=query) | Q(code__icontains=query))
         paid = dict(
             Investor.objects.filter(distributions__run__status=RunStatus.PAID)
             .values_list("pk")
@@ -50,7 +55,8 @@ class InvestorListView(ModulePermissionRequiredMixin, View):
             "investments/investor_list.html",
             {
                 "rows": rows,
-                "capital": sum((i.capital or ZERO for i in investors if i.is_active), ZERO),
+                "query": query,
+                "capital": sum((i.capital or ZERO for i in everyone if i.is_active), ZERO),
                 "paid_total": sum(paid.values(), ZERO),
                 "runs": DistributionRun.objects.all()[:4],
                 "tones": RUN_TONE,
@@ -105,17 +111,14 @@ class InvestorDetailView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render."""
         investor = get_object_or_404(Investor.objects.select_related("user"), pk=pk)
-        summary = services.portal_summary(investor)
-        drafts = investor.distributions.filter(run__status=RunStatus.DRAFT).select_related("run")
         return render(
             request,
             "investments/investor_detail.html",
             {
                 "investor": investor,
-                "summary": summary,
-                "investments": investor.investments.select_related("received_into"),
-                "drafts": drafts,
+                "overview": services.investor_overview(investor),
                 "form": InvestmentForm(),
+                "add_open": request.GET.get("add") == "1",
                 "tones": RUN_TONE,
                 "today": timezone.localdate(),
             },
@@ -248,8 +251,14 @@ class DistributionDetailView(ModulePermissionRequiredMixin, View):
 
 
 def _statement(
-    request: HttpRequest, investor: Investor, run: DistributionRun, back: str
+    request: HttpRequest,
+    investor: Investor,
+    run: DistributionRun,
+    back_url: str,
+    back_label: str,
+    investor_copy: bool = False,
 ) -> HttpResponse:
+    """Render one investor's statement; the investor's own copy also gets the private-link note."""
     rows = run.distributions.filter(investor=investor).select_related("investment")
     if not rows.exists():
         raise Http404
@@ -261,7 +270,9 @@ def _statement(
             "run": run,
             "rows": rows,
             "total": rows.aggregate(t=Sum("amount"))["t"] or ZERO,
-            "back": back,
+            "back_url": back_url,
+            "back_label": back_label,
+            "investor_copy": investor_copy,
         },
     )
 
@@ -278,7 +289,8 @@ class StatementView(ModulePermissionRequiredMixin, View):
             request,
             investor,
             get_object_or_404(DistributionRun, pk=run),
-            f"/investors/{investor.pk}/",
+            reverse("investments:investor-detail", args=[investor.pk]),
+            _("Back to investor"),
         )
 
 
@@ -299,16 +311,10 @@ class LoanListView(ModulePermissionRequiredMixin, View):
             loans = loans.filter(direction=direction)
         if status:
             loans = loans.filter(status=status)
-        rows = [(loan, services.outstanding(loan), services.next_due(loan)) for loan in loans]
-        active = Loan.objects.filter(status=LoanStatus.ACTIVE)
-        owed = sum(
-            (services.outstanding(loan) for loan in active.filter(direction=LoanDirection.TAKEN)),
-            ZERO,
-        )
-        due = sum(
-            (services.outstanding(loan) for loan in active.filter(direction=LoanDirection.GIVEN)),
-            ZERO,
-        )
+        rows = services.loan_rows(loans)
+        active = services.loan_rows(Loan.objects.filter(status=LoanStatus.ACTIVE))
+        owed = sum((r.outstanding for r in active if r.loan.direction == LoanDirection.TAKEN), ZERO)
+        due = sum((r.outstanding for r in active if r.loan.direction == LoanDirection.GIVEN), ZERO)
         overdue = LoanInstalment.objects.filter(
             paid_on__isnull=True, loan__status=LoanStatus.ACTIVE, due_date__lt=timezone.localdate()
         ).count()
@@ -455,4 +461,11 @@ class PortalStatementView(LoginRequiredMixin, View):
         published = get_object_or_404(
             DistributionRun, pk=run, status__in=[RunStatus.APPROVED, RunStatus.PAID]
         )
-        return _statement(request, investor, published, "/investor/")
+        return _statement(
+            request,
+            investor,
+            published,
+            reverse("investments:portal"),
+            _("Back to your portal"),
+            investor_copy=True,
+        )

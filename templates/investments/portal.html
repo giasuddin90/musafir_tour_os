@@ -7,46 +7,54 @@
 <header class="ip-header">
   <div class="ip-header__inner">
     <span class="ip-brand">
-      <img class="app-sidebar__logo-img" src="{% static 'img/musafir-emblem-dark.png' %}" alt="" width="40" height="40">
+      <img class="ip-brand__logo" src="{% static 'img/musafir-emblem-dark.png' %}" alt="" width="40" height="40">
       <span><span class="ip-brand__name">{{ company.name|default:"Musafir Tours" }}</span><span class="ip-brand__tag">{% translate "Investor portal" %}</span></span>
     </span>
     <span class="ip-user">
-      <span><span class="ip-user__name">{{ s.investor.name }}</span><span class="ip-user__code">{{ s.investor.code }}</span></span>
-      <form method="post" action="{% url 'users:sign-out' %}">{% csrf_token %}<button type="submit" class="ip-signout">{% translate "Sign out" %}</button></form>
+      <span class="ip-user__who"><span class="ip-user__name">{{ s.investor.name }}</span><span class="ip-user__code">{{ s.investor.code }}</span></span>
+      <form method="post" action="{% url 'users:sign-out' %}">{% csrf_token %}<button type="submit" class="ip-signout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> {% translate "Sign out" %}</button></form>
     </span>
   </div>
 </header>
+
 <main id="main" class="ip-main" tabindex="-1">
   {% for message in messages %}{% include "includes/alert.html" with level=message.tags text=message %}{% endfor %}
-  <div>
+  <div class="ip-intro">
     <h1 class="ip-title">{% translate "Your investment" %}</h1>
-    <p class="ip-lead">{% translate "View only. Profit is shared each quarter after the accounts are closed. Questions go to the Musafir accounts team." %}</p>
+    <p class="ip-lead">{% translate "View only. Profit is shared each quarter after the accounts are closed." %}</p>
   </div>
 
-  <div class="mf-kpis">
-    <div class="mf-kpi"><span class="mf-kpi__label">{% translate "Total invested" %}</span><span class="mf-kpi__value">{{ s.total_invested|bdt:0 }}</span><span class="ip-kpi-note">{% blocktranslate count n=s.investments|length %}{{ n }} investment{% plural %}{{ n }} investments{% endblocktranslate %}</span></div>
-    <div class="mf-kpi"><span class="mf-kpi__label">{% translate "Profit received to date" %}</span><span class="mf-kpi__value">{{ s.profit_paid|bdt:0 }}</span><span class="ip-kpi-note">{% blocktranslate count n=s.payments %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span></div>
-    <div class="mf-kpi"><span class="mf-kpi__label">{% translate "Last payment" %}</span><span class="mf-kpi__value">{% if s.last_payment %}{{ s.last_payment.0|bdt:0 }}{% else %}—{% endif %}</span><span class="ip-kpi-note">{% if s.last_payment %}{{ s.last_payment.1.label }} · {% translate "paid" %} {{ s.last_payment.1.paid_on|date:"j M Y" }}{% else %}{% translate "No payment yet" %}{% endif %}</span></div>
-    <div class="mf-kpi"><span class="mf-kpi__label">{% translate "Next statement" %}</span><span class="mf-kpi__value">{{ s.next_statement|date:"j M Y" }}</span><span class="ip-kpi-note">{{ s.next_label }}</span></div>
-  </div>
-
-  <section class="card mf-card mb-0" aria-labelledby="inv-h">
-    <header class="card-header mf-card__head"><h2 id="inv-h" class="mf-card__title">{% translate "Investments" %}</h2></header>
-    <div class="table-responsive">
-      <table class="table mf-table align-middle mb-0">
-        <thead><tr><th scope="col">{% translate "Reference" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Profit share" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
-        <tbody>
-        {% for i in s.investments %}
-          <tr><td><span class="mf-id">{{ i.number }}</span>{% if i.status == "WITHDRAWN" %} <span class="mf-chip">{% translate "Withdrawn" %} {{ i.withdrawn_on|date:"j M Y" }}</span>{% endif %}</td><td>{{ i.invested_on|date:"j M Y" }}</td><td>{% blocktranslate with p=i.profit_share_percent|floatformat:"-2" %}{{ p }}% of quarterly net profit{% endblocktranslate %}</td><td class="num">{{ i.amount|bdt:0 }}</td></tr>
-        {% empty %}<tr><td colspan="4">{% translate "No investments recorded yet." %}</td></tr>{% endfor %}
-        </tbody>
-      </table>
+  <section class="ip-kpis" aria-label="{% translate 'Summary' %}">
+    <div class="mf-kpi ip-kpi--focal">
+      <span class="mf-kpi__label">{% translate "Profit received to date" %}</span>
+      <span class="mf-kpi__value ip-figure">{{ s.profit_paid|bdt }}</span>
+      <span class="ip-kpi-note">{% blocktranslate count n=s.payments %}{{ n }} quarterly payment{% plural %}{{ n }} quarterly payments{% endblocktranslate %}</span>
+    </div>
+    <div class="mf-kpi">
+      <span class="mf-kpi__label">{% translate "Capital invested" %}</span>
+      <span class="mf-kpi__value ip-figure">{{ s.total_invested|bdt:0 }}</span>
+      <span class="ip-kpi-note">{% blocktranslate count n=s.investments|length %}{{ n }} investment{% plural %}{{ n }} investments{% endblocktranslate %}</span>
+    </div>
+    <div class="mf-kpi">
+      <span class="mf-kpi__label">{% translate "Last payment" %}</span>
+      {% if s.last_payment %}
+      <span class="mf-kpi__value ip-figure">{{ s.last_payment.0|bdt:0 }}</span>
+      <span class="ip-kpi-note">{% blocktranslate with l=s.last_payment.1.label d=s.last_payment.1.paid_on|date:"j M Y" %}{{ l }}, paid {{ d }}{% endblocktranslate %}</span>
+      {% else %}
+      <span class="mf-kpi__value ip-figure ip-figure--none">{% translate "None yet" %}</span>
+      <span class="ip-kpi-note">{% translate "Your first payment follows the first statement" %}</span>
+      {% endif %}
+    </div>
+    <div class="mf-kpi">
+      <span class="mf-kpi__label">{% translate "Next statement" %}</span>
+      <span class="mf-kpi__value ip-figure">{{ s.next_statement|date:"j M Y" }}</span>
+      <span class="ip-kpi-note">{{ s.next_label }}</span>
     </div>
   </section>
 
   <div class="ip-split">
     <section class="card mf-card ip-chart" aria-labelledby="dist-h"><div class="card-body">
-      <div class="mf-card__head p-0 border-0">
+      <div class="ip-section-head">
         <h2 id="dist-h" class="mf-card__title">{% translate "Profit payments" %}</h2>
         {% if years|length > 1 %}
         <nav class="mf-seg" aria-label="{% translate 'Year' %}">
@@ -56,23 +64,75 @@
         {% endif %}
       </div>
       {% if bars %}
-      <div class="ip-columns">
-        {% for b in bars %}<div class="ip-column{% if b.top %} ip-column--top{% endif %}"><span class="ip-column__value">{{ b.amount|bdt:0 }}</span><span class="ip-column__bar ip-h-{{ b.step }}" role="img" aria-label="{{ b.run.label }}: {{ b.amount|bdt:0 }}"></span></div>{% endfor %}
+      <div class="ip-columns{% if bars|length > 4 %} ip-columns--dense{% endif %}">
+        {% for b in bars %}<div class="ip-column{% if b.top %} ip-column--top{% endif %}"><span class="ip-column__value" aria-hidden="true">{{ b.amount|bdt:0 }}</span><span class="ip-column__bar ip-h-{{ b.step }}" role="img" aria-label="{{ b.run.label }}: {{ b.amount|bdt:0 }}"></span></div>{% endfor %}
       </div>
-      <div class="ip-labels">{% for b in bars %}<span>{{ b.run.label }}</span>{% endfor %}</div>
-      <div class="d-flex justify-content-between mt-3"><span class="text-body-secondary">{% if year == "all" %}{% translate "Total for all years" %}{% else %}{% blocktranslate %}Total for {{ year }}{% endblocktranslate %}{% endif %}</span><strong>{{ year_total|bdt:0 }}</strong></div>
-      {% else %}<p class="text-body-secondary mt-3 mb-0">{% translate "Your first profit statement appears here after the quarter's accounts are closed." %}</p>{% endif %}
+      <div class="ip-labels" aria-hidden="true">{% for b in bars %}<span>{{ b.run.label }}</span>{% endfor %}</div>
+      <div class="ip-total">
+        <span>{% if year == "all" %}{% translate "Total for all years" %}{% else %}{% blocktranslate %}Total for {{ year }}{% endblocktranslate %}{% endif %}</span>
+        <span class="ip-total__value">{{ year_total|bdt }}</span>
+      </div>
+      {% else %}
+      {% translate "Your first profit statement appears here after the quarter's accounts are closed." as no_bars %}
+      {% include "includes/empty_state.html" with icon="bar-chart" text=no_bars %}
+      {% endif %}
     </div></section>
 
     <section class="card mf-card ip-statements" aria-labelledby="st-h"><div class="card-body">
-      <h2 id="st-h" class="mf-card__title mb-1">{% translate "Statements" %}</h2>
-      {% for run in statements %}
-      <div class="ip-statement">
-        <span><span class="ip-statement__name">{% blocktranslate with l=run.label %}{{ l }} statement{% endblocktranslate %}</span><span class="ip-statement__note">{% if run.paid_on %}{% translate "Paid" %} {{ run.paid_on|date:"j M Y" }}{% else %}{% translate "Issued" %} {{ run.approved_at|date:"j M Y" }}{% endif %}</span></span>
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'investments:portal-statement' run.pk %}" aria-label="{% blocktranslate with l=run.label %}Open {{ l }} statement as PDF{% endblocktranslate %}">PDF</a>
-      </div>
-      {% empty %}<p class="text-body-secondary mb-0">{% translate "No statements yet." %}</p>{% endfor %}
+      <h2 id="st-h" class="mf-card__title">{% translate "Statements" %}</h2>
+      {% translate "Issued" as issued %}
+      {% if statements %}
+      <ul class="ip-statement-list">
+        {% for run in statements %}
+        <li class="ip-statement">
+          <span class="ip-statement__main">
+            <span class="ip-statement__name">{% blocktranslate with l=run.label %}{{ l }} statement{% endblocktranslate %}</span>
+            <span class="ip-statement__note">{% if run.paid_on %}{{ run.paid_on|date:"j M Y" }}{% else %}{{ run.approved_at|date:"j M Y" }}{% endif %}</span>
+          </span>
+          {% if run.status == "PAID" %}{% include "includes/status_badge.html" with status=run.status label=run.get_status_display %}{% else %}{% include "includes/status_badge.html" with status="pending" label=issued %}{% endif %}
+          <a class="btn btn-outline-secondary btn-sm ip-statement__open" href="{% url 'investments:portal-statement' run.pk %}" aria-label="{% blocktranslate with l=run.label %}View {{ l }} statement{% endblocktranslate %}">{% translate "View" %}</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {% translate "No statements yet. Each quarter's statement appears here once it is issued." as no_st %}
+      {% include "includes/empty_state.html" with icon="file-earmark-text" text=no_st %}
+      {% endif %}
     </div></section>
   </div>
+
+  <section class="card mf-card mb-0" aria-labelledby="inv-h">
+    <header class="card-header mf-card__head"><h2 id="inv-h" class="mf-card__title">{% translate "Investments" %}</h2></header>
+    {% if s.investments %}
+    <div class="table-responsive">
+      <table class="table mf-table align-middle mb-0">
+        <thead><tr><th scope="col">{% translate "Reference" %}</th><th scope="col">{% translate "Invested on" %}</th><th scope="col">{% translate "Profit share" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
+        <tbody>
+        {% for i in s.investments %}
+          <tr{% if i.status == "WITHDRAWN" %} class="ip-row--withdrawn"{% endif %}>
+            <th scope="row" class="fw-normal"><span class="mf-id">{{ i.number }}</span></th>
+            <td class="ip-date">{{ i.invested_on|date:"j M Y" }}</td>
+            <td>{% blocktranslate with p=i.profit_share_percent|floatformat:"-2" %}{{ p }}% of quarterly net profit{% endblocktranslate %}</td>
+            <td>{% include "includes/status_badge.html" with status=i.status label=i.get_status_display %}{% if i.withdrawn_on %}<span class="ip-cell-note">{{ i.withdrawn_on|date:"j M Y" }}</span>{% endif %}</td>
+            <td class="num ip-money">{{ i.amount|bdt:0 }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr><th scope="row" colspan="4">{% translate "Capital invested (active)" %}</th><td class="num ip-money ip-money--total">{{ s.total_invested|bdt:0 }}</td></tr></tfoot>
+      </table>
+    </div>
+    {% else %}
+    <div class="card-body">{% translate "No investments recorded yet. They appear here once the accounts team records them." as no_inv %}{% include "includes/empty_state.html" with icon="wallet2" text=no_inv %}</div>
+    {% endif %}
+  </section>
 </main>
+
+<footer class="ip-footer">
+  <div class="ip-footer__inner">
+    <p class="ip-footer__help">{% translate "Questions about your investment or a statement? Contact the accounts team." %}
+      {% if company.phone or company.email %}<span class="ip-footer__contact">{% if company.phone %}<a href="tel:{{ company.phone }}"><i class="bi bi-telephone" aria-hidden="true"></i> {{ company.phone }}</a>{% endif %}{% if company.email %}<a href="mailto:{{ company.email }}"><i class="bi bi-envelope" aria-hidden="true"></i> {{ company.email }}</a>{% endif %}</span>{% endif %}
+    </p>
+    <p class="ip-footer__note">{% translate "This page is private to you." %}</p>
+  </div>
+</footer>
 {% endblock %}
