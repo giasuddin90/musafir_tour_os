@@ -9,7 +9,13 @@ from typing import Any
 from django.core.cache import cache
 
 from company.constants import ALLOWED_PLACEHOLDERS
-from company.models import CompanyProfile, CompanySettings, MessageTemplate, placeholders_in
+from company.models import (
+    Branch,
+    CompanyProfile,
+    CompanySettings,
+    MessageTemplate,
+    placeholders_in,
+)
 from core.exceptions import DomainError
 
 SETTINGS_CACHE_KEY = "company:settings"
@@ -43,6 +49,14 @@ def clear_settings_cache() -> None:
 def get_profile() -> CompanyProfile:
     """Return the company profile."""
     return CompanyProfile.load()  # type: ignore[no-any-return]
+
+
+def default_branch() -> Branch | None:
+    """The head office: the first active branch set up, for staff and channels with no branch.
+
+    Owners and super admins often have no staff profile, so they have no branch of their own.
+    """
+    return Branch.objects.filter(is_active=True).order_by("id").first()
 
 
 class _SafeDict(dict[str, Any]):

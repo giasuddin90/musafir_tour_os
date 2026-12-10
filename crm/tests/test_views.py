@@ -44,6 +44,41 @@ def test_manual_lead_links_existing_customer(client, exec_, branch):
     assert lead.customer == existing and lead.owner == exec_
 
 
+def test_manual_lead_by_a_user_without_a_branch_uses_the_head_office(client, branch, other_branch):
+    from users.tests.factories import UserFactory
+
+    owner = UserFactory(is_superuser=True, is_staff=True, staff_profile=None)
+    client.force_login(owner)
+    response = client.post(
+        "/leads/new/",
+        {
+            "contact_name": "Ritu",
+            "contact_phone": "+8801700000077",
+            "source": "PHONE",
+            "service": "VISA",
+        },
+    )
+    assert response.status_code == 302
+    lead = Lead.objects.get()
+    assert lead.branch == branch and lead.customer.branch == branch
+
+
+def test_manual_lead_without_any_active_branch_is_refused():
+    from company.models import Branch
+    from core.exceptions import DomainError
+    from crm.services import create_manual_lead
+    from users.tests.factories import UserFactory
+
+    owner = UserFactory(is_superuser=True, staff_profile=None)
+    Branch.objects.update(is_active=False)
+    with pytest.raises(DomainError) as err:
+        create_manual_lead(
+            {"contact_name": "Ritu", "contact_phone": "+8801700000077", "service": "VISA"}, owner
+        )
+    assert err.value.code == "NO_BRANCH"
+    assert not Lead.objects.exists()
+
+
 def test_list_board_detail_and_filters(client, exec_, branch):
     client.force_login(exec_)
     lead = Lead.objects.create(

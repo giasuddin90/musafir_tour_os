@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
-from company.services import get_settings
+from company.services import default_branch, get_settings
 from core.constants import NotificationKind
 from core.exceptions import DomainError
 from core.models import Notification
@@ -240,7 +240,11 @@ def create_manual_lead(data: dict[str, Any], by_user: Any) -> Lead:
             "INVALID_SOURCE", "WhatsApp and Messenger leads are created automatically."
         )
     owner = data.get("owner") or by_user
-    branch = data.get("branch") or getattr(owner, "branch", None) or by_user.branch
+    branch = (
+        data.get("branch") or getattr(owner, "branch", None) or by_user.branch or default_branch()
+    )
+    if branch is None:
+        raise DomainError("NO_BRANCH", "Add a branch in company settings before adding leads.")
     customer = data.get("customer")
     if customer is None:
         contact = ContactInfo(
@@ -466,7 +470,6 @@ def infer_service(text: str) -> str:
 @transaction.atomic
 def ingest_inbound_message(msg: Any) -> Lead | None:
     """Store an inbound WhatsApp/Messenger message, linking customer, conversation and lead (webhooks.md)."""
-    from company.models import Branch
     from customers.constants import ConsentChannel, ConsentSource, ConsentStatus
     from customers.services import ContactInfo, get_or_create_from_contact, record_consent
     from messaging.constants import STOP_KEYWORDS
@@ -483,7 +486,7 @@ def ingest_inbound_message(msg: Any) -> Lead | None:
     while customer is not None and customer.merged_into_id:
         customer = customer.merged_into
     if customer is None or customer.is_deleted:
-        branch = account.branch or Branch.objects.filter(is_active=True).order_by("id").first()
+        branch = account.branch or default_branch()
         contact = ContactInfo(
             name=msg.sender_name,
             phone=msg.sender_phone or "",
