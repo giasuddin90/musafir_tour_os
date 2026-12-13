@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from crm import views, views_api, views_settings
+from crm import views, views_api, views_report, views_settings
 
 app_name = "crm"
 urlpatterns = [
@@ -11,6 +11,7 @@ urlpatterns = [
     path("leads/new/", views.LeadCreateView.as_view(), name="lead-new"),
     path("leads/<uuid:pk>/", views.LeadDetailView.as_view(), name="lead-detail"),
     path("leads/<uuid:pk>/edit/", views.LeadEditView.as_view(), name="lead-edit"),
+    path("leads/<uuid:pk>/notes/", views.LeadNoteView.as_view(), name="lead-note"),
     path("leads/<uuid:pk>/stage/", views.LeadMoveFormView.as_view(), name="lead-stage"),
     path("leads/<uuid:pk>/assign/", views.LeadAssignView.as_view(), name="lead-assign"),
     path("leads/<uuid:pk>/lose/", views.LeadLoseView.as_view(), name="lead-lose"),
@@ -18,9 +19,12 @@ urlpatterns = [
     path("leads/<uuid:pk>/move/", views_api.lead_move, name="lead-move"),
     path("leads/<uuid:pk>/score/", views_api.lead_score, name="lead-score"),
     path("leads/<uuid:pk>/score/set/", views.LeadScoreFormView.as_view(), name="lead-score-set"),
+    path("crm/report/", views_report.CrmReportView.as_view(), name="report"),
     path("follow-ups/", views.FollowUpListView.as_view(), name="followup-list"),
     path("follow-ups/new/", views.FollowUpCreateView.as_view(), name="followup-new"),
+    path("follow-ups/<int:pk>/edit/", views.FollowUpEditView.as_view(), name="followup-edit"),
     path("follow-ups/<int:pk>/done/", views.FollowUpDoneView.as_view(), name="followup-done"),
+    path("follow-ups/<int:pk>/cancel/", views.FollowUpCancelView.as_view(), name="followup-cancel"),
     path("settings/assignment-rules/", views_settings.RuleListView.as_view(), name="rule-list"),
     path(
         "settings/assignment-rules/new/", views_settings.RuleCreateView.as_view(), name="rule-new"

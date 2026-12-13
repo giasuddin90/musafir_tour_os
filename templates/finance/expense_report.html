@@ -7,13 +7,13 @@
 {% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&amp;format=csv"><i class="bi bi-download" aria-hidden="true"></i> {% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:expense-report-print' %}?{{ request.GET.urlencode }}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>{% endblock %}
 {% block content %}
 <div class="mf-stack">
-  <div class="mf-toolbar">{% include "finance/_period_form.html" with start=report.start end=report.end extra_filters="finance/_expense_filters.html" %}</div>
+  <div class="mf-toolbar">{% include "includes/period_form.html" with start=report.start end=report.end extra_filters="finance/_expense_filters.html" %}</div>
 
   <section class="mf-summary fin-exp-summary" aria-label="{% translate 'Summary' %}">
     <div class="mf-stat mf-summary__item mf-summary__item--wide fin-net">
       <span class="mf-stat__label">{% translate "Spent" %}</span>
       <span class="mf-stat__value mf-summary__value fin-net__value">{{ report.total|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate with v=report.previous_total|bdt %}Previous period {{ v }}{% endblocktranslate %} {% include "finance/_change.html" with value=report.change %}</span>
+      <span class="mf-summary__note">{% blocktranslate with v=report.previous_total|bdt %}Previous period {{ v }}{% endblocktranslate %} {% include "includes/change_chip.html" with value=report.change %}</span>
     </div>
     <div class="mf-stat mf-summary__item">
       <span class="mf-stat__label">{% translate "Expenses" %}</span>

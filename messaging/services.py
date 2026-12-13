@@ -23,6 +23,7 @@ from messaging.constants import (
     Channel,
     Direction,
     InteractionChannel,
+    LOGGED_CHANNELS,
     OutboundStatus,
     Purpose,
     REPLY_WINDOW_HOURS,
@@ -66,6 +67,17 @@ def timeline(customer: Any, page: int | str | None = 1, per_page: int = 25) -> P
         .order_by("-occurred_at", "-id")
     )
     return Paginator(qs, per_page).get_page(page)
+
+
+def logged_on_lead(lead: Any, limit: int = 50) -> list[Interaction]:
+    """Calls, meetings and notes staff wrote on a lead (not chat messages), newest first."""
+    return list(
+        Interaction.objects.filter(
+            lead=lead, conversation__isnull=True, channel__in=LOGGED_CHANNELS
+        )
+        .select_related("author")
+        .order_by("-occurred_at", "-id")[:limit]
+    )
 
 
 # --------------------------------------------------------------------------- window helpers

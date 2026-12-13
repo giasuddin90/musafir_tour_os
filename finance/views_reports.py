@@ -15,7 +15,7 @@ from django.views import View
 from audit.constants import AuditAction
 from audit.services import record
 from company.models import Branch
-from core.dates import month_bounds
+from core.dates import month_bounds, period_presets
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from finance import reports
@@ -94,7 +94,7 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
                 "accounts": MoneyAccount.objects.all(),
                 "months_max": months_max,
                 "branch": branch,
-                "presets": reports.period_presets(timezone.localdate()),
+                "presets": period_presets(timezone.localdate()),
             },
         )
 
@@ -129,7 +129,7 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
                 "branches": Branch.objects.all(),
                 "start": start,
                 "end": end,
-                "presets": reports.period_presets(timezone.localdate()),
+                "presets": period_presets(timezone.localdate()),
                 "rows_query": urlencode(rows_query),
             },
         )

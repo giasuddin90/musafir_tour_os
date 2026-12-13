@@ -80,13 +80,12 @@
       <header class="card-header mf-card__head">
         <h2 class="mf-card__title" id="fu-title">{% translate "Follow-ups" %}</h2>
         {% if perms.crm.add_followup %}
-        <details class="mf-menu lead-fu-add" data-module="menu">
+        <details class="mf-menu lead-card-add" data-module="menu">
           <summary class="btn btn-outline-secondary btn-sm"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Schedule" %}</summary>
-          <form class="mf-menu__list lead-stage-form lead-fu-add__form" method="post" action="{% url 'crm:followup-new' %}">{% csrf_token %}<input type="hidden" name="lead" value="{{ lead.pk }}"><input type="hidden" name="assigned_to" value="{{ request.user.pk }}">
-            {% include "includes/form_field.html" with field=follow_up_form.due_at %}
-            {% include "includes/form_field.html" with field=follow_up_form.channel %}
-            {% include "includes/form_field.html" with field=follow_up_form.note %}
-            <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Schedule follow-up" %}</button>
+          <form class="mf-menu__list lead-stage-form lead-card-add__form" method="post" action="{% url 'crm:followup-new' %}">{% csrf_token %}<input type="hidden" name="lead" value="{{ lead.pk }}"><input type="hidden" name="assigned_to" value="{{ request.user.pk }}">
+            {% include "crm/_followup_fields.html" with form=follow_up_form %}
+            <button class="btn btn-soft-primary" type="submit"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Schedule follow-up" %}</button>
+            <p class="mf-hint">{% translate "Assigned to you. Nothing is sent to the customer." %}</p>
           </form>
         </details>
         {% endif %}
@@ -102,7 +101,33 @@
       {% endif %}
     </section>
 
-    <section class="card mf-card lead-jump" id="activity" aria-labelledby="tl-title">
+    <section class="card mf-card lead-jump" id="notes" aria-labelledby="notes-title">
+      <header class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="notes-title">{% translate "Important notes" %}</h2>
+        {% if perms.messaging.add_interaction %}
+        {# Closed until needed: a call, meeting or note is written in a dropdown, like Schedule. #}
+        <details class="mf-menu lead-card-add" data-module="menu">
+          <summary class="btn btn-soft-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add note" %}</summary>
+          <form class="mf-menu__list lead-stage-form lead-card-add__form" method="post" action="{% url 'crm:lead-note' lead.pk %}">{% csrf_token %}
+            <fieldset class="lead-log__kinds">
+              <legend class="visually-hidden">{{ note_form.kind.label }}</legend>
+              <div class="mf-seg">{% for value, label in note_form.kind.field.choices %}<input class="btn-check" type="radio" name="{{ note_form.kind.html_name }}" id="log-kind-{{ value|lower }}" value="{{ value }}"{% if note_form.kind.value == value %} checked{% endif %}><label class="mf-seg__item" for="log-kind-{{ value|lower }}"><i class="bi bi-{{ value|channel_icon }}" aria-hidden="true"></i> {{ label }}</label>{% endfor %}</div>
+            </fieldset>
+            {% include "includes/form_field.html" with field=note_form.text %}
+            <button class="btn btn-soft-primary" type="submit">{% translate "Save note" %}</button>
+          </form>
+        </details>
+        {% endif %}
+      </header>
+      <div class="card-body"><ol class="mf-dots lead-history">
+        {% for e in notes %}<li class="mf-dots__item"><div>
+          <div class="lead-history__text">{{ e.body|linebreaksbr }}</div>
+          <span class="lead-history__meta"><i class="bi bi-{{ e.channel|channel_icon }}" aria-hidden="true"></i> {{ e.get_channel_display }} · {{ e.author|default:_("System") }} · <time datetime="{{ e.occurred_at|date:'c' }}">{{ e.occurred_at|date:"d M Y, H:i" }}</time></span>
+        </div></li>{% empty %}<li class="mf-hint">{% translate "No notes yet. Write down calls, meetings and notes so the team knows where this lead stands." %}</li>{% endfor %}
+      </ol></div>
+    </section>
+
+    <section class="card mf-card" aria-labelledby="tl-title">
       <header class="card-header mf-card__head"><h2 class="mf-card__title" id="tl-title">{% translate "Conversation" %}</h2>{% if lead.customer %}<a class="mf-card__link" href="{% url 'customers:detail' lead.customer.pk %}?tab=timeline">{% translate "Full customer timeline" %}</a>{% endif %}</header>
       {% if timeline %}
       <div class="card-body lead-thread"><ol class="msg-list">{% for m in timeline reversed %}{% include "messaging/includes/message.html" %}{% endfor %}</ol></div>
@@ -111,15 +136,6 @@
       {% endif %}
     </section>
 
-    <section class="card mf-card" aria-labelledby="hist-title">
-      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="hist-title">{% translate "History" %}</h2></header>
-      <div class="card-body"><ol class="mf-dots lead-history">
-        {% for c in history %}<li class="mf-dots__item"><div>
-          <div class="lead-history__text">{% if c.from_stage != c.to_stage %}{% if c.from_stage %}{% blocktranslate with a=c.get_from_stage_display b=c.get_to_stage_display %}Moved from {{ a }} to <strong>{{ b }}</strong>{% endblocktranslate %}{% else %}{% blocktranslate with b=c.get_to_stage_display %}Created in <strong>{{ b }}</strong>{% endblocktranslate %}{% endif %}{% endif %}{% if c.new_owner_id != c.previous_owner_id %}{% if c.from_stage != c.to_stage %}. {% endif %}{% if c.new_owner %}{% blocktranslate with who=c.new_owner %}Assigned to <strong>{{ who }}</strong>{% endblocktranslate %}{% else %}{% translate "Unassigned" %}{% endif %}{% endif %}{% if c.reason and c.from_stage %} <span class="lead-history__reason">({{ c.reason|humanize_choice }})</span>{% endif %}</div>
-          <span class="lead-history__meta">{{ c.changed_by|default:_("System") }} · <time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|date:"d M Y, H:i" }}</time></span>
-        </div></li>{% empty %}<li class="mf-hint">{% translate "No changes yet." %}</li>{% endfor %}
-      </ol></div>
-    </section>
   </div>
 
   <aside class="mf-split__side lead-side">
@@ -153,6 +169,24 @@
     </div></section>
 
     {% include "sales/includes/lead_panel.html" with mode="panel" %}
+
+    {# What the system recorded. Long histories start clamped behind "View more" (show-more.js). #}
+    <section class="card mf-card mf-clamp lead-jump" id="activity" data-module="show-more" aria-labelledby="act-title">
+      <header class="card-header mf-card__head"><h2 class="mf-card__title" id="act-title">{% translate "Activity" %}</h2></header>
+      <div class="card-body mf-clamp__body" id="activity-list"><ol class="mf-dots lead-history">
+        {% for row in activity %}<li class="mf-dots__item"><div>
+          {% if row.follow_up %}{% with f=row.follow_up %}
+          <div class="lead-history__text">{% if not row.closed %}{% blocktranslate with when=f.due_at|date:"D j M, H:i" how=f.get_channel_display %}Scheduled a follow-up for <strong>{{ when }}</strong> ({{ how }}){% endblocktranslate %}{% if f.assigned_to_id != f.created_by_id %} {% blocktranslate with who=f.assigned_to %}for {{ who }}{% endblocktranslate %}{% endif %}{% elif f.status == "DONE" %}{% translate "Follow-up done" %}{% else %}{% translate "Follow-up cancelled" %}{% endif %}</div>
+          {% if not row.closed and f.note %}<div class="lead-history__note">{{ f.note }}</div>{% elif row.closed and f.outcome %}<div class="lead-history__note">{{ f.outcome }}</div>{% endif %}
+          <span class="lead-history__meta"><i class="bi bi-{% if not row.closed %}alarm{% elif f.status == 'DONE' %}check2-circle{% else %}x-circle{% endif %}" aria-hidden="true"></i> {% translate "Follow-up" %}{% if row.closed and f.completed_by %} · {{ f.completed_by }}{% elif not row.closed and f.created_by %} · {{ f.created_by }}{% endif %} · <time datetime="{{ row.at|date:'c' }}">{{ row.at|date:"d M Y, H:i" }}</time></span>
+          {% endwith %}{% else %}{% with c=row.change %}
+          <div class="lead-history__text">{% if c.from_stage != c.to_stage %}{% if c.from_stage %}{% blocktranslate with a=c.get_from_stage_display b=c.get_to_stage_display %}Moved from {{ a }} to <strong>{{ b }}</strong>{% endblocktranslate %}{% else %}{% blocktranslate with b=c.get_to_stage_display %}Created in <strong>{{ b }}</strong>{% endblocktranslate %}{% endif %}{% endif %}{% if c.new_owner_id != c.previous_owner_id %}{% if c.from_stage != c.to_stage %}. {% endif %}{% if c.new_owner %}{% blocktranslate with who=c.new_owner %}Assigned to <strong>{{ who }}</strong>{% endblocktranslate %}{% else %}{% translate "Unassigned" %}{% endif %}{% endif %}{% if c.reason and c.from_stage %} <span class="lead-history__reason">({{ c.reason|humanize_choice }})</span>{% endif %}</div>
+          <span class="lead-history__meta">{{ c.changed_by|default:_("System") }} · <time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|date:"d M Y, H:i" }}</time></span>
+          {% endwith %}{% endif %}
+        </div></li>{% empty %}<li class="mf-hint">{% translate "No activity yet. Stage changes, assignments and follow-ups show here." %}</li>{% endfor %}
+      </ol></div>
+      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="activity-list" aria-expanded="false" data-less-label="{% translate 'View less' %}"><span>{% translate "View more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+    </section>
   </aside>
 </div>
 {% endblock %}

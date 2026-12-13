@@ -3,52 +3,60 @@
 {% block title %}{% if article %}{{ article.title }}{% else %}{% translate "New article" %}{% endif %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/knowledge.css' %}">{% endblock %}
 {% block page_title %}{% if article %}{% translate "Edit article" %}{% else %}{% translate "New article" %}{% endif %}{% endblock %}
-{% block page_meta %}{% if article %}{{ article.title }}{% else %}{% translate "Knowledge base" %}{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-primary" href="{% if article %}{% url 'knowledge:detail' article.pk %}{% else %}{% url 'knowledge:list' %}{% endif %}" aria-label="{% if article %}{% translate 'Back to article' %}{% else %}{% translate 'All articles' %}{% endif %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% if article %}{% translate "Back to article" %}{% else %}{% translate "All articles" %}{% endif %}</span></a>{% endblock %}
 {% block content %}
-<form method="post" class="mf-form-stack kb-form">
+<form method="post" class="kb-form">
   {% csrf_token %}
   {% include "includes/form_errors.html" %}
   {% include "includes/form_error_summary.html" %}
 
-  <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-basics">
-    <div class="card-body">
-      <h2 class="mf-form-sec__title" id="kb-sec-basics">{% translate "Article" %}</h2>
-      {% include "includes/form_field.html" with field=form.title %}
-      <div class="mf-form-grid">
-        {% include "includes/form_field.html" with field=form.kind %}
-        {% include "includes/form_field.html" with field=form.service_type %}
-        {% include "includes/form_field.html" with field=form.language %}
-      </div>
-    </div>
-  </section>
+  <div class="kb-form__layout">
+    <div class="mf-form-stack kb-form__main">
+      <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-basics">
+        <div class="card-body">
+          <h2 class="mf-form-sec__title" id="kb-sec-basics">{% translate "Article" %}</h2>
+          {% include "includes/form_field.html" with field=form.title %}
+          <div class="mf-form-grid">
+            {% include "includes/form_field.html" with field=form.kind %}
+            {% include "includes/form_field.html" with field=form.service_type %}
+            {% include "includes/form_field.html" with field=form.language %}
+          </div>
+        </div>
+      </section>
 
-  <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-body">
-    <div class="card-body">
-      <h2 class="mf-form-sec__title" id="kb-sec-body">{% translate "Text" %}</h2>
-      <p class="mf-form-sec__hint">{% translate "Write it the way staff should say it to a customer. Leave a blank line between paragraphs." %}</p>
-      <div class="kb-form__body">{% include "includes/form_field.html" with field=form.body %}</div>
+      <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-body">
+        <div class="card-body">
+          <h2 class="mf-form-sec__title" id="kb-sec-body">{% translate "Text" %}</h2>
+          <p class="mf-form-sec__hint">{% translate "Write it the way staff should say it to a customer. Leave a blank line between paragraphs." %}</p>
+          <div class="kb-form__body">{% include "includes/form_field.html" with field=form.body %}</div>
+        </div>
+      </section>
     </div>
-  </section>
 
-  <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-where">
-    <div class="card-body">
-      <h2 class="mf-form-sec__title" id="kb-sec-where">{% translate "Where it applies" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
-      {% include "includes/form_field.html" with field=form.countries %}
+    <div class="mf-form-stack kb-form__side">
+      <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-publish">
+        <div class="card-body">
+          <h2 class="mf-form-sec__title" id="kb-sec-publish">{% translate "Publishing" %}</h2>
+          <div class="mf-form-grid">
+            {% include "includes/form_field.html" with field=form.status %}
+            {% include "includes/form_field.html" with field=form.valid_until %}
+            {% include "includes/form_field.html" with field=form.owner %}
+          </div>
+        </div>
+      </section>
+
+      <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-where">
+        <div class="card-body">
+          <h2 class="mf-form-sec__title" id="kb-sec-where">{% translate "Where it applies" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
+          <div class="kb-countries" data-module="option-filter" data-filter-label="{% translate 'Find a country' %}" data-selected-label="{% translate 'Selected' %}" data-none-label="{% translate 'Any country' %}">
+            {% include "includes/form_field.html" with field=form.countries %}
+          </div>
+        </div>
+      </section>
     </div>
-  </section>
+  </div>
 
-  <section class="card mf-card mf-form-sec" aria-labelledby="kb-sec-publish">
-    <div class="card-body">
-      <h2 class="mf-form-sec__title" id="kb-sec-publish">{% translate "Publishing" %}</h2>
-      <div class="mf-form-grid">
-        {% include "includes/form_field.html" with field=form.status %}
-        {% include "includes/form_field.html" with field=form.valid_until %}
-        {% include "includes/form_field.html" with field=form.owner %}
-      </div>
-    </div>
-  </section>
-
-  <div class="mf-form-foot mf-form-foot--sticky">
+  <div class="mf-form-foot mf-form-foot--sticky kb-form__foot">
     <a class="btn btn-outline-secondary" href="{% if article %}{% url 'knowledge:detail' article.pk %}{% else %}{% url 'knowledge:list' %}{% endif %}">{% translate "Cancel" %}</a>
     <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if article %}{% translate "Save changes" %}{% else %}{% translate "Save article" %}{% endif %}</button>
   </div>

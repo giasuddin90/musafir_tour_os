@@ -1,0 +1,24 @@
+{% load i18n tz core_tags %}{% comment %}
+When, how and what about: the fields of a FollowUpForm, shared by the lead page's Schedule
+popover and the follow-up page.
+  form   a FollowUpForm
+A date and a list of half hours, not one date-time picker: the browser's date-time popup has no
+button to close it. The quick dates (Today, Tomorrow, …) need JavaScript, so they stay hidden
+without it; the date and time fields work either way.
+{% endcomment %}{% get_current_timezone as tz %}
+<div class="followup-fields">
+  <fieldset class="followup-when" data-module="followup-when" data-tz="{{ tz }}">
+    <legend class="form-label">{% translate "When" %}</legend>
+    <div class="mf-seg mf-seg--block followup-when__days" role="group" aria-label="{% translate 'Quick dates' %}" hidden>{% for label, day in form.quick_dates %}<button class="mf-seg__item followup-when__day" type="button" data-date="{{ day|date:'Y-m-d' }}" aria-pressed="false">{{ label }}</button>{% endfor %}</div>
+    <div class="followup-when__pick">
+      {% include "includes/form_field.html" with field=form.due_date %}
+      {% include "includes/form_field.html" with field=form.due_time %}
+    </div>
+  </fieldset>
+  <fieldset class="followup-how">
+    <legend class="form-label">{{ form.channel.label }}</legend>
+    <div class="mf-seg followup-how__seg">{% for value, label in form.channel.field.choices %}<input class="btn-check" type="radio" name="{{ form.channel.html_name }}" id="fu-channel-{{ value|lower }}" value="{{ value }}"{% if form.channel.value == value %} checked{% endif %}><label class="mf-seg__item" for="fu-channel-{{ value|lower }}"><i class="bi bi-{{ value|channel_icon }}" aria-hidden="true"></i> {{ label }}</label>{% endfor %}</div>
+    {% for error in form.channel.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </fieldset>
+  {% include "includes/form_field.html" with field=form.note %}
+</div>

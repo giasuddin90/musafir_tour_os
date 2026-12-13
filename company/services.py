@@ -59,6 +59,12 @@ def default_branch() -> Branch | None:
     return Branch.objects.filter(is_active=True).order_by("id").first()
 
 
+def branch_name(pk: int) -> str:
+    """A branch's name for a filter chip, or "" when there is no such branch."""
+    branch = Branch.objects.filter(pk=pk).first()
+    return branch.name if branch else ""
+
+
 class _SafeDict(dict[str, Any]):
     def __missing__(self, key: str) -> str:
         return ""

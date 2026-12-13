@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import calendar
 import csv
 import datetime as dt
 import io
@@ -15,11 +14,10 @@ from django.core.paginator import Paginator
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 from django.urls import reverse
-from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import DataLevel, Module, ServiceType
-from core.dates import add_months
+from core.dates import add_months, comparison_range
 from core.exceptions import DomainError
 from core.money import ZERO, to_money
 from finance.models import Expense, ExpenseCategory
@@ -27,55 +25,11 @@ from finance.models import Expense, ExpenseCategory
 SERVICE_LABELS = dict(ServiceType.choices)
 
 
-def comparison_range(start: dt.date, end: dt.date) -> tuple[dt.date, dt.date]:
-    """Previous calendar month for a whole month; otherwise the same number of days just before."""
-    last_day = calendar.monthrange(start.year, start.month)[1]
-    if start.day == 1 and end == start.replace(day=last_day):
-        prev_end = start - dt.timedelta(days=1)
-        return prev_end.replace(day=1), prev_end
-    days = (end - start).days + 1
-    prev_end = start - dt.timedelta(days=1)
-    return prev_end - dt.timedelta(days=days - 1), prev_end
-
-
 def _share(part: Decimal, whole: Decimal) -> Decimal | None:
     """`part` as a percentage of `whole`, one decimal; None when `whole` is zero."""
     if whole == 0:
         return None
     return (part / whole * 100).quantize(Decimal("0.1"))
-
-
-@dataclass(frozen=True)
-class PeriodPreset:
-    """A ready-made reporting period offered above the reports."""
-
-    key: str
-    label: str | Promise
-    start: dt.date
-    end: dt.date
-
-
-def period_presets(today: dt.date) -> list[PeriodPreset]:
-    """This month, last month, this quarter and this year, relative to `today`."""
-    month_start = today.replace(day=1)
-    month_end = month_start.replace(day=calendar.monthrange(today.year, today.month)[1])
-    last_end = month_start - dt.timedelta(days=1)
-    quarter_start = month_start.replace(month=(today.month - 1) // 3 * 3 + 1)
-    quarter_last = add_months(quarter_start, 2)
-    quarter_end = quarter_last.replace(
-        day=calendar.monthrange(quarter_last.year, quarter_last.month)[1]
-    )
-    return [
-        PeriodPreset("this_month", _("This month"), month_start, month_end),
-        PeriodPreset("last_month", _("Last month"), last_end.replace(day=1), last_end),
-        PeriodPreset("this_quarter", _("This quarter"), quarter_start, quarter_end),
-        PeriodPreset(
-            "this_year",
-            _("This year"),
-            today.replace(month=1, day=1),
-            today.replace(month=12, day=31),
-        ),
-    ]
 
 
 def _change(current: Decimal, previous: Decimal) -> Decimal | None:

@@ -8,7 +8,7 @@
 {% block content %}
 {% with c=pl.current p=pl.comparison %}
 <div class="mf-stack">
-  <div class="mf-toolbar">{% include "finance/_period_form.html" %}</div>
+  <div class="mf-toolbar">{% include "includes/period_form.html" %}</div>
 
   {% if c.cost_missing %}
   <div class="mf-warning-box" role="alert">

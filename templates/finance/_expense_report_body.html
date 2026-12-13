@@ -7,13 +7,13 @@
         <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col" class="num">{% translate "Total" %}</th><th scope="col" class="num fin-cats__share">{% translate "Share" %}</th><th scope="col" class="num fin-cats__prev">{% translate "Previous" %}<span class="fin-statement__dates">{{ report.comparison.0|date:"j M" }} – {{ report.comparison.1|date:"j M Y" }}</span></th><th scope="col" class="num">{% translate "Change" %}</th></tr></thead>
         <tbody>
         {% for row in report.categories %}
-          <tr><th scope="row" class="fin-cats__name">{{ row.category }}</th><td class="num mono">{{ row.total|bdt }}</td><td class="num mono fin-cats__share">{{ row.share }}%</td><td class="num mono fin-cats__prev">{{ row.previous|bdt }}</td><td class="num">{% include "finance/_change.html" with value=row.change %}</td></tr>
+          <tr><th scope="row" class="fin-cats__name">{{ row.category }}</th><td class="num mono">{{ row.total|bdt }}</td><td class="num mono fin-cats__share">{{ row.share }}%</td><td class="num mono fin-cats__prev">{{ row.previous|bdt }}</td><td class="num">{% include "includes/change_chip.html" with value=row.change %}</td></tr>
         {% empty %}
           <tr><td colspan="5">{% translate "No expenses in this period. Pick another period or clear the filters." as no_cats %}{% include "includes/empty_state.html" with icon="pie-chart" text=no_cats %}</td></tr>
         {% endfor %}
         </tbody>
         {% if report.categories %}
-        <tfoot><tr{% if print_mode %} class="print-total-row"{% endif %}><th scope="row">{% translate "Total" %}</th><td class="num mono">{{ report.total|bdt }}</td><td class="num mono fin-cats__share">100%</td><td class="num mono fin-cats__prev">{{ report.previous_total|bdt }}</td><td class="num">{% include "finance/_change.html" with value=report.change %}</td></tr></tfoot>
+        <tfoot><tr{% if print_mode %} class="print-total-row"{% endif %}><th scope="row">{% translate "Total" %}</th><td class="num mono">{{ report.total|bdt }}</td><td class="num mono fin-cats__share">100%</td><td class="num mono fin-cats__prev">{{ report.previous_total|bdt }}</td><td class="num">{% include "includes/change_chip.html" with value=report.change %}</td></tr></tfoot>
         {% endif %}
       </table>
     </div>

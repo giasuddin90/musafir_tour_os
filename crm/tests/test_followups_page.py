@@ -1,9 +1,11 @@
 """Follow-ups page: day buckets, summary counts and the done list."""
 
 import datetime as dt
+from urllib.parse import quote
 
 import pytest
 import time_machine
+from django.urls import reverse
 
 from core.constants import DataLevel, Module
 from crm.models import FollowUp, Lead
@@ -78,3 +80,52 @@ def test_page_has_no_primary_button_and_404_without_permission(client, exec_, ma
     assert client.get("/follow-ups/").content.decode().count("btn-primary") <= 1
     client.force_login(make_user(perms=[]))
     assert client.get("/follow-ups/").status_code == 404
+
+
+@time_machine.travel(NOW, tick=False)
+def test_list_rows_link_to_the_edit_page_and_back_to_the_lead(client, exec_, branch):
+    follow_up = make_follow_up(exec_, branch, NOW + dt.timedelta(hours=3))
+    client.force_login(exec_)
+    html = client.get("/follow-ups/").content.decode()
+    lead_url = reverse("crm:lead-detail", args=[follow_up.lead.pk])
+    edit_url = reverse("crm:followup-edit", args=[follow_up.pk])
+    assert f'{edit_url}?next={quote(lead_url, safe="")}' in html
+    # Changing or cancelling a follow-up happens on the lead page only.
+    assert reverse("crm:followup-cancel", args=[follow_up.pk]) not in html
+    assert reverse("crm:followup-done", args=[follow_up.pk]) not in html
+    assert f"{edit_url}?next=%2Ffollow-ups%2F" not in html
+
+
+@time_machine.travel(NOW, tick=False)
+def test_lead_page_keeps_edit_and_cancel(client, exec_, branch):
+    follow_up = make_follow_up(exec_, branch, NOW + dt.timedelta(hours=3))
+    client.force_login(exec_)
+    html = client.get(reverse("crm:lead-detail", args=[follow_up.lead.pk])).content.decode()
+    assert reverse("crm:followup-edit", args=[follow_up.pk]) in html
+    assert reverse("crm:followup-cancel", args=[follow_up.pk]) in html
+    assert reverse("crm:followup-done", args=[follow_up.pk]) in html
+
+
+@time_machine.travel(NOW, tick=False)
+def test_staff_see_follow_ups_on_their_leads_assigned_to_others(client, exec_, make_user, branch):
+    colleague = make_user(perms=PERMS, levels={Module.CRM: DataLevel.OWN})
+    lead = Lead.objects.create(
+        contact_name="Karim", source_id="PHONE", service="VISA", owner=exec_, branch=branch
+    )
+    on_my_lead = FollowUp.objects.create(
+        lead=lead, due_at=NOW + dt.timedelta(hours=1), assigned_to=colleague
+    )
+    not_mine = make_follow_up(colleague, branch, NOW + dt.timedelta(hours=2))
+    client.force_login(exec_)
+    rows = list(client.get("/follow-ups/").context["page_obj"])
+    assert on_my_lead in rows
+    assert not_mine not in rows
+
+
+@time_machine.travel(NOW, tick=False)
+def test_company_level_sees_every_follow_up(client, exec_, make_user, branch):
+    admin = make_user(perms=PERMS, levels={Module.CRM: DataLevel.COMPANY})
+    first = make_follow_up(exec_, branch, NOW + dt.timedelta(hours=1))
+    second = make_follow_up(admin, branch, NOW + dt.timedelta(hours=2))
+    client.force_login(admin)
+    assert list(client.get("/follow-ups/").context["page_obj"]) == [first, second]

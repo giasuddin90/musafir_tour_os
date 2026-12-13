@@ -150,20 +150,20 @@ def test_panel_groups_status_then_facts_beside_activity(client, exec_, branch):
     assert 'class="lead-activity__time"' in activity or "Nothing yet." in activity
 
 
-def test_panel_keeps_three_activities_and_links_to_the_rest(client, exec_, branch):
+def test_panel_keeps_five_activities_and_links_to_the_rest(client, exec_, branch):
     lead = make_lead(exec_, branch)
     client.force_login(exec_)
-    for _ in range(3):
+    for _ in range(5):
         LeadStageChange.objects.create(lead=lead, from_stage="NEW", to_stage="CONTACTED")
     panel = panel_html(client, lead)
-    assert panel.count('class="mf-dots__item"') == 3
+    assert panel.count('class="mf-dots__item"') == 5
     assert "View all activity" not in panel
     LeadStageChange.objects.create(lead=lead, from_stage="CONTACTED", to_stage="QUALIFIED")
     # An owner-only change is not activity, so it must not hide that more exist.
     LeadStageChange.objects.create(lead=lead, from_stage="QUALIFIED", to_stage="QUALIFIED")
     panel = panel_html(client, lead)
     # The card stays the same size however long the history gets.
-    assert panel.count('class="mf-dots__item"') == 3 and "Moved to Qualified" in panel
+    assert panel.count('class="mf-dots__item"') == 5 and "Moved to Qualified" in panel
     assert f'href="/leads/{lead.pk}/#activity">View all activity</a>' in panel
 
 

@@ -6,7 +6,8 @@ from decimal import Decimal as D
 import pytest
 
 from core.constants import DataLevel, Module
-from finance.reports import comparison_range, expense_report
+from core.dates import comparison_range
+from finance.reports import expense_report
 from finance.services import record_expense
 
 pytestmark = pytest.mark.django_db

@@ -1,0 +1,599 @@
+"""CRM report (PRD RP-04, RP-07): how the pipeline and each salesperson are doing.
+
+Read-only. Every figure is counted from the leads, stage changes and follow-ups the user may see
+(`visible_to`), so a sales manager sees their team and the owner sees the company.
+
+- "New" counts leads that arrived in the period.
+- "Won" and "lost" count leads closed in the period, whenever they arrived; the win rate is
+  won ÷ (won + lost).
+- "First reply" is the median wait for a first reply on WhatsApp and Messenger leads; leads
+  entered by staff start from a conversation, so they have no reply time to measure.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass, field
+from functools import cached_property
+from decimal import ROUND_HALF_UP, Decimal
+from statistics import median
+from typing import Any
+from urllib.parse import urlencode
+
+from django.contrib.auth import get_user_model
+from django.db.models import Count, Exists, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+
+from company.models import Branch
+from company.services import get_settings
+from core.constants import Module
+from core.dates import comparison_range, month_bounds
+from core.money import ZERO, to_money
+from crm.constants import (
+    AUTO_SOURCES,
+    OPEN_STAGES,
+    ChangeReason,
+    FollowUpStatus,
+    LeadScore,
+    LeadService,
+    LeadStage,
+)
+from crm.models import FollowUp, Lead, LeadSource, LeadStageChange
+
+# An open lead with no stage or owner change for this many days is "not moving".
+STALE_DAYS = 14
+# Staff who work leads; idle ones are listed too, so the owner sees who has nothing.
+SELLER_PERM = "crm.change_lead"
+
+
+def rate(part: int, whole: int) -> Decimal | None:
+    """`part` as a percentage of `whole`, one decimal; None without a base."""
+    if not whole:
+        return None
+    return (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.1"), ROUND_HALF_UP)
+
+
+def change(current: int, previous: int) -> Decimal | None:
+    """Percentage change from `previous`; None when there is nothing to compare with."""
+    if not previous:
+        return None
+    return (Decimal(current - previous) * 100 / Decimal(previous)).quantize(
+        Decimal("0.1"), ROUND_HALF_UP
+    )
+
+
+def format_minutes(minutes: float | None) -> str:
+    """`45 min`, `2 h 5 min`, `1 d 3 h`: short enough for a table cell."""
+    if minutes is None:
+        return "—"
+    total = int(round(minutes))
+    days, rest = divmod(total, 60 * 24)
+    hours, mins = divmod(rest, 60)
+    if days:
+        return f"{days} d {hours} h" if hours else f"{days} d"
+    if hours:
+        return f"{hours} h {mins} min" if mins else f"{hours} h"
+    return f"{mins} min"
+
+
+@dataclass(frozen=True)
+class ReportFilters:
+    """What the user picked: a date range plus optional branch, service and channel."""
+
+    start: dt.date
+    end: dt.date
+    branch: Any = None
+    service: str = ""
+    source: str = ""
+
+    def list_query(self, **extra: Any) -> str:
+        """Lead list URL narrowed to these filters plus `extra`."""
+        return self._url("crm:lead-list", extra)
+
+    def arrived(self, **extra: Any) -> str:
+        """Lead list: leads that arrived in the period."""
+        return self.list_query(arrived_from=self.start, arrived_to=self.end, **extra)
+
+    def closed(self, stage: str, **extra: Any) -> str:
+        """Lead list: leads won (or lost) in the period, whenever they arrived."""
+        return self.list_query(stage=stage, closed_from=self.start, closed_to=self.end, **extra)
+
+    def follow_ups(self, **extra: Any) -> str:
+        """Follow-ups page: lead follow-ups narrowed to these filters plus `extra`."""
+        return self._url("crm:followup-list", {"about": "lead", **extra})
+
+    def _url(self, name: str, extra: dict[str, Any]) -> str:
+        params = {
+            "branch": getattr(self.branch, "pk", ""),
+            "service": self.service,
+            "source": self.source,
+            **extra,
+        }
+        query = urlencode({k: v for k, v in params.items() if v not in (None, "")})
+        return reverse(name) + (f"?{query}" if query else "")
+
+
+def filters_from_query(params: Any, today: dt.date) -> ReportFilters:
+    """Filters from the query string. Unknown values are ignored; reversed dates are swapped."""
+    start, end = month_bounds(today)
+    start, end = _date(params.get("start")) or start, _date(params.get("end")) or end
+    if end < start:
+        start, end = end, start
+    branch_id = params.get("branch") or ""
+    branch = Branch.objects.filter(pk=branch_id).first() if branch_id.isdigit() else None
+    service = params.get("service") or ""
+    source = params.get("source") or ""
+    return ReportFilters(
+        start,
+        end,
+        branch,
+        service if service in LeadService.values else "",
+        source if source and LeadSource.objects.filter(code=source).exists() else "",
+    )
+
+
+def _date(value: str | None) -> dt.date | None:
+    try:
+        return parse_date(value or "")
+    except ValueError:
+        return None
+
+
+def filter_choices() -> dict[str, Any]:
+    """Options for the branch, service and channel selects."""
+    return {
+        "branches": Branch.objects.all(),
+        "services": LeadService.choices,
+        "sources": LeadSource.objects.values_list("code", "name"),
+    }
+
+
+# --------------------------------------------------------------------------- rows
+
+
+@dataclass
+class StaffRow:
+    """One salesperson's figures; `user` is None for leads nobody owns yet."""
+
+    user: Any
+    filters: ReportFilters
+    new: int = 0
+    added: int = 0
+    open: int = 0
+    no_next_step: int = 0
+    won: int = 0
+    lost: int = 0
+    follow_ups_done: int = 0
+    overdue: int = 0
+    reply_median: float | None = None
+    won_value: Decimal | None = None
+
+    @property
+    def win_rate(self) -> Decimal | None:
+        """Won ÷ closed in the period."""
+        return rate(self.won, self.won + self.lost)
+
+    @property
+    def reply_text(self) -> str:
+        """Median first reply, as text."""
+        return format_minutes(self.reply_median)
+
+    @cached_property
+    def urls(self) -> dict[str, str]:
+        """Where each figure leads: the lead list or follow-ups behind it.
+
+        Leads nobody owns have no one who added or followed them up, so those links are empty.
+        """
+        f, pk = self.filters, self.user.pk if self.user else None
+        owner = pk or "none"
+        urls = {
+            "new": f.arrived(owner=owner),
+            "open": f.list_query(owner=owner, open=1),
+            "no_next_step": f.list_query(owner=owner, no_next=1),
+            "won": f.closed(LeadStage.WON, owner=owner),
+            "lost": f.closed(LeadStage.LOST, owner=owner),
+            "added": "",
+            "follow_ups_done": "",
+            "overdue": "",
+        }
+        if pk:
+            urls["added"] = f.arrived(added_by=pk)
+            urls["follow_ups_done"] = f.follow_ups(
+                status=FollowUpStatus.DONE, assigned=pk, done_from=f.start, done_to=f.end
+            )
+            urls["overdue"] = f.follow_ups(status=FollowUpStatus.PENDING, overdue=1, assigned=pk)
+        return urls
+
+    @property
+    def is_idle(self) -> bool:
+        """Nothing owned, closed or followed up in the period."""
+        return not (self.new or self.open or self.won or self.lost or self.follow_ups_done)
+
+
+@dataclass
+class Breakdown:
+    """Leads per channel or service."""
+
+    key: str
+    label: str
+    filters: ReportFilters
+    param: str
+    new: int = 0
+    won: int = 0
+    lost: int = 0
+
+    @property
+    def win_rate(self) -> Decimal | None:
+        """Won ÷ closed in the period."""
+        return rate(self.won, self.won + self.lost)
+
+    @cached_property
+    def urls(self) -> dict[str, str]:
+        """The leads behind the new, won and lost figures."""
+        f, narrow = self.filters, {self.param: self.key}
+        return {
+            "new": f.arrived(**narrow),
+            "won": f.closed(LeadStage.WON, **narrow),
+            "lost": f.closed(LeadStage.LOST, **narrow),
+        }
+
+
+@dataclass
+class StageRow:
+    """Open leads in one pipeline stage now."""
+
+    stage: str
+    label: str
+    url: str
+    count: int = 0
+    budget: Decimal = ZERO
+    stale: int = 0
+
+
+@dataclass
+class ReasonRow:
+    """Leads lost for one reason in the period."""
+
+    reason: str
+    count: int
+    share: Decimal | None
+
+
+@dataclass
+class CrmReport:
+    """Everything the CRM report page shows."""
+
+    filters: ReportFilters
+    previous: tuple[dt.date, dt.date]
+    new: int = 0
+    won: int = 0
+    lost: int = 0
+    prev_new: int = 0
+    prev_won: int = 0
+    prev_lost: int = 0
+    reply_median: float | None = None
+    replied_in_target: Decimal | None = None
+    target_minutes: int = 0
+    pipeline_total: int = 0
+    pipeline_budget: Decimal = ZERO
+    unassigned: int = 0
+    not_replied: int = 0
+    overdue: int = 0
+    no_next_step: int = 0
+    show_value: bool = False
+    staff: list[StaffRow] = field(default_factory=list)
+    pipeline: list[StageRow] = field(default_factory=list)
+    scores: dict[str, int] = field(default_factory=dict)
+    channels: list[Breakdown] = field(default_factory=list)
+    services: list[Breakdown] = field(default_factory=list)
+    reasons: list[ReasonRow] = field(default_factory=list)
+
+    @property
+    def win_rate(self) -> Decimal | None:
+        """Won ÷ closed in the period."""
+        return rate(self.won, self.won + self.lost)
+
+    @property
+    def prev_win_rate(self) -> Decimal | None:
+        """Win rate of the period before."""
+        return rate(self.prev_won, self.prev_won + self.prev_lost)
+
+    @property
+    def new_change(self) -> Decimal | None:
+        """New leads against the period before."""
+        return change(self.new, self.prev_new)
+
+    @property
+    def won_change(self) -> Decimal | None:
+        """Wins against the period before."""
+        return change(self.won, self.prev_won)
+
+    @property
+    def reply_text(self) -> str:
+        """Median first reply, as text."""
+        return format_minutes(self.reply_median)
+
+    @property
+    def top(self) -> StaffRow | None:
+        """The salesperson with the most wins (rows are sorted that way)."""
+        first = self.staff[0] if self.staff else None
+        return first if first is not None and first.user is not None and first.won else None
+
+    @property
+    def won_value(self) -> Decimal:
+        """Invoiced from leads won in the period."""
+        return to_money(sum((r.won_value or ZERO for r in self.staff), ZERO))
+
+    @property
+    def unscored(self) -> int:
+        """Open leads nobody has scored yet."""
+        return self.scores.get("", 0)
+
+    @property
+    def closed(self) -> int:
+        """Won plus lost in the period."""
+        return self.won + self.lost
+
+    @cached_property
+    def urls(self) -> dict[str, str]:
+        """Where each summary tile leads: the leads or follow-ups behind its figure."""
+        f = self.filters
+        return {
+            "new": f.arrived(),
+            "won": f.closed(LeadStage.WON),
+            "open": f.list_query(open=1),
+            "not_replied": f.list_query(stage=LeadStage.NEW, no_reply=1),
+            "unassigned": f.list_query(owner="none", open=1),
+            "no_next_step": f.list_query(no_next=1),
+            "overdue": f.follow_ups(status=FollowUpStatus.PENDING, overdue=1),
+        }
+
+
+# --------------------------------------------------------------------------- build
+
+
+def _in(prefix: str, start: dt.date, end: dt.date) -> Q:
+    return Q(**{f"{prefix}__date__gte": start, f"{prefix}__date__lte": end})
+
+
+def _leads(user: Any, f: ReportFilters) -> Any:
+    qs = Lead.objects.visible_to(user)
+    if f.branch is not None:
+        qs = qs.filter(branch=f.branch)
+    if f.service:
+        qs = qs.filter(service=f.service)
+    if f.source:
+        qs = qs.filter(source=f.source)
+    return qs
+
+
+def build(user: Any, f: ReportFilters, now: dt.datetime | None = None) -> CrmReport:
+    """Compute the CRM report for the leads `user` may see."""
+    now = now or timezone.now()
+    leads = _leads(user, f)
+    report = CrmReport(f, comparison_range(f.start, f.end))
+    _totals(report, leads)
+    rows = _staff_rows(report, user, leads, now)
+    _replies(report, leads, rows)
+    if user.has_perm("sales.view_invoice"):
+        from sales.services import lead_sales_by_owner
+
+        report.show_value = True
+        values = lead_sales_by_owner(leads.filter(_won_q(f.start, f.end)), user)
+        for row in rows.values():
+            row.won_value = values.get(row.user.pk if row.user else None, ZERO)
+    report.staff = sorted(
+        rows.values(),
+        key=lambda r: (
+            r.user is None,
+            -r.won,
+            -(r.won_value or ZERO),
+            -r.new,
+            str(r.user or ""),
+        ),
+    )
+    _pipeline(report, leads, now)
+    report.channels = _breakdown(leads, f, "source", "source__name", "source")
+    report.services = _breakdown(leads, f, "service", None, "service")
+    _reasons(report, leads)
+    return report
+
+
+def _won_q(start: dt.date, end: dt.date) -> Q:
+    return Q(stage=LeadStage.WON) & _in("closed_at", start, end)
+
+
+def _lost_q(start: dt.date, end: dt.date) -> Q:
+    return Q(stage=LeadStage.LOST) & _in("closed_at", start, end)
+
+
+def _totals(report: CrmReport, leads: Any) -> None:
+    f, (p_start, p_end) = report.filters, report.previous
+    open_q = Q(stage__in=OPEN_STAGES)
+    t = leads.aggregate(
+        new=Count("pk", filter=_in("created_at", f.start, f.end)),
+        won=Count("pk", filter=_won_q(f.start, f.end)),
+        lost=Count("pk", filter=_lost_q(f.start, f.end)),
+        prev_new=Count("pk", filter=_in("created_at", p_start, p_end)),
+        prev_won=Count("pk", filter=_won_q(p_start, p_end)),
+        prev_lost=Count("pk", filter=_lost_q(p_start, p_end)),
+        unassigned=Count("pk", filter=open_q & Q(owner__isnull=True)),
+        not_replied=Count("pk", filter=Q(stage=LeadStage.NEW, first_response_at__isnull=True)),
+    )
+    for name, value in t.items():
+        setattr(report, name, value)
+
+
+def _team(user: Any, f: ReportFilters) -> list[Any]:
+    """Active salespeople inside the user's CRM scope (and the branch filter)."""
+    from users.services import active_users_with_perm, visible_scope
+
+    scope = visible_scope(user, Module.CRM)
+    people = [p for p in active_users_with_perm(SELLER_PERM, f.branch) if not p.is_superuser]
+    if scope.everything:
+        return people
+    if scope.branch_id is not None:
+        allowed = set(
+            get_user_model()
+            .objects.filter(staff_profile__branch_id=scope.branch_id)
+            .values_list("pk", flat=True)
+        )
+        return [p for p in people if p.pk in allowed]
+    return [p for p in people if p.pk in scope.user_ids]
+
+
+def _staff_rows(report: CrmReport, user: Any, leads: Any, now: dt.datetime) -> dict[Any, StaffRow]:
+    f = report.filters
+    per_owner = (
+        leads.order_by()
+        .values("owner")
+        .annotate(
+            new=Count("pk", filter=_in("created_at", f.start, f.end)),
+            won=Count("pk", filter=_won_q(f.start, f.end)),
+            lost=Count("pk", filter=_lost_q(f.start, f.end)),
+            open=Count("pk", filter=Q(stage__in=OPEN_STAGES)),
+        )
+    )
+    pending = FollowUp.objects.filter(lead=OuterRef("pk"), status=FollowUpStatus.PENDING)
+    no_next = dict(
+        leads.open()
+        .filter(~Exists(pending))
+        .order_by()
+        .values_list("owner")
+        .annotate(n=Count("pk"))
+    )
+    added = dict(
+        LeadStageChange.objects.filter(
+            _in("created_at", f.start, f.end),
+            lead__in=leads,
+            reason=ChangeReason.CREATED,
+            changed_by__isnull=False,
+        )
+        .order_by()
+        .values_list("changed_by")
+        .annotate(n=Count("pk"))
+    )
+    follow_ups = (
+        FollowUp.objects.visible_to(user)
+        .filter(lead__in=leads)
+        .order_by()
+        .values("assigned_to")
+        .annotate(
+            done=Count(
+                "pk",
+                filter=Q(status=FollowUpStatus.DONE) & _in("completed_at", f.start, f.end),
+            ),
+            overdue=Count("pk", filter=Q(status=FollowUpStatus.PENDING, due_at__lt=now)),
+        )
+    )
+    ids = {p.pk for p in _team(user, f)}
+    ids |= {r["owner"] for r in per_owner} | set(added) | {r["assigned_to"] for r in follow_ups}
+    users = {u.pk: u for u in get_user_model().objects.filter(pk__in=ids - {None})}
+    rows = {pk: StaffRow(u, f) for pk, u in users.items()}
+
+    def row(pk: Any) -> StaffRow:
+        if pk not in rows:  # leads nobody owns yet
+            rows[pk] = StaffRow(None, f)
+        return rows[pk]
+
+    for r in per_owner:
+        target = row(r["owner"])
+        target.new, target.won, target.lost, target.open = r["new"], r["won"], r["lost"], r["open"]
+        report.pipeline_total += r["open"]
+    for pk, n in no_next.items():
+        row(pk).no_next_step = n
+        report.no_next_step += n
+    for pk, n in added.items():
+        row(pk).added = n
+    for r in follow_ups:
+        target = row(r["assigned_to"])
+        target.follow_ups_done, target.overdue = r["done"], r["overdue"]
+        report.overdue += r["overdue"]
+    return rows
+
+
+def _replies(report: CrmReport, leads: Any, rows: dict[Any, StaffRow]) -> None:
+    f = report.filters
+    waits: dict[Any, list[float]] = {}
+    for owner, created, replied in leads.filter(
+        _in("created_at", f.start, f.end),
+        source__in=AUTO_SOURCES,
+        first_response_at__isnull=False,
+    ).values_list("owner", "created_at", "first_response_at"):
+        waits.setdefault(owner, []).append(max((replied - created).total_seconds(), 0) / 60)
+    every = [m for minutes in waits.values() for m in minutes]
+    report.target_minutes = get_settings().lead_response_minutes
+    if every:
+        report.reply_median = median(every)
+        within = sum(1 for m in every if m <= report.target_minutes)
+        report.replied_in_target = rate(within, len(every))
+    for owner, minutes in waits.items():  # every owner here has a row from `_staff_rows`
+        rows[owner].reply_median = median(minutes)
+
+
+def _pipeline(report: CrmReport, leads: Any, now: dt.datetime) -> None:
+    f = report.filters
+    labels = dict(LeadStage.choices)
+    stages = {s: StageRow(s, str(labels[s]), f.list_query(stage=s)) for s in OPEN_STAGES}
+    last_change = (
+        LeadStageChange.objects.filter(lead=OuterRef("pk"))
+        .order_by("-created_at")
+        .values("created_at")[:1]
+    )
+    cutoff = now - dt.timedelta(days=STALE_DAYS)
+    scores = {s: 0 for s in LeadScore.values} | {"": 0}
+    for stage, budget, moved, score in (
+        leads.open()
+        .annotate(moved=Coalesce(Subquery(last_change), "created_at"))
+        .values_list("stage", "budget", "moved", "score")
+    ):
+        row = stages[stage]
+        row.count += 1
+        row.budget += budget or ZERO
+        row.stale += moved < cutoff
+        scores[score] += 1
+    for row in stages.values():
+        row.budget = to_money(row.budget)
+    report.pipeline = list(stages.values())
+    report.pipeline_budget = to_money(sum((r.budget for r in report.pipeline), ZERO))
+    report.scores = scores
+
+
+def _breakdown(
+    leads: Any, f: ReportFilters, field_name: str, label_field: str | None, param: str
+) -> list[Breakdown]:
+    values = [field_name] + ([label_field] if label_field else [])
+    labels = dict(LeadService.choices)
+    rows = []
+    for r in (
+        leads.order_by()
+        .values(*values)
+        .annotate(
+            new=Count("pk", filter=_in("created_at", f.start, f.end)),
+            won=Count("pk", filter=_won_q(f.start, f.end)),
+            lost=Count("pk", filter=_lost_q(f.start, f.end)),
+        )
+        .filter(Q(new__gt=0) | Q(won__gt=0) | Q(lost__gt=0))
+    ):
+        key = r[field_name]
+        label = r[label_field] if label_field else str(labels.get(key, key))
+        rows.append(Breakdown(key, label, f, param, r["new"], r["won"], r["lost"]))
+    rows.sort(key=lambda b: (-b.new, -b.won, b.label))
+    return rows
+
+
+def _reasons(report: CrmReport, leads: Any) -> None:
+    f = report.filters
+    counts = (
+        leads.filter(_lost_q(f.start, f.end))
+        .order_by()
+        .values("loss_reason__name")
+        .annotate(n=Count("pk"))
+        .order_by("-n", "loss_reason__name")
+    )
+    report.reasons = [
+        ReasonRow(r["loss_reason__name"], r["n"], rate(r["n"], report.lost)) for r in counts
+    ]

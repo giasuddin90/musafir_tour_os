@@ -1,0 +1,21 @@
+{% load i18n %}{# Leads per channel or service: rows, heading id, title, first column label, link to the full report. Each figure opens its leads. #}
+<section class="card mf-card" aria-labelledby="{{ id }}">
+  <div class="card-header mf-card__head">
+    <h2 class="mf-card__title" id="{{ id }}">{{ title }}</h2>
+    {% if more_url %}<a class="mf-card__link" href="{{ more_url }}">{{ more_label }}</a>{% endif %}
+  </div>
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table mf-table table-hover align-middle mb-0 crm-report__rows">
+      <thead><tr><th scope="col">{{ label }}</th><th scope="col" class="num">{% translate "New" %}</th><th scope="col" class="num">{% translate "Won" %}</th><th scope="col" class="num">{% translate "Lost" %}</th><th scope="col" class="num">{% translate "Win rate" %}</th></tr></thead>
+      <tbody>{% for r in rows %}<tr>
+        <th scope="row">{{ r.label }}</th>
+        <td class="num mono">{% include "crm/_report_count.html" with value=r.new url=r.urls.new %}</td><td class="num mono">{% include "crm/_report_count.html" with value=r.won url=r.urls.won %}</td><td class="num mono">{% include "crm/_report_count.html" with value=r.lost url=r.urls.lost %}</td>
+        <td class="num mono">{% if r.win_rate is not None %}{{ r.win_rate }}%{% else %}—{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}
+  {% include "includes/empty_state.html" with icon="funnel" text=_("No leads arrived or closed in this period.") %}
+  {% endif %}
+</section>

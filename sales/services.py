@@ -1166,6 +1166,24 @@ def invoices_for_lead(lead: Any, user: Any) -> Any:
     return Invoice.objects.visible_to(user).filter(lead=lead).with_totals().order_by("-issue_date")
 
 
+def lead_sales_by_owner(leads: Any, user: Any) -> dict[Any, Decimal]:
+    """Confirmed invoice totals raised from `leads`, per lead owner, as `user` may see them.
+
+    The CRM report's "won value": what each salesperson's won leads were invoiced for.
+    """
+    totals: dict[Any, Decimal] = {}
+    rows = (
+        Invoice.objects.visible_to(user)
+        .confirmed()
+        .filter(lead__in=leads)
+        .with_totals()
+        .values_list("lead__owner", "total")
+    )
+    for owner_id, total in rows:
+        totals[owner_id] = totals.get(owner_id, ZERO) + total
+    return {owner_id: to_money(total) for owner_id, total in totals.items()}
+
+
 def share_token(kind: str, obj: Any) -> str:
     """Signed token for `/s/<kind>/<token>/` (30-day expiry is checked when opened)."""
     from core import sharing

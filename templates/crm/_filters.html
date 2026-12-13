@@ -34,6 +34,7 @@
 
   <form class="mf-filter" method="get" role="search">
     {% if request.GET.score %}<input type="hidden" name="score" value="{{ request.GET.score }}">{% endif %}
+    {% for name, value in hidden_filters %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <div class="mf-search mf-filter__search">
       <label class="visually-hidden" for="f-q">{% translate "Search leads" %}</label>
       <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>

@@ -25,7 +25,7 @@
       <a class="mf-seg__item" href="?status={{ status }}"{% if not request.GET.mine %} aria-current="page"{% endif %}>{% translate "Everyone I can see" %}</a>
     </nav>
   </div>
-  {% if request.GET.overdue %}<div class="mf-chips" aria-label="{% translate 'Filters in use' %}"><a class="mf-chips__item" href="?status={{ status }}{{ mine }}">{% translate "Overdue only" %} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a></div>{% endif %}
+  {% if active_filters %}<div class="mf-chips" aria-label="{% translate 'Filters in use' %}">{% for label, url in active_filters %}<a class="mf-chips__item" href="{{ request.path }}{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}{% if active_filters|length > 1 %}<a class="mf-chips__clear" href="?status={{ status }}{{ mine }}">{% translate "Clear all" %}</a>{% endif %}</div>{% endif %}
 </div>
 {% endwith %}
 
@@ -39,7 +39,7 @@
     {% else %}
       <ul class="lead-fu">{% for f in page_obj %}{% include "crm/_followup_row.html" with show_for=True %}{% endfor %}</ul>
     {% endif %}
-  {% elif status == "PENDING" and not request.GET.overdue %}
+  {% elif status == "PENDING" and not active_filters %}
     {% include "includes/empty_state.html" with icon="check2-circle" text=_("Nothing to follow up. Schedule follow-ups from a lead page.") %}
   {% else %}
     {% include "includes/empty_state.html" with icon="alarm" text=_("No follow-ups match.") %}

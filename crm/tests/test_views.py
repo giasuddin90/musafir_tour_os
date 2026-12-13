@@ -1,5 +1,7 @@
 """T065: lead views and CRM/customer JSON contracts."""
 
+import datetime as dt
+
 import pytest
 from django.utils import timezone
 
@@ -173,9 +175,16 @@ def test_follow_up_create_and_done(client, exec_, branch):
     lead = Lead.objects.create(
         contact_name="R", source_id="PHONE", service="VISA", owner=exec_, branch=branch
     )
+    tomorrow = timezone.localdate() + dt.timedelta(days=1)
     response = client.post(
         "/follow-ups/new/",
-        {"lead": lead.pk, "due_at": "2026-11-30T15:00", "channel": "CALL", "note": "call back"},
+        {
+            "lead": lead.pk,
+            "due_date": tomorrow.isoformat(),
+            "due_time": "15:00",
+            "channel": "CALL",
+            "note": "call back",
+        },
     )
     assert response.status_code == 302
     follow_up = lead.follow_ups.get()

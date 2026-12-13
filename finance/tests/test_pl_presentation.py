@@ -5,7 +5,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from finance.reports import ExpenseReport, PeriodFigures, ProfitAndLoss, period_presets
+from core.dates import period_presets
+from finance.reports import ExpenseReport, PeriodFigures, ProfitAndLoss
 
 JAN = dt.date(2026, 1, 1)
 

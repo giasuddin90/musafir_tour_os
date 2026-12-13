@@ -4,12 +4,11 @@
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/knowledge.css' %}">{% endblock %}
 {% block page_title %}{% translate "Knowledge base" %}{% endblock %}
 {% block page_actions %}
-<a class="btn btn-outline-secondary" href="{% url 'knowledge:list' %}" aria-label="{% translate 'All articles' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "All articles" %}</span></a>
-{% if perms.knowledge.change_knowledgearticle %}<a class="btn btn-outline-secondary" href="{% url 'knowledge:edit' article.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}</a>{% endif %}
+<a class="btn btn-outline-primary" href="{% url 'knowledge:list' %}" aria-label="{% translate 'All articles' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "All articles" %}</span></a>
 {% endblock %}
 {% block content %}
 <div class="kb-read">
-  <article class="mf-card kb-article" aria-labelledby="kb-article-title">
+  <article class="card mf-card kb-article" aria-labelledby="kb-article-title">
     <header class="kb-article__head">
       <h2 class="kb-article__title" id="kb-article-title">{{ article.title }}</h2>
       <div class="kb-meta">
@@ -30,7 +29,7 @@
   </article>
 
   <aside class="kb-aside" aria-label="{% translate 'About this article' %}">
-    <section class="mf-card" aria-labelledby="kb-facts-title">
+    <section class="card mf-card" aria-labelledby="kb-facts-title">
       <div class="card-body">
         <h2 class="h6" id="kb-facts-title">{% translate "Details" %}</h2>
         <dl class="mf-facts kb-facts">
@@ -43,13 +42,16 @@
       </div>
     </section>
 
-    <section class="mf-card" aria-labelledby="kb-history-title">
+    <section class="card mf-card" aria-labelledby="kb-history-title">
       <div class="card-body">
         <h2 class="h6" id="kb-history-title">{% translate "History" %}</h2>
         {% include "includes/history_timeline.html" with entries=history %}
       </div>
     </section>
 
+    {% if perms.knowledge.change_knowledgearticle or perms.knowledge.delete_knowledgearticle %}
+    <div class="kb-actions">
+    {% if perms.knowledge.change_knowledgearticle %}<a class="btn btn-outline-success" href="{% url 'knowledge:edit' article.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit article" %}</a>{% endif %}
     {% if perms.knowledge.delete_knowledgearticle %}
     <details class="kb-danger">
       <summary class="btn btn-outline-danger kb-danger__toggle"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete article" %}</summary>
@@ -59,6 +61,8 @@
         <button class="btn btn-danger" type="submit">{% translate "Yes, delete it" %}</button>
       </form>
     </details>
+    {% endif %}
+    </div>
     {% endif %}
   </aside>
 </div>

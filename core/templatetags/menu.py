@@ -55,6 +55,13 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "/follow-ups/",
             ),
             MenuItem(
+                _("CRM report"),
+                "crm:report",
+                "graph-up-arrow",
+                ("crm.assign_lead",),
+                "/crm/report/",
+            ),
+            MenuItem(
                 _("Customers"),
                 "customers:list",
                 "people",

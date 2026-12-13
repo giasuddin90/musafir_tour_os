@@ -84,6 +84,23 @@
   font-weight: 500;
 }
 
+/* Edit and Delete sit together at the foot of the aside, full width. */
+.kb-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+}
+
+.kb-actions > .btn {
+  width: 100%;
+}
+
+/* The aside is narrow: put each history entry's time above its text. */
+.kb-aside .mf-timeline__item {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+}
+
 /* Delete: a <details> box that names what happens, so it confirms without JavaScript. */
 .kb-danger > summary {
   list-style: none;
@@ -186,6 +203,22 @@
   display: block;
 }
 
+/* Details: a plain way into the article besides clicking its title. */
+.kb-list .kb-list__action {
+  width: 1%;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* When the table scrolls sideways (tablet widths), keep Details pinned at the right edge. */
+@media (min-width: 768px) {
+  .kb-list .kb-list__action {
+    position: sticky;
+    right: 0;
+    background-color: var(--mf-surface);
+  }
+}
+
 /* Below 768px each row becomes a card: title across the top, the rest in labelled pairs. */
 @media (max-width: 767.98px) {
   .kb-list thead {
@@ -224,6 +257,16 @@
     min-height: var(--mf-control-height);
   }
 
+  .kb-list .kb-list__action {
+    grid-column: 1 / -1;
+    width: auto;
+    text-align: start;
+  }
+
+  .kb-list__open {
+    width: 100%;
+  }
+
   .kb-list td[data-label]::before {
     content: attr(data-label);
     display: block;
@@ -233,13 +276,68 @@
   }
 }
 
-/* ---------- Form ---------- */
+/* ---------- Form ----------
+   Phones and tablets: one column. From 992px the article and its text sit on the left and the
+   publishing settings and countries in a side column, like the reading view. */
+.kb-form__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  align-items: start;
+}
+
+.kb-form__layout > .mf-form-stack {
+  max-width: none;
+}
+
+.kb-form__foot {
+  margin-top: var(--mf-space-4);
+}
+
 .kb-form__body textarea {
-  min-height: 20rem;
+  min-height: 14rem;
   font-size: var(--mf-text-md);
   line-height: var(--mf-leading-normal);
 }
 
-.kb-form select[multiple] {
-  max-width: 28rem;
+.kb-countries select[multiple] {
+  width: 100%;
+  min-height: 12rem;
+}
+
+.mf-option-filter__input {
+  margin-bottom: var(--mf-space-2);
+}
+
+.mf-option-filter__picked {
+  margin: var(--mf-space-2) 0 0;
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 992px) {
+  .kb-form__layout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
+  .kb-form__side .mf-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Type, service and language fit on one line beside the side column. */
+  .kb-form__main .mf-form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  }
+
+  .kb-form__body textarea {
+    min-height: 22rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  .kb-form__layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
 }

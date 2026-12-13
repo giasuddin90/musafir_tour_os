@@ -21,11 +21,14 @@ class InteractionChannel(models.TextChoices):
     SMS = "SMS", _("SMS")
     EMAIL = "EMAIL", _("Email")
     CALL = "CALL", _("Call")
+    MEETING = "MEETING", _("Meeting")
     NOTE = "NOTE", _("Note")
     SYSTEM = "SYSTEM", _("System")
 
 
 CONVERSATION_CHANNELS = frozenset({InteractionChannel.WHATSAPP, InteractionChannel.MESSENGER})
+# What staff write down by hand on a lead (prototype lead log), in the order the form offers them.
+LOGGED_CHANNELS = (InteractionChannel.NOTE, InteractionChannel.CALL, InteractionChannel.MEETING)
 
 
 class Direction(models.TextChoices):

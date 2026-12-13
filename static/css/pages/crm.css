@@ -1,4 +1,4 @@
-/* CRM & Leads (prototype CRM-01) and Customers (CU-01): toolbar, master–detail split,
+/* CRM & Leads (prototype CRM-01), Customers (CU-01) and the CRM report: toolbar, master–detail split,
    lead panel, score buttons. */
 
 /* ---------- Intro + toolbar ----------
@@ -604,14 +604,70 @@
   margin: 0;
 }
 
-.lead-fu-add {
+.lead-card-add {
   margin-left: auto;
 }
 
-.lead-fu-add__form {
+/* Schedule and Add note popovers: as wide as the quick dates need, never wider than a phone
+   screen. */
+.lead-card-add__form {
   left: auto;
   right: 0;
-  min-width: 18rem;
+  min-width: 0;
+  width: min(24rem, calc(100vw - 2 * var(--mf-space-5)));
+}
+
+/* Follow-up fields (lead page popover and follow-up page): when, how, what about. */
+.followup-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+}
+
+.followup-fields fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.followup-fields legend {
+  float: none;
+  font-size: inherit;
+}
+
+.followup-fields .mf-field {
+  margin: 0;
+}
+
+.followup-when__days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: var(--mf-space-2);
+}
+
+.followup-when__pick {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--mf-space-2);
+}
+
+.followup-how__seg {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+}
+
+.followup-how__seg .mf-seg__item {
+  justify-content: center;
+  gap: var(--mf-space-1);
+}
+
+/* Mark done and Cancel follow-up: equal width, side by side when they fit, else stacked
+   (flex: auto gave them different widths, and the wrapped one stretched alone). */
+.lead-fu-done__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--mf-space-2);
 }
 
 /* Follow-up rows: the next pending one is pinned on top with a tint. */
@@ -696,10 +752,17 @@
 }
 
 /* "Done" opens a small form for an optional outcome; it opens leftward from the button. */
+/* The Done menu's summary is an inline button inside an inline-block <details>, so it sat on
+   the text baseline with line space under it: taller and higher than the Edit button beside
+   it. As a block-level flex box it is exactly one small button high. */
+.lead-fu-done > summary {
+  display: flex;
+}
+
 .lead-fu-done__form {
   left: auto;
   right: 0;
-  min-width: 16rem;
+  min-width: 19rem;
 }
 
 .lead-fu__meta {
@@ -719,6 +782,16 @@
   flex-shrink: 0;
 }
 
+/* A row's status badge (Done, Cancelled, Overdue) takes the place of the small Edit and Done
+   buttons, so it uses their size: same height, text size, padding and radius. */
+.lead-fu__side > .mf-status {
+  min-height: var(--mf-control-height-sm);
+  justify-content: center;
+  padding: 0 0.75rem;
+  font-size: var(--mf-text-sm);
+  border-radius: var(--mf-radius);
+}
+
 .lead-empty {
   margin: 0;
   padding: var(--mf-space-4);
@@ -733,6 +806,14 @@
   border-radius: 0 0 var(--mf-radius-lg) var(--mf-radius-lg);
 }
 
+/* Add note popover: the type (note, call, meeting) above what happened. */
+.lead-log__kinds {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .lead-history__text {
   overflow-wrap: anywhere;
 }
@@ -741,6 +822,16 @@
 .lead-history__meta {
   font-size: var(--mf-text-xs);
   color: var(--mf-ink-2);
+}
+
+/* A follow-up's note or outcome under its activity line. */
+.lead-history__note {
+  margin: var(--mf-space-1) 0;
+  padding-left: var(--mf-space-2);
+  border-left: 2px solid var(--mf-border-strong);
+  font-size: var(--mf-text-sm);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 /* Side column: trip and ownership facts. */
@@ -984,6 +1075,10 @@
   .crm-form__wide {
     grid-column: 1 / -1;
   }
+
+  .followup-when__days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 992px) {
@@ -1006,4 +1101,171 @@
   display: flex;
   flex-direction: column;
   gap: var(--mf-space-4);
+}
+
+/* ---------- CRM report ----------
+   Two tile groups (this period, right now), the team table, then pipeline, loss reasons,
+   channels and services. Phone: tiles two across, the team table as cards; 768px: three
+   tiles across; 992px: the four breakdown cards two across; 1200px: five tiles across. */
+.crm-report__eyebrow {
+  margin: 0 0 var(--mf-space-2);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.crm-report__tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A person's name in a figure tile: body font, cut with an ellipsis (full name in `title`). */
+.crm-report__name {
+  overflow: hidden;
+  font-family: var(--mf-font);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+}
+
+.crm-report__grid {
+  display: grid;
+  gap: var(--mf-space-4);
+}
+
+.crm-report__scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2) var(--mf-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+}
+
+.crm-report__stale,
+.crm-team__overdue {
+  color: var(--mf-danger);
+  font-weight: 600;
+}
+
+.crm-report__share {
+  color: var(--mf-ink-2);
+  font-weight: 400;
+}
+
+.crm-report__help {
+  padding: var(--mf-space-2) var(--mf-space-4) var(--mf-space-3);
+  border-top: 1px solid var(--mf-border);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.crm-report__help summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--mf-control-height);
+  color: var(--mf-ink);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.crm-report__help ul {
+  margin: 0;
+  padding-left: var(--mf-space-4);
+}
+
+.crm-team__idle {
+  color: var(--mf-ink-2);
+}
+
+/* Figure headings wrap to two lines, so the team table fits beside the sidebar at 1280px and
+   the smaller tables fit a 360px phone. */
+.crm-report .mf-table thead th.num {
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+/* A figure that opens the records behind it. On phones the team table is cards, so each figure
+   gets a full tap target; from 768px it sits in a dense table row. */
+.crm-report__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--mf-control-height);
+  min-height: var(--mf-control-height);
+  font-weight: 600;
+}
+
+.crm-report__num:hover {
+  text-decoration: underline;
+}
+
+.crm-team__overdue .crm-report__num {
+  color: inherit;
+}
+
+/* Pipeline rows: the stage link covers the row (`stretched-link`), so the row is the tap target. */
+.crm-report__rows tbody tr {
+  position: relative;
+}
+
+@media (max-width: 575.98px) {
+  /* Narrower cell gaps, so the pipeline, channel and service tables fit a 360px phone. */
+  .crm-report__rows.mf-table > :not(caption) > * > * {
+    padding-right: var(--mf-space-2);
+    padding-left: var(--mf-space-2);
+  }
+
+  .crm-report__rows.mf-table > :not(caption) > * > :first-child {
+    padding-left: var(--mf-space-3);
+  }
+
+  .crm-report__rows.mf-table > :not(caption) > * > :last-child {
+    padding-right: var(--mf-space-3);
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Each salesperson as a card: name across the top, then figures three across. */
+  .crm-team tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .crm-team .crm-team__who {
+    grid-column: 1 / -1;
+  }
+
+  .crm-team.mf-list-cards.mf-table > tbody > tr > td.num {
+    text-align: left;
+  }
+
+  .crm-team .crm-report__num {
+    justify-content: flex-start;
+  }
+}
+
+@media (min-width: 768px) {
+  .crm-report__num {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .crm-report__tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .crm-report__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (min-width: 1200px) {
+  .crm-report__tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }

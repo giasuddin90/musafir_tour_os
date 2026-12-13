@@ -58,6 +58,7 @@
           <th scope="col">{% translate "Updated" %}</th>
           <th scope="col">{% translate "Valid until" %}</th>
           {% if can_edit %}<th scope="col">{% translate "Status" %}</th>{% endif %}
+          <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
         </tr></thead>
         <tbody>{% for article in page_obj %}<tr>
           <td class="kb-list__title">
@@ -70,6 +71,7 @@
           <td data-label="{% translate 'Updated' %}"><time class="mono text-nowrap" datetime="{{ article.updated_at|date:'c' }}" title="{{ article.updated_at|date:'j M Y, g:i a' }}">{{ article.updated_at|date:"j M Y" }}</time></td>
           <td data-label="{% translate 'Valid until' %}">{% if article.valid_until %}<span class="mono text-nowrap">{{ article.valid_until|date:"j M Y" }}</span>{% if article.is_expired %} {% translate "Expired" as expired %}{% include "includes/status_badge.html" with status="expired" label=expired %}{% endif %}{% else %}<span class="kb-list__muted">{% translate "No expiry" %}</span>{% endif %}</td>
           {% if can_edit %}<td class="kb-list__status">{% include "includes/status_badge.html" with status=article.status label=article.get_status_display %}</td>{% endif %}
+          <td class="kb-list__action"><a class="btn btn-sm btn-outline-primary kb-list__open" href="{% url 'knowledge:detail' article.pk %}" aria-label="{% blocktranslate with t=article.title %}Open {{ t }}{% endblocktranslate %}">{% translate "Details" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
         </tr>{% endfor %}</tbody>
       </table>
     </div>

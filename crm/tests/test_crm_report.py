@@ -1,0 +1,402 @@
+"""CRM report: period totals, team performance, pipeline, channels, services, loss reasons, page."""
+
+import datetime as dt
+from decimal import Decimal
+
+import pytest
+import time_machine
+
+from core.constants import DataLevel, Module
+from crm.models import FollowUp, Lead, LeadStageChange, LossReason
+from crm.reports import ReportFilters, build, format_minutes
+from sales.tests.conftest import customer, seller  # noqa: F401
+
+pytestmark = pytest.mark.django_db
+DHAKA = dt.timezone(dt.timedelta(hours=6))
+# Tuesday 24 Nov 2026, 10:00 in Dhaka: the report period is November, the one before October.
+NOW = dt.datetime(2026, 11, 24, 10, 0, tzinfo=DHAKA)
+NOV = ReportFilters(dt.date(2026, 11, 1), dt.date(2026, 11, 30))
+BOSS_PERMS = ["crm.view_lead", "crm.assign_lead"]
+SELLER_PERMS = ["crm.view_lead", "crm.change_lead"]
+
+
+def at(day: int, month: int = 11, hour: int = 10, minute: int = 0) -> dt.datetime:
+    return dt.datetime(2026, month, day, hour, minute, tzinfo=DHAKA)
+
+
+@pytest.fixture
+def boss(make_user):
+    return make_user(perms=BOSS_PERMS, levels={Module.CRM: DataLevel.COMPANY}, name="Boss")
+
+
+@pytest.fixture
+def asha(make_user):
+    return make_user(perms=SELLER_PERMS, levels={Module.CRM: DataLevel.OWN}, name="Asha")
+
+
+@pytest.fixture
+def babul(make_user):
+    return make_user(perms=SELLER_PERMS, levels={Module.CRM: DataLevel.OWN}, name="Babul")
+
+
+@pytest.fixture
+def price(db):
+    return LossReason.objects.create(name="Price too high")
+
+
+def make_lead(owner, branch, created, **extra):
+    """A lead created at `created`; `extra` sets stage, closed_at, source, service and so on."""
+    values = {"contact_name": "Rahim", "source_id": "PHONE", "service": "VISA"}
+    values.update(extra)
+    return Lead.objects.create(owner=owner, branch=branch, created_at=created, **values)
+
+
+def won(owner, branch, created, closed, **extra):
+    return make_lead(owner, branch, created, stage="WON", closed_at=closed, **extra)
+
+
+def lost(owner, branch, created, closed, reason, **extra):
+    return make_lead(
+        owner, branch, created, stage="LOST", closed_at=closed, loss_reason=reason, **extra
+    )
+
+
+def row_for(report, user):
+    return next(r for r in report.staff if r.user == user)
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+@pytest.mark.parametrize(
+    ("minutes", "text"),
+    [
+        (None, "—"),
+        (0, "0 min"),
+        (12.4, "12 min"),
+        (60, "1 h"),
+        (125, "2 h 5 min"),
+        (60 * 24, "1 d"),
+        (60 * 27 + 10, "1 d 3 h"),
+    ],
+)
+def test_format_minutes(minutes, text):
+    assert format_minutes(minutes) == text
+
+
+# --------------------------------------------------------------------------- period totals
+
+
+@time_machine.travel(NOW, tick=False)
+def test_period_totals_compare_with_the_period_before(boss, asha, branch, price):
+    make_lead(asha, branch, at(2))
+    won(asha, branch, at(3), at(10))
+    lost(asha, branch, at(4), at(12), price)
+    won(asha, branch, at(5, 10), at(6))  # arrived in October, won in November
+    won(asha, branch, at(6, 10), at(20, 10))  # both in October
+
+    report = build(boss, NOV)
+
+    assert (report.new, report.won, report.lost) == (3, 2, 1)
+    assert report.win_rate == Decimal("66.7")
+    assert (report.prev_new, report.prev_won) == (2, 1)
+    assert report.new_change == Decimal("50.0")
+    assert report.won_change == Decimal("100.0")
+    assert report.prev_win_rate == Decimal("100.0")
+
+
+@time_machine.travel(NOW, tick=False)
+def test_empty_period_has_no_rates_or_changes(boss):
+    report = build(boss, NOV)
+    assert (report.new, report.won, report.lost) == (0, 0, 0)
+    assert report.win_rate is None and report.new_change is None and report.won_change is None
+    assert report.reply_median is None and report.replied_in_target is None
+    assert report.top is None
+    assert report.pipeline_total == 0
+
+
+@time_machine.travel(NOW, tick=False)
+def test_first_reply_median_and_share_within_target(boss, asha, branch):
+    for minutes in (10, 30, 90):
+        reply = at(2) + dt.timedelta(minutes=minutes)
+        make_lead(asha, branch, at(2), source_id="WHATSAPP", first_response_at=reply)
+    make_lead(asha, branch, at(3), source_id="WHATSAPP")  # not replied yet: left out
+    # Entered by staff after a call: no customer wait to measure.
+    make_lead(asha, branch, at(3), first_response_at=at(9))
+
+    report = build(boss, NOV)
+
+    assert report.reply_median == 30
+    assert report.target_minutes == 30
+    assert report.replied_in_target == Decimal("66.7")
+    assert row_for(report, asha).reply_median == 30
+
+
+@time_machine.travel(NOW, tick=False)
+def test_right_now_figures(boss, asha, branch, price):
+    replied = make_lead(asha, branch, at(2), stage="CONTACTED", budget=Decimal("50000"))
+    FollowUp.objects.create(lead=replied, assigned_to=asha, due_at=at(25))
+    waiting = make_lead(asha, branch, at(23), budget=Decimal("20000"))
+    FollowUp.objects.create(lead=waiting, assigned_to=asha, due_at=at(23))  # overdue
+    make_lead(None, branch, at(24, hour=9), source_id="WHATSAPP")  # unassigned, not replied
+    lost(asha, branch, at(1), at(2), price)  # closed: not in the pipeline
+
+    report = build(boss, NOV)
+
+    assert report.pipeline_total == 3
+    assert report.pipeline_budget == Decimal("70000.00")
+    assert report.unassigned == 1
+    assert report.not_replied == 2
+    assert report.overdue == 1
+    assert report.no_next_step == 1
+
+
+# --------------------------------------------------------------------------- team table
+
+
+@time_machine.travel(NOW, tick=False)
+def test_staff_rows_measure_each_person(boss, asha, babul, branch, price):
+    added = make_lead(asha, branch, at(2), stage="CONTACTED")
+    LeadStageChange.objects.create(lead=added, to_stage="NEW", changed_by=asha, reason="CREATED")
+    make_lead(asha, branch, at(3), source_id="WHATSAPP")
+    won(asha, branch, at(4), at(9))
+    won(asha, branch, at(5), at(11))
+    lost(babul, branch, at(6), at(12), price)
+    FollowUp.objects.create(
+        lead=added, assigned_to=asha, due_at=at(8), status="DONE", completed_at=at(8)
+    )
+    FollowUp.objects.create(lead=added, assigned_to=asha, due_at=at(20))  # overdue
+    FollowUp.objects.create(
+        lead=added, assigned_to=asha, due_at=at(1), status="DONE", completed_at=at(1, 10)
+    )  # done in October
+
+    report = build(boss, NOV)
+    a, b = row_for(report, asha), row_for(report, babul)
+
+    assert (a.new, a.added, a.open, a.won, a.lost) == (4, 1, 2, 2, 0)
+    assert (a.no_next_step, a.follow_ups_done, a.overdue) == (1, 1, 1)
+    assert a.win_rate == Decimal("100.0")
+    assert a.urls["won"] == (
+        f"/leads/?stage=WON&closed_from=2026-11-01&closed_to=2026-11-30&owner={asha.pk}"
+    )
+    assert (b.new, b.won, b.lost, b.win_rate) == (1, 0, 1, Decimal("0.0"))
+    assert report.staff.index(a) < report.staff.index(b)
+    assert report.top == a
+
+
+@time_machine.travel(NOW, tick=False)
+def test_idle_staff_are_listed_and_unassigned_leads_come_last(boss, asha, babul, branch):
+    make_lead(asha, branch, at(2))
+    make_lead(None, branch, at(3), source_id="WHATSAPP")
+
+    report = build(boss, NOV)
+
+    idle = row_for(report, babul)
+    assert (idle.new, idle.open, idle.won) == (0, 0, 0)
+    assert idle.win_rate is None
+    unassigned = report.staff[-1]
+    assert unassigned.user is None
+    assert (unassigned.new, unassigned.open) == (1, 1)
+
+
+@time_machine.travel(NOW, tick=False)
+def test_former_staff_who_still_own_leads_are_listed(boss, asha, branch):
+    won(asha, branch, at(2), at(3))
+    asha.is_active = False
+    asha.save(update_fields=["is_active"])
+
+    assert row_for(build(boss, NOV), asha).won == 1
+
+
+@time_machine.travel(NOW, tick=False)
+def test_won_value_needs_permission_to_see_invoices(
+    make_user, asha, branch, seller, customer  # noqa: F811
+):
+    from sales.tests.factories import make_invoice, visa_line
+
+    lead = won(asha, branch, at(2), at(10), customer=customer)
+    make_invoice(customer, seller, [visa_line("3000")], lead=lead)
+    levels = {Module.CRM: DataLevel.COMPANY, Module.SALES: DataLevel.COMPANY}
+    with_sales = make_user(perms=BOSS_PERMS + ["sales.view_invoice"], levels=levels)
+    without = make_user(perms=BOSS_PERMS, levels=levels)
+
+    report = build(with_sales, NOV)
+    assert report.show_value is True
+    assert row_for(report, asha).won_value == Decimal("3000.00")
+    assert report.won_value == Decimal("3000.00")
+
+    report = build(without, NOV)
+    assert report.show_value is False
+    assert row_for(report, asha).won_value is None
+
+
+# --------------------------------------------------------------------------- scope and filters
+
+
+@time_machine.travel(NOW, tick=False)
+def test_team_manager_sees_only_the_team(make_user, branch):
+    manager = make_user(perms=BOSS_PERMS, levels={Module.CRM: DataLevel.TEAM}, name="Manager")
+    mine = make_user(perms=SELLER_PERMS, reports_to=manager, name="Team member")
+    other = make_user(perms=SELLER_PERMS, name="Other team")
+    make_lead(mine, branch, at(2))
+    make_lead(other, branch, at(2))
+
+    report = build(manager, NOV)
+
+    assert report.new == 1
+    users = {r.user for r in report.staff}
+    assert mine in users and other not in users
+
+
+@time_machine.travel(NOW, tick=False)
+def test_branch_manager_sees_only_their_branch(make_user, branch, other_branch):
+    manager = make_user(perms=BOSS_PERMS, levels={Module.CRM: DataLevel.BRANCH})
+    here = make_user(perms=SELLER_PERMS, name="Here")
+    there = make_user(perms=SELLER_PERMS, user_branch=other_branch, name="There")
+    make_lead(here, branch, at(2))
+    make_lead(there, other_branch, at(2))
+
+    report = build(manager, NOV)
+
+    assert report.new == 1
+    users = {r.user for r in report.staff}
+    assert here in users and there not in users
+
+
+@time_machine.travel(NOW, tick=False)
+def test_branch_service_and_channel_filters(boss, asha, branch, other_branch):
+    make_lead(asha, branch, at(2), service="VISA", source_id="PHONE")
+    make_lead(asha, branch, at(2), service="TOUR", source_id="PHONE")
+    make_lead(asha, branch, at(2), service="VISA", source_id="WHATSAPP")
+    make_lead(asha, other_branch, at(2), service="VISA", source_id="PHONE")
+
+    assert build(boss, NOV).new == 4
+    assert build(boss, ReportFilters(NOV.start, NOV.end, branch=other_branch)).new == 1
+    assert build(boss, ReportFilters(NOV.start, NOV.end, service="TOUR")).new == 1
+    assert build(boss, ReportFilters(NOV.start, NOV.end, source="WHATSAPP")).new == 1
+
+
+# --------------------------------------------------------------------------- breakdowns
+
+
+@time_machine.travel(NOW, tick=False)
+def test_pipeline_counts_open_stages_and_stale_leads(boss, asha, branch):
+    old = make_lead(asha, branch, at(1), stage="OFFER_SENT", score="HOT", budget=Decimal("90000"))
+    fresh = make_lead(asha, branch, at(1), stage="OFFER_SENT", score="WARM")
+    LeadStageChange.objects.create(
+        lead=fresh, from_stage="QUALIFIED", to_stage="OFFER_SENT", created_at=at(20)
+    )
+    LeadStageChange.objects.create(
+        lead=old, from_stage="QUALIFIED", to_stage="OFFER_SENT", created_at=at(2)
+    )
+    make_lead(asha, branch, at(23))
+
+    report = build(boss, NOV)
+    stages = {s.stage: s for s in report.pipeline}
+
+    assert [s.stage for s in report.pipeline][:2] == ["NEW", "CONTACTED"]
+    assert (stages["OFFER_SENT"].count, stages["OFFER_SENT"].stale) == (2, 1)
+    assert stages["OFFER_SENT"].budget == Decimal("90000.00")
+    assert (stages["NEW"].count, stages["NEW"].stale) == (1, 0)
+    assert stages["CONTACTED"].count == 0
+    assert stages["OFFER_SENT"].url == "/leads/?stage=OFFER_SENT"
+    assert report.scores == {"HOT": 1, "WARM": 1, "COLD": 0, "": 1}
+
+
+@time_machine.travel(NOW, tick=False)
+def test_channels_services_and_loss_reasons(boss, asha, branch, price):
+    no_reply = LossReason.objects.create(name="No response")
+    won(asha, branch, at(2), at(3), source_id="WHATSAPP", service="TOUR")
+    lost(asha, branch, at(2), at(4), price, source_id="WHATSAPP", service="VISA")
+    lost(asha, branch, at(2), at(5), price, source_id="PHONE", service="VISA")
+    lost(asha, branch, at(2), at(6), no_reply, source_id="PHONE", service="VISA")
+
+    report = build(boss, NOV)
+
+    channels = {c.key: c for c in report.channels}
+    assert (channels["WHATSAPP"].new, channels["WHATSAPP"].won) == (2, 1)
+    assert channels["WHATSAPP"].win_rate == Decimal("50.0")
+    assert channels["PHONE"].win_rate == Decimal("0.0")
+    assert report.channels[0].key == "WHATSAPP"
+    assert channels["PHONE"].urls["lost"] == (
+        "/leads/?source=PHONE&stage=LOST&closed_from=2026-11-01&closed_to=2026-11-30"
+    )
+    services = {s.key: s for s in report.services}
+    assert (services["VISA"].new, services["VISA"].lost) == (3, 3)
+    assert services["TOUR"].label == "Tour package"
+    assert [(r.reason, r.count, r.share) for r in report.reasons] == [
+        ("Price too high", 2, Decimal("66.7")),
+        ("No response", 1, Decimal("33.3")),
+    ]
+
+
+# --------------------------------------------------------------------------- page
+
+
+@time_machine.travel(NOW, tick=False)
+def test_page_renders_for_managers(client, boss, asha, branch):
+    won(asha, branch, at(2), at(3))
+    client.force_login(boss)
+
+    response = client.get("/crm/report/")
+
+    assert response.status_code == 200
+    assert "crm/report.html" in [t.name for t in response.templates]
+    assert response.context["report"].won == 1
+    html = response.content.decode()
+    assert "Asha" in html and "Team performance" in html
+    assert 'href="/crm/report/"' in html  # menu link
+
+
+@time_machine.travel(NOW, tick=False)
+def test_page_reads_dates_and_filters_from_the_query(client, boss, asha, branch):
+    make_lead(asha, branch, at(2, 10), service="TOUR")
+    client.force_login(boss)
+
+    response = client.get(
+        f"/crm/report/?start=2026-10-01&end=2026-10-31&branch={branch.pk}&service=TOUR&source=PHONE"
+    )
+
+    f = response.context["report"].filters
+    assert (f.start, f.end, f.branch, f.service, f.source) == (
+        dt.date(2026, 10, 1),
+        dt.date(2026, 10, 31),
+        branch,
+        "TOUR",
+        "PHONE",
+    )
+    assert response.context["report"].new == 1
+
+
+@time_machine.travel(NOW, tick=False)
+def test_page_ignores_bad_filters_and_swaps_reversed_dates(client, boss):
+    client.force_login(boss)
+
+    response = client.get(
+        "/crm/report/?start=2026-11-30&end=2026-11-01&branch=999&service=NOPE&source=NOPE"
+    )
+
+    f = response.context["report"].filters
+    assert (f.start, f.end) == (dt.date(2026, 11, 1), dt.date(2026, 11, 30))
+    assert (f.branch, f.service, f.source) == (None, "", "")
+
+    f = client.get("/crm/report/?start=2026-13-45").context["report"].filters
+    assert f.start == dt.date(2026, 11, 1)
+
+
+@time_machine.travel(NOW, tick=False)
+def test_page_defaults_to_this_month(client, boss):
+    client.force_login(boss)
+    f = client.get("/crm/report/").context["report"].filters
+    assert (f.start, f.end) == (dt.date(2026, 11, 1), dt.date(2026, 11, 30))
+
+
+def test_staff_without_assign_permission_get_404(client, asha):
+    client.force_login(asha)
+    assert client.get("/crm/report/").status_code == 404
+    assert 'href="/crm/report/"' not in client.get("/leads/").content.decode()
+
+
+def test_signed_out_visitors_go_to_sign_in(client):
+    response = client.get("/crm/report/")
+    assert response.status_code == 302 and "/sign-in/" in response["Location"]

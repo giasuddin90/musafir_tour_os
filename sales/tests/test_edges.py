@@ -531,3 +531,31 @@ def test_last_sales_branches(seller, approver, customer, abc, cash, time_machine
     )
     s.approve_refund(refund, approver)
     assert s.sales_figure_rows("vendor_costs", "VISA", start, end) == []
+
+
+def test_lead_sales_by_owner_sums_confirmed_invoices_per_lead_owner(seller, customer, make_user):
+    from core.constants import DataLevel, Module
+    from crm.models import Lead
+
+    other = make_user(name="Other")
+    leads = [
+        Lead.objects.create(
+            customer=customer,
+            source_id="PHONE",
+            service=service,
+            owner=owner,
+            branch=customer.branch,
+        )
+        for service, owner in (("VISA", seller), ("TOUR", seller), ("HOTEL", other))
+    ]
+    make_invoice(customer, seller, [visa_line("3000")], lead=leads[0])
+    make_invoice(customer, seller, [visa_line("2000")], lead=leads[1])
+    make_invoice(customer, seller, [visa_line("500")], lead=leads[2])
+    make_invoice(customer, seller, [visa_line("9000")], lead=leads[0], confirm=False)
+    make_invoice(customer, seller, [visa_line("7000")])  # not from a lead
+
+    totals = s.lead_sales_by_owner(Lead.objects.filter(pk__in=[leads[0].pk, leads[1].pk]), seller)
+    assert totals == {seller.pk: D("5000.00")}
+
+    own_only = make_user(perms=["sales.view_invoice"], levels={Module.SALES: DataLevel.OWN})
+    assert s.lead_sales_by_owner(Lead.objects.all(), own_only) == {}

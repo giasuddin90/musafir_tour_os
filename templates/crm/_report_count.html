@@ -1,0 +1,1 @@
+{# A report figure that opens the records behind it; zero (or no url) stays plain text. #}{% if value and url %}<a class="crm-report__num" href="{{ url }}">{{ value }}</a>{% else %}{{ value }}{% endif %}

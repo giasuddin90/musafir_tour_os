@@ -3,7 +3,9 @@ One follow-up row, shared by the lead page and the follow-ups page.
   f         the FollowUp
   now       current time (overdue check)
   is_next   true for the next pending one on a lead (tinted, "Next follow-up" eyebrow)
-  show_for  true on the follow-ups page: the lead or customer name leads the row
+  show_for  true on the follow-ups page and home: the lead or customer name leads the row.
+            The row is read-only (no done, edit or cancel here): it links to the edit page,
+            which returns to the lead (or customer) profile.
 {% endcomment %}
 <li class="lead-fu__item{% if is_next %} lead-next{% endif %}{% if f.status != 'PENDING' %} lead-fu__item--closed{% endif %}">
   <span class="lead-fu__icon{% if f.status == 'PENDING' and f.due_at < now %} lead-fu__icon--overdue{% endif %}" aria-hidden="true"><i class="bi bi-{{ f.channel|channel_icon }}"></i></span>
@@ -21,14 +23,23 @@ One follow-up row, shared by the lead page and the follow-ups page.
   <div class="lead-fu__side">
     {% if f.status == "PENDING" and f.due_at < now %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% elif f.status != "PENDING" %}{% include "includes/status_badge.html" with status=f.status label=f.get_status_display %}{% endif %}
     {% if f.status == "PENDING" and perms.crm.change_followup %}
+    {% if show_for %}
+    {% if f.lead %}{% url 'crm:lead-detail' f.lead.pk as profile_url %}{% elif f.customer %}{% url 'customers:detail' f.customer.pk as profile_url %}{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'crm:followup-edit' f.pk %}{% if profile_url %}?next={{ profile_url|urlencode:'' }}{% endif %}" aria-label="{% blocktranslate with when=f.due_at|date:'d M Y, H:i' %}Edit follow-up on {{ when }}{% endblocktranslate %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% if f.lead %}{% translate "Edit on lead" %}{% else %}{% translate "Edit" %}{% endif %}</a>
+    {% else %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'crm:followup-edit' f.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="{% blocktranslate with when=f.due_at|date:'d M Y, H:i' %}Edit follow-up on {{ when }}{% endblocktranslate %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}</a>
     <details class="mf-menu lead-fu-done" data-module="menu">
       <summary class="btn btn-sm btn-outline-secondary"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Done" %}</summary>
       <form class="mf-menu__list lead-stage-form lead-fu-done__form" method="post" action="{% url 'crm:followup-done' f.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <label class="form-label" for="outcome-{{ f.pk }}">{% translate "Outcome (optional)" %}</label>
+        <label class="form-label" for="outcome-{{ f.pk }}">{% translate "Outcome or reason (optional)" %}</label>
         <textarea class="form-control" id="outcome-{{ f.pk }}" name="outcome" rows="2" placeholder="{% translate 'What did they say?' %}"></textarea>
-        <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Mark done" %}</button>
+        <div class="lead-fu-done__actions">
+          <button class="btn btn-sm btn-soft-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Mark done" %}</button>
+          <button class="btn btn-sm btn-outline-danger" type="submit" formaction="{% url 'crm:followup-cancel' f.pk %}">{% translate "Cancel follow-up" %}</button>
+        </div>
       </form>
     </details>
+    {% endif %}
     {% endif %}
   </div>
 </li>

@@ -87,9 +87,40 @@ def test_list_shows_updated_date(client, make_user):
     assert "9 Dec 2026" in client.get("/knowledge/").content.decode()
 
 
-def test_form_uses_sections_and_tall_body(client, make_user):
+def test_form_uses_sections_and_side_column(client, make_user):
     client.force_login(make_user(perms=EDIT))
     page = client.get("/knowledge/new/").content.decode()
     assert page.count("mf-form-sec") >= 4
     assert "mf-form-foot--sticky" in page
-    assert 'rows="20"' in page
+    assert 'rows="12"' in page
+    side = page.split('class="mf-form-stack kb-form__side"', 1)[1]
+    assert 'id="id_status"' in side and 'data-module="option-filter"' in side
+
+
+def test_detail_sections_are_cards(client, make_user):
+    article = KnowledgeArticleFactory()
+    client.force_login(make_user(perms=[VIEW]))
+    page = client.get(f"/knowledge/{article.pk}/").content.decode()
+    assert '<article class="card mf-card kb-article"' in page
+    assert page.count('<section class="card mf-card"') == 2
+
+
+def test_list_rows_have_details_button(client, make_user):
+    article = KnowledgeArticleFactory(title="Saudi visa")
+    client.force_login(make_user(perms=[VIEW]))
+    page = client.get("/knowledge/").content.decode()
+    assert (
+        f'class="btn btn-sm btn-outline-primary kb-list__open" href="/knowledge/{article.pk}/"'
+        in page
+    )
+    assert "Open Saudi visa" in page
+
+
+def test_detail_puts_green_edit_beside_delete(client, make_user):
+    article = KnowledgeArticleFactory()
+    client.force_login(make_user(perms=EDIT))
+    page = client.get(f"/knowledge/{article.pk}/").content.decode()
+    actions = page.split('class="kb-actions"', 1)[1]
+    assert f'class="btn btn-outline-success" href="/knowledge/{article.pk}/edit/"' in actions
+    assert "Delete article" in actions
+    assert 'class="btn btn-outline-primary" href="/knowledge/"' in page

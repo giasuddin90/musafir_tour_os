@@ -1,40 +1,5 @@
 /* Finance pages: reports (profit & loss, expense report, print) and expenses (list, detail, form). Shared list pieces come from components.css. */
 
-/* ---------- Period picker: ready-made periods, then a custom range ---------- */
-.fin-period {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-3);
-}
-
-.fin-period__form {
-  margin-bottom: 0;
-}
-
-/* From and To sit side by side even at 360px; the branch select takes its own row. */
-.fin-period__form .mf-field {
-  flex: 1 1 7.5rem;
-  min-width: 0;
-}
-
-/* Phone: the four periods as a 2 × 2 grid, so none hides off the edge. */
-@media (max-width: 575.98px) {
-  .fin-period .mf-seg {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .fin-period .mf-seg__item {
-    justify-content: center;
-  }
-}
-
-@media (min-width: 768px) {
-  .fin-period__form .mf-field {
-    flex: 0 1 11rem;
-  }
-}
-
 /* ---------- Summary strip: the net result is the focal tile ----------
    Phone: net full width, then 2 × 2. Tablet: net full width, then 4 across. Desktop: one row of 5,
    net twice as wide. Figures stay one step smaller than the net so it leads. */

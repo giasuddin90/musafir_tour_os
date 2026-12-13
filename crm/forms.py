@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.forms import BootstrapForm, BootstrapModelForm, DateInput, DateTimeInput
+from core.forms import BootstrapForm, BootstrapModelForm, DateInput
 from crm.constants import LeadScore, LeadService, LeadStage
 from crm.models import AssignmentRule, CampaignTag, FollowUp, Lead, LeadSource, LossReason
+from messaging.constants import LOGGED_CHANNELS, InteractionChannel
 
 
 class ManualLeadForm(BootstrapForm):
@@ -115,18 +118,79 @@ class AssignForm(BootstrapForm):
     )
 
 
+def follow_up_time_choices() -> list[tuple[str, str]]:
+    """Half-hour times from 07:00 to 23:00, the hours staff call customers back."""
+    times = [dt.time(7 + step // 2, 30 * (step % 2)).strftime("%H:%M") for step in range(33)]
+    return [(value, value) for value in times]
+
+
 class FollowUpForm(BootstrapModelForm):
-    """Schedule a follow-up."""
+    """Schedule a follow-up: a date and a time from a list, then how and what about.
+
+    A date and a time list replace one date-time picker: the browser's date-time popup has no
+    button to close it, and a list of half hours is quicker to pick from.
+    """
+
+    due_date = forms.DateField(label=_("Date"), widget=DateInput())
+    due_time = forms.TimeField(
+        label=_("Time"), widget=forms.Select(choices=follow_up_time_choices())
+    )
 
     class Meta:
         model = FollowUp
-        fields = ["due_at", "channel", "note", "assigned_to"]
-        widgets = {"due_at": DateTimeInput(), "note": forms.Textarea(attrs={"rows": 2})}
+        fields = ["channel", "note", "assigned_to"]
+        labels = {"channel": _("How"), "note": _("What to talk about")}
+        widgets = {
+            "note": forms.Textarea(
+                attrs={"rows": 2, "placeholder": _("Send the Umrah price for 2 people.")}
+            )
+        }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        today = timezone.localdate()
+        self.fields["due_date"].initial = today + dt.timedelta(days=1)
+        self.fields["due_date"].widget.attrs["min"] = today.isoformat()
+        self.fields["due_time"].initial = "11:00"
+        if self.instance.pk:
+            self._start_at_instance_time()
         self.fields["assigned_to"].queryset = get_user_model().objects.filter(is_active=True)  # type: ignore[attr-defined]  # noqa: E501
         self.fields["assigned_to"].required = False
+        self.quick_dates = [
+            (label, today + dt.timedelta(days=days))
+            for label, days in (
+                (_("Today"), 0),
+                (_("Tomorrow"), 1),
+                (_("In 3 days"), 3),
+                (_("Next week"), 7),
+            )
+        ]
+
+    def _start_at_instance_time(self) -> None:
+        """Editing: start at the follow-up's own date and time (company time zone).
+
+        A time off the half-hour list (set before the list existed) is added to it, so the
+        form shows the saved time instead of silently moving it.
+        """
+        local = timezone.localtime(self.instance.due_at)
+        value = local.strftime("%H:%M")
+        self.fields["due_date"].initial = local.date()
+        self.fields["due_time"].initial = value
+        widget = self.fields["due_time"].widget
+        if value not in {choice for choice, _label in widget.choices}:
+            widget.choices = sorted([*widget.choices, (value, value)])
+
+    def clean(self) -> dict[str, Any]:
+        """Join the date and time into `due_at` (company time zone); it must be in the future."""
+        cleaned: dict[str, Any] = super().clean() or {}
+        day, time = cleaned.get("due_date"), cleaned.get("due_time")
+        if day and time:
+            due_at = timezone.make_aware(dt.datetime.combine(day, time))
+            if due_at <= timezone.now():
+                self.add_error("due_time", _("Choose a time later than now."))
+            else:
+                cleaned["due_at"] = due_at
+        return cleaned
 
 
 class FollowUpDoneForm(BootstrapForm):
@@ -134,6 +198,28 @@ class FollowUpDoneForm(BootstrapForm):
 
     outcome = forms.CharField(
         label=_("Outcome"), required=False, widget=forms.Textarea(attrs={"rows": 2})
+    )
+
+
+class LeadNoteForm(BootstrapForm):
+    """A call, meeting or note staff write on a lead's Notes card."""
+
+    kind = forms.ChoiceField(
+        label=_("Type"),
+        choices=[(channel.value, channel.label) for channel in LOGGED_CHANNELS],
+        initial=InteractionChannel.NOTE,
+        widget=forms.RadioSelect,
+    )
+    text = forms.CharField(
+        label=_("What happened?"),
+        max_length=2000,
+        error_messages={"required": _("Write what happened, then save.")},
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "placeholder": _("Talked on the phone. They will decide by Friday."),
+            }
+        ),
     )
 
 

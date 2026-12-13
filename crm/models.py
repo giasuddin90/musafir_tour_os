@@ -284,11 +284,23 @@ class AssignmentRule(TimeStampedModel, AuditedModel):
 
 
 class FollowUpQuerySet(SoftDeleteQuerySet):
-    """Follow-ups filtered by the CRM data level of the assignee."""
+    """Follow-ups filtered by the CRM data level of the assignee or of the lead's owner.
+
+    Staff see the follow-ups assigned to them and every follow-up on their own leads, even
+    one a colleague was asked to make.
+    """
 
     scope_module = Module.CRM
     owner_lookup = "assigned_to"
     branch_lookup = "assigned_to__staff_profile__branch"
+
+    def scope_q(self, user: Any) -> Q | None:
+        """The assignee's scope, widened to follow-ups on leads the user may see."""
+        own = super().scope_q(user)
+        if own is None:
+            return None
+        lead_q = Lead.objects.all().scope_q(user)
+        return own if lead_q is None else own | Q(lead__in=Lead.objects.filter(lead_q))
 
     def overdue(self, now: dt.datetime) -> FollowUpQuerySet:
         """Derived: pending and past due."""
@@ -320,7 +332,22 @@ class FollowUp(SoftDeleteModel, AuditedModel):
         max_length=10, choices=FollowUpStatus.choices, default=FollowUpStatus.PENDING, db_index=True
     )
     reminded_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="follow_ups_created",
+    )
+    # When and by whom it was closed, done or cancelled (`status` says which).
     completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="follow_ups_completed",
+    )
     outcome = models.TextField(blank=True)
 
     objects = SoftDeleteManager.from_queryset(FollowUpQuerySet)()  # type: ignore[misc,assignment]

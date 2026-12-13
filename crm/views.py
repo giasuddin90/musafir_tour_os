@@ -11,7 +11,10 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Exists, F, OuterRef, Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateformat import format as date_format
+from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views import View
@@ -19,23 +22,52 @@ from django.views.generic import ListView
 
 from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
-from core.http import redirect_to_next
+from core.http import redirect_to_next, safe_next_url
 from core.mixins import ModulePermissionRequiredMixin
 from crm import services
-from crm.constants import OPEN_STAGES, FollowUpStatus, LeadScore, LeadService, LeadStage
+from crm.constants import (
+    OPEN_STAGES,
+    ChangeReason,
+    FollowUpStatus,
+    LeadScore,
+    LeadService,
+    LeadStage,
+)
 from crm.forms import (
     AssignForm,
     FollowUpDoneForm,
     FollowUpForm,
+    LeadNoteForm,
     LeadEditForm,
     ManualLeadForm,
     MoveStageForm,
 )
-from crm.models import FollowUp, Lead, LeadSource, LossReason
+from crm.models import FollowUp, Lead, LeadSource, LeadStageChange, LossReason
 
 # The list's lead panel shows only the newest few entries, so its height stays the same as a
-# lead's history grows; the lead page shows everything.
-PANEL_ACTIVITY_LIMIT = 3
+# lead's history grows; the lead page shows the rest.
+PANEL_ACTIVITY_LIMIT = 5
+# Newest entries on the lead page's Activity and Notes cards.
+ACTIVITY_LIMIT = 50
+# Lead list date ranges (`arrived_from`/`arrived_to`, `closed_from`/`closed_to`): the field each
+# one filters on and its chip text. The CRM report links to them.
+LEAD_DATE_RANGES = {
+    "arrived": ("created_at", gettext_lazy("Arrived")),
+    "closed": ("closed_at", gettext_lazy("Closed")),
+}
+# Lead list filters with no field in the filter bar (the CRM report links to them). The bar's form
+# carries them as hidden inputs, so a search keeps them; their chips remove them.
+LEAD_HIDDEN_FILTERS = (
+    "branch",
+    "arrived_from",
+    "arrived_to",
+    "closed_from",
+    "closed_to",
+    "open",
+    "no_next",
+    "no_reply",
+    "added_by",
+)
 
 
 def scoped_lead(request: HttpRequest, pk: Any) -> Lead:
@@ -43,8 +75,57 @@ def scoped_lead(request: HttpRequest, pk: Any) -> Lead:
     return get_object_or_404(Lead.objects.visible_to(request.user), pk=pk)
 
 
+def date_param(params: Any, name: str) -> dt.date | None:
+    """A `yyyy-mm-dd` query value as a date; missing or invalid values are None."""
+    try:
+        return parse_date(params.get(name) or "")
+    except ValueError:
+        return None
+
+
+def filter_dates(qs: Any, params: Any, prefix: str, field: str) -> Any:
+    """Narrow `qs` to `field` between `<prefix>_from` and `<prefix>_to` (local dates, inclusive)."""
+    start, end = date_param(params, f"{prefix}_from"), date_param(params, f"{prefix}_to")
+    if start:
+        qs = qs.filter(**{f"{field}__date__gte": start})
+    if end:
+        qs = qs.filter(**{f"{field}__date__lte": end})
+    return qs
+
+
+def range_label(params: Any, prefix: str, what: str) -> str:
+    """Chip text for a date range filter ("Closed 1 Nov – 30 Nov 2026"), or "" when unused."""
+    start, end = date_param(params, f"{prefix}_from"), date_param(params, f"{prefix}_to")
+    if start and end:
+        first = date_format(start, "j M" if start.year == end.year else "j M Y")
+        when = f"{first} – {date_format(end, 'j M Y')}"
+    elif start:
+        when = _("from %(day)s") % {"day": date_format(start, "j M Y")}
+    elif end:
+        when = _("until %(day)s") % {"day": date_format(end, "j M Y")}
+    else:
+        return ""
+    return _("%(what)s %(when)s") % {"what": what, "when": when}
+
+
+def chip_links(request: HttpRequest, chips: list[tuple[str, tuple[str, ...]]]) -> list[Any]:
+    """(label, query string without that chip's keys) for each filter in use.
+
+    The page number and the picked lead are dropped too, so removing a filter starts again at the
+    top of the list.
+    """
+    links = []
+    for label, keys in chips:
+        params = request.GET.copy()
+        for drop in (*keys, "page", "lead"):
+            params.pop(drop, None)
+        links.append((label, f"?{params.urlencode()}"))
+    return links
+
+
 def filter_leads(qs: Any, params: Any, user: Any) -> Any:
-    """Apply list/board filters: stage, score, source, service, owner, branch, overdue, q."""
+    """Apply list/board filters: stage, score, source, service, owner, branch, overdue, q, plus
+    the ones the CRM report links to (date ranges, open only, no next step, no reply, added by)."""
     for field in ("stage", "score", "source", "service", "branch"):
         value = params.get(field)
         if value:
@@ -60,6 +141,21 @@ def filter_leads(qs: Any, params: Any, user: Any) -> Any:
         qs = qs.filter(
             follow_ups__status="PENDING", follow_ups__due_at__lt=timezone.now()
         ).distinct()
+    if params.get("open") or params.get("no_next"):
+        qs = qs.filter(stage__in=OPEN_STAGES)
+    if params.get("no_next"):  # open, with no follow-up booked
+        pending = FollowUp.objects.filter(lead=OuterRef("pk"), status=FollowUpStatus.PENDING)
+        qs = qs.filter(~Exists(pending))
+    if params.get("no_reply"):
+        qs = qs.filter(first_response_at__isnull=True)
+    added_by = params.get("added_by") or ""
+    if added_by.isdigit():  # entered by hand by this person
+        created = LeadStageChange.objects.filter(
+            lead=OuterRef("pk"), reason=ChangeReason.CREATED, changed_by_id=added_by
+        )
+        qs = qs.filter(Exists(created))
+    for prefix, (field, _label) in LEAD_DATE_RANGES.items():
+        qs = filter_dates(qs, params, prefix, field)
     q = (params.get("q") or "").strip()
     if q:
         qs = qs.filter(
@@ -83,9 +179,10 @@ class LeadFilterContext:
         current = params.pop("score", [""])[0]
         params.pop("page", None)
         params.pop("lead", None)
-        base = filter_leads(
-            Lead.objects.visible_to(self.request.user), params, self.request.user
-        ).filter(stage__in=OPEN_STAGES)
+        base = filter_leads(Lead.objects.visible_to(self.request.user), params, self.request.user)
+        # Open leads only, unless the list asks for a stage or for closed leads (won, lost).
+        if not (params.get("stage") or params.get("closed_from") or params.get("closed_to")):
+            base = base.filter(stage__in=OPEN_STAGES)
         counts = dict(base.order_by().values_list("score").annotate(n=Count("pk")))
         tabs = [
             {
@@ -114,31 +211,36 @@ class LeadFilterContext:
         The score has its own tabs, so it is not repeated as a chip.
         """
         g = self.request.GET
-        labels: list[tuple[str, str]] = []
+        labels: list[tuple[str, tuple[str, ...]]] = []
         if g.get("q"):
-            labels.append((f"“{g['q'].strip()}”", "q"))
-        if g.get("source"):
-            source = LeadSource.objects.filter(code=g["source"]).first()
-            labels.append((source.name if source else g["source"], "source"))
-        if g.get("service"):
-            labels.append(
-                (str(dict(LeadService.choices).get(g["service"], g["service"])), "service")
-            )
+            labels.append((f"“{g['q'].strip()}”", ("q",)))
+        labels += lead_chips(g)
         if g.get("stage"):
-            labels.append((str(dict(LeadStage.choices).get(g["stage"], g["stage"])), "stage"))
+            labels.append((str(dict(LeadStage.choices).get(g["stage"], g["stage"])), ("stage",)))
         owner = g.get("owner")
         if owner:
-            labels.append((owner_label(owner), "owner"))
+            labels.append((owner_label(owner), ("owner",)))
         if g.get("overdue"):
-            labels.append((_("Overdue follow-up"), "overdue"))
-        return [(label, self._without(key)) for label, key in labels]
+            labels.append((_("Overdue follow-up"), ("overdue",)))
+        if g.get("open") and not g.get("no_next"):
+            labels.append((_("Open only"), ("open",)))
+        if g.get("no_next"):
+            labels.append((_("No next step"), ("no_next", "open")))
+        if g.get("no_reply"):
+            labels.append((_("No reply yet"), ("no_reply",)))
+        added_by = g.get("added_by") or ""
+        if added_by.isdigit():
+            labels.append((_("Added by %(name)s") % {"name": owner_label(added_by)}, ("added_by",)))
+        for prefix, (_field, what) in LEAD_DATE_RANGES.items():
+            text = range_label(g, prefix, str(what))
+            if text:
+                labels.append((text, (f"{prefix}_from", f"{prefix}_to")))
+        return chip_links(self.request, labels)
 
-    def _without(self, key: str) -> str:
-        """This page's query string minus one filter (and the page and picked lead)."""
-        params = self.request.GET.copy()
-        for drop in (key, "page", "lead"):
-            params.pop(drop, None)
-        return f"?{params.urlencode()}"
+    def hidden_filters(self) -> list[tuple[str, str]]:
+        """Filters the bar has no field for, kept as hidden inputs so a search keeps them."""
+        g = self.request.GET
+        return [(key, g[key]) for key in LEAD_HIDDEN_FILTERS if g.get(key)]
 
     def filter_context(self) -> dict[str, Any]:
         """Choices for the filter bar."""
@@ -151,6 +253,7 @@ class LeadFilterContext:
             "score_tabs": self.score_tabs(),
             "summary": lead_summary(self.request.user),
             "active_filters": self.active_filters(),
+            "hidden_filters": self.hidden_filters(),
             "filter_qs": params.urlencode(),
             "open_total": Lead.objects.visible_to(self.request.user)
             .filter(stage__in=OPEN_STAGES)
@@ -163,6 +266,25 @@ class LeadFilterContext:
             .objects.filter(is_active=True, owned_leads__isnull=False)
             .distinct(),
         }
+
+
+def lead_chips(g: Any) -> list[tuple[str, tuple[str, ...]]]:
+    """Chips for the lead filters the lead list and follow-ups page share: branch, service,
+    channel."""
+    from company.services import branch_name
+
+    labels: list[tuple[str, tuple[str, ...]]] = []
+    branch = g.get("branch") or ""
+    if branch.isdigit():
+        labels.append((branch_name(int(branch)) or branch, ("branch",)))
+    if g.get("source"):
+        source = LeadSource.objects.filter(code=g["source"]).first()
+        labels.append((source.name if source else g["source"], ("source",)))
+    if g.get("service"):
+        labels.append(
+            (str(dict(LeadService.choices).get(g["service"], g["service"])), ("service",))
+        )
+    return labels
 
 
 def owner_label(value: str) -> str:
@@ -244,7 +366,11 @@ def is_uuid(value: str) -> bool:
 
 
 def lead_activity(lead: Lead, limit: int = 5) -> list[dict[str, Any]]:
-    """Newest messages and stage changes for the lead panel, newest first."""
+    """Newest messages, notes, stage changes and follow-ups for the lead panel, newest first.
+
+    One mixed list on purpose: the panel is a quick look. The lead page splits notes from
+    activity.
+    """
     from messaging.models import Interaction
 
     rows: list[dict[str, Any]] = [
@@ -265,7 +391,29 @@ def lead_activity(lead: Lead, limit: int = 5) -> list[dict[str, Any]]:
             else _("Moved to %(stage)s") % {"stage": change.get_to_stage_display()}
         )
         rows.append({"at": change.created_at, "text": text, "channel": "", "inbound": False})
+    newest = lead.follow_ups.order_by("-created_at")[:limit]
+    for event in follow_up_events(list(newest)):
+        rows.append(
+            {
+                "at": event["at"],
+                "text": follow_up_event_text(event["follow_up"], event["closed"]),
+                "channel": event["follow_up"].get_channel_display(),
+                "inbound": False,
+            }
+        )
     return sorted(rows, key=lambda row: row["at"], reverse=True)[:limit]
+
+
+def follow_up_event_text(follow_up: FollowUp, closed: bool) -> str:
+    """One line for the lead panel: scheduled for when, or done / cancelled (with the outcome)."""
+    if not closed:
+        when = date_format(timezone.localtime(follow_up.due_at), "j M, H:i")
+        return _("Follow-up scheduled for %(when)s") % {"when": when}
+    done = follow_up.status == FollowUpStatus.DONE
+    if follow_up.outcome:
+        text = _("Follow-up done: %(outcome)s") if done else _("Follow-up cancelled: %(outcome)s")
+        return text % {"outcome": follow_up.outcome}
+    return _("Follow-up done") if done else _("Follow-up cancelled")
 
 
 class LeadBoardView(ModulePermissionRequiredMixin, LeadFilterContext, View):
@@ -338,6 +486,8 @@ class LeadDetailView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Lead page."""
         lead = scoped_lead(request, pk)
+        from messaging import services as messaging
+        from messaging.constants import LOGGED_CHANNELS
         from messaging.models import Interaction
 
         timeline = (
@@ -346,17 +496,20 @@ class LeadDetailView(ModulePermissionRequiredMixin, View):
                 if lead.customer_id
                 else Q(lead=lead)
             )
+            # Calls, meetings and notes written on the lead are in the Notes card instead.
+            .exclude(conversation__isnull=True, channel__in=LOGGED_CHANNELS)
             .select_related("author")
             .prefetch_related("attachments")
             .order_by("-occurred_at", "-id")[:50]
         )
+        follow_ups = follow_ups_for(lead)
         context: dict[str, Any] = {
             "lead": lead,
             "timeline": timeline,
-            "history": lead.stage_changes.select_related(
-                "changed_by", "previous_owner", "new_owner"
-            )[:30],
-            "follow_ups": follow_ups_for(lead),
+            "activity": activity_log(lead, follow_ups),
+            "notes": messaging.logged_on_lead(lead, limit=ACTIVITY_LIMIT),
+            "note_form": LeadNoteForm(),
+            "follow_ups": follow_ups,
             "next_stage": next_stage(lead),
             "other_stages": other_stages(lead),
             "loss_reasons": LossReason.objects.filter(is_active=True),
@@ -369,6 +522,58 @@ class LeadDetailView(ModulePermissionRequiredMixin, View):
             "conversation": lead.customer.conversations.first() if lead.customer_id else None,
         }
         return render(request, "crm/lead_detail.html", context)
+
+
+def activity_log(lead: Lead, follow_ups: list[FollowUp] | None = None) -> list[dict[str, Any]]:
+    """What the system recorded on the lead: stage and owner changes and follow-ups.
+
+    Newest first. Each row has `at` and either `change` (a LeadStageChange) or `follow_up` (see
+    `follow_up_events`). Calls, meetings and notes staff write are on the Notes card instead, so
+    the two never mix. Pass the lead's follow-ups when the page has them already, to save a query.
+    """
+    changes = lead.stage_changes.select_related("changed_by", "previous_owner", "new_owner")
+    rows: list[dict[str, Any]] = [
+        {"at": c.created_at, "change": c} for c in changes[:ACTIVITY_LIMIT]
+    ]
+    rows += follow_up_events(follow_ups_for(lead) if follow_ups is None else follow_ups)
+    return sorted(rows, key=lambda row: row["at"], reverse=True)[:ACTIVITY_LIMIT]
+
+
+def follow_up_events(follow_ups: list[FollowUp]) -> list[dict[str, Any]]:
+    """Each follow-up as activity: when it was scheduled and, once closed, when it was closed.
+
+    Read from the follow-ups themselves (created and completed time and person), so nothing is
+    stored twice. A row has `at`, `follow_up` and `closed` (its `status` says done or cancelled).
+    """
+    rows: list[dict[str, Any]] = []
+    for follow_up in follow_ups:
+        rows.append({"at": follow_up.created_at, "follow_up": follow_up, "closed": False})
+        if follow_up.status != FollowUpStatus.PENDING and follow_up.completed_at:
+            rows.append({"at": follow_up.completed_at, "follow_up": follow_up, "closed": True})
+    return rows
+
+
+class LeadNoteView(ModulePermissionRequiredMixin, View):
+    """Write a call, meeting or note on a lead's Notes card."""
+
+    permission_required = ("crm.view_lead", "messaging.add_interaction")
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Save the entry, then show it on the lead page's Notes card."""
+        lead = scoped_lead(request, pk)
+        form = LeadNoteForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, str(next(iter(form.errors.values()))[0]))
+        else:
+            try:
+                services.log_activity(
+                    lead, form.cleaned_data["kind"], form.cleaned_data["text"], request.user
+                )
+            except DomainError as err:
+                messages.error(request, err.message)
+            else:
+                messages.success(request, _("Note saved."))
+        return redirect(reverse("crm:lead-detail", args=[lead.pk]) + "#notes")
 
 
 def stage_steps(lead: Lead) -> list[dict[str, Any]]:
@@ -411,7 +616,7 @@ def other_stages(lead: Lead) -> list[tuple[str, str]]:
 
 def follow_ups_for(lead: Lead) -> list[FollowUp]:
     """Pending follow-ups first (soonest due on top), then the rest, newest first."""
-    rows = list(lead.follow_ups.select_related("assigned_to"))
+    rows = list(lead.follow_ups.select_related("assigned_to", "created_by", "completed_by"))
     pending = sorted(
         (f for f in rows if f.status == FollowUpStatus.PENDING), key=lambda f: f.due_at
     )
@@ -615,9 +820,45 @@ class FollowUpListView(ModulePermissionRequiredMixin, ListView):
             qs = qs.filter(status=status)
         if self.request.GET.get("overdue"):
             qs = qs.overdue(timezone.now())
+        qs = self.narrow(qs, self.request.GET)
         if status == FollowUpStatus.DONE:
             return qs.order_by("-completed_at", "-due_at")
         return qs.order_by("due_at")
+
+    @staticmethod
+    def narrow(qs: Any, g: Any) -> Any:
+        """Filters the CRM report links to: assignee, done dates, lead follow-ups only and the
+        lead's branch, service and channel."""
+        assigned = g.get("assigned") or ""
+        if assigned.isdigit():
+            qs = qs.filter(assigned_to_id=assigned)
+        qs = filter_dates(qs, g, "done", "completed_at")
+        if g.get("about") == "lead":
+            qs = qs.filter(lead__isnull=False)
+        branch = g.get("branch") or ""
+        if branch.isdigit():
+            qs = qs.filter(lead__branch_id=branch)
+        for field in ("service", "source"):
+            if g.get(field):
+                qs = qs.filter(**{f"lead__{field}": g[field]})
+        return qs
+
+    def active_filters(self) -> list[Any]:
+        """(label, link without it) for each filter in use, shown as removable chips."""
+        g = self.request.GET
+        labels: list[tuple[str, tuple[str, ...]]] = []
+        assigned = g.get("assigned") or ""
+        if assigned.isdigit():
+            labels.append((owner_label(assigned), ("assigned",)))
+        if g.get("overdue"):
+            labels.append((_("Overdue only"), ("overdue",)))
+        text = range_label(g, "done", _("Done"))
+        if text:
+            labels.append((text, ("done_from", "done_to")))
+        if g.get("about") == "lead":
+            labels.append((_("Lead follow-ups"), ("about",)))
+        labels += lead_chips(g)
+        return chip_links(self.request, labels)
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Day groups for the page, summary counts and the tab state."""
@@ -637,6 +878,7 @@ class FollowUpListView(ModulePermissionRequiredMixin, ListView):
             "status": status,
             "groups": groups,
             "summary": followup_summary(self.base_queryset(), now),
+            "active_filters": self.active_filters(),
             "done_form": FollowUpDoneForm(),
         }
 
@@ -686,15 +928,80 @@ class FollowUpDoneView(ModulePermissionRequiredMixin, View):
     """Mark a follow-up done."""
 
     permission_required = "crm.change_followup"
+    close = staticmethod(services.complete_follow_up)
+    success_message = gettext_lazy("Follow-up done.")
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
-        """Done."""
+        """Close it with the outcome, then go back to where the button was."""
         follow_up = get_object_or_404(FollowUp.objects.visible_to(request.user), pk=pk)
         form = FollowUpDoneForm(request.POST)
         form.is_valid()
-        services.complete_follow_up(follow_up, form.cleaned_data.get("outcome", ""), request.user)
-        messages.success(request, _("Follow-up done."))
+        try:
+            self.close(follow_up, form.cleaned_data.get("outcome", ""), request.user)
+        except DomainError as err:
+            messages.error(request, err.message)
+        else:
+            messages.success(request, self.success_message)
         return redirect_to_next(request, "crm:followup-list")
+
+
+class FollowUpCancelView(FollowUpDoneView):
+    """Cancel a follow-up that is no longer needed (same form: the note is the reason)."""
+
+    close = staticmethod(services.cancel_follow_up)
+    success_message = gettext_lazy("Follow-up cancelled.")
+
+
+class FollowUpEditView(ModulePermissionRequiredMixin, View):
+    """Change a pending follow-up (customers often move the call), then go back via `next`."""
+
+    permission_required = "crm.change_followup"
+
+    def _follow_up(self, request: HttpRequest, pk: int) -> FollowUp:
+        return get_object_or_404(
+            FollowUp.objects.visible_to(request.user).select_related("lead", "customer"), pk=pk
+        )
+
+    def _render(self, request: HttpRequest, follow_up: FollowUp, form: Any) -> HttpResponse:
+        return render(
+            request,
+            "crm/followup_form.html",
+            {
+                "form": form,
+                "follow_up": follow_up,
+                "lead": follow_up.lead,
+                "customer": follow_up.customer,
+                "next": safe_next_url(request) or "",
+            },
+        )
+
+    def _back(self, request: HttpRequest, follow_up: FollowUp) -> HttpResponse:
+        if follow_up.lead_id:
+            return redirect_to_next(request, "crm:lead-detail", pk=follow_up.lead_id)
+        return redirect_to_next(request, "crm:followup-list")
+
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Form at the follow-up's current values; a closed one goes back with a message."""
+        follow_up = self._follow_up(request, pk)
+        if follow_up.status != FollowUpStatus.PENDING:
+            messages.error(request, _("This follow-up is already closed."))
+            return self._back(request, follow_up)
+        return self._render(request, follow_up, FollowUpForm(instance=follow_up))
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Save the new time, channel, note or assignee."""
+        follow_up = self._follow_up(request, pk)
+        form = FollowUpForm(request.POST, instance=follow_up)
+        if not form.is_valid():
+            return self._render(request, follow_up, form)
+        try:
+            follow_up = services.reschedule_follow_up(follow_up, form.cleaned_data, request.user)
+        except DomainError as err:
+            messages.error(request, err.message)
+        else:
+            when = date_format(timezone.localtime(follow_up.due_at), "j M Y, H:i")
+            messages.success(request, _("Follow-up moved to %(when)s.") % {"when": when})
+        return self._back(request, follow_up)
 
 
 __all__ = ["LoginRequiredMixin"]

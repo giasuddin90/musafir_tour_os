@@ -1,6 +1,7 @@
 """Dashboard home page: figure tiles, the "Needs attention" list and today's follow-ups."""
 
 import datetime as dt
+from urllib.parse import quote
 from decimal import Decimal
 from urllib.parse import urlsplit
 
@@ -163,7 +164,7 @@ def test_follow_up_items_need_the_follow_up_permission(make_user, branch):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_mark_done_is_a_post_form_for_staff_who_may_change_follow_ups(client, make_user, branch):
+def test_home_follow_ups_are_read_only_with_a_link_to_the_lead(client, make_user, branch):
     viewer = make_user(perms=CRM, levels={Module.CRM: DataLevel.OWN})
     editor = make_user(perms=[*CRM, "crm.change_followup"], levels={Module.CRM: DataLevel.OWN})
     for user in (viewer, editor):
@@ -172,15 +173,15 @@ def test_mark_done_is_a_post_form_for_staff_who_may_change_follow_ups(client, ma
         )
 
     client.force_login(viewer)
-    assert "/done/" not in client.get("/").content.decode()
+    assert "/edit/" not in client.get("/").content.decode()
 
     client.force_login(editor)
     html = client.get("/").content.decode()
-    done_url = reverse("crm:followup-done", args=[FollowUp.objects.get(assigned_to=editor).pk])
-    assert f'method="post" action="{done_url}"' in html
-    response = client.post(done_url, {"next": "/"})
-    assert response.status_code == 302 and response["Location"] == "/"
-    assert FollowUp.objects.get(assigned_to=editor).status == "DONE"
+    follow_up = FollowUp.objects.get(assigned_to=editor)
+    assert "/done/" not in html and "/cancel/" not in html
+    lead_url = reverse("crm:lead-detail", args=[follow_up.lead.pk])
+    edit_url = reverse("crm:followup-edit", args=[follow_up.pk])
+    assert f'{edit_url}?next={quote(lead_url, safe="")}' in html
 
 
 @time_machine.travel(NOW, tick=False)

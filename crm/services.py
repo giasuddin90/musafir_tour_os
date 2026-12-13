@@ -370,6 +370,30 @@ def mark_first_response(lead: Lead | None) -> None:
         lead.first_response_at = timezone.now()
 
 
+def log_activity(lead: Lead, kind: str, text: str, by_user: Any) -> Any:
+    """Write a call, meeting or note on a lead's activity (prototype lead log).
+
+    It is saved as a timeline row of the lead and of its customer, so the customer page shows it
+    too. A call or meeting is contact with the customer, so it counts as the lead's first response
+    and stops the no-response reassignment; a note does not.
+    """
+    from messaging import services as messaging
+    from messaging.constants import LOGGED_CHANNELS, Direction, InteractionChannel
+
+    if kind not in LOGGED_CHANNELS:
+        raise DomainError("INVALID_ACTIVITY", "Choose note, call or meeting.")
+    text = (text or "").strip()
+    if not text:
+        raise DomainError("EMPTY_NOTE", "Write what happened, then save.")
+    direction = Direction.OUTBOUND if kind == InteractionChannel.CALL else Direction.INTERNAL
+    entry = messaging.log_interaction(
+        lead.customer, kind, text, by_user, direction=direction, lead=lead
+    )
+    if kind != InteractionChannel.NOTE:
+        mark_first_response(lead)
+    return entry
+
+
 # --------------------------------------------------------------------------- follow-ups
 
 
@@ -386,16 +410,53 @@ def create_follow_up(data: dict[str, Any], by_user: Any) -> FollowUp:
         due_at=data["due_at"],
         channel=data.get("channel") or "CALL",
         note=data.get("note", ""),
+        created_by=by_user,
     )
 
 
+def reschedule_follow_up(follow_up: FollowUp, data: dict[str, Any], by_user: Any) -> FollowUp:
+    """Change a pending follow-up's time, channel, note or assignee.
+
+    A new time clears `reminded_at`, so the assignee is reminded again before the new time.
+    No assignee in `data` keeps the current one. The audit trail records what changed.
+    """
+    with transaction.atomic():
+        locked = FollowUp.objects.select_for_update().get(pk=follow_up.pk)
+        if locked.status != FollowUpStatus.PENDING:
+            raise DomainError("FOLLOW_UP_CLOSED", "This follow-up is already closed.")
+        if data["due_at"] != locked.due_at:
+            locked.due_at = data["due_at"]
+            locked.reminded_at = None
+        locked.channel = data.get("channel") or locked.channel
+        if "note" in data:
+            locked.note = data["note"]
+        locked.assigned_to = data.get("assigned_to") or locked.assigned_to
+        locked.save()
+    return locked
+
+
 def complete_follow_up(follow_up: FollowUp, outcome: str, by_user: Any) -> FollowUp:
-    """Mark a follow-up done."""
-    follow_up.status = FollowUpStatus.DONE
-    follow_up.completed_at = timezone.now()
-    follow_up.outcome = outcome
-    follow_up.save()
-    return follow_up
+    """Mark a follow-up done, with what came of it."""
+    return _close_follow_up(follow_up, FollowUpStatus.DONE, outcome, by_user)
+
+
+def cancel_follow_up(follow_up: FollowUp, outcome: str, by_user: Any) -> FollowUp:
+    """Cancel a follow-up that is no longer needed; `outcome` says why."""
+    return _close_follow_up(follow_up, FollowUpStatus.CANCELLED, outcome, by_user)
+
+
+def _close_follow_up(follow_up: FollowUp, status: str, outcome: str, by_user: Any) -> FollowUp:
+    """Close a pending follow-up once; the row lock stops two people closing it together."""
+    with transaction.atomic():
+        locked = FollowUp.objects.select_for_update().get(pk=follow_up.pk)
+        if locked.status != FollowUpStatus.PENDING:
+            raise DomainError("FOLLOW_UP_CLOSED", "This follow-up is already closed.")
+        locked.status = status
+        locked.completed_at = timezone.now()
+        locked.completed_by = by_user
+        locked.outcome = (outcome or "").strip()
+        locked.save()
+    return locked
 
 
 def send_follow_up_reminders(now: dt.datetime | None = None) -> int:
