@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from core.constants import DataLevel, Module
 from crm.models import FollowUp, Lead, LossReason
-from crm.views import next_stage, other_stages
+from crm.views import next_stage
 
 pytestmark = pytest.mark.django_db
 PERMS = [
@@ -50,10 +50,15 @@ def test_next_stage_is_none_for_lost():
     assert next_stage(Lead(stage="LOST")) is None
 
 
-def test_other_stages_skip_current_and_lost(exec_, branch):
-    values = [value for value, _label in other_stages(make_lead(exec_, branch, stage="QUALIFIED"))]
-    assert "QUALIFIED" not in values and "LOST" not in values
-    assert values[0] == "NEW" and values[-1] == "WON"
+def test_change_stage_menu_lists_every_stage_with_current_marked(client, exec_, branch):
+    lead = make_lead(exec_, branch, stage="QUALIFIED")
+    client.force_login(exec_)
+    html = client.get(f"/leads/{lead.pk}/").content.decode()
+    assert "Change stage" in html and "Other stage" not in html
+    for stage in ["NEW", "CONTACTED", "REQUIREMENT_COLLECTED", "OFFER_SENT", "FOLLOW_UP", "WON"]:
+        assert f'name="to_stage" value="{stage}"' in html
+    assert 'value="QUALIFIED"' not in html
+    assert re.search(r'disabled aria-current="step">.*Qualified', html)
 
 
 def test_open_lead_has_one_primary_move_button(client, exec_, branch):
@@ -64,6 +69,24 @@ def test_open_lead_has_one_primary_move_button(client, exec_, branch):
     assert len(re.findall(r'class="btn btn-primary', html)) == 1
     assert "Move to Contacted" in html
     assert f'action="/leads/{lead.pk}/lose/"' in html and "Price" in html
+
+
+def test_mark_as_lost_saves_reason_and_note(client, exec_, branch):
+    lead = make_lead(exec_, branch, stage="QUALIFIED")
+    reason = LossReason.objects.create(name="Price")
+    client.force_login(exec_)
+    data = {"loss_reason": reason.pk, "loss_note": "Too dear"}
+    client.post(f"/leads/{lead.pk}/lose/", data)
+    lead.refresh_from_db()
+    assert lead.stage == "LOST" and lead.loss_reason == reason and lead.loss_note == "Too dear"
+
+
+def test_mark_as_lost_refuses_without_reason(client, exec_, branch):
+    lead = make_lead(exec_, branch, stage="QUALIFIED")
+    client.force_login(exec_)
+    client.post(f"/leads/{lead.pk}/lose/", {})
+    lead.refresh_from_db()
+    assert lead.stage == "QUALIFIED"
 
 
 def test_closed_lead_offers_reopen_not_move(client, make_user, branch):

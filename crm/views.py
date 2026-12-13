@@ -511,7 +511,6 @@ class LeadDetailView(ModulePermissionRequiredMixin, View):
             "note_form": LeadNoteForm(),
             "follow_ups": follow_ups,
             "next_stage": next_stage(lead),
-            "other_stages": other_stages(lead),
             "loss_reasons": LossReason.objects.filter(is_active=True),
             "assign_form": AssignForm(initial={"user": lead.owner_id}),
             "follow_up_form": FollowUpForm(initial={"assigned_to": request.user.pk}),
@@ -600,18 +599,6 @@ def next_stage(lead: Lead) -> LeadStage | None:
         return None
     index = OPEN_STAGES.index(LeadStage(lead.stage))
     return OPEN_STAGES[index + 1] if index + 1 < len(OPEN_STAGES) else LeadStage.WON
-
-
-def other_stages(lead: Lead) -> list[tuple[str, str]]:
-    """Stages a lead can jump to by hand: every open stage and Won, minus the current one.
-
-    Lost is left out because it has its own step that asks for the reason.
-    """
-    return [
-        (stage.value, stage.label)
-        for stage in [*OPEN_STAGES, LeadStage.WON]
-        if stage.value != lead.stage
-    ]
 
 
 def follow_ups_for(lead: Lead) -> list[FollowUp]:

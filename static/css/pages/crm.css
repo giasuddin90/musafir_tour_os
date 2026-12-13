@@ -584,7 +584,7 @@
   color: var(--mf-info);
 }
 
-/* Small forms that open from a button (other stage, mark as lost, schedule follow-up). */
+/* Small forms that open from a button (mark as lost, schedule follow-up). */
 .lead-stage-form {
   gap: var(--mf-space-2);
   padding: var(--mf-space-3);
@@ -598,6 +598,51 @@
   font-size: var(--mf-text-sm);
   font-weight: 500;
   color: var(--mf-ink-2);
+}
+
+/* Change stage menu: opens leftwards from its button, one row per stage. */
+.lead-stage-menu__list {
+  left: 0;
+  right: auto;
+  min-width: 15rem;
+}
+
+.lead-stage-menu__item--current,
+.lead-stage-menu__item--current:hover {
+  background: var(--mf-accent-soft);
+  color: var(--mf-ink);
+  font-weight: 600;
+  cursor: default;
+}
+
+.lead-stage-menu__tag {
+  margin-left: auto;
+  font-size: var(--mf-text-2xs);
+  font-weight: 500;
+  color: var(--mf-orange-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Divider above Mark as lost (the summary is a first child, so the menu's own rule skips it). */
+.lead-stage-menu__lost {
+  margin-top: var(--mf-space-1);
+  padding-top: var(--mf-space-1);
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.lead-stage-menu__lost > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.lead-stage-menu__lost > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lead-stage-menu__lost .lead-stage-form {
+  display: flex;
+  flex-direction: column;
 }
 
 .lead-stage-form .mf-field {
