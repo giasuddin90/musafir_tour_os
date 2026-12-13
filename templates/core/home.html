@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% load i18n money static %}
+{% load i18n money static features %}
 {% block title %}{% translate "Dashboard" %}{% endblock %}
 {% block page_title %}{% translate "Dashboard" %}{% endblock %}
 {% block page_css %}{% if follow_ups %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endif %}<link rel="stylesheet" href="{% static 'css/pages/dashboard.css' %}">{% endblock %}
-{% block page_actions %}{% if perms.crm.add_lead %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New lead" %}</a>{% endif %}{% endblock %}
+{% block page_actions %}{% if perms.crm.add_lead and "crm:lead-list"|feature_on %}<a class="btn btn-primary" href="{% url 'crm:lead-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New lead" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack dash-page">
   <div class="mf-intro dash-intro">

@@ -23,9 +23,23 @@ Health: `GET /healthz` → `{"db": "ok", "redis": "ok"}` (200) or 503.
 | `customers.tasks.passport_expiry_alerts` | daily 08:00 |
 | `vendors.tasks.alert_vendor_dues` | daily 08:15 |
 | `messaging.tasks.send_occasion_greetings` | daily 09:00 |
+| `operations.tasks.escalate_overdue_tasks` | every 15 minutes |
+| `operations.tasks.alert_ticket_time_limits` | hourly at :05 |
+| `investments.tasks.alert_loan_dues` | daily 08:30 |
+
+A job whose page is switched off in `features.json` (see "Release switches" below) runs but does
+nothing until the page is on again. `requeue_stuck_inbound_events` always runs.
 
 All jobs only notify staff (and send consenting birthday/anniversary greetings); there are no automatic
 customer reminders.
+
+## Release switches
+
+`features.json` (project root, committed) says which sidebar pages are live. `FEATURES_FILE` names
+it; an empty value turns every page on. A page that is off is hidden from the sidebar, the
+dashboard and the reports, its URLs answer 404, and its scheduled jobs do nothing. The file is
+re-read when it changes, so no restart is needed. Run `manage.py check` after editing it: it
+reports a missing, unknown or non-true/false entry.
 
 ## Backups and restore (SC-008)
 

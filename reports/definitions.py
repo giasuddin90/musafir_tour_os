@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Max, Min, Q, Sum
 from django.utils import timezone
 
+from core import features
 from core.constants import ServiceType
 from core.money import ZERO, format_bdt, to_money
 
@@ -77,10 +78,14 @@ class ReportDef:
     periodic: bool
     build: Callable[[Any, Filters], Result]
     filters: tuple[str, ...] = ("branch", "service", "employee")
+    # Sidebar items (features.json keys) the report reads from: it hides while any is off.
+    pages: tuple[str, ...] = ()
 
     def allowed(self, user: Any) -> bool:
-        """The user holds every permission the report needs."""
-        return all(user.has_perm(p) for p in self.perms)
+        """The user holds every permission the report needs, and its pages are live."""
+        return all(features.is_on(p) for p in self.pages) and all(
+            user.has_perm(p) for p in self.perms
+        )
 
 
 def fmt(value: Any, kind: str) -> str:
@@ -844,6 +849,7 @@ REPORTS: list[ReportDef] = [
         ("sales.view_invoice",),
         True,
         sales_by_service,
+        pages=("sales:invoice-list",),
     ),
     ReportDef(
         "employee-performance",
@@ -852,6 +858,7 @@ REPORTS: list[ReportDef] = [
         ("sales.view_invoice", "crm.view_lead"),
         True,
         sales_by_person,
+        pages=("sales:invoice-list", "crm:lead-list"),
     ),
     ReportDef(
         "receivables",
@@ -860,6 +867,7 @@ REPORTS: list[ReportDef] = [
         ("sales.view_invoice",),
         False,
         receivables_ageing,
+        pages=("sales:invoice-list",),
     ),
     ReportDef(
         "vendor-payables",
@@ -869,6 +877,7 @@ REPORTS: list[ReportDef] = [
         False,
         vendor_payables,
         ("branch", "service"),
+        pages=("vendors:dues",),
     ),
     ReportDef(
         "lead-channels",
@@ -877,6 +886,7 @@ REPORTS: list[ReportDef] = [
         ("crm.view_lead",),
         True,
         lead_channels,
+        pages=("crm:lead-list",),
     ),
     ReportDef(
         "lead-loss",
@@ -885,6 +895,7 @@ REPORTS: list[ReportDef] = [
         ("crm.view_lead",),
         True,
         lead_loss,
+        pages=("crm:lead-list",),
     ),
     ReportDef(
         "visa-results",
@@ -894,6 +905,7 @@ REPORTS: list[ReportDef] = [
         True,
         visa_results,
         ("branch", "employee"),
+        pages=("operations:case-list",),
     ),
     ReportDef(
         "customers",
@@ -902,6 +914,7 @@ REPORTS: list[ReportDef] = [
         ("sales.view_invoice", "customers.view_customer"),
         True,
         customers,
+        pages=("sales:invoice-list", "customers:list"),
     ),
     ReportDef(
         "money-flow",
@@ -911,6 +924,7 @@ REPORTS: list[ReportDef] = [
         True,
         money_flow,
         ("branch",),
+        pages=("finance:profit-loss",),
     ),
     ReportDef(
         "refunds",
@@ -919,6 +933,7 @@ REPORTS: list[ReportDef] = [
         ("sales.view_linerefund",),
         True,
         refunds,
+        pages=("sales:refund-list",),
     ),
     ReportDef(
         "loans",
@@ -928,6 +943,7 @@ REPORTS: list[ReportDef] = [
         True,
         loans,
         ("branch",),
+        pages=("investments:loan-list",),
     ),
 ]
 BY_KEY = {r.key: r for r in REPORTS}

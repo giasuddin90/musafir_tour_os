@@ -29,6 +29,10 @@ ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", [])
 SITE_BASE_URL = env_str("SITE_BASE_URL", "http://localhost:8000")
 
+# Release switches: which sidebar pages are live (core/features.py). Empty = every page on.
+# Tests always run with every page on; core/tests/test_features.py checks the switches.
+FEATURES_FILE = "" if TESTING else env_str("FEATURES_FILE", "features.json")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -63,6 +67,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.RequestContextMiddleware",
     "core.middleware.NoIndexMiddleware",
+    "core.middleware.FeatureSwitchMiddleware",
 ]
 
 ROOT_URLCONF = "core.urls"

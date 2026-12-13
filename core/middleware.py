@@ -1,9 +1,10 @@
-"""Core middleware: request actor context and the `X-Robots-Tag: noindex` header (Constitution IX)."""
+"""Core middleware: request actor context, the `X-Robots-Tag: noindex` header, release switches."""
 
 from collections.abc import Callable
 
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 
+from core import features
 from core.context import ActorMeta, _current, client_ip
 
 
@@ -37,3 +38,15 @@ class NoIndexMiddleware:
         response = self.get_response(request)
         response["X-Robots-Tag"] = "noindex, nofollow"
         return response
+
+
+class FeatureSwitchMiddleware:
+    """Pages switched off in `features.json` answer 404 for everyone, like a missing permission."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        if not features.path_enabled(request.path_info):
+            raise Http404
+        return self.get_response(request)

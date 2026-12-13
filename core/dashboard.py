@@ -17,6 +17,8 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
+from core import features
+
 # Figure tiles, in the order they appear. The first one is the page's focal figure.
 FIGURES: tuple[str, ...] = (
     "receivable",
@@ -93,7 +95,7 @@ def _greeting(now: Any) -> Any:
 
 
 def _cards(user: Any, today: Any) -> dict[str, dict[str, Any]]:
-    """Every card the user's role may see, keyed by `key`."""
+    """Every card the user's role may see, keyed by `key` (none that link to a page switched off)."""
     cards: dict[str, dict[str, Any]] = {}
     for perm, module_name in SOURCES:
         if not user.has_perm(perm):
@@ -104,7 +106,7 @@ def _cards(user: Any, today: Any) -> dict[str, dict[str, Any]]:
     if not user.has_perm("crm.view_followup"):
         for key in FOLLOW_UP_KEYS:
             cards.pop(key, None)
-    return cards
+    return {key: card for key, card in cards.items() if features.path_enabled(card.get("url", ""))}
 
 
 def _figures(cards: dict[str, dict[str, Any]], today: Any) -> list[dict[str, Any]]:
@@ -146,11 +148,12 @@ def _attention(cards: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _quick_actions(user: Any) -> list[dict[str, Any]]:
     """The quick actions the user's role may open, in the order of `QUICK_ACTIONS`."""
-    return [
+    actions = [
         {"label": label, "url": reverse(url_name), "icon": icon}
         for label, url_name, icon, perm in QUICK_ACTIONS
         if user.has_perm(perm)
     ]
+    return [action for action in actions if features.path_enabled(action["url"])]
 
 
 def _pipeline(user: Any) -> dict[str, Any]:
@@ -227,10 +230,10 @@ def dashboard_context(user: Any) -> dict[str, Any]:
         "today": today,
         "now": now,
     }
-    if user.has_perm("crm.view_lead"):
+    if user.has_perm("crm.view_lead") and features.is_on("crm:lead-list"):
         context["pipeline"] = _pipeline(user)
-    if user.has_perm("crm.view_followup"):
+    if user.has_perm("crm.view_followup") and features.is_on("crm:followup-list"):
         context["follow_ups"] = _follow_ups(user, today)
-    if user.has_perm("sales.view_invoice"):
+    if user.has_perm("sales.view_invoice") and features.is_on("sales:invoice-list"):
         context["recent_invoices"] = _recent_invoices(user)
     return context

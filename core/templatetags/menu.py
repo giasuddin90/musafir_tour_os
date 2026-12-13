@@ -1,4 +1,8 @@
-"""Permission-driven sidebar menu (US1-1: users see only the modules their role allows)."""
+"""Permission-driven sidebar menu (US1-1: users see only the modules their role allows).
+
+`features.json` switches groups and items on or off by the keys used here (group key, item URL
+name); see `core/features.py`. Add every new item to that file too.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,8 @@ from typing import Any
 from django import template
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _
+
+from core import features
 
 register = template.Library()
 
@@ -26,6 +32,9 @@ class MenuItem:
     badge: str = ""
     # Shown to every signed-in user linked to an HR employee profile (self service), whatever their perms.
     for_employees: bool = False
+    # Other URL prefixes that belong to this page (share links, print views, its own APIs), so
+    # they answer 404 with it when it is switched off in features.json.
+    also: tuple[str, ...] = ()
 
     def is_active(self, path: str) -> bool:
         """`prefix` ending in `$` must match exactly; otherwise it is a path prefix."""
@@ -34,8 +43,10 @@ class MenuItem:
         return path.startswith(self.prefix)
 
 
-MENU: list[tuple[Any, list[MenuItem]]] = [
+# (group key used in features.json, label, items)
+MENU: list[tuple[str, Any, list[MenuItem]]] = [
     (
+        "crm",
         _("CRM"),
         [
             MenuItem(
@@ -45,6 +56,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 ("messaging.view_conversation",),
                 "/inbox/",
                 "inbox",
+                also=("/api/inbox/",),
             ),
             MenuItem(_("Leads"), "crm:lead-list", "funnel", ("crm.view_lead",), "/leads/"),
             MenuItem(
@@ -78,6 +90,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
         ],
     ),
     (
+        "sales",
         _("Sales"),
         [
             MenuItem(
@@ -86,6 +99,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "receipt",
                 ("sales.view_invoice",),
                 "/invoices/",
+                also=("/s/i/", "/api/invoices/"),
             ),
             MenuItem(
                 _("Payments"),
@@ -93,6 +107,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "cash-coin",
                 ("sales.view_payment",),
                 "/payments/",
+                also=("/receipts/", "/s/r/", "/api/payments/"),
             ),
             MenuItem(
                 _("Refunds"),
@@ -100,10 +115,12 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "arrow-counterclockwise",
                 ("sales.view_linerefund",),
                 "/refunds/",
+                also=("/refund-notes/", "/s/n/"),
             ),
         ],
     ),
     (
+        "operations",
         _("Operations"),
         [
             MenuItem(
@@ -112,6 +129,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "airplane",
                 ("operations.view_servicecase",),
                 "/bookings/",
+                also=("/s/v/",),
             ),
             MenuItem(
                 _("Visa cases"),
@@ -137,6 +155,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
         ],
     ),
     (
+        "vendors",
         _("Vendors"),
         [
             MenuItem(
@@ -152,6 +171,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
         ],
     ),
     (
+        "accounts",
         _("Accounts"),
         [
             MenuItem(
@@ -160,6 +180,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "wallet2",
                 ("finance.view_expense",),
                 "/accounts/expenses/",
+                also=("/api/expenses/", "/api/invoice-lines/"),
             ),
             MenuItem(
                 _("Expense report"),
@@ -184,10 +205,12 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
                 "piggy-bank",
                 ("investments.view_investor",),
                 "/investors/",
+                also=("/investor/",),
             ),
         ],
     ),
     (
+        "people",
         _("People & insight"),
         [
             MenuItem(
@@ -244,6 +267,7 @@ MENU: list[tuple[Any, list[MenuItem]]] = [
         ],
     ),
     (
+        "settings",
         _("Settings"),
         [
             MenuItem(
@@ -388,9 +412,11 @@ def visible_menu(user: Any) -> list[tuple[Any, list[MenuItem]]]:
     """Menu groups and items the user may open (links that do not resolve are skipped)."""
     groups = []
     is_employee: bool | None = None
-    for label, items in MENU:
+    for _key, label, items in MENU:
         allowed = []
         for item in items:
+            if not features.is_on(item.url_name):
+                continue
             if item.for_employees:
                 if is_employee is None:
                     is_employee = _is_employee(user)

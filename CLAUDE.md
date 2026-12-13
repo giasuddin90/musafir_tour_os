@@ -63,6 +63,7 @@ scripts/preview_server.sh [port]                     # throwaway preview on :801
 
 ```
 manage.py
+features.json  # release switches: which sidebar pages are live (see "Release switches")
 core/          # Django project package (settings.py, env.py, urls.py, celery.py) + shared code:
                # base models, money, numbering, notifications, mixins, querysets, validators, template tags
 users/         # staff accounts, roles, module permissions, data levels, sign-in
@@ -118,6 +119,26 @@ Reuse these. Don't write a second version of any of them.
   `NotificationKind`. Scheduled jobs only notify staff; nothing reminds customers automatically except
   consenting birthday/anniversary greetings.
 - **Lists** are paginated (`core.constants.PAGE_SIZE`).
+
+## Release switches (`features.json`)
+
+Pages go live module by module. `features.json` (project root) lists every sidebar group and item of
+`MENU` (`core/templatetags/menu.py`) as `true`/`false`; `core/features.py` reads it. Keep it in step
+with the menu: Claude updates it whenever pages are added or the user asks to switch one.
+
+- A page that is off leaves the sidebar, and every URL under its `prefix` (plus its `also` prefixes:
+  share links, print views, its own APIs) answers 404 for everyone (`FeatureSwitchMiddleware`). A
+  group that is off turns off all its items. Only `true` turns a page on; a missing item is off.
+- Its dashboard cards, quick actions and panels, the reports that read it (`ReportDef.pages`) and its
+  scheduled jobs (`@when_on("<item key>")` under `@shared_task`) are skipped too.
+- Links to it from other modules are not hidden for you. When you switch an item off, wrap them in
+  `{% load features %}{% if "<item key>"|feature_on %}…{% endif %}` (a path also works:
+  `some_url|feature_on`), keeping the plain text where a name reads better than nothing.
+- A new sidebar item goes into `features.json` in the same change (`manage.py check` and
+  `core/tests/test_features.py` fail until it does). A page URL outside its item's `prefix` goes
+  into the item's `also`. A new scheduled job gets `@when_on`; a new report gets `pages`.
+- `FEATURES_FILE` picks the file (default `features.json`; empty = every page on). Tests always run
+  with every page on. The file is re-read when it changes, so no restart is needed.
 
 ## Access control and security
 

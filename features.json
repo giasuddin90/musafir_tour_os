@@ -1,0 +1,83 @@
+{
+  "crm": {
+    "enabled": true,
+    "items": {
+      "messaging:inbox": true,
+      "crm:lead-list": true,
+      "crm:followup-list": true,
+      "crm:report": true,
+      "customers:list": true,
+      "knowledge:list": true
+    }
+  },
+  "sales": {
+    "enabled": true,
+    "items": {
+      "sales:invoice-list": true,
+      "sales:payment-list": true,
+      "sales:refund-list": true
+    }
+  },
+  "operations": {
+    "enabled": true,
+    "items": {
+      "operations:bookings": true,
+      "operations:case-list": true,
+      "operations:tasks": true,
+      "operations:calendar": true
+    }
+  },
+  "vendors": {
+    "enabled": true,
+    "items": {
+      "vendors:list": true,
+      "vendors:dues": true
+    }
+  },
+  "accounts": {
+    "enabled": true,
+    "items": {
+      "finance:expense-list": true,
+      "finance:expense-report": true,
+      "finance:profit-loss": true,
+      "investments:loan-list": true,
+      "investments:investor-list": true
+    }
+  },
+  "people": {
+    "enabled": true,
+    "items": {
+      "hr:overview": true,
+      "hr:employee-list": true,
+      "hr:attendance": true,
+      "hr:leave-list": true,
+      "hr:payroll-list": true,
+      "hr:me": true,
+      "reports:index": true
+    }
+  },
+  "settings": {
+    "enabled": true,
+    "items": {
+      "company:profile": true,
+      "company:preferences": true,
+      "company:branch-list": true,
+      "users:user-list": true,
+      "users:role-list": true,
+      "company:template-list": true,
+      "messaging:channel-list": true,
+      "crm:rule-list": true,
+      "crm:lossreason-list": true,
+      "crm:leadsource-list": true,
+      "crm:campaigntag-list": true,
+      "sales:service-list": true,
+      "finance:account-list": true,
+      "finance:category-list": true,
+      "operations:checklist-list": true,
+      "core:country-list": true,
+      "hr:leavetype-list": true,
+      "hr:policy": true,
+      "audit:list": true
+    }
+  }
+}

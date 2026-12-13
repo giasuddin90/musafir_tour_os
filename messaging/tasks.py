@@ -6,6 +6,7 @@ from typing import Any
 
 from celery import shared_task
 
+from core.features import when_on
 from messaging.constants import MAX_SEND_ATTEMPTS
 
 
@@ -107,6 +108,7 @@ def download_message_media(self: Any, attachment_id: int) -> str:
 
 
 @shared_task
+@when_on("customers:list")
 def send_occasion_greetings() -> int:
     """Daily birthday and anniversary greetings to consenting customers (FR-028)."""
     from messaging.greetings import send_occasion_greetings as run
