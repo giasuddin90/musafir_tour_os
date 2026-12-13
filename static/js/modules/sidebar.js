@@ -12,7 +12,7 @@ function keepScroll(shell) {
   const saved = Number(sessionStorage.getItem(SCROLL_KEY));
   if (saved > 0) menu.scrollTop = saved;
   // Arrived from a link outside the menu: still show the current page's item.
-  const active = menu.querySelector(".app-nav__link--active");
+  const active = menu.querySelector(".app-nav__link--active, .app-nav__sublink--active");
   if (active) {
     const box = menu.getBoundingClientRect();
     const item = active.getBoundingClientRect();
@@ -36,7 +36,7 @@ export function init(shell) {
   const toggle = document.querySelector("[data-sidebar-toggle]");
   if (!toggle) return;
   const label = toggle.querySelector("[data-sidebar-toggle-label]");
-  const links = shell.querySelectorAll(".app-nav__link");
+  const links = shell.querySelectorAll(".app-nav__link, .app-nav__sublink");
 
   const render = () => {
     const collapsed = shell.classList.contains(COLLAPSED);

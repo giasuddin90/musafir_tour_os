@@ -7,6 +7,7 @@ import pytest
 import time_machine
 
 from core.constants import DataLevel, Module
+from crm.constants import LeadService
 from crm.models import FollowUp, Lead, LeadStageChange, LossReason
 from crm.reports import ReportFilters, build, format_minutes
 from sales.tests.conftest import customer, seller  # noqa: F401
@@ -165,11 +166,7 @@ def test_staff_rows_measure_each_person(boss, asha, babul, price):
     )
     FollowUp.objects.create(lead=added, assigned_to=asha, due_at=at(20))  # overdue
     FollowUp.objects.create(
-        lead=added,
-        assigned_to=asha,
-        due_at=at(1),
-        status="DONE",
-        completed_at=at(1, 10),
+        lead=added, assigned_to=asha, due_at=at(1), status="DONE", completed_at=at(1, 10)
     )  # done in October
 
     report = build(boss, NOV)
@@ -177,6 +174,7 @@ def test_staff_rows_measure_each_person(boss, asha, babul, price):
 
     assert (a.new, a.added, a.open, a.won, a.lost) == (4, 1, 2, 2, 0)
     assert (a.no_next_step, a.follow_ups_done, a.overdue) == (1, 1, 1)
+    assert a.follow_ups_due == 3  # due 1, 8 and 20 November
     assert a.win_rate == Decimal("100.0")
     assert a.urls["won"] == (
         f"/leads/?stage=WON&closed_from=2026-11-01&closed_to=2026-11-30&owner={asha.pk}"
@@ -309,6 +307,11 @@ def test_channels_services_and_loss_reasons(boss, asha, price):
     services = {s.key: s for s in report.services}
     assert (services["VISA"].new, services["VISA"].lost) == (3, 3)
     assert services["TOUR"].label == "Tour package"
+    # Every service is listed, the quiet ones (nothing arrived or closed) after the busy ones.
+    assert set(services) == set(LeadService.values)
+    quiet = [s.is_quiet for s in report.services]
+    assert quiet == sorted(quiet) and services["HOTEL"].is_quiet
+    assert (services["HOTEL"].new, services["HOTEL"].win_rate) == (0, None)
     assert [(r.reason, r.count, r.share) for r in report.reasons] == [
         ("Price too high", 2, Decimal("66.7")),
         ("No response", 1, Decimal("33.3")),
@@ -319,18 +322,89 @@ def test_channels_services_and_loss_reasons(boss, asha, price):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_page_renders_for_managers(client, boss, asha):
+def test_employee_report_shows_the_team_table_without_tiles(client, boss, asha):
     won(asha, at(2), at(3))
     client.force_login(boss)
 
-    response = client.get("/crm/report/")
+    response = client.get("/crm/report/employees/")
 
     assert response.status_code == 200
-    assert "crm/report.html" in [t.name for t in response.templates]
+    assert "crm/report_employees.html" in [t.name for t in response.templates]
     assert response.context["report"].won == 1
     html = response.content.decode()
     assert "Asha" in html and "Team performance" in html
-    assert 'href="/crm/report/"' in html  # menu link
+    assert "mf-stat" not in html.split("<main")[1]  # no summary tiles
+    assert "Pipeline now" not in html
+    head = html.split('id="crr-team"')[1].split("</thead>")[0]
+    columns = [c.split("</th>")[0] for c in head.split('<th scope="col"')[1:]]
+    assert [c.split(">", 1)[1] for c in columns] == [
+        "Salesperson",
+        "Total leads",
+        "Assigned to them",
+        "Added by them",
+        "Won",
+        "Lost",
+        "Win rate",
+        "Follow-ups due",
+        "Follow-ups done",
+        "Follow-ups overdue",
+    ]
+
+
+@time_machine.travel(NOW, tick=False)
+def test_lead_report_shows_pipeline_losses_channels_and_services(client, boss, asha, price):
+    lost(asha, at(2), at(3), price)
+    make_lead(asha, at(4))
+    client.force_login(boss)
+
+    response = client.get("/crm/report/leads/")
+
+    assert response.status_code == 200
+    assert "crm/report_leads.html" in [t.name for t in response.templates]
+    report = response.context["report"]
+    assert (report.lost, report.pipeline_total) == (1, 1)
+    assert report.staff == []  # the team rows are the employee report's
+    html = response.content.decode()
+    assert all(t in html for t in ("Pipeline now", "Why leads were lost", "Channels", "Services"))
+    assert "Price too high" in html
+    # Left column: pipeline, services. Right column: channels, then loss reasons.
+    ids = ("crr-pipe", "crr-services", "crr-channels", "crr-loss")
+    order = [html.index(f'id="{i}"') for i in ids]
+    assert order == sorted(order)
+    assert html.count('class="crm-report__quiet"') == len(LeadService.values) - 1
+    assert "mf-stat" not in html.split("<main")[1]
+    assert "Team performance" not in html
+
+
+def test_report_root_opens_the_employee_report_with_its_filters(client, boss):
+    client.force_login(boss)
+    assert client.get("/crm/report/")["Location"] == "/crm/report/employees/"
+    response = client.get("/crm/report/?service=TOUR")
+    assert response["Location"] == "/crm/report/employees/?service=TOUR"
+
+
+def test_sidebar_folds_both_reports_under_crm_report(client, boss):
+    client.force_login(boss)
+    html = client.get("/crm/report/leads/").content.decode()
+
+    tree = html.split('<details class="app-nav__tree"')[1].split("</details>")[0]
+    assert tree.startswith(" open>")  # open while on one of its pages
+    assert "app-nav__link--open" in tree
+    sub = tree.split('class="app-nav__sub"')[1]
+    assert 'href="/crm/report/employees/"' in sub and "Employee report" in sub
+    assert 'app-nav__sublink--active" href="/crm/report/leads/" aria-current="page"' in sub
+
+    # Elsewhere it starts folded.
+    html = client.get("/leads/").content.decode()
+    tree = html.split('<details class="app-nav__tree"')[1].split("</details>")[0]
+    assert tree.startswith(">") and "app-nav__link--open" not in tree
+
+
+def test_report_filters_offer_clear_once_applied(client, boss):
+    client.force_login(boss)
+    clear = 'class="btn btn-link mf-filter__clear" href="/crm/report/employees/"'
+    assert clear not in client.get("/crm/report/employees/").content.decode()
+    assert clear in client.get("/crm/report/employees/?service=TOUR").content.decode()
 
 
 @time_machine.travel(NOW, tick=False)
@@ -338,7 +412,9 @@ def test_page_reads_dates_and_filters_from_the_query(client, boss, asha):
     make_lead(asha, at(2, 10), service="TOUR")
     client.force_login(boss)
 
-    response = client.get("/crm/report/?start=2026-10-01&end=2026-10-31&service=TOUR&source=PHONE")
+    response = client.get(
+        "/crm/report/employees/?start=2026-10-01&end=2026-10-31&service=TOUR&source=PHONE"
+    )
 
     f = response.context["report"].filters
     assert (f.start, f.end, f.service, f.source) == (
@@ -354,29 +430,33 @@ def test_page_reads_dates_and_filters_from_the_query(client, boss, asha):
 def test_page_ignores_bad_filters_and_swaps_reversed_dates(client, boss):
     client.force_login(boss)
 
-    response = client.get("/crm/report/?start=2026-11-30&end=2026-11-01&service=NOPE&source=NOPE")
+    response = client.get(
+        "/crm/report/leads/?start=2026-11-30&end=2026-11-01&service=NOPE&source=NOPE"
+    )
 
     f = response.context["report"].filters
     assert (f.start, f.end) == (dt.date(2026, 11, 1), dt.date(2026, 11, 30))
     assert (f.service, f.source) == ("", "")
 
-    f = client.get("/crm/report/?start=2026-13-45").context["report"].filters
+    f = client.get("/crm/report/leads/?start=2026-13-45").context["report"].filters
     assert f.start == dt.date(2026, 11, 1)
 
 
 @time_machine.travel(NOW, tick=False)
 def test_page_defaults_to_this_month(client, boss):
     client.force_login(boss)
-    f = client.get("/crm/report/").context["report"].filters
+    f = client.get("/crm/report/employees/").context["report"].filters
     assert (f.start, f.end) == (dt.date(2026, 11, 1), dt.date(2026, 11, 30))
 
 
 def test_staff_without_assign_permission_get_404(client, asha):
     client.force_login(asha)
-    assert client.get("/crm/report/").status_code == 404
+    for url in ("/crm/report/", "/crm/report/employees/", "/crm/report/leads/"):
+        assert client.get(url).status_code == 404
     assert 'href="/crm/report/"' not in client.get("/leads/").content.decode()
 
 
 def test_signed_out_visitors_go_to_sign_in(client):
-    response = client.get("/crm/report/")
-    assert response.status_code == 302 and "/sign-in/" in response["Location"]
+    for url in ("/crm/report/", "/crm/report/employees/", "/crm/report/leads/"):
+        response = client.get(url)
+        assert response.status_code == 302 and "/sign-in/" in response["Location"]

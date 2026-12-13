@@ -13,7 +13,11 @@
   {% endif %}
     <ul class="app-nav">
       {% for row in rows %}
-      <li><a class="app-nav__link{% if row.active %} app-nav__link--active{% endif %}" href="{{ row.url }}"{% if row.active %} aria-current="page"{% endif %}><i class="bi bi-{{ row.item.icon }}" aria-hidden="true"></i><span class="app-nav__text">{{ row.item.label }}</span>{% if row.item.badge %}<span class="app-nav__badge app-nav__badge--accent" data-inbox-badge data-badge-suffix="{% translate 'new' %}"{% if not row.badge %} hidden{% endif %}>{{ row.badge }} {% translate "new" %}</span>{% endif %}</a></li>
+      {% if row.children %}<li><details class="app-nav__tree"{% if row.open %} open{% endif %}>
+        <summary class="app-nav__link app-nav__tree-toggle{% if row.open %} app-nav__link--open{% endif %}"><i class="bi bi-{{ row.item.icon }}" aria-hidden="true"></i><span class="app-nav__text">{{ row.item.label }}</span><i class="bi bi-chevron-down app-nav__chevron" aria-hidden="true"></i></summary>
+        <ul class="app-nav__sub">{% for child in row.children %}<li><a class="app-nav__sublink{% if child.active %} app-nav__sublink--active{% endif %}" href="{{ child.url }}"{% if child.active %} aria-current="page"{% endif %}><i class="bi bi-{{ child.icon }} app-nav__subicon" aria-hidden="true"></i><span class="app-nav__text">{{ child.label }}</span></a></li>{% endfor %}</ul>
+      </details></li>
+      {% else %}<li><a class="app-nav__link{% if row.active %} app-nav__link--active{% endif %}" href="{{ row.url }}"{% if row.active %} aria-current="page"{% endif %}><i class="bi bi-{{ row.item.icon }}" aria-hidden="true"></i><span class="app-nav__text">{{ row.item.label }}</span>{% if row.item.badge %}<span class="app-nav__badge app-nav__badge--accent" data-inbox-badge data-badge-suffix="{% translate 'new' %}"{% if not row.badge %} hidden{% endif %}>{{ row.badge }} {% translate "new" %}</span>{% endif %}</a></li>{% endif %}
       {% endfor %}
     </ul>
   {% if fold %}</details>{% else %}</div>{% endif %}

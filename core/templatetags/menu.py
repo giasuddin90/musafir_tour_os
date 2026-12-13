@@ -21,6 +21,17 @@ FOLD_AFTER = 8
 
 
 @dataclass(frozen=True)
+class SubItem:
+    """A page nested under a sidebar item; it lives under the parent's prefix and switch."""
+
+    label: Any
+    url_name: str
+    prefix: str
+    # Shown in place of the label when the sidebar is collapsed to icons.
+    icon: str = "dot"
+
+
+@dataclass(frozen=True)
 class MenuItem:
     """One sidebar link, shown when the user holds any of `perms`."""
 
@@ -35,6 +46,9 @@ class MenuItem:
     # Other URL prefixes that belong to this page (share links, print views, its own APIs), so
     # they answer 404 with it when it is switched off in features.json.
     also: tuple[str, ...] = ()
+    # Pages listed under this item in the sidebar. Their URLs sit under `prefix`, so the
+    # item's features.json switch covers them.
+    children: tuple[SubItem, ...] = ()
 
     def is_active(self, path: str) -> bool:
         """`prefix` ending in `$` must match exactly; otherwise it is a path prefix."""
@@ -72,6 +86,20 @@ MENU: list[tuple[str, Any, list[MenuItem]]] = [
                 "graph-up-arrow",
                 ("crm.assign_lead",),
                 "/crm/report/",
+                children=(
+                    SubItem(
+                        _("Employee report"),
+                        "crm:report-employees",
+                        "/crm/report/employees/",
+                        "person-lines-fill",
+                    ),
+                    SubItem(
+                        _("Lead report"),
+                        "crm:report-leads",
+                        "/crm/report/leads/",
+                        "bar-chart-steps",
+                    ),
+                ),
             ),
             MenuItem(
                 _("Customers"),
@@ -454,17 +482,32 @@ def sidebar_menu(context: Any) -> dict[str, Any]:
     for label, items in groups:
         rows = []
         for item in items:
+            path = request.path if request is not None else None
+            here = path is not None and item.is_active(path)
+            children = [
+                {
+                    "label": c.label,
+                    "icon": c.icon,
+                    "url": reverse(c.url_name),
+                    "active": path is not None and path.startswith(c.prefix),
+                }
+                for c in item.children
+            ]
             rows.append(
                 {
                     "item": item,
                     "url": reverse(item.url_name),
-                    "active": request is not None and item.is_active(request.path),
+                    # With children the item folds them away (open while on one of them), and the
+                    # child page is the current one.
+                    "active": here and not children,
+                    "open": here and bool(children),
                     "badge": inbox_unread if item.badge == "inbox" else 0,
+                    "children": children,
                 }
             )
         # Long groups (Settings) fold away unless the user is inside them.
         fold = len(rows) > FOLD_AFTER
-        entries.append((label, rows, fold, any(row["active"] for row in rows)))
+        entries.append((label, rows, fold, any(row["active"] or row["open"] for row in rows)))
     poll_url = (
         reverse("messaging:api-inbox")
         if any(i.badge == "inbox" for _l, its in groups for i in its)

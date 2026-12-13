@@ -66,6 +66,8 @@ LEAD_HIDDEN_FILTERS = (
     "no_next",
     "no_reply",
     "added_by",
+    "assigned_to",
+    "staff",
 )
 
 
@@ -153,6 +155,18 @@ def filter_leads(qs: Any, params: Any, user: Any) -> Any:
             lead=OuterRef("pk"), reason=ChangeReason.CREATED, changed_by_id=added_by
         )
         qs = qs.filter(Exists(created))
+    assigned_to = params.get("assigned_to") or ""
+    if assigned_to.isdigit():  # owned by this person, not added by them
+        created = LeadStageChange.objects.filter(
+            lead=OuterRef("pk"), reason=ChangeReason.CREATED, changed_by_id=assigned_to
+        )
+        qs = qs.filter(owner_id=assigned_to).filter(~Exists(created))
+    staff = params.get("staff") or ""
+    if staff.isdigit():  # owned or added by this person
+        created = LeadStageChange.objects.filter(
+            lead=OuterRef("pk"), reason=ChangeReason.CREATED, changed_by_id=staff
+        )
+        qs = qs.filter(Q(owner_id=staff) | Exists(created))
     for prefix, (field, _label) in LEAD_DATE_RANGES.items():
         qs = filter_dates(qs, params, prefix, field)
     q = (params.get("q") or "").strip()
@@ -230,6 +244,14 @@ class LeadFilterContext:
         added_by = g.get("added_by") or ""
         if added_by.isdigit():
             labels.append((_("Added by %(name)s") % {"name": owner_label(added_by)}, ("added_by",)))
+        assigned_to = g.get("assigned_to") or ""
+        if assigned_to.isdigit():
+            labels.append(
+                (_("Assigned to %(name)s") % {"name": owner_label(assigned_to)}, ("assigned_to",))
+            )
+        staff = g.get("staff") or ""
+        if staff.isdigit():
+            labels.append((_("Leads of %(name)s") % {"name": owner_label(staff)}, ("staff",)))
         for prefix, (_field, what) in LEAD_DATE_RANGES.items():
             text = range_label(g, prefix, str(what))
             if text:
@@ -807,11 +829,12 @@ class FollowUpListView(ModulePermissionRequiredMixin, ListView):
 
     @staticmethod
     def narrow(qs: Any, g: Any) -> Any:
-        """Filters the CRM report links to: assignee, done dates, lead follow-ups only and the
-        lead's service and channel."""
+        """Filters the CRM report links to: assignee, due and done dates, lead follow-ups only
+        and the lead's service and channel."""
         assigned = g.get("assigned") or ""
         if assigned.isdigit():
             qs = qs.filter(assigned_to_id=assigned)
+        qs = filter_dates(qs, g, "due", "due_at")
         qs = filter_dates(qs, g, "done", "completed_at")
         if g.get("about") == "lead":
             qs = qs.filter(lead__isnull=False)
@@ -829,6 +852,9 @@ class FollowUpListView(ModulePermissionRequiredMixin, ListView):
             labels.append((owner_label(assigned), ("assigned",)))
         if g.get("overdue"):
             labels.append((_("Overdue only"), ("overdue",)))
+        text = range_label(g, "due", _("Due"))
+        if text:
+            labels.append((text, ("due_from", "due_to")))
         text = range_label(g, "done", _("Done"))
         if text:
             labels.append((text, ("done_from", "done_to")))

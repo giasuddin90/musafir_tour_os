@@ -109,7 +109,8 @@ class ReportFilters:
             "source": self.source,
             **extra,
         }
-        query = urlencode({k: v for k, v in params.items() if v not in (None, "")})
+        # An empty `status` is kept: on the follow-ups page it means "all", not "to do".
+        query = urlencode({k: v for k, v in params.items() if v not in (None, "") or k == "status"})
         return reverse(name) + (f"?{query}" if query else "")
 
 
@@ -155,10 +156,12 @@ class StaffRow:
     filters: ReportFilters
     new: int = 0
     added: int = 0
+    assigned: int = 0
     open: int = 0
     no_next_step: int = 0
     won: int = 0
     lost: int = 0
+    follow_ups_due: int = 0
     follow_ups_done: int = 0
     overdue: int = 0
     reply_median: float | None = None
@@ -174,6 +177,11 @@ class StaffRow:
         """Median first reply, as text."""
         return format_minutes(self.reply_median)
 
+    @property
+    def total(self) -> int:
+        """Leads of the period that are theirs: assigned to them plus added by them."""
+        return self.assigned + self.added
+
     @cached_property
     def urls(self) -> dict[str, str]:
         """Where each figure leads: the lead list or follow-ups behind it.
@@ -188,12 +196,20 @@ class StaffRow:
             "no_next_step": f.list_query(owner=owner, no_next=1),
             "won": f.closed(LeadStage.WON, owner=owner),
             "lost": f.closed(LeadStage.LOST, owner=owner),
+            "total": f.arrived(owner="none"),
+            "assigned": f.arrived(owner="none"),
             "added": "",
+            "follow_ups_due": "",
             "follow_ups_done": "",
             "overdue": "",
         }
         if pk:
+            urls["total"] = f.arrived(staff=pk)
+            urls["assigned"] = f.arrived(assigned_to=pk)
             urls["added"] = f.arrived(added_by=pk)
+            urls["follow_ups_due"] = f.follow_ups(
+                status="", assigned=pk, due_from=f.start, due_to=f.end
+            )
             urls["follow_ups_done"] = f.follow_ups(
                 status=FollowUpStatus.DONE, assigned=pk, done_from=f.start, done_to=f.end
             )
@@ -203,7 +219,15 @@ class StaffRow:
     @property
     def is_idle(self) -> bool:
         """Nothing owned, closed or followed up in the period."""
-        return not (self.new or self.open or self.won or self.lost or self.follow_ups_done)
+        return not (
+            self.total
+            or self.new
+            or self.open
+            or self.won
+            or self.lost
+            or self.follow_ups_due
+            or self.follow_ups_done
+        )
 
 
 @dataclass
@@ -222,6 +246,11 @@ class Breakdown:
     def win_rate(self) -> Decimal | None:
         """Won ÷ closed in the period."""
         return rate(self.won, self.won + self.lost)
+
+    @property
+    def is_quiet(self) -> bool:
+        """No lead arrived or closed in the period."""
+        return not (self.new or self.won or self.lost)
 
     @cached_property
     def urls(self) -> dict[str, str]:
@@ -362,7 +391,15 @@ def _leads(user: Any, f: ReportFilters) -> Any:
 
 
 def build(user: Any, f: ReportFilters, now: dt.datetime | None = None) -> CrmReport:
-    """Compute the CRM report for the leads `user` may see."""
+    """Compute the whole CRM report (team and leads) for the leads `user` may see."""
+    now = now or timezone.now()
+    report = build_team(user, f, now)
+    _lead_sections(report, _leads(user, f), now)
+    return report
+
+
+def build_team(user: Any, f: ReportFilters, now: dt.datetime | None = None) -> CrmReport:
+    """Totals and one row per salesperson: what the employee report shows."""
     now = now or timezone.now()
     leads = _leads(user, f)
     report = CrmReport(f, comparison_range(f.start, f.end))
@@ -386,11 +423,24 @@ def build(user: Any, f: ReportFilters, now: dt.datetime | None = None) -> CrmRep
             str(r.user or ""),
         ),
     )
+    return report
+
+
+def build_leads(user: Any, f: ReportFilters, now: dt.datetime | None = None) -> CrmReport:
+    """Totals, pipeline, channels, services and loss reasons: what the lead report shows."""
+    leads = _leads(user, f)
+    report = CrmReport(f, comparison_range(f.start, f.end))
+    _totals(report, leads)
+    _lead_sections(report, leads, now or timezone.now())
+    return report
+
+
+def _lead_sections(report: CrmReport, leads: Any, now: dt.datetime) -> None:
+    f = report.filters
     _pipeline(report, leads, now)
     report.channels = _breakdown(leads, f, "source", "source__name", "source")
-    report.services = _breakdown(leads, f, "service", None, "service")
+    report.services = _breakdown(leads, f, "service", None, "service", every=LeadService.choices)
     _reasons(report, leads)
-    return report
 
 
 def _won_q(start: dt.date, end: dt.date) -> Q:
@@ -466,6 +516,7 @@ def _staff_rows(report: CrmReport, user: Any, leads: Any, now: dt.datetime) -> d
         .order_by()
         .values("assigned_to")
         .annotate(
+            due=Count("pk", filter=_in("due_at", f.start, f.end)),
             done=Count(
                 "pk",
                 filter=Q(status=FollowUpStatus.DONE) & _in("completed_at", f.start, f.end),
@@ -486,15 +537,28 @@ def _staff_rows(report: CrmReport, user: Any, leads: Any, now: dt.datetime) -> d
     for r in per_owner:
         target = row(r["owner"])
         target.new, target.won, target.lost, target.open = r["new"], r["won"], r["lost"], r["open"]
-        report.pipeline_total += r["open"]
     for pk, n in no_next.items():
         row(pk).no_next_step = n
         report.no_next_step += n
     for pk, n in added.items():
         row(pk).added = n
+    # Assigned: leads of the period someone owns that they did not add themselves (a lead added
+    # by one salesperson and owned by another counts as added for the first, assigned for the
+    # second). Leads nobody owns are "assigned" to the unassigned row.
+    creator = LeadStageChange.objects.filter(
+        lead=OuterRef("pk"), reason=ChangeReason.CREATED, changed_by__isnull=False
+    ).values("changed_by")[:1]
+    for owner, made_by in (
+        leads.filter(_in("created_at", f.start, f.end))
+        .annotate(made_by=Subquery(creator))
+        .values_list("owner", "made_by")
+    ):
+        if owner is None or made_by != owner:
+            row(owner).assigned += 1
     for r in follow_ups:
         target = row(r["assigned_to"])
-        target.follow_ups_done, target.overdue = r["done"], r["overdue"]
+        target.follow_ups_due, target.follow_ups_done = r["due"], r["done"]
+        target.overdue = r["overdue"]
         report.overdue += r["overdue"]
     return rows
 
@@ -542,13 +606,20 @@ def _pipeline(report: CrmReport, leads: Any, now: dt.datetime) -> None:
     for row in stages.values():
         row.budget = to_money(row.budget)
     report.pipeline = list(stages.values())
+    report.pipeline_total = sum(r.count for r in report.pipeline)
     report.pipeline_budget = to_money(sum((r.budget for r in report.pipeline), ZERO))
     report.scores = scores
 
 
 def _breakdown(
-    leads: Any, f: ReportFilters, field_name: str, label_field: str | None, param: str
+    leads: Any,
+    f: ReportFilters,
+    field_name: str,
+    label_field: str | None,
+    param: str,
+    every: Any = None,
 ) -> list[Breakdown]:
+    """Rows with leads in the period, busiest first; `every` (key, label) adds the quiet ones."""
     values = [field_name] + ([label_field] if label_field else [])
     labels = dict(LeadService.choices)
     rows = []
@@ -565,6 +636,8 @@ def _breakdown(
         key = r[field_name]
         label = r[label_field] if label_field else str(labels.get(key, key))
         rows.append(Breakdown(key, label, f, param, r["new"], r["won"], r["lost"]))
+    seen = {row.key for row in rows}
+    rows += [Breakdown(k, str(lbl), f, param) for k, lbl in every or () if k not in seen]
     rows.sort(key=lambda b: (-b.new, -b.won, b.label))
     return rows
 

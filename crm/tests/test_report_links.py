@@ -73,19 +73,32 @@ def test_staff_figures_open_exactly_their_records(client, boss, asha, babul, bus
     report = build(boss, NOV)
     rows = {r.user: r for r in report.staff}
 
-    figures = ("new", "added", "open", "no_next_step", "won", "lost", "follow_ups_done", "overdue")
+    figures = (
+        "total",
+        "assigned",
+        "new",
+        "added",
+        "open",
+        "no_next_step",
+        "won",
+        "lost",
+        "follow_ups_due",
+        "follow_ups_done",
+        "overdue",
+    )
     for row in (rows[asha], rows[babul]):
         for figure in figures:
             assert count_at(client, row.urls[figure]) == getattr(row, figure), (row.user, figure)
     unowned = rows[None]
-    for figure in ("new", "open", "no_next_step", "won", "lost"):
+    for figure in ("total", "assigned", "new", "open", "no_next_step", "won", "lost"):
         assert count_at(client, unowned.urls[figure]) == getattr(unowned, figure), figure
     # Nobody adds or follows up as "unassigned", so those figures have no link.
-    assert {f: unowned.urls[f] for f in ("added", "follow_ups_done", "overdue")} == dict.fromkeys(
-        ("added", "follow_ups_done", "overdue"), ""
-    )
+    no_link = ("added", "follow_ups_due", "follow_ups_done", "overdue")
+    assert {f: unowned.urls[f] for f in no_link} == dict.fromkeys(no_link, "")
     a = rows[asha]
     assert (a.new, a.added, a.won, a.follow_ups_done, a.overdue) == (3, 1, 2, 1, 1)
+    # Due in November, done or not: the 1, 8, 20 and 30 November ones.
+    assert a.follow_ups_due == 4
 
 
 @time_machine.travel(NOW, tick=False)
@@ -123,7 +136,7 @@ def test_links_keep_the_report_filters(client, boss, asha, business):
 @time_machine.travel(NOW, tick=False)
 def test_page_links_figures_not_names(client, boss, asha, business):
     client.force_login(boss)
-    html = client.get("/crm/report/").content.decode()
+    html = client.get("/crm/report/employees/").content.decode()
     row = build(boss, NOV)
     a = {r.user: r for r in row.staff}[asha]
 
@@ -183,3 +196,30 @@ def test_follow_ups_page_shows_the_new_filters_as_chips(client, boss, asha):
     assert "assigned" not in chips["Asha"] and "done_from" in chips["Asha"]
     html = response.content.decode()
     assert "Remove filter" in html
+
+
+@time_machine.travel(NOW, tick=False)
+def test_lead_added_for_a_colleague_counts_for_both_without_double_counting(
+    client, boss, asha, babul
+):
+    client.force_login(boss)
+    for_asha = make_lead(asha, at(2))
+    LeadStageChange.objects.create(
+        lead=for_asha, to_stage="NEW", changed_by=babul, reason="CREATED"
+    )
+    own = make_lead(asha, at(3))
+    LeadStageChange.objects.create(lead=own, to_stage="NEW", changed_by=asha, reason="CREATED")
+    make_lead(asha, at(4), source_id="WHATSAPP")  # assigned by the rules
+
+    rows = {r.user: r for r in build(boss, NOV).staff}
+    a, b = rows[asha], rows[babul]
+
+    assert (a.assigned, a.added, a.total) == (2, 1, 3)
+    assert (b.assigned, b.added, b.total) == (0, 1, 1)
+    for row in (a, b):
+        for figure in ("total", "assigned", "added"):
+            assert count_at(client, row.urls[figure]) == getattr(row, figure), (row.user, figure)
+    chips = dict(
+        client.get(f"/leads/?assigned_to={asha.pk}&staff={babul.pk}").context["active_filters"]
+    )
+    assert {"Assigned to Asha", "Leads of Babul"} <= set(chips)

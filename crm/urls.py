@@ -20,6 +20,12 @@ urlpatterns = [
     path("leads/<uuid:pk>/score/", views_api.lead_score, name="lead-score"),
     path("leads/<uuid:pk>/score/set/", views.LeadScoreFormView.as_view(), name="lead-score-set"),
     path("crm/report/", views_report.CrmReportView.as_view(), name="report"),
+    path(
+        "crm/report/employees/",
+        views_report.EmployeeReportView.as_view(),
+        name="report-employees",
+    ),
+    path("crm/report/leads/", views_report.LeadReportView.as_view(), name="report-leads"),
     path("follow-ups/", views.FollowUpListView.as_view(), name="followup-list"),
     path("follow-ups/new/", views.FollowUpCreateView.as_view(), name="followup-new"),
     path("follow-ups/<int:pk>/edit/", views.FollowUpEditView.as_view(), name="followup-edit"),

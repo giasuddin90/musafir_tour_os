@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Employee report" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
+{% block page_title %}{% translate "Employee report" %}{% endblock %}
+{% block page_meta %}<span class="mono">{{ report.filters.start|date:"j M Y" }} – {{ report.filters.end|date:"j M Y" }}</span>{% endblock %}
+{% block content %}
+<div class="mf-stack crm-report">
+  <p class="mf-lede">{% translate "How each salesperson is doing in the period. Open a figure to see the leads or follow-ups behind it." %}</p>
+  <div class="mf-toolbar">{% include "includes/period_form.html" with extra_filters="crm/_report_filters.html" %}</div>
+
+  <section class="card mf-card" aria-labelledby="crr-team">
+    <div class="card-header mf-card__head">
+      <h2 class="mf-card__title" id="crr-team">{% translate "Team performance" %}</h2>
+      <span class="mf-hint">{% translate "Most wins first" %}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table mf-table table-hover align-middle mb-0 mf-list-cards crm-team">
+        <caption class="visually-hidden">{% translate "Leads, wins, losses and follow-ups for each salesperson in the period" %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Salesperson" %}</th>
+          <th scope="col" class="num">{% translate "Total leads" %}</th>
+          <th scope="col" class="num">{% translate "Assigned to them" %}</th>
+          <th scope="col" class="num">{% translate "Added by them" %}</th>
+          <th scope="col" class="num">{% translate "Won" %}</th>
+          <th scope="col" class="num">{% translate "Lost" %}</th>
+          <th scope="col" class="num">{% translate "Win rate" %}</th>
+          <th scope="col" class="num">{% translate "Follow-ups due" %}</th>
+          <th scope="col" class="num">{% translate "Follow-ups done" %}</th>
+          <th scope="col" class="num">{% translate "Follow-ups overdue" %}</th>
+        </tr></thead>
+        <tbody>{% for row in report.staff %}<tr{% if row.is_idle %} class="crm-team__idle"{% endif %}>
+          <td class="crm-team__who"><span class="mf-cell__main">{% if row.user %}{{ row.user }}{% else %}{% translate "Unassigned" %}{% endif %}</span>{% if row.is_idle %}<span class="mf-cell__sub">{% translate "No leads in this period" %}</span>{% elif row.user and not row.user.is_active %}<span class="mf-cell__sub">{% translate "No longer active" %}</span>{% endif %}</td>
+          <td class="num" data-label="{% translate 'Total leads' %}">{% include "crm/_report_count.html" with value=row.total url=row.urls.total %}</td>
+          <td class="num" data-label="{% translate 'Assigned to them' %}">{% include "crm/_report_count.html" with value=row.assigned url=row.urls.assigned %}</td>
+          <td class="num" data-label="{% translate 'Added by them' %}">{% include "crm/_report_count.html" with value=row.added url=row.urls.added %}</td>
+          <td class="num" data-label="{% translate 'Won' %}">{% include "crm/_report_count.html" with value=row.won url=row.urls.won %}</td>
+          <td class="num" data-label="{% translate 'Lost' %}">{% include "crm/_report_count.html" with value=row.lost url=row.urls.lost %}</td>
+          <td class="num" data-label="{% translate 'Win rate' %}">{% if row.win_rate is not None %}{{ row.win_rate }}%{% else %}—{% endif %}</td>
+          <td class="num" data-label="{% translate 'Follow-ups due' %}">{% include "crm/_report_count.html" with value=row.follow_ups_due url=row.urls.follow_ups_due %}</td>
+          <td class="num" data-label="{% translate 'Follow-ups done' %}">{% include "crm/_report_count.html" with value=row.follow_ups_done url=row.urls.follow_ups_done %}</td>
+          <td class="num" data-label="{% translate 'Follow-ups overdue' %}">{% if row.overdue %}<span class="crm-team__overdue">{% include "crm/_report_count.html" with value=row.overdue url=row.urls.overdue %}</span>{% else %}0{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="10">{% include "includes/empty_state.html" with icon="people" text=_("No salespeople or leads to show for these filters.") %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <details class="crm-report__help">
+      <summary>{% translate "How these figures are counted" %}</summary>
+      <ul>
+        <li>{% translate "Total leads: assigned to them plus added by them, for leads that arrived in the period." %}</li>
+        <li>{% translate "Assigned to them: leads they own that someone else added, or that came in on WhatsApp or Messenger." %}</li>
+        <li>{% translate "Added by them: leads they entered by hand (phone, walk-in, referral), even when another salesperson owns them." %}</li>
+        <li>{% translate "Won and lost: leads closed in the period, whenever they arrived. Win rate is won out of won plus lost." %}</li>
+        <li>{% translate "Follow-ups due: follow-ups on their leads due in the period, done or not." %}</li>
+        <li>{% translate "Follow-ups done: follow-ups completed in the period. Follow-ups overdue: pending ones past their due time today." %}</li>
+      </ul>
+    </details>
+  </section>
+
+</div>
+{% endblock %}

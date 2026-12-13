@@ -1148,31 +1148,10 @@
   gap: var(--mf-space-4);
 }
 
-/* ---------- CRM report ----------
-   Two tile groups (this period, right now), the team table, then pipeline, loss reasons,
-   channels and services. Phone: tiles two across, the team table as cards; 768px: three
-   tiles across; 992px: the four breakdown cards two across; 1200px: five tiles across. */
-.crm-report__eyebrow {
-  margin: 0 0 var(--mf-space-2);
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.crm-report__tiles {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* A person's name in a figure tile: body font, cut with an ellipsis (full name in `title`). */
-.crm-report__name {
-  overflow: hidden;
-  font-family: var(--mf-font);
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-}
-
+/* ---------- CRM reports ----------
+   Employee report: the team table (cards on a phone). Lead report from 992px: two columns that
+   grow on their own, pipeline then services on the left, channels then loss reasons on the
+   right; one column below 992px. */
 .crm-report__grid {
   display: grid;
   gap: var(--mf-space-4);
@@ -1221,7 +1200,8 @@
   padding-left: var(--mf-space-4);
 }
 
-.crm-team__idle {
+.crm-team__idle,
+.crm-report__quiet {
   color: var(--mf-ink-2);
 }
 
@@ -1295,10 +1275,13 @@
   .crm-report__num {
     min-width: 0;
     min-height: 0;
+    justify-content: center;
   }
 
-  .crm-report__tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Report figures sit centred under their headings (below 768px the team rows are cards). */
+  .crm-report .mf-table th.num,
+  .crm-report .mf-table td.num {
+    text-align: center;
   }
 }
 
@@ -1306,11 +1289,5 @@
   .crm-report__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-  }
-}
-
-@media (min-width: 1200px) {
-  .crm-report__tiles {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

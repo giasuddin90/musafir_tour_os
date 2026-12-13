@@ -12,5 +12,6 @@
     <div class="mf-field"><label class="form-label" for="p-e">{% translate "To" %}</label><input class="form-control" type="date" id="p-e" name="end" value="{{ end|date:'Y-m-d' }}"></div>
     {% if extra_filters %}{% include extra_filters %}{% endif %}
     <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
+    {% if request.GET %}<a class="btn btn-link mf-filter__clear" href="{{ request.path }}">{% translate "Clear" %}</a>{% endif %}
   </form>
 </div>

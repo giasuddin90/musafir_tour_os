@@ -179,6 +179,62 @@
   color: var(--mf-on-accent);
 }
 
+/* Open parent of nested pages: brighter text, the child carries the active fill. */
+.app-nav__link--open {
+  color: var(--mf-on-dark);
+}
+
+/* An item with nested pages folds them away: a <details>, closed unless on one of them. */
+.app-nav__tree-toggle {
+  cursor: pointer;
+  list-style: none;
+}
+
+.app-nav__tree-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.app-nav__tree[open] > .app-nav__tree-toggle .app-nav__chevron {
+  transform: rotate(180deg);
+}
+
+.app-nav__sub {
+  list-style: none;
+  margin: 0.125rem 0 0;
+  padding: 0;
+}
+
+/* Nested page link, its icon lined up with the parent's label. */
+.app-nav__sublink {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.75rem 0 2.625rem;
+  border-radius: var(--mf-radius);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+  color: var(--mf-sidebar-ink-soft);
+}
+
+.app-nav__subicon {
+  font-size: var(--mf-text-base);
+  flex-shrink: 0;
+}
+
+.app-nav__sublink:hover,
+.app-nav__sublink:focus-visible {
+  background: var(--mf-sidebar-hover);
+  color: var(--mf-on-dark);
+}
+
+.app-nav__sublink--active,
+.app-nav__sublink--active:hover,
+.app-nav__sublink--active:focus-visible {
+  background: var(--mf-accent);
+  color: var(--mf-on-accent);
+}
+
 .app-nav__badge {
   font-family: var(--mf-font-mono);
   font-size: var(--mf-text-2xs);
@@ -528,6 +584,24 @@
 
   .app-shell--collapsed .app-nav__summary .bi-gear {
     display: inline-block;
+  }
+
+  .app-shell--collapsed .app-nav__tree-toggle .app-nav__chevron {
+    display: none;
+  }
+
+  /* On the icon rail an open item lists its pages as icons, one level in. */
+  .app-shell--collapsed .app-nav__sublink {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .app-shell--collapsed .app-nav__subicon {
+    font-size: var(--mf-text-md);
+  }
+
+  .app-shell--collapsed .app-nav__sublink .app-nav__text {
+    display: none;
   }
 
   .app-shell--collapsed .app-nav__link {

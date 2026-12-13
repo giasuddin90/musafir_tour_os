@@ -1925,6 +1925,11 @@ textarea.form-control {
   margin-bottom: 0;
 }
 
+/* Clear sits level with Show: same height as the controls at every width. */
+.mf-period__form .mf-filter__clear {
+  min-height: var(--mf-control-height);
+}
+
 /* From and To sit side by side even at 360px. */
 .mf-period__form .mf-field {
   flex: 1 1 7.5rem;
