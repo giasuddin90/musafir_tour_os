@@ -17,20 +17,19 @@ def exec_(make_user):
     return make_user(perms=PERMS, levels={Module.CRM: DataLevel.OWN})
 
 
-def make_lead(owner, branch, **extra):
+def make_lead(owner, **extra):
     fields = {
         "contact_name": "Rahim",
         "source_id": "PHONE",
         "service": "VISA",
         "owner": owner,
-        "branch": branch,
     }
     return Lead.objects.create(**{**fields, **extra})
 
 
-def test_list_shows_selected_lead_panel_with_score_tabs(client, exec_, branch):
-    first = make_lead(exec_, branch, score="HOT")
-    second = make_lead(exec_, branch, contact_name="Karim", service="TOUR", score="COLD")
+def test_list_shows_selected_lead_panel_with_score_tabs(client, exec_):
+    first = make_lead(exec_, score="HOT")
+    second = make_lead(exec_, contact_name="Karim", service="TOUR", score="COLD")
     client.force_login(exec_)
     html = client.get(f"/leads/?lead={first.pk}").content.decode()
     assert ">Lead score</span>" in html and "set manually" not in html
@@ -43,8 +42,8 @@ def test_list_shows_selected_lead_panel_with_score_tabs(client, exec_, branch):
     assert client.get("/leads/?lead=not-a-uuid").status_code == 200
 
 
-def test_score_buttons_set_score_and_ignore_outside_next(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_score_buttons_set_score_and_ignore_outside_next(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     response = client.post(
         f"/leads/{lead.pk}/score/set/", {"score": "WARM", "next": "/leads/?lead=1"}
@@ -58,8 +57,8 @@ def test_score_buttons_set_score_and_ignore_outside_next(client, exec_, branch):
     assert response["Location"] == f"/leads/{lead.pk}/"
 
 
-def test_stage_steps_mark_progress_and_lost(exec_, branch):
-    lead = make_lead(exec_, branch, stage="QUALIFIED")
+def test_stage_steps_mark_progress_and_lost(exec_):
+    lead = make_lead(exec_, stage="QUALIFIED")
     states = {s["value"]: s["state"] for s in stage_steps(lead)}
     assert states["NEW"] == "done" and states["QUALIFIED"] == "current"
     assert states["WON"] == "todo" and "LOST" not in states
@@ -75,8 +74,8 @@ def test_template_helpers():
     assert short_age(None) == ""
 
 
-def test_list_rows_are_compact_and_panel_swaps_in_place(client, exec_, branch):
-    lead = make_lead(exec_, branch, score="WARM", destination="Sri Lanka")
+def test_list_rows_are_compact_and_panel_swaps_in_place(client, exec_):
+    lead = make_lead(exec_, score="WARM", destination="Sri Lanka")
     client.force_login(exec_)
     html = client.get(f"/leads/?lead={lead.pk}").content.decode()
     # The lead-split module swaps the panel in place, so the list keeps its scroll position.
@@ -93,12 +92,12 @@ def test_list_rows_are_compact_and_panel_swaps_in_place(client, exec_, branch):
     assert "Create invoice" not in html
 
 
-def test_create_invoice_sits_in_the_panel_header(client, make_user, branch):
+def test_create_invoice_sits_in_the_panel_header(client, make_user):
     user = make_user(
         perms=[*PERMS, "sales.add_invoice"],
         levels={Module.CRM: DataLevel.OWN, Module.SALES: DataLevel.OWN},
     )
-    lead = make_lead(user, branch, customer=CustomerFactory())
+    lead = make_lead(user, customer=CustomerFactory())
     client.force_login(user)
     html = client.get(f"/leads/?lead={lead.pk}").content.decode()
     head = html.split('class="lead-panel__head"', 1)[1].split("</header>", 1)[0]
@@ -114,8 +113,8 @@ def panel_html(client, lead):
     return html.split('class="lead-panel"', 1)[1].split("</aside>", 1)[0]
 
 
-def test_panel_is_read_only_with_the_current_stage(client, exec_, branch):
-    lead = make_lead(exec_, branch, stage="QUALIFIED", destination="Sri Lanka")
+def test_panel_is_read_only_with_the_current_stage(client, exec_):
+    lead = make_lead(exec_, stage="QUALIFIED", destination="Sri Lanka")
     client.force_login(exec_)
     panel = panel_html(client, lead)
     # Only the current stage, as a light chip with the board's stage dot, not every stage.
@@ -134,8 +133,8 @@ def test_panel_is_read_only_with_the_current_stage(client, exec_, branch):
     assert "Requirement</dt>" not in panel
 
 
-def test_panel_groups_status_then_facts_beside_activity(client, exec_, branch):
-    lead = make_lead(exec_, branch, score="HOT")
+def test_panel_groups_status_then_facts_beside_activity(client, exec_):
+    lead = make_lead(exec_, score="HOT")
     client.force_login(exec_)
     panel = panel_html(client, lead)
     # Stage and score form one group above the details.
@@ -150,8 +149,8 @@ def test_panel_groups_status_then_facts_beside_activity(client, exec_, branch):
     assert 'class="lead-activity__time"' in activity or "Nothing yet." in activity
 
 
-def test_panel_keeps_five_activities_and_links_to_the_rest(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_panel_keeps_five_activities_and_links_to_the_rest(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     for _ in range(5):
         LeadStageChange.objects.create(lead=lead, from_stage="NEW", to_stage="CONTACTED")
@@ -167,16 +166,16 @@ def test_panel_keeps_five_activities_and_links_to_the_rest(client, exec_, branch
     assert f'href="/leads/{lead.pk}/#activity">View all activity</a>' in panel
 
 
-def test_lead_page_has_the_activity_anchor(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_lead_page_has_the_activity_anchor(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     html = client.get(f"/leads/{lead.pk}/").content.decode()
     assert 'id="activity"' in html
 
 
-def test_panel_shows_a_lost_lead(client, exec_, branch):
+def test_panel_shows_a_lost_lead(client, exec_):
     reason = LossReason.objects.create(name="Price")
-    lead = make_lead(exec_, branch, stage="LOST", loss_reason=reason)
+    lead = make_lead(exec_, stage="LOST", loss_reason=reason)
     client.force_login(exec_)
     panel = panel_html(client, lead)
     assert "kanban__dot--lost" in panel and "Lost</span>" in panel

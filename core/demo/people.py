@@ -66,7 +66,7 @@ def new_customer(ctx: DemoContext, seller: Any) -> Any:
     else:  # pragma: no cover - 50 random collisions in a row do not happen
         raise RuntimeError("Could not find an unused demo phone number.")
     contact = ContactInfo(name=name, phone=phone, email=email, passport=passport)
-    customer, created = get_or_create_from_contact(contact, seller, seller.branch)
+    customer, created = get_or_create_from_contact(contact, seller)
     assert created
     customer.city = data.pick(rng, data.CITIES)
     if corporate:
@@ -146,7 +146,6 @@ def _create_lead(ctx: DemoContext, story: Story, on_won: Any) -> Any:
                 "budget": data.round_to(float(budget) * rng.uniform(0.9, 1.2), 1000),
                 "score": rng.choice(["HOT", "WARM", "WARM", "COLD", ""]),
                 "owner": story.seller,
-                "branch": story.seller.branch,
             },
             story.seller,
         )

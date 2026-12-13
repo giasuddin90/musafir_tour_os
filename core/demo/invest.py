@@ -73,7 +73,6 @@ def _loan(ctx: DemoContext) -> Any:
                 "instalments": 24,
                 "start_date": ctx.timeline.now.date(),
                 "account": ctx.accounts["bank"],
-                "branch": ctx.branches["DHK"],
                 "note": "Demo loan",
             },
             ctx.users["owner"],

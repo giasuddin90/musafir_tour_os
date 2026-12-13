@@ -12,23 +12,17 @@ from finance.constants import METHOD_TO_KIND
 from finance.models import MoneyAccount
 
 
-def money_account_for(account_id: Any, method: str, branch: Any) -> MoneyAccount:
-    """Return the account if active, allowed for the branch and of the method's kind.
+def money_account_for(account_id: Any, method: str) -> MoneyAccount:
+    """Return the account if active and of the method's kind.
 
     Raises `DomainError("ACCOUNT_METHOD_MISMATCH")` otherwise (used by sales and vendors).
     """
     account = MoneyAccount.objects.filter(pk=account_id).first() if account_id else None
     kind = METHOD_TO_KIND.get(method)
-    if (
-        account is None
-        or not account.is_active
-        or kind is None
-        or account.kind != kind
-        or (account.branch_id is not None and branch is not None and account.branch_id != branch.pk)
-    ):
+    if account is None or not account.is_active or kind is None or account.kind != kind:
         raise DomainError(
             "ACCOUNT_METHOD_MISMATCH",
-            "Choose an active money account of the right kind for this payment method and branch.",
+            "Choose an active money account of the right kind for this payment method.",
         )
     return account
 
@@ -36,17 +30,11 @@ def money_account_for(account_id: Any, method: str, branch: Any) -> MoneyAccount
 # --------------------------------------------------------------------------- expenses (FR-055, research R23)
 
 
-def _check_category_and_account(category: Any, account: Any, branch: Any) -> None:
+def _check_category_and_account(category: Any, account: Any) -> None:
     if category is None or not category.is_active:
         raise DomainError("CATEGORY_INACTIVE", "Choose an active category.")
-    if (
-        account is None
-        or not account.is_active
-        or (account.branch_id and branch is not None and account.branch_id != branch.pk)
-    ):
-        raise DomainError(
-            "ACCOUNT_NOT_ALLOWED", "Choose an active money account allowed for this branch."
-        )
+    if account is None or not account.is_active:
+        raise DomainError("ACCOUNT_NOT_ALLOWED", "Choose an active money account.")
 
 
 def possible_duplicate_expenses(
@@ -78,14 +66,9 @@ def record_expense(data: dict[str, Any], receipt: Any = None, by_user: Any = Non
     from finance.models import Expense
 
     with transaction.atomic():
-        branch = data.get("branch") or getattr(by_user, "branch", None)
-        if branch is None:
-            from company.models import Branch
-
-            branch = Branch.objects.filter(is_active=True).first()
         category = data.get("category")
         account = data.get("paid_from")
-        _check_category_and_account(category, account, branch)
+        _check_category_and_account(category, account)
         amount = to_money(data.get("amount"))
         if amount <= 0:
             raise DomainError("AMOUNT_INVALID", "The amount must be more than zero.")
@@ -100,7 +83,7 @@ def record_expense(data: dict[str, Any], receipt: Any = None, by_user: Any = Non
                 getattr(data["invoice_line"], "pk", data["invoice_line"]), by_user
             )
         return Expense.objects.create(
-            number=next_document_number(DocType.EXPENSE, branch, spent_on),
+            number=next_document_number(DocType.EXPENSE, spent_on),
             spent_on=spent_on,
             category=category,
             amount=amount,
@@ -109,7 +92,6 @@ def record_expense(data: dict[str, Any], receipt: Any = None, by_user: Any = Non
             note=data.get("note", "") or "",
             receipt=receipt or "",
             invoice_line=line,
-            branch=branch,
             owner=by_user,
         )
 
@@ -123,7 +105,7 @@ def update_expense(expense: Any, data: dict[str, Any], by_user: Any) -> Any:
     category = data.get("category", expense.category)
     account = data.get("paid_from", expense.paid_from)
     if category != expense.category or account != expense.paid_from:
-        _check_category_and_account(category, account, expense.branch)
+        _check_category_and_account(category, account)
     expense.category = category
     expense.paid_from = account
     expense.amount = to_money(data.get("amount", expense.amount))

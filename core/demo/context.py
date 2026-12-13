@@ -80,7 +80,6 @@ class DemoContext:
     end: dt.date
     timeline: Timeline
     users: dict[str, Any]
-    branches: dict[str, Any]
     accounts: dict[str, Any]
     categories: dict[str, Any]
     loss_reasons: list[Any]
@@ -121,10 +120,8 @@ class DemoContext:
             return self.timeline.moment(day, 10, self.rng.randint(0, 59))
         return when
 
-    def account(self, method_key: str, branch: Any) -> Any:
-        """The money account for a payment method key (`cash`, `bank`, `bkash`) and branch."""
-        if method_key == "cash":
-            return self.accounts[f"cash_{branch.code}"]
+    def account(self, method_key: str) -> Any:
+        """The money account for a payment method key (`cash`, `bank`, `bkash`)."""
         return self.accounts[method_key]
 
     def reference(self, prefix: str) -> str:

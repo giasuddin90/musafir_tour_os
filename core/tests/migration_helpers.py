@@ -14,17 +14,34 @@ from django.db.migrations.executor import MigrationExecutor
 
 
 def migrate(target: list[tuple[str, str]]) -> Any:
-    """Migrate to `target` and return the historical app registry at that state."""
+    """Migrate to `target` and return the historical app registry at that state.
+
+    Every other app that `target` depends on goes back to its newest migration in that history
+    too, so the tables match the returned models (a later migration of another app, such as the
+    branch removal, would otherwise already have dropped a column those models still have).
+    """
     executor = MigrationExecutor(connection)
     executor.loader.build_graph()
-    executor.migrate(target)
-    return executor.loader.project_state(target).apps
+    graph = executor.loader.graph
+    history = {node for key in target for node in graph.forwards_plan(key)}
+    named = {app for app, _name in target}
+    full = list(target) + [
+        max(node for node in history if node[0] == app)
+        for app in sorted({app for app, _name in history} - named)
+    ]
+    executor.migrate(full)
+    return executor.loader.project_state(full).apps
 
 
 def latest(app: str) -> list[tuple[str, str]]:
-    """The newest migration of `app` (to put the database back afterwards)."""
+    """The newest migrations, to put the database back afterwards.
+
+    Every app's leaf, not only `app`'s: going back in one app also undoes later migrations of
+    other apps that depend on it (company's branch removal depends on every app), and those must
+    be redone too.
+    """
     executor = MigrationExecutor(connection)
-    return [key for key in executor.loader.graph.leaf_nodes() if key[0] == app]
+    return list(executor.loader.graph.leaf_nodes())
 
 
 def make_base_rows(apps: Any) -> dict[str, Any]:

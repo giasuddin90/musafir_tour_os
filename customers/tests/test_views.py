@@ -26,8 +26,8 @@ def staff(make_user):
     )
 
 
-def test_profile_timeline_in_date_order(client, staff, branch):
-    customer = CustomerFactory(owner=staff, branch=branch)
+def test_profile_timeline_in_date_order(client, staff):
+    customer = CustomerFactory(owner=staff)
     conv = ConversationFactory(customer=customer)
     InteractionFactory(
         conversation=conv, body="first message", occurred_at=timezone.now() - dt.timedelta(hours=2)
@@ -45,8 +45,8 @@ def test_profile_timeline_in_date_order(client, staff, branch):
     assert html.index("called back") < html.index("first message")
 
 
-def test_log_call_and_reply_on_channel(client, staff, branch, django_capture_on_commit_callbacks):
-    customer = CustomerFactory(owner=staff, branch=branch)
+def test_log_call_and_reply_on_channel(client, staff, django_capture_on_commit_callbacks):
+    customer = CustomerFactory(owner=staff)
     conv = ConversationFactory(customer=customer, channel_account__channel="WHATSAPP")
     InteractionFactory(conversation=conv)
     client.force_login(staff)
@@ -67,8 +67,8 @@ def test_out_of_scope_profile_404(client, staff, make_user):
     assert client.get(f"/customers/{other.pk}/").status_code == 404
 
 
-def test_travellers_json_warns_on_expiry(client, staff, branch):
-    customer = CustomerFactory(owner=staff, branch=branch)
+def test_travellers_json_warns_on_expiry(client, staff):
+    customer = CustomerFactory(owner=staff)
     TravellerFactory(
         customer=customer,
         passport_expiry_date=timezone.localdate() + dt.timedelta(days=30),
@@ -80,16 +80,16 @@ def test_travellers_json_warns_on_expiry(client, staff, branch):
     assert "EB1111111" not in data["travellers"][0]["passport"]
 
 
-def test_consent_form(client, staff, branch):
-    customer = CustomerFactory(owner=staff, branch=branch)
+def test_consent_form(client, staff):
+    customer = CustomerFactory(owner=staff)
     client.force_login(staff)
     client.post(f"/customers/{customer.pk}/consent/", {"channel": "SMS", "status": "GRANTED"})
     assert customer.consents.get().status == "GRANTED"
 
 
-def test_profile_flags_passport_expiry_in_words(client, staff, branch):
+def test_profile_flags_passport_expiry_in_words(client, staff):
     """A passport inside the warning window says "Expires soon"; a past one says "Expired"."""
-    customer = CustomerFactory(owner=staff, branch=branch)
+    customer = CustomerFactory(owner=staff)
     TravellerFactory(
         customer=customer,
         relation="SELF",
@@ -109,9 +109,9 @@ def test_profile_flags_passport_expiry_in_words(client, staff, branch):
     assert "Expires soon" in travellers and "Expired" in travellers
 
 
-def test_list_hides_balance_without_sales_access(client, staff, branch):
+def test_list_hides_balance_without_sales_access(client, staff):
     """Staff who can't see invoices get no balance column in the list pane."""
-    CustomerFactory(owner=staff, branch=branch, name="Nasima Akter")
+    CustomerFactory(owner=staff, name="Nasima Akter")
     client.force_login(staff)
     html = client.get("/customers/").content.decode()
     assert "Nasima Akter" in html

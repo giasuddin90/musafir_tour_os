@@ -18,18 +18,16 @@ def build_team(make_user):
     return manager, lead, exec_, outsider
 
 
-def test_own_team_branch_company(make_user, branch, other_branch):
+def test_own_team_company(make_user):
     manager, lead, exec_, outsider = build_team(make_user)
-    c_exec = CustomerFactory(owner=exec_, branch=branch)
-    c_lead = CustomerFactory(owner=lead, branch=branch)
-    c_out = CustomerFactory(owner=outsider, branch=other_branch)
+    c_exec = CustomerFactory(owner=exec_)
+    c_lead = CustomerFactory(owner=lead)
+    c_out = CustomerFactory(owner=outsider)
 
     assert set(Customer.objects.visible_to(exec_)) == {c_exec}
     assert set(Customer.objects.visible_to(lead)) == {c_exec, c_lead}
     assert set(Customer.objects.visible_to(manager)) == {c_exec, c_lead}
 
-    branch_user = make_user(levels={Module.CUSTOMERS: DataLevel.BRANCH})
-    assert set(Customer.objects.visible_to(branch_user)) == {c_exec, c_lead}
     company_user = make_user(levels={Module.CUSTOMERS: DataLevel.COMPANY})
     assert set(Customer.objects.visible_to(company_user)) == {c_exec, c_lead, c_out}
 

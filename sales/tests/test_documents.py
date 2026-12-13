@@ -1,4 +1,4 @@
-"""Printed documents and share pages carry the company and branch details (Feature Scope 001)."""
+"""Printed documents and share pages carry the company details (Feature Scope 001)."""
 
 from decimal import Decimal as D
 
@@ -35,22 +35,8 @@ def profile(db):
 
 
 @pytest.fixture
-def ctg(other_branch):
-    other_branch.name = "Chattogram (Agrabad)"
-    other_branch.address = "Sample Tower, Agrabad, Chattogram"
-    other_branch.phone = "+8801800000001"
-    other_branch.email = "ctg@musafir.test"
-    other_branch.save()
-    return other_branch
-
-
-@pytest.fixture
-def documents(profile, branch, ctg, seller, customer, cash, make_user):
-    """An invoice and receipt raised in Dhaka; a refund note paid out in Chattogram."""
-    branch.name = "Dhaka (Gulshan)"
-    branch.phone = "+8801700000001"
-    branch.email = "dhaka@musafir.test"
-    branch.save()
+def documents(profile, seller, customer, cash, make_user):
+    """An invoice, its receipt and a refund note."""
     invoice = make_invoice(customer, seller, [visa_line()])
     payment = record_payment(
         customer,
@@ -58,14 +44,11 @@ def documents(profile, branch, ctg, seller, customer, cash, make_user):
         [{"invoice": invoice, "amount": "3000"}],
         seller,
     )
-    from finance.tests.factories import MoneyAccountFactory
-
-    ctg_cash = MoneyAccountFactory(name="Cash – Chattogram", kind="CASH", branch=ctg)
-    ctg_cashier = make_user(perms=SELLER_PERMS, user_branch=ctg, name="CTG cashier")
+    cashier = make_user(perms=SELLER_PERMS, name="Cashier")
     payout = pay_out_customer_refund(
-        customer, D("2000"), {"method": "CASH", "paying_account": ctg_cash}, ctg_cashier
+        customer, D("2000"), {"method": "CASH", "paying_account": cash}, cashier
     )
-    return {"invoice": invoice, "payment": payment, "payout": payout, "ctg_cashier": ctg_cashier}
+    return {"invoice": invoice, "payment": payment, "payout": payout, "cashier": cashier}
 
 
 def _share_path(document):
@@ -73,14 +56,18 @@ def _share_path(document):
 
 
 def _company_details(html):
-    for text in ("Musafir Tours", "https://musafir.test", LICENCE, IATA, ATAB):
+    for text in (
+        "Musafir Tours",
+        "Head office, Sample Road, Dhaka",
+        "+8801700000000",
+        "info@musafir.test",
+        "https://musafir.test",
+        LICENCE,
+        IATA,
+        ATAB,
+    ):
         assert text in html, text
     assert "logo/musafir-logo.png" in html
-
-
-def _branch_details(html, name, address, phone, email):
-    for text in (name, address, phone, email):
-        assert text in html, text
 
 
 def test_invoice_print_and_share_page(client, documents, seller):
@@ -89,13 +76,6 @@ def test_invoice_print_and_share_page(client, documents, seller):
     for path in (reverse("sales:invoice-print", args=[invoice.pk]), _share_path(invoice)):
         html = client.get(path).content.decode()
         _company_details(html)
-        _branch_details(
-            html,
-            "Dhaka (Gulshan)",
-            "House 1, Road 2, Dhaka",
-            "+8801700000001",
-            "dhaka@musafir.test",
-        )
         assert invoice.number in html
 
 
@@ -105,31 +85,16 @@ def test_receipt_print_and_share_page(client, documents, seller):
     for path in (reverse("sales:receipt-print", args=[payment.pk]), _share_path(payment)):
         html = client.get(path).content.decode()
         _company_details(html)
-        _branch_details(
-            html,
-            "Dhaka (Gulshan)",
-            "House 1, Road 2, Dhaka",
-            "+8801700000001",
-            "dhaka@musafir.test",
-        )
         assert payment.number in html
 
 
-def test_refund_note_shows_the_branch_that_numbered_it(client, documents):
+def test_refund_note_print_and_share_page(client, documents):
     payout = documents["payout"]
-    assert "-CTG-" in payout.number and payout.branch.code == "CTG"
-    client.force_login(documents["ctg_cashier"])
+    assert payout.number.startswith("RFN-")
+    client.force_login(documents["cashier"])
     for path in (reverse("sales:refund-note-print", args=[payout.pk]), _share_path(payout)):
         html = client.get(path).content.decode()
         _company_details(html)
-        _branch_details(
-            html,
-            "Chattogram (Agrabad)",
-            "Sample Tower, Agrabad, Chattogram",
-            "+8801800000001",
-            "ctg@musafir.test",
-        )
-        assert "House 1, Road 2, Dhaka" not in html
         assert payout.number in html
 
 
@@ -139,12 +104,3 @@ def test_uploaded_logo_is_shown_on_share_pages(client, documents, profile):
     html = client.get(_share_path(documents["invoice"])).content.decode()
     assert reverse("core:company-logo") in html
     assert client.get(reverse("core:company-logo")).status_code == 200  # no sign-in needed
-
-
-def test_branch_without_details_falls_back_to_head_office(client, documents, seller, branch):
-    branch.address = branch.phone = branch.email = ""
-    branch.save()
-    html = client.get(_share_path(documents["invoice"])).content.decode()
-    _branch_details(
-        html, "Dhaka (Gulshan)", "Head office, Sample Road, Dhaka", "+8801700000000", "info@musafir"
-    )

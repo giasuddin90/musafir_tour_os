@@ -31,7 +31,7 @@ def hr_officer(make_user):
 
 
 @pytest.fixture
-def make_employee(branch):
+def make_employee():
     from hr.models import Employee
 
     counter = {"n": 0}
@@ -42,7 +42,6 @@ def make_employee(branch):
             "code": f"MT-{counter['n']:03d}",
             "full_name": name,
             "designation": "Sales Executive",
-            "branch": branch,
             "joined_on": date(2025, 1, 1),
             "basic_salary": Decimal("30000"),
             "allowances": Decimal("6000"),

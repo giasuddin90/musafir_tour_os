@@ -11,4 +11,3 @@ class MoneyAccountFactory(factory.django.DjangoModelFactory):
 
     name = factory.Sequence(lambda n: f"Account {n}")
     kind = "CASH"
-    branch = None

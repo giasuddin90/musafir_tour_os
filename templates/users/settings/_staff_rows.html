@@ -1,6 +1,6 @@
 {# Staff rows for includes/settings_list.html (rows_template): initials, name and email; role with the job title. #}
 {% load i18n core_tags %}
-<thead><tr><th scope="col">{% translate "Staff member" %}</th><th scope="col">{% translate "Role" %}</th><th scope="col">{% translate "Branch" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+<thead><tr><th scope="col">{% translate "Staff member" %}</th><th scope="col">{% translate "Role" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
 <tbody>
 {% for row in rows %}{% with u=row.obj %}
   <tr>
@@ -9,7 +9,6 @@
       <span><a class="mf-settings-list__link stretched-link" href="{{ row.url }}">{{ u.full_name }}</a><span class="mf-cell__sub" title="{{ u.email }}">{{ u.email }}</span></span>
     </span></td>
     <td data-label="{% translate 'Role' %}">{% if u.role %}{{ u.role }}{% else %}<span class="mf-settings-list__none">{% translate "No role" %}</span>{% endif %}{% if u.staff_profile.designation %}<span class="mf-cell__sub" title="{{ u.staff_profile.designation }}">{{ u.staff_profile.designation }}</span>{% endif %}</td>
-    <td data-label="{% translate 'Branch' %}">{% if u.branch %}{{ u.branch }}{% else %}<span class="mf-settings-list__none">—</span>{% endif %}</td>
     <td class="mf-settings-list__status">{% include "includes/active_badge.html" with active=u.is_active %}</td>
   </tr>
 {% endwith %}{% endfor %}

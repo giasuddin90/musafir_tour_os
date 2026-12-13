@@ -70,7 +70,7 @@ def test_users_without_hr_permission_get_404(client, make_user):
         assert client.get(reverse(name)).status_code == 404, name
 
 
-def test_add_employee_and_salary_fields(client, now, hr_officer, branch):
+def test_add_employee_and_salary_fields(client, now, hr_officer):
     client.force_login(hr_officer)
     page = client.get(reverse("hr:employee-new")).content.decode()
     assert "Salary structure" in page
@@ -80,7 +80,6 @@ def test_add_employee_and_salary_fields(client, now, hr_officer, branch):
             "code": "MT-050",
             "full_name": "Rumana Sultana",
             "designation": "HR Officer",
-            "branch": branch.pk,
             "joined_on": "2026-01-05",
             "status": "ACTIVE",
             "shift_start": "09:30",

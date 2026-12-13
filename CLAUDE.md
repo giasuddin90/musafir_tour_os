@@ -9,7 +9,8 @@ and investors and loans. Every screen is behind sign-in, with access limited by 
 
 - **Services sold** (`core.constants.ServiceType`): air tickets, visas, tour packages, hotels, Hajj/Umrah,
   medical travel, study abroad.
-- **Users**: Musafir staff only (owner, admins, sales, accounts, operations, HR), across one or more branches.
+- **Users**: Musafir staff only (owner, admins, sales, accounts, operations, HR). One company, no branches:
+  there is no branch model, field or filter anywhere.
   Customers never sign in. They only see read-only invoices, receipts and refund notes through signed share
   links (`/s/i/…`, `/s/r/…`, `/s/n/…`), and investors have a read-only portal.
 - **Locale**: time zone `Asia/Dhaka`, money in BDT (`৳1,50,000.00`, South-Asian grouping), English UI that is
@@ -67,7 +68,7 @@ features.json  # release switches: which sidebar pages are live (see "Release sw
 core/          # Django project package (settings.py, env.py, urls.py, celery.py) + shared code:
                # base models, money, numbering, notifications, mixins, querysets, validators, template tags
 users/         # staff accounts, roles, module permissions, data levels, sign-in
-company/       # company profile, branches, settings, message templates
+company/       # company profile, settings, message templates
 audit/         # append-only audit trail (AuditedModel)
 customers/     # customers, travellers, documents (passport/NID), consent, duplicates, opening balances
 crm/           # leads, stages, assignment rules, follow-ups
@@ -109,8 +110,8 @@ Reuse these. Don't write a second version of any of them.
   once with `core.money.to_money()` (ROUND_HALF_UP). Show amounts with the `bdt` template filter or
   `core.money.format_bdt()`.
 - **Document numbers**: invoices, receipts, refund notes, vendor payments, expenses and service cases get
-  gapless numbers per type, branch and year from `core.services.next_document_number()` (prefixes in
-  `core.constants.DOC_PREFIX`). Never number documents any other way.
+  gapless numbers per type and year (`INV-2026-00031`) from `core.services.next_document_number()`
+  (prefixes in `core.constants.DOC_PREFIX`). Never number documents any other way.
 - **Choices**: statuses and fixed sets of values are `TextChoices` in `core/constants.py` or the app's
   `constants.py`. No magic strings.
 - **Business errors**: a service that refuses an action raises `core.exceptions.DomainError(code, message)`.
@@ -145,7 +146,7 @@ with the menu: Claude updates it whenever pages are added or the user asks to sw
 - **Every view states its access rule.** Class-based views use `ModulePermissionRequiredMixin` with
   `permission_required`. A missing permission answers **404**, not 403, so the page "doesn't exist" for that
   role. Function views use the equivalent decorators.
-- **Every object lookup is scoped** to the user's data level (`DataLevel`: own, team, branch, company) with
+- **Every object lookup is scoped** to the user's data level (`DataLevel`: own, team, company) with
   `Model.objects.visible_to(user)` or `ScopedObjectMixin`. A row outside the scope is a 404.
 - **Identity data** (passport, NID, dates of birth, phone numbers) is shown only to staff allowed to see it and
   never written to logs. `core.logging.RedactIdentityFilter` is a safety net, not permission to log it.
@@ -414,7 +415,8 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
 ### Customer-facing documents (invoice, receipt, refund note, payslip, share pages)
 
 - Header: the company logo (from settings, else `static/logo/musafir-logo.png`) top-left, company
-  name, address, phone and branch on the right; document type and number in Geist Mono.
+  name, address, phone and email (from the company profile) on the right; document type and number in
+  Geist Mono.
 - Black/ink text on white, orange only for the document title rule and totals highlight, so they print well
   in greyscale. Use `pages/print.css`; check print preview.
 

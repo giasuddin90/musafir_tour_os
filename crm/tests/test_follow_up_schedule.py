@@ -27,10 +27,8 @@ def exec_(make_user):
 
 
 @pytest.fixture
-def lead(exec_, branch):
-    return Lead.objects.create(
-        contact_name="Rahim", source_id="PHONE", service="VISA", owner=exec_, branch=branch
-    )
+def lead(exec_):
+    return Lead.objects.create(contact_name="Rahim", source_id="PHONE", service="VISA", owner=exec_)
 
 
 def in_days(days):

@@ -179,7 +179,6 @@ class Loan(UUIDModel, AuditedModel):
     account = models.ForeignKey(
         "finance.MoneyAccount", on_delete=models.PROTECT, related_name="loans"
     )
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="loans")
     status = models.CharField(max_length=10, choices=LoanStatus.choices, default=LoanStatus.ACTIVE)
     note = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(

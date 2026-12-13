@@ -79,12 +79,9 @@ class SoftDeleteModel(TimeStampedModel):
 
 
 class DocumentSequence(TimeStampedModel):
-    """Gapless number counter per document type, branch and year."""
+    """Gapless number counter per document type and year."""
 
     doc_type = models.CharField(max_length=20, choices=DocType.choices)
-    branch = models.ForeignKey(
-        "company.Branch", on_delete=models.PROTECT, related_name="document_sequences"
-    )
     year = models.PositiveIntegerField()
     # Locked with select_for_update() while a number is issued.
     last_number = models.PositiveIntegerField(default=0)
@@ -92,12 +89,12 @@ class DocumentSequence(TimeStampedModel):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["doc_type", "branch", "year"], name="core_documentsequence_unique"
+                fields=["doc_type", "year"], name="core_documentsequence_unique"
             )
         ]
 
     def __str__(self) -> str:
-        return f"{self.doc_type} {self.branch_id} {self.year}: {self.last_number}"
+        return f"{self.doc_type} {self.year}: {self.last_number}"
 
 
 class Notification(TimeStampedModel):

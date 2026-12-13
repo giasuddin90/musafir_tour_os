@@ -84,7 +84,7 @@ def test_receivables_ageing_buckets(now, manager, seller, customer, cash):
     assert fresh.number
 
 
-def test_employee_performance_with_target(now, manager, seller, customer, cash, branch):
+def test_employee_performance_with_target(now, manager, seller, customer, cash):
     from hr.models import Employee
     from hr.services import set_sales_target
 
@@ -93,7 +93,6 @@ def test_employee_performance_with_target(now, manager, seller, customer, cash, 
         full_name="Seller",
         user=seller,
         designation="Sales",
-        branch=branch,
         joined_on=dt.date(2025, 1, 1),
     )
     set_sales_target(emp, dt.date(2026, 11, 1), "100000")
@@ -124,7 +123,7 @@ def test_report_page_filters_excel_and_print(client, now, manager, seller, custo
     for text in (
         "RP-01",
         "Sales by service line",
-        "November 2026 · All branches",
+        "November 2026",
         "Export Excel",
         "Download PDF",
         "Air ticket",

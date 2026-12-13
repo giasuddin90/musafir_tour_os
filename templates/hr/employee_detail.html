@@ -24,7 +24,6 @@
         </dd></div>
         {% endif %}
         <div><dt>{% translate "Employee ID" %}</dt><dd><span class="mf-id">{{ employee.code }}</span></dd></div>
-        <div><dt>{% translate "Branch" %}</dt><dd>{{ employee.branch.name }}</dd></div>
         <div><dt>{% translate "Reports to" %}</dt><dd>{% if employee.reports_to %}<a class="hr-head__link" href="{% url 'hr:employee-detail' employee.reports_to.pk %}">{{ employee.reports_to }}</a>{% else %}<span class="hr-head__muted">{% translate "Nobody" %}</span>{% endif %}</dd></div>
         <div><dt>{% translate "Joined" %}</dt><dd>{{ employee.joined_on|date:"j M Y" }}</dd></div>
       </dl>

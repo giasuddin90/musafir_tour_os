@@ -224,7 +224,7 @@
     grid-template-areas:
       "who status"
       "id shift"
-      "branch gross";
+      "manager gross";
     gap: var(--mf-space-2) var(--mf-space-3);
     padding: var(--mf-space-3) var(--mf-space-4);
     border-bottom: 1px solid var(--mf-row-line);
@@ -244,7 +244,7 @@
 
   .hr-staff__who { grid-area: who; }
 
-  .hr-staff__branch { grid-area: branch; }
+  .hr-staff__manager { grid-area: manager; }
 
   .hr-staff__id { grid-area: id; }
 
@@ -269,7 +269,7 @@
     align-items: flex-end;
   }
 
-  /* Only the gross amount needs a label: ID, branch and shift read clearly on their own. */
+  /* Only the gross amount and the manager need a label: ID and shift read clearly on their own. */
   .hr-staff td[data-label]::before {
     content: attr(data-label);
     display: block;
@@ -282,9 +282,9 @@
   }
 }
 
-/* Wide screens: "Reports to …" and the chips stay on one line, so rows keep two lines at most. */
+/* Wide screens: the manager and the chips stay on one line, so rows keep two lines at most. */
 @media (min-width: 1200px) {
-  .hr-staff__branch {
+  .hr-staff__manager {
     white-space: nowrap;
   }
 
@@ -1014,7 +1014,7 @@
   }
 }
 
-/* Attendance: day picker (previous / date / next, branch). */
+/* Attendance: day picker (previous / date / next). */
 .hr-day {
   display: flex;
   flex-wrap: wrap;

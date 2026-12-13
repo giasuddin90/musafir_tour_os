@@ -12,9 +12,8 @@
       <dl class="usr-facts">
         <div class="usr-facts__item"><dt>{% translate "Email" %}</dt><dd>{{ request.user.email }}</dd></div>
         <div class="usr-facts__item"><dt>{% translate "Role" %}</dt><dd>{{ request.user.role|default:"—" }}</dd></div>
-        <div class="usr-facts__item"><dt>{% translate "Branch" %}</dt><dd>{{ request.user.branch|default:"—" }}</dd></div>
       </dl>
-      <p class="mf-form-sec__hint">{% translate "An administrator changes your email, role and branch." %}</p>
+      <p class="mf-form-sec__hint">{% translate "An administrator changes your email and role." %}</p>
     </div>
   </section>
 

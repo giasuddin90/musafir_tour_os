@@ -228,6 +228,16 @@ def test_approve_books_salary_expense_then_pay_sends_payslips(
     assert services.advance_outstanding(emp) == 0
 
 
+def test_approve_with_no_salary_cost_books_no_expense(
+    now, make_employee, hr_officer, salaries, bank
+):
+    make_employee("Unpaid Intern", basic_salary=D("0"), allowances=D("0"))
+    run = services.prepare_payroll(now, hr_officer)
+    services.approve_payroll(run, bank, hr_officer)
+    run.refresh_from_db()
+    assert run.status == PayrollStatus.APPROVED and not run.expenses.exists()
+
+
 def test_advance_recovered_across_months(
     now, make_employee, hr_officer, salaries, bank, time_machine
 ):

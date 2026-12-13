@@ -36,7 +36,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser: Any) -> None:
         """Options."""
         parser.add_argument(
-            "--demo", action="store_true", help="Also create demo branches, users and records."
+            "--demo", action="store_true", help="Also create demo users and records."
         )
         parser.add_argument(
             "--passwords-file",

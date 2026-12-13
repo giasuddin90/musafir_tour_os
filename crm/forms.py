@@ -232,7 +232,6 @@ class AssignmentRuleForm(BootstrapModelForm):
             "name",
             "priority",
             "service",
-            "branch",
             "strategy",
             "pool",
             "response_minutes",
@@ -248,7 +247,6 @@ class AssignmentRuleForm(BootstrapModelForm):
         help_texts = {
             "priority": _("Lower numbers are checked first."),
             "service": _("Leave blank to match any service."),
-            "branch": _("Leave blank to match any branch."),
             "strategy": _(
                 "Round robin takes turns through the pool. Fixed user always picks the first "
                 "active person in it."
@@ -256,7 +254,7 @@ class AssignmentRuleForm(BootstrapModelForm):
             "pool": _("Only active staff get leads."),
             "response_minutes": _(
                 "A new lead moves to the next person if its owner doesn't answer in this many "
-                "working minutes. Leave blank for the company default."
+                "minutes. Leave blank for the company default."
             ),
         }
 

@@ -29,14 +29,14 @@ def test_only_the_system_rows_may_be_automatic():
         LeadSource.objects.create(code="bad code", name="Bad", kind=SourceKind.MANUAL)
 
 
-def test_owner_rule_still_works_for_a_renamed_whatsapp_source(branch):
+def test_owner_rule_still_works_for_a_renamed_whatsapp_source():
     whatsapp = LeadSource.objects.get(code="WHATSAPP")
     whatsapp.name = "WhatsApp Business"
     whatsapp.save()
-    Lead.objects.create(source=whatsapp, service="VISA", branch=branch)
+    Lead.objects.create(source=whatsapp, service="VISA")
     walk_in = LeadSource.objects.create(code="FAIR", name="Travel fair", kind=SourceKind.MANUAL)
     with pytest.raises(IntegrityError), transaction.atomic():
-        Lead.objects.create(source=walk_in, service="VISA", branch=branch)
+        Lead.objects.create(source=walk_in, service="VISA")
 
 
 def test_manual_lead_form_offers_active_manual_sources_and_tags():
@@ -54,7 +54,7 @@ def test_manual_lead_form_offers_active_manual_sources_and_tags():
     ]
 
 
-def test_create_manual_lead_with_a_staff_added_source_and_tag(make_user, branch):
+def test_create_manual_lead_with_a_staff_added_source_and_tag(make_user):
     user = make_user(perms=["crm.add_lead"], levels={Module.CRM: DataLevel.OWN})
     fair = LeadSource.objects.create(code="FAIR", name="Travel fair", kind=SourceKind.MANUAL)
     tag = CampaignTag.objects.create(name="Winter fair 2026 (sample)")

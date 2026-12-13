@@ -41,7 +41,6 @@ class UserListView(SettingsListView):
         (gettext_lazy("Name"), "full_name"),
         (gettext_lazy("Email"), "email"),
         (gettext_lazy("Role"), "role"),
-        (gettext_lazy("Branch"), "branch"),
         (gettext_lazy("Active"), "is_active"),
     ]
     create_url_name = "users:user-new"
@@ -50,8 +49,8 @@ class UserListView(SettingsListView):
     search_fields = ("full_name", "email")
 
     def get_queryset(self) -> Any:
-        """With role and branch."""
-        return super().get_queryset().select_related("role", "staff_profile__branch")
+        """With role and staff profile."""
+        return super().get_queryset().select_related("role", "staff_profile")
 
 
 class _StaffSave:
@@ -65,7 +64,6 @@ class _StaffSave:
             StaffProfile.objects.update_or_create(
                 user=user,
                 defaults={
-                    "branch": form.cleaned_data["branch"],
                     "reports_to": form.cleaned_data.get("reports_to"),
                     "designation": form.cleaned_data.get("designation", ""),
                 },

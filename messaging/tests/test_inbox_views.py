@@ -15,7 +15,7 @@ PERMS = ["messaging.view_conversation", "messaging.add_interaction", "crm.view_l
 
 
 @pytest.fixture
-def setup(make_user, branch):
+def setup(make_user):
     manager = make_user(
         perms=PERMS + ["crm.assign_lead"], levels={Module.CRM: DataLevel.TEAM}, name="Manager"
     )
@@ -27,7 +27,7 @@ def setup(make_user, branch):
     )
     account = ChannelAccountFactory()
     conv = ConversationFactory(
-        channel_account=account, branch=branch, customer__owner=exec1, customer__name="Rahim Uddin"
+        channel_account=account, customer__owner=exec1, customer__name="Rahim Uddin"
     )
     InteractionFactory(
         conversation=conv,
@@ -39,7 +39,6 @@ def setup(make_user, branch):
         source_id="WHATSAPP",
         service="HAJJ_UMRAH",
         owner=exec1,
-        branch=branch,
     )
     return manager, exec1, exec2, conv, lead
 
@@ -88,8 +87,8 @@ def test_filters_and_search(client, setup):
     assert client.get("/inbox/?q=rahim&unread=1").status_code == 200
 
 
-def test_unassigned_needs_permission(client, make_user, branch):
-    conv = ConversationFactory(customer__owner=None, branch=branch)
+def test_unassigned_needs_permission(client, make_user):
+    conv = ConversationFactory(customer__owner=None)
     InteractionFactory(conversation=conv)
     plain = make_user(perms=["messaging.view_conversation"])
     picker = make_user(

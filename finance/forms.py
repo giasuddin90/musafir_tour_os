@@ -15,18 +15,12 @@ class MoneyAccountForm(BootstrapModelForm):
 
     class Meta:
         model = MoneyAccount
-        fields = ["name", "kind", "branch", "is_active"]
+        fields = ["name", "kind", "is_active"]
         labels = {"name": _("Account name"), "is_active": _("Active")}
         help_texts = {
             "name": _("As staff see it when they pick where money went, e.g. City Bank current."),
-            "branch": _("Leave as Every branch, or pick the one branch that uses it."),
             "is_active": _("Inactive accounts can’t be picked for new records. Old ones keep it."),
         }
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Name the empty branch choice."""
-        super().__init__(*args, **kwargs)
-        self.fields["branch"].empty_label = _("Every branch")  # type: ignore[attr-defined]
 
 
 from django import forms  # noqa: E402
@@ -74,14 +68,8 @@ class ExpenseForm(BootstrapForm):
         label=_("Save even though it looks like a duplicate"), required=False
     )
 
-    def __init__(self, *args: Any, branch: Any = None, editing: Any = None, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, editing: Any = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        if branch is not None:
-            from django.db.models import Q
-
-            self.fields["paid_from"].queryset = MoneyAccount.objects.filter(is_active=True).filter(  # type: ignore[attr-defined]  # noqa: E501
-                Q(branch__isnull=True) | Q(branch=branch)
-            )
         if editing is not None:
             self.fields["category"].queryset = ExpenseCategory.objects.filter(  # type: ignore[attr-defined]
                 models_q_active_or(editing.category_id)

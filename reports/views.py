@@ -16,7 +16,6 @@ from django.views import View
 
 from audit.constants import AuditAction
 from audit.services import record
-from company.models import Branch
 from core.constants import ServiceType
 from core.dates import month_bounds
 from reports.definitions import BY_KEY, Filters, Result, available, fmt
@@ -50,18 +49,16 @@ def read_filters(request: HttpRequest) -> tuple[Filters, str]:
         if end < start:
             start, end = end, start
         label = f"{start:%d %b %Y} – {end:%d %b %Y}"
-    branch = Branch.objects.filter(pk=g.get("branch")).first() if g.get("branch") else None
     employee = (
         get_user_model().objects.filter(pk=g.get("employee")).first() if g.get("employee") else None
     )
     service = g.get("service", "") if g.get("service") in ServiceType.values else ""
-    return Filters(start, end, branch, service, employee, label), period
+    return Filters(start, end, service, employee, label), period
 
 
 def filter_summary(report: Any, f: Filters, result: Result) -> str:
     """Human-readable filters, printed on screen, in Excel and on the PDF (FR-070)."""
     parts = [f.label if report.periodic else f"As of {f.end:%d %b %Y}"]
-    parts.append(str(f.branch) if f.branch else "All branches")
     if f.service:
         parts.append(str(dict(ServiceType.choices)[f.service]))
     if f.employee:
@@ -138,7 +135,6 @@ class ReportView(LoginRequiredMixin, View):
             "periods": PERIODS,
             "summary": summary,
             "query": query.urlencode(),
-            "branches": Branch.objects.all(),
             "services": ServiceType.choices,
             "employees": get_user_model()
             .objects.filter(is_active=True, role__isnull=False)

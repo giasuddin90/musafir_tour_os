@@ -1,6 +1,6 @@
-{# Channel rows for includes/settings_list.html (rows_template): name with its channel, branch, env prefix with the Meta account id, webhook path. #}
+{# Channel rows for includes/settings_list.html (rows_template): name with its channel, env prefix with the Meta account id, webhook path. #}
 {% load i18n core_tags %}
-<thead><tr><th scope="col">{% translate "Channel" %}</th><th scope="col">{% translate "Branch" %}</th><th scope="col">{% translate "Connection" %}</th><th scope="col">{% translate "Webhook" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+<thead><tr><th scope="col">{% translate "Channel" %}</th><th scope="col">{% translate "Connection" %}</th><th scope="col">{% translate "Webhook" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
 <tbody>
 {% for row in rows %}{% with c=row.obj %}
   <tr>
@@ -8,7 +8,6 @@
       <span class="mf-settings-list__icon" aria-hidden="true"><i class="bi bi-{{ c.channel|channel_icon }}"></i></span>
       <span><a class="mf-settings-list__link stretched-link" href="{{ row.url }}">{{ c.display_name }}</a><span class="mf-cell__sub">{{ c.get_channel_display }}</span></span>
     </span></td>
-    <td data-label="{% translate 'Branch' %}">{% if c.branch %}{{ c.branch }}{% else %}<span class="mf-settings-list__none">{% translate "First branch" %}</span>{% endif %}</td>
     <td data-label="{% translate 'Connection' %}"><span class="mono">{{ c.env_prefix }}</span>{% if c.external_id %}<span class="mf-cell__sub" title="{{ c.external_id }}">{% translate "Account id" %} <span class="mono">{{ c.external_id }}</span></span>{% endif %}</td>
     <td class="mf-settings-list__wide" data-label="{% translate 'Webhook' %}">{% with path=c.webhook_path %}{% if path %}<span class="mono">{{ path }}</span>{% else %}<span class="mf-settings-list__none">{% translate "Not needed" %}</span>{% endif %}{% endwith %}</td>
     <td class="mf-settings-list__status">{% include "includes/active_badge.html" with active=c.is_active %}</td>

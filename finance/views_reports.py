@@ -14,7 +14,6 @@ from django.views import View
 
 from audit.constants import AuditAction
 from audit.services import record
-from company.models import Branch
 from core.dates import month_bounds, period_presets
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
@@ -28,14 +27,6 @@ def period(request: HttpRequest) -> tuple[dt.date, dt.date]:
     s = parse_date(request.GET.get("start", "") or "")
     e = parse_date(request.GET.get("end", "") or "")
     return (s or start, e or end)
-
-
-def _branch(request: HttpRequest) -> Any:
-    return (
-        Branch.objects.filter(pk=request.GET.get("branch")).first()
-        if request.GET.get("branch")
-        else None
-    )
 
 
 def csv_response(report: Any, filename: str, user: Any) -> StreamingHttpResponse:
@@ -60,7 +51,6 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
             start,
             end,
             request.user,
-            branch=_branch(request),
             category=(
                 ExpenseCategory.objects.filter(pk=g.get("category")).first()
                 if g.get("category")
@@ -82,18 +72,15 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
             else "finance/expense_report.html"
         )
         months_max = max([m[1] for m in report.months] + [1])
-        branch = _branch(request)
         return render(
             request,
             template,
             {
                 "report": report,
                 "page_obj": report.page,
-                "branches": Branch.objects.all(),
                 "categories": ExpenseCategory.objects.all(),
                 "accounts": MoneyAccount.objects.all(),
                 "months_max": months_max,
-                "branch": branch,
                 "presets": period_presets(timezone.localdate()),
             },
         )
@@ -109,7 +96,7 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
         """Statement."""
         start, end = period(request)
         try:
-            pl = reports.profit_and_loss(start, end, request.user, branch=_branch(request))
+            pl = reports.profit_and_loss(start, end, request.user)
         except DomainError as err:
             raise Http404 from err
         if request.GET.get("format") == "csv":
@@ -117,16 +104,13 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
         template = (
             "finance/print/profit_loss.html" if self.print_mode else "finance/profit_loss.html"
         )
-        # The drill-down links share the period and branch; built once, not per row.
+        # The drill-down links share the period; built once, not per row.
         rows_query = {"start": start.isoformat(), "end": end.isoformat()}
-        if pl.branch is not None:
-            rows_query["branch"] = str(pl.branch.pk)
         return render(
             request,
             template,
             {
                 "pl": pl,
-                "branches": Branch.objects.all(),
                 "start": start,
                 "end": end,
                 "presets": period_presets(timezone.localdate()),
@@ -152,7 +136,6 @@ class ProfitLossRowsView(ModulePermissionRequiredMixin, View):
                 start,
                 end,
                 request.user,
-                branch=_branch(request),
             )
         except DomainError as err:
             raise Http404 from err
@@ -161,8 +144,6 @@ class ProfitLossRowsView(ModulePermissionRequiredMixin, View):
         figure, key = request.GET.get("figure", ""), request.GET.get("key", "")
         figure_label, key_label = reports.figure_title(figure, key)
         back_query = {"start": start.isoformat(), "end": end.isoformat()}
-        if request.GET.get("branch"):
-            back_query["branch"] = request.GET["branch"]
         return render(
             request,
             "finance/profit_loss_rows.html",

@@ -42,13 +42,6 @@ class ChannelAccount(TimeStampedModel, AuditedModel):
     external_id = models.CharField(
         max_length=64, blank=True, help_text="WhatsApp phone-number id or Facebook page id."
     )
-    branch = models.ForeignKey(
-        "company.Branch",
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="channel_accounts",
-    )
     env_prefix = models.CharField(
         max_length=30, help_text="e.g. WA_MAIN → WA_MAIN_ACCESS_TOKEN, WA_MAIN_APP_SECRET …"
     )
@@ -88,9 +81,6 @@ class Conversation(UUIDModel):
         blank=True,
         on_delete=models.PROTECT,
         related_name="conversations",
-    )
-    branch = models.ForeignKey(
-        "company.Branch", on_delete=models.PROTECT, related_name="conversations"
     )
 
     objects = ConversationQuerySet.as_manager()

@@ -13,7 +13,7 @@
     <a class="mf-kpi" href="{% url 'hr:employee-list' %}">
       <span class="mf-kpi__label">{% translate "Employees" %}</span>
       <span class="mf-kpi__value">{{ headcount }}</span>
-      <span class="mf-chip">{% blocktranslate count n=branch_count %}{{ n }} branch{% plural %}{{ n }} branches{% endblocktranslate %}</span>
+      <span class="mf-chip">{% translate "On staff now" %}</span>
     </a>
     <a class="mf-kpi" href="{% url 'hr:attendance' %}">
       <span class="mf-kpi__label">{% translate "Present today" %}</span>

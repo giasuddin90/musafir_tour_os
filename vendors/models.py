@@ -90,9 +90,6 @@ class VendorPayment(UUIDModel, AuditedModel):
         "finance.MoneyAccount", on_delete=models.PROTECT, related_name="vendor_payments"
     )
     reference = models.CharField(max_length=80, blank=True, db_index=True)
-    branch = models.ForeignKey(
-        "company.Branch", on_delete=models.PROTECT, related_name="vendor_payments"
-    )
     paid_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="vendor_payments"
     )

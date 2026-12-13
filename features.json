@@ -61,7 +61,6 @@
     "items": {
       "company:profile": true,
       "company:preferences": true,
-      "company:branch-list": true,
       "users:user-list": true,
       "users:role-list": true,
       "company:template-list": true,

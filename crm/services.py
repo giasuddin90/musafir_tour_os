@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
-from company.services import default_branch, get_settings
+from company.services import get_settings
 from core.constants import NotificationKind
 from core.exceptions import DomainError
 from core.models import Notification
@@ -29,8 +29,6 @@ from crm.constants import (
     SourceKind,
 )
 from crm.models import AssignmentRule, FollowUp, Lead, LeadSource, LeadStageChange
-
-WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 # --------------------------------------------------------------------------- helpers
 
@@ -60,48 +58,20 @@ def _log_change(
     )
 
 
-def pickup_users(branch: Any = None) -> list[Any]:
+def pickup_users() -> list[Any]:
     """Users who may take unassigned leads/conversations (FR-019e)."""
     from users.services import active_users_with_perm
 
-    return active_users_with_perm("messaging.view_unassigned_conversation", branch)
-
-
-def working_minutes_between(
-    start: dt.datetime, end: dt.datetime, hours: dict[str, list[str]] | None
-) -> float:
-    """Minutes between start and end that fall inside the branch's working hours (24/7 when none)."""
-    if end <= start:
-        return 0.0
-    if not hours:
-        return (end - start).total_seconds() / 60
-    tz = timezone.get_current_timezone()
-    start_l, end_l = start.astimezone(tz), end.astimezone(tz)
-    total = 0.0
-    day = start_l.date()
-    while day <= end_l.date():
-        span = hours.get(WEEKDAY_KEYS[day.weekday()])
-        if span:
-            open_h, open_m = (int(x) for x in span[0].split(":"))
-            close_h, close_m = (int(x) for x in span[1].split(":"))
-            day_open = dt.datetime(day.year, day.month, day.day, open_h, open_m, tzinfo=tz)
-            day_close = dt.datetime(day.year, day.month, day.day, close_h, close_m, tzinfo=tz)
-            lo, hi = max(day_open, start_l), min(day_close, end_l)
-            if hi > lo:
-                total += (hi - lo).total_seconds() / 60
-        day += dt.timedelta(days=1)
-    return total
+    return active_users_with_perm("messaging.view_unassigned_conversation")
 
 
 # --------------------------------------------------------------------------- assignment
 
 
 def matching_rule(lead: Lead) -> AssignmentRule | None:
-    """The active rule with the lowest priority number that matches the lead's service and branch."""
+    """The active rule with the lowest priority number that matches the lead's service."""
     for rule in AssignmentRule.objects.filter(is_active=True).order_by("priority", "id"):
         if rule.service and rule.service != lead.service:
-            continue
-        if rule.branch_id and rule.branch_id != lead.branch_id:
             continue
         return rule
     return None
@@ -182,7 +152,7 @@ def assign_lead(lead: Lead, by_user: Any = None, user: Any = None) -> Lead:
             )
     else:
         notify_many(
-            pickup_users(lead.branch),
+            pickup_users(),
             NotificationKind.UNASSIGNED_LEAD,
             f"Unassigned {lead.source} lead: {lead}",
             lead_url(lead),
@@ -192,7 +162,7 @@ def assign_lead(lead: Lead, by_user: Any = None, user: Any = None) -> Lead:
 
 
 def reassign_unanswered_leads(now: dt.datetime | None = None) -> int:
-    """Reassign NEW leads whose owner did not respond in time (working minutes only, FR-021)."""
+    """Reassign NEW leads whose owner did not respond in time (FR-021)."""
     now = now or timezone.now()
     default_minutes = get_settings().lead_response_minutes
     count = 0
@@ -201,14 +171,14 @@ def reassign_unanswered_leads(now: dt.datetime | None = None) -> int:
         owner__isnull=False,
         first_response_at__isnull=True,
         assigned_at__isnull=False,
-    ).select_related("branch", "owner")
+    ).select_related("owner")
     for lead in candidates:
         rule = matching_rule(lead)
         if rule is None or rule.strategy == AssignmentStrategy.MANUAL:
             continue
         limit = rule.response_minutes or default_minutes
         assert lead.assigned_at is not None
-        if working_minutes_between(lead.assigned_at, now, lead.branch.working_hours) < limit:
+        if (now - lead.assigned_at).total_seconds() / 60 < limit:
             continue
         with transaction.atomic():
             locked = Lead.objects.select_for_update(of=("self",)).get(pk=lead.pk)
@@ -240,11 +210,6 @@ def create_manual_lead(data: dict[str, Any], by_user: Any) -> Lead:
             "INVALID_SOURCE", "WhatsApp and Messenger leads are created automatically."
         )
     owner = data.get("owner") or by_user
-    branch = (
-        data.get("branch") or getattr(owner, "branch", None) or by_user.branch or default_branch()
-    )
-    if branch is None:
-        raise DomainError("NO_BRANCH", "Add a branch in company settings before adding leads.")
     customer = data.get("customer")
     if customer is None:
         contact = ContactInfo(
@@ -253,7 +218,7 @@ def create_manual_lead(data: dict[str, Any], by_user: Any) -> Lead:
             email=data.get("contact_email", ""),
             passport=data.get("passport", ""),
         )
-        customer, _created = get_or_create_from_contact(contact, owner, branch)
+        customer, _created = get_or_create_from_contact(contact, owner)
     service = data["service"]
     existing = Lead.objects.open().filter(customer=customer, service=service).first()
     if existing is not None:
@@ -277,7 +242,6 @@ def create_manual_lead(data: dict[str, Any], by_user: Any) -> Lead:
         budget=data.get("budget"),
         score=data.get("score", "") or "",
         owner=owner,
-        branch=branch,
         assigned_at=timezone.now(),
     )
     _log_change(lead, "", LeadStage.NEW, by_user, ChangeReason.CREATED, None, owner)
@@ -541,20 +505,19 @@ def ingest_inbound_message(msg: Any) -> Lead | None:
         notify_new_message,
     )
 
-    account = ChannelAccount.objects.select_related("branch").get(pk=msg.channel_account_id)
+    account = ChannelAccount.objects.get(pk=msg.channel_account_id)
     conversation = get_or_create_conversation(account, msg.sender_id, msg.sender_name)
     customer = conversation.customer
     while customer is not None and customer.merged_into_id:
         customer = customer.merged_into
     if customer is None or customer.is_deleted:
-        branch = account.branch or default_branch()
         contact = ContactInfo(
             name=msg.sender_name,
             phone=msg.sender_phone or "",
             whatsapp_id=msg.sender_id if account.channel == "WHATSAPP" else "",
             psid=msg.sender_id if account.channel == "MESSENGER" else "",
         )
-        customer, _created = get_or_create_from_contact(contact, None, branch)
+        customer, _created = get_or_create_from_contact(contact, None)
     if conversation.customer_id != customer.pk:
         conversation.customer = customer
         conversation.save(update_fields=["customer", "updated_at"])
@@ -582,7 +545,6 @@ def ingest_inbound_message(msg: Any) -> Lead | None:
                 SourceKind.WHATSAPP if account.channel == "WHATSAPP" else SourceKind.MESSENGER
             ),
             service=infer_service(text),
-            branch=customer.branch,
         )
         _log_change(lead, "", LeadStage.NEW, None, ChangeReason.CREATED)
         created = True

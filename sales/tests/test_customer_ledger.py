@@ -91,7 +91,7 @@ def test_us3_2_profile_balance(client, seller, customer, cash):
 
 
 def test_customer_balances_match_each_ledger(
-    seller, approver, customer, abc, cash, branch, django_assert_max_num_queries
+    seller, approver, customer, abc, cash, django_assert_max_num_queries
 ):
     """The list pane's bulk balances equal each customer's own ledger sum."""
     from customers.tests.factories import CustomerFactory
@@ -116,7 +116,7 @@ def test_customer_balances_match_each_ledger(
         customer, D("20000"), {"method": "CASH", "paying_account": cash}, seller, refund
     )
 
-    other = CustomerFactory(branch=branch, owner=seller)
+    other = CustomerFactory(owner=seller)
     create_opening_balance(other, "MUSAFIR_OWES", "2000", "2026-01-01", "", seller)
     a = make_invoice(other, seller, [visa_line("1000")])
     record_payment(
@@ -141,7 +141,7 @@ def test_customer_balances_match_each_ledger(
         seller,
     )
 
-    untouched = CustomerFactory(branch=branch, owner=seller)
+    untouched = CustomerFactory(owner=seller)
     people = [customer, other, untouched]
     with django_assert_max_num_queries(8):
         balances = customer_balances(people)

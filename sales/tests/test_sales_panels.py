@@ -38,13 +38,12 @@ def test_customer_bookings_are_card_rows_with_money(client, superadmin, customer
     assert inv.number in html
 
 
-def test_lead_panel_lists_invoices_as_rows(client, superadmin, customer, branch, abc):
+def test_lead_panel_lists_invoices_as_rows(client, superadmin, customer, abc):
     lead = Lead.objects.create(
         contact_name="Rahim",
         source_id="PHONE",
         service="VISA",
         owner=superadmin,
-        branch=branch,
         customer=customer,
     )
     inv = make_invoice(customer, superadmin, [ticket_line(abc)], lead=lead)

@@ -23,9 +23,7 @@ def _months(ctx: DemoContext) -> list[tuple[dt.date, dt.date]]:
     return result
 
 
-def _expense(
-    ctx: DemoContext, category: str, branch: Any, amount: Decimal, key: str, payee: str
-) -> Any:
+def _expense(ctx: DemoContext, category: str, amount: Decimal, key: str, payee: str) -> Any:
     def action() -> None:
         from finance.services import record_expense
 
@@ -35,9 +33,8 @@ def _expense(
                 "spent_on": ctx.timeline.now.date(),
                 "category": ctx.categories[category],
                 "amount": amount,
-                "paid_from": ctx.account(key, branch),
+                "paid_from": ctx.account(key),
                 "payee": payee,
-                "branch": branch,
             },
             by_user=ctx.users["accounts"],
         )
@@ -51,27 +48,21 @@ def schedule_expenses(ctx: DemoContext) -> None:
     rng = ctx.rng
     accounts = ctx.users["accounts"]
     for first, last in _months(ctx):
-        for category, code, day, low, high, key, payees in data.MONTHLY_EXPENSES:
+        for category, day, low, high, key, payees in data.MONTHLY_EXPENSES:
             on = first.replace(day=min(day, calendar.monthrange(first.year, first.month)[1]))
             on = ctx.workday_on_or_after(max(on, first))
             amount = data.round_to(rng.uniform(low, high), 100)
-            branch = ctx.branches[code]
-            action = _expense(ctx, category, branch, amount, key, rng.choice(payees))
+            action = _expense(ctx, category, amount, key, rng.choice(payees))
             ctx.timeline.at(ctx.timeline.moment(on, 11, rng.randint(0, 59)), accounts, action)
         span = (last - first).days + 1
         for category, times, low, high, key, payees in data.RANDOM_EXPENSES:
             for _i in range(times):
                 on = ctx.workday_on_or_after(first + dt.timedelta(days=rng.randrange(span)))
-                code = "CTG" if rng.random() < 0.3 else "DHK"
                 amount = data.round_to(rng.uniform(low, high), 50)
-                action = _expense(
-                    ctx, category, ctx.branches[code], amount, key, rng.choice(payees)
-                )
+                action = _expense(ctx, category, amount, key, rng.choice(payees))
                 ctx.timeline.at(ctx.timeline.moment(on, rng.randint(11, 17)), accounts, action)
         charges = data.round_to(rng.uniform(*data.BANK_CHARGES), 10)
-        action = _expense(
-            ctx, "Bank & wallet charges", ctx.branches["DHK"], charges, "bank", "City Bank"
-        )
+        action = _expense(ctx, "Bank & wallet charges", charges, "bank", "City Bank")
         ctx.timeline.at(ctx.timeline.moment(last, 16), accounts, action)
 
 

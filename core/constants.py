@@ -32,7 +32,6 @@ class DataLevel(models.TextChoices):
 
     OWN = "OWN", _("Own")
     TEAM = "TEAM", _("Team")
-    BRANCH = "BRANCH", _("Branch")
     COMPANY = "COMPANY", _("Company")
 
 

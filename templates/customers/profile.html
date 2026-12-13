@@ -24,7 +24,7 @@
           {% if customer.primary_phone %}<li><i class="bi bi-telephone" aria-hidden="true"></i><span class="visually-hidden">{% translate "Phone" %}</span><a class="mono" href="tel:{{ customer.primary_phone }}">{{ customer.primary_phone }}</a></li>{% endif %}
           {% if customer.email %}<li class="cust-contact__email"><i class="bi bi-envelope" aria-hidden="true"></i><span class="visually-hidden">{% translate "Email" %}</span><a href="mailto:{{ customer.email }}" title="{{ customer.email }}">{{ customer.email }}</a></li>{% endif %}
           {% if customer.city %}<li><i class="bi bi-geo-alt" aria-hidden="true"></i><span class="visually-hidden">{% translate "City" %}</span>{{ customer.city }}</li>{% endif %}
-          <li><i class="bi bi-person" aria-hidden="true"></i><span class="visually-hidden">{% translate "Owner" %}</span>{{ customer.owner|default:_("No owner") }} · {{ customer.branch.code }}</li>
+          <li><i class="bi bi-person" aria-hidden="true"></i><span class="visually-hidden">{% translate "Owner" %}</span>{{ customer.owner|default:_("No owner") }}</li>
         </ul>
       </div>
       <div class="cust-hero__actions">
@@ -212,7 +212,6 @@
             <h3 class="mf-label" id="own-h">{% translate "Ownership and dates" %}</h3>
             <dl class="mf-facts">
               <div><dt>{% translate "Owner" %}</dt><dd>{{ customer.owner|default:_("Unassigned") }}</dd></div>
-              <div><dt>{% translate "Branch" %}</dt><dd>{{ customer.branch }}</dd></div>
               <div><dt>{% translate "Birthday" %}</dt><dd>{{ customer.date_of_birth|date:"d M"|default:"—" }}</dd></div>
               <div><dt>{% translate "Anniversary" %}</dt><dd>{{ customer.anniversary|date:"d M"|default:"—" }}</dd></div>
               {% if opening_balance %}<div class="mf-facts__full"><dt>{% translate "Opening balance" %}</dt><dd><span class="mono">{{ opening_balance.amount|bdt }}</span> <span class="text-body-secondary">{% blocktranslate with dir=opening_balance.get_direction_display d=opening_balance.as_of_date|date:"d M Y" %}{{ dir }}, as of {{ d }}{% endblocktranslate %}</span></dd></div>{% endif %}

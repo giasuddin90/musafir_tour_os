@@ -28,9 +28,7 @@ FILTER_KEYS = ("q", "channel", "unread", "mine", "unassigned", "stage")
 def scoped_conversation(request: HttpRequest, pk: Any) -> Conversation:
     """A conversation the user may see, else 404."""
     return get_object_or_404(
-        Conversation.objects.visible_to(request.user).select_related(
-            "customer", "channel_account", "branch"
-        ),
+        Conversation.objects.visible_to(request.user).select_related("customer", "channel_account"),
         pk=pk,
     )
 

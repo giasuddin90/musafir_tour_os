@@ -5,14 +5,13 @@
 {% block body_class %}print-body{% endblock %}
 {% block shell %}<main id="main" class="print-page">
   {% url 'reports:report' report.key as report_url %}{% with back_url=report_url|add:"?"|add:query %}{% include "sales/print/_toolbar.html" with back_label=_("Back to the report") %}{% endwith %}
-  {% include "includes/company_header.html" with doc_title=report.name branch=filters.branch %}
+  {% include "includes/company_header.html" with doc_title=report.name %}
   <dl class="doc-facts rp-print-facts">
     {% if report.periodic %}
     <div><dt>{% translate "Period" %}</dt><dd class="doc-num">{{ filters.start|date:"d M Y" }} – {{ filters.end|date:"d M Y" }}</dd></div>
     {% else %}
     <div><dt>{% translate "As of" %}</dt><dd class="doc-num">{{ filters.end|date:"d M Y" }}</dd></div>
     {% endif %}
-    <div><dt>{% translate "Branch" %}</dt><dd>{% if filters.branch %}{{ filters.branch }}{% else %}{% translate "All branches" %}{% endif %}</dd></div>
     {% if filters.service %}<div><dt>{% translate "Service" %}</dt><dd>{% for v, l in services %}{% if v == filters.service %}{{ l }}{% endif %}{% endfor %}</dd></div>{% endif %}
     {% if filters.employee %}<div><dt>{% translate "Employee" %}</dt><dd>{{ filters.employee }}</dd></div>{% endif %}
     <div><dt>{% translate "Generated" %}</dt><dd><span class="doc-num">{{ generated|date:"d M Y, g:i a" }}</span> · {{ request.user }}</dd></div>

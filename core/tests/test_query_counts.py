@@ -52,13 +52,11 @@ def count(client, url):
     return len(ctx.captured_queries)
 
 
-def grow(n, boss, branch, vendor, account, category, channel):
+def grow(n, boss, vendor, account, category, channel):
     for i in range(n):
-        customer = CustomerFactory(owner=boss, branch=branch)
-        Lead.objects.create(
-            customer=customer, source_id="PHONE", service="VISA", owner=boss, branch=branch
-        )
-        conv = ConversationFactory(channel_account=channel, customer=customer, branch=branch)
+        customer = CustomerFactory(owner=boss)
+        Lead.objects.create(customer=customer, source_id="PHONE", service="VISA", owner=boss)
+        conv = ConversationFactory(channel_account=channel, customer=customer)
         InteractionFactory(conversation=conv, occurred_at=timezone.now() - dt.timedelta(minutes=i))
         make_invoice(customer, boss, [ticket_line(vendor), visa_line()])
         record_expense({"category": category, "amount": "100", "paid_from": account}, None, boss)
@@ -80,24 +78,24 @@ URLS = [
 ]
 
 
-def test_lists_do_not_grow_with_rows(client, boss, branch):
+def test_lists_do_not_grow_with_rows(client, boss):
     vendor = VendorFactory()
     account = MoneyAccountFactory(kind="CASH")
     category = ExpenseCategory.objects.create(name="Utilities")
     channel = ChannelAccountFactory()
     client.force_login(boss)
-    grow(2, boss, branch, vendor, account, category, channel)
+    grow(2, boss, vendor, account, category, channel)
     small = {url: count(client, url) for url in URLS}
-    grow(6, boss, branch, vendor, account, category, channel)
+    grow(6, boss, vendor, account, category, channel)
     large = {url: count(client, url) for url in URLS}
     grown = {url: (small[url], large[url]) for url in URLS if large[url] > small[url]}
     assert grown == {}
 
 
-def test_detail_pages_are_bounded(client, boss, branch, django_assert_max_num_queries):
+def test_detail_pages_are_bounded(client, boss, django_assert_max_num_queries):
     vendor = VendorFactory()
-    customer = CustomerFactory(owner=boss, branch=branch)
-    conv = ConversationFactory(customer=customer, branch=branch)
+    customer = CustomerFactory(owner=boss)
+    conv = ConversationFactory(customer=customer)
     for i in range(20):
         InteractionFactory(conversation=conv, occurred_at=timezone.now() - dt.timedelta(minutes=i))
     invoice = make_invoice(customer, boss, [ticket_line(vendor), visa_line(), visa_line("100")])

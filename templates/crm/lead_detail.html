@@ -155,7 +155,6 @@
       <h2 class="mf-label" id="own-title">{% translate "Ownership" %}</h2>
       <dl class="mf-facts">
         <div class="mf-facts__full"><dt>{% translate "Owner" %}</dt><dd>{% if lead.owner %}{{ lead.owner }}{% else %}<span class="mf-chip mf-chip--warning">{% translate "Unassigned" %}</span>{% endif %}</dd></div>
-        <div><dt>{% translate "Branch" %}</dt><dd>{{ lead.branch }}</dd></div>
         <div><dt>{% translate "Source" %}</dt><dd>{{ lead.source }}</dd></div>
         {% if lead.referral_by %}<div class="mf-facts__full"><dt>{% translate "Referred by" %}</dt><dd>{{ lead.referral_by }}</dd></div>{% endif %}
       </dl>

@@ -28,27 +28,25 @@ def test_email_and_id_normalisation():
 
 
 @pytest.mark.django_db
-def test_single_match_links(branch):
-    existing = CustomerFactory(primary_phone="01711000000", branch=branch)
-    customer, created = get_or_create_from_contact(
-        ContactInfo(phone="+8801711000000"), None, branch
-    )
+def test_single_match_links():
+    existing = CustomerFactory(primary_phone="01711000000")
+    customer, created = get_or_create_from_contact(ContactInfo(phone="+8801711000000"), None)
     assert not created and customer == existing
 
 
 @pytest.mark.django_db
-def test_empty_values_never_match(branch):
+def test_empty_values_never_match():
     CustomerFactory(primary_phone="", email="")
     assert not find_matches(phone="", email="").customer_ids
 
 
 @pytest.mark.django_db
-def test_conflict_flags_and_never_merges(branch):
-    by_phone = CustomerFactory(primary_phone="01711000000", branch=branch)
-    other = CustomerFactory(primary_phone="01811000000", branch=branch)
+def test_conflict_flags_and_never_merges():
+    by_phone = CustomerFactory(primary_phone="01711000000")
+    other = CustomerFactory(primary_phone="01811000000")
     TravellerFactory(customer=other, passport_number="EB7654321")
     customer, created = get_or_create_from_contact(
-        ContactInfo(phone="01711000000", passport="eb 7654321"), None, branch
+        ContactInfo(phone="01711000000", passport="eb 7654321"), None
     )
     assert customer == by_phone and not created
     assert DuplicateFlag.objects.filter(status="OPEN", matched_on="PASSPORT").count() == 1
@@ -56,11 +54,10 @@ def test_conflict_flags_and_never_merges(branch):
 
 
 @pytest.mark.django_db
-def test_no_match_creates_unassigned_customer(branch):
+def test_no_match_creates_unassigned_customer():
     customer, created = get_or_create_from_contact(
         ContactInfo(name="New Contact", phone="01911000000", whatsapp_id="8801911000000"),
         None,
-        branch,
     )
     assert created and customer.owner is None
     assert customer.whatsapp_id == "8801911000000"

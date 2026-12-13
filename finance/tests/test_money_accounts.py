@@ -28,21 +28,18 @@ def test_name_is_unique_case_insensitive():
         ("CARD", "CARD"),
     ],
 )
-def test_matching_kind_is_accepted(kind, method, branch):
+def test_matching_kind_is_accepted(kind, method):
     account = MoneyAccountFactory(kind=kind)
-    assert money_account_for(account.pk, method, branch) == account
+    assert money_account_for(account.pk, method) == account
 
 
-def test_wrong_kind_inactive_or_other_branch_is_refused(branch, other_branch):
+def test_wrong_kind_or_inactive_is_refused():
     cash = MoneyAccountFactory(kind="CASH")
     with pytest.raises(DomainError) as err:
-        money_account_for(cash.pk, "BKASH", branch)
+        money_account_for(cash.pk, "BKASH")
     assert err.value.code == "ACCOUNT_METHOD_MISMATCH"
     inactive = MoneyAccountFactory(kind="CASH", is_active=False)
     with pytest.raises(DomainError):
-        money_account_for(inactive.pk, "CASH", branch)
-    ctg_only = MoneyAccountFactory(kind="CASH", branch=other_branch)
+        money_account_for(inactive.pk, "CASH")
     with pytest.raises(DomainError):
-        money_account_for(ctg_only.pk, "CASH", branch)
-    with pytest.raises(DomainError):
-        money_account_for(None, "CASH", branch)
+        money_account_for(None, "CASH")

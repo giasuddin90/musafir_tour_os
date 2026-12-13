@@ -29,7 +29,7 @@ def scoped_expense(request: HttpRequest, pk: Any, include_deleted: bool = False)
     manager = Expense.all_objects if include_deleted else Expense.objects
     return get_object_or_404(
         manager.visible_to(request.user).select_related(
-            "category", "paid_from", "branch", "owner", "invoice_line__invoice"
+            "category", "paid_from", "owner", "invoice_line__invoice"
         ),
         pk=pk,
     )
@@ -73,13 +73,12 @@ class ExpenseListView(ModulePermissionRequiredMixin, ListView):
         """Scoped and filtered."""
         g = self.request.GET
         manager = Expense.all_objects if g.get("deleted") else Expense.objects
-        qs = manager.visible_to(self.request.user).select_related("category", "paid_from", "branch")
+        qs = manager.visible_to(self.request.user).select_related("category", "paid_from")
         if g.get("deleted"):
             qs = qs.filter(deleted_at__isnull=False)
         for field, key in (
             ("spent_on__gte", "start"),
             ("spent_on__lte", "end"),
-            ("branch_id", "branch"),
             ("category_id", "category"),
             ("paid_from_id", "account"),
             ("owner_id", "owner"),
@@ -162,13 +161,11 @@ class ExpenseCreateView(ModulePermissionRequiredMixin, View):
             ).first()
             if booking:
                 initial["category"] = booking.pk
-        return self._render(
-            request, ExpenseForm(initial=initial, branch=request.user.branch), line=line
-        )
+        return self._render(request, ExpenseForm(initial=initial), line=line)
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Save."""
-        form = ExpenseForm(request.POST, request.FILES, branch=request.user.branch)
+        form = ExpenseForm(request.POST, request.FILES)
         duplicates = None
         if form.is_valid():
             d = form.cleaned_data

@@ -7,12 +7,11 @@ from messaging.models import ChannelAccount
 pytestmark = pytest.mark.django_db
 
 
-def test_channel_list_rows(client, superadmin, branch):
+def test_channel_list_rows(client, superadmin):
     wa = ChannelAccount.objects.create(
         channel="WHATSAPP",
         display_name="Main WhatsApp",
         external_id="109876543210",
-        branch=branch,
         env_prefix="WA_MAIN",
     )
     ChannelAccount.objects.create(
@@ -26,7 +25,7 @@ def test_channel_list_rows(client, superadmin, branch):
     assert '<span class="mono">WA_MAIN</span>' in html
     assert '<span class="mono">109876543210</span>' in html
     assert f"/webhooks/whatsapp/{wa.pk}/" in html
-    assert "First branch" in html
+    assert "First branch" not in html
     assert "Add channel" in html
     assert "Secrets stay in the server environment" in html
 

@@ -37,9 +37,9 @@ def test_margins_are_none_without_sales() -> None:
 
 
 def test_net_change_is_the_difference_from_the_comparison() -> None:
-    pl = ProfitAndLoss(figures("1000", "800", "50"), figures("900", "800", "200"), None, [], [])
+    pl = ProfitAndLoss(figures("1000", "800", "50"), figures("900", "800", "200"), [], [])
     assert pl.net_change == D("250")
-    worse = ProfitAndLoss(figures("900", "800", "200"), figures("1000", "800", "50"), None, [], [])
+    worse = ProfitAndLoss(figures("900", "800", "200"), figures("1000", "800", "50"), [], [])
     assert worse.net_change == D("-250")
 
 
@@ -113,7 +113,7 @@ def test_figure_title_names_the_figure_and_its_line(cats) -> None:
 
 
 @pytest.mark.django_db
-def test_drill_down_page_has_a_readable_title_and_keeps_the_branch(
+def test_drill_down_page_has_a_readable_title_and_keeps_the_period(
     client, accountant, cats, bank, time_machine
 ) -> None:
     from finance.services import record_expense

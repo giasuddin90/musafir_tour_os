@@ -75,7 +75,6 @@ class Invoice(UUIDModel, SoftDeleteModel, AuditedModel):
     lead = models.ForeignKey(
         "crm.Lead", null=True, blank=True, on_delete=models.PROTECT, related_name="invoices"
     )
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="invoices")
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_invoices"
     )

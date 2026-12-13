@@ -17,13 +17,12 @@ def exec_(make_user):
     return make_user(perms=PERMS, levels={Module.CRM: DataLevel.OWN})
 
 
-def make_lead(owner, branch, **extra):
+def make_lead(owner, **extra):
     fields = {
         "contact_name": "Rahim",
         "source_id": "PHONE",
         "service": "VISA",
         "owner": owner,
-        "branch": branch,
     }
     return Lead.objects.create(**{**fields, **extra})
 
@@ -36,10 +35,10 @@ def board_leads(response):
     }
 
 
-def test_cards_know_about_overdue_follow_ups(client, exec_, branch):
-    late = make_lead(exec_, branch, contact_name="Late")
-    soon = make_lead(exec_, branch, contact_name="Soon")
-    make_lead(exec_, branch, contact_name="None")
+def test_cards_know_about_overdue_follow_ups(client, exec_):
+    late = make_lead(exec_, contact_name="Late")
+    soon = make_lead(exec_, contact_name="Soon")
+    make_lead(exec_, contact_name="None")
     now = timezone.now()
     FollowUp.objects.create(lead=late, due_at=now - dt.timedelta(hours=3), assigned_to=exec_)
     FollowUp.objects.create(lead=soon, due_at=now + dt.timedelta(hours=3), assigned_to=exec_)
@@ -54,8 +53,8 @@ def test_cards_know_about_overdue_follow_ups(client, exec_, branch):
     assert response.content.decode().count("kanban__overdue") == 1
 
 
-def test_board_has_stage_bar_and_move_control(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_board_has_stage_bar_and_move_control(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     html = client.get("/leads/board/").content.decode()
     assert 'href="#col-NEW"' in html and 'href="#col-LOST"' in html

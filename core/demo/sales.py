@@ -78,7 +78,7 @@ def _payment_data(ctx: DemoContext, story: Story, amount: Decimal, day: dt.date)
     return {
         "amount": amount,
         "method": method,
-        "receiving_account": ctx.account(key, story.seller.branch),
+        "receiving_account": ctx.account(key),
         "reference": "" if method == "CASH" else ctx.reference("TRX" if key == "bkash" else "CBL"),
         "received_on": day,
     }

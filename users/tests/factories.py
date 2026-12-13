@@ -3,7 +3,6 @@
 import factory
 from django.contrib.auth.models import Group
 
-from company.tests.factories import BranchFactory
 from users.models import Role, StaffProfile, User
 
 
@@ -38,5 +37,4 @@ class StaffProfileFactory(factory.django.DjangoModelFactory):
         model = StaffProfile
 
     user = factory.SubFactory(UserFactory, staff_profile=None)
-    branch = factory.SubFactory(BranchFactory)
     designation = "Sales Executive"

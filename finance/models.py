@@ -20,14 +20,6 @@ class MoneyAccount(TimeStampedModel, AuditedModel):
 
     name = models.CharField(max_length=80)
     kind = models.CharField(max_length=10, choices=AccountKind.choices)
-    branch = models.ForeignKey(
-        "company.Branch",
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="money_accounts",
-        help_text="Empty = usable by every branch.",
-    )
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -89,7 +81,6 @@ class Expense(UUIDModel, SoftDeleteModel, AuditedModel):
         on_delete=models.PROTECT,
         related_name="expenses",
     )
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="expenses")
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_expenses"
     )
@@ -101,7 +92,6 @@ class Expense(UUIDModel, SoftDeleteModel, AuditedModel):
     class Meta:
         ordering = ["-spent_on", "-created_at"]
         permissions = [("view_profit_loss", "Can see the profit & loss statement")]
-        indexes = [models.Index(fields=["branch", "spent_on"], name="finance_exp_branch_day_idx")]
         constraints = [
             models.CheckConstraint(
                 condition=Q(amount__gt=0), name="finance_expense_amount_positive"

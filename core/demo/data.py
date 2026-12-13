@@ -304,14 +304,11 @@ REFUND_REASONS = [
 ]
 LEAVE_REASONS = ["Family event", "Fever", "Wedding in the family", "Personal work", "Holiday"]
 
-# Expenses: (category, branch code, day of month, low, high, method key, payees).
+# Expenses: (category, day of month, low, high, method key, payees).
 MONTHLY_EXPENSES = [
-    ("Office rent", "DHK", 1, 150000, 150000, "bank", ["Gulshan Properties Ltd"]),
-    ("Office rent", "CTG", 1, 55000, 55000, "bank", ["Agrabad Tower Management"]),
-    ("Internet & phone", "DHK", 5, 6500, 7200, "bank", ["Link3 Broadband", "Grameenphone"]),
-    ("Internet & phone", "CTG", 5, 3500, 4000, "bank", ["Link3 Broadband"]),
-    ("Utilities", "DHK", 9, 14000, 19500, "bkash", ["DESCO electricity", "Titas Gas"]),
-    ("Utilities", "CTG", 9, 6000, 9000, "bkash", ["BPDB electricity"]),
+    ("Office rent", 1, 150000, 150000, "bank", ["Gulshan Properties Ltd"]),
+    ("Internet & phone", 5, 6500, 7200, "bank", ["Link3 Broadband", "Grameenphone"]),
+    ("Utilities", 9, 14000, 19500, "bkash", ["DESCO electricity", "Titas Gas"]),
 ]
 # (category, times a month, low, high, method key, payees)
 RANDOM_EXPENSES = [

@@ -25,7 +25,7 @@ def test_create_without_opening(seller):
     assert v.vendor_balance(vendor).owed == 0
 
 
-def test_payment_refusals_and_no_branch_user(seller, customer, abc, make_user):
+def test_payment_refusals_and_user_without_staff_profile(seller, customer, abc, make_user):
     bank = MoneyAccountFactory(kind="BANK")
     assert codes(v.record_vendor_payment, abc, {"amount": "0"}, [], seller) == "AMOUNT_INVALID"
     inv = make_invoice(customer, seller, [ticket_line(abc)])
@@ -55,7 +55,7 @@ def test_payment_refusals_and_no_branch_user(seller, customer, abc, make_user):
         [],
         homeless,
     )
-    assert payment.branch is not None
+    assert payment.number.startswith("VPY-")
 
 
 def test_dues_with_openings_and_fully_paid_lines(seller, customer, abc):

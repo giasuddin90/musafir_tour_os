@@ -293,11 +293,6 @@ def create_loan(data: dict[str, Any], by_user: Any) -> Loan:
     first_due = data.get("first_due_date") or add_months(start, 1)
     if first_due < start:
         raise DomainError("DATE_INVALID", "The first instalment cannot be before the loan date.")
-    branch = data.get("branch") or getattr(by_user, "branch", None)
-    if branch is None:
-        from company.models import Branch
-
-        branch = Branch.objects.filter(is_active=True).first()
     loan = Loan.objects.create(
         number=_next_number(Loan, "number", f"LN-{start.year}-"),
         direction=data["direction"],
@@ -308,7 +303,6 @@ def create_loan(data: dict[str, Any], by_user: Any) -> Loan:
         first_due_date=first_due,
         instalments=count,
         account=data["account"],
-        branch=branch,
         note=data.get("note", ""),
         created_by=by_user,
     )
@@ -405,7 +399,6 @@ def record_instalment(
                 "paid_from": account,
                 "payee": loan.counterparty,
                 "note": f"Interest on {loan.number}, instalment #{instalment.number}.",
-                "branch": loan.branch,
             },
             by_user=by_user,
         )

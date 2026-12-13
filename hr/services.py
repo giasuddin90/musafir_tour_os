@@ -76,7 +76,7 @@ def active_employees(on: dt.date | None = None) -> Any:
     return (
         Employee.objects.filter(joined_on__lte=on)
         .filter(Q(status=EmploymentStatus.ACTIVE) | Q(left_on__gte=on))
-        .select_related("branch", "user", "reports_to")
+        .select_related("user", "reports_to")
     )
 
 
@@ -286,13 +286,11 @@ class DayRow:
     leave: LeaveRequest | None = None
 
 
-def attendance_board(day: dt.date, branch: Any = None) -> list[DayRow]:
+def attendance_board(day: dt.date) -> list[DayRow]:
     """Every active employee's status for `day` (missing records are worked out, not saved)."""
     from hr.constants import STATUS_TONE
 
     employees = active_employees(day)
-    if branch:
-        employees = employees.filter(branch=branch)
     records = {
         r.employee_id: r for r in AttendanceRecord.objects.filter(date=day, employee__in=employees)
     }
@@ -630,7 +628,6 @@ def calculate_payslip(employee: Employee, run: PayrollRun, pol: HRPolicy) -> dic
     advance = max(min(advance, room), ZERO)
     net = max(to_money(room - advance), ZERO)
     return {
-        "branch": employee.branch,
         "designation": employee.designation,
         "basic": employee.basic_salary,
         "allowances": employee.allowances,
@@ -668,7 +665,6 @@ def prepare_payroll(month: dt.date, by_user: Any) -> PayrollRun:
             Employee.objects.filter(joined_on__lte=end)
             .filter(Q(left_on__isnull=True) | Q(left_on__gte=start))
             .filter(Q(status=EmploymentStatus.ACTIVE) | Q(left_on__isnull=False))
-            .select_related("branch")
         )
         keep = []
         for employee in employees:
@@ -680,7 +676,7 @@ def prepare_payroll(month: dt.date, by_user: Any) -> PayrollRun:
 
 
 def approve_payroll(run: PayrollRun, paid_from: Any, by_user: Any) -> PayrollRun:
-    """Lock the run and book "Salaries & wages" expenses per branch so the P&L includes them."""
+    """Lock the run and book a "Salaries & wages" expense so the P&L includes it."""
     from finance.models import ExpenseCategory
     from finance.services import record_expense
 
@@ -694,17 +690,11 @@ def approve_payroll(run: PayrollRun, paid_from: Any, by_user: Any) -> PayrollRun
             "CATEGORY_MISSING",
             f'Create the active expense category "{SALARY_EXPENSE_CATEGORY}" first.',
         )
-    by_branch: dict[Any, Decimal] = defaultdict(lambda: ZERO)
-    branches = {}
-    for slip in run.payslips.select_related("branch"):
-        by_branch[slip.branch_id] += slip.salary_cost
-        branches[slip.branch_id] = slip.branch
+    amount = sum((slip.salary_cost for slip in run.payslips.all()), ZERO)
     label = f"{run.month:%B %Y} payroll"
     with transaction.atomic():
         expenses = []
-        for branch_id, amount in by_branch.items():
-            if amount <= 0:
-                continue
+        if amount > 0:
             expenses.append(
                 record_expense(
                     {
@@ -714,7 +704,6 @@ def approve_payroll(run: PayrollRun, paid_from: Any, by_user: Any) -> PayrollRun
                         "paid_from": paid_from,
                         "payee": label,
                         "note": f"Booked by HR when the {label} was approved.",
-                        "branch": branches[branch_id],
                     },
                     by_user=by_user,
                 )
@@ -801,7 +790,6 @@ def overview(today: dt.date | None = None) -> dict[str, Any]:
         "today": today,
         "board": board,
         "headcount": employees.count(),
-        "branch_count": employees.values("branch").distinct().count(),
         "present": len(present),
         "late": len(late),
         "away": len(away),
@@ -820,7 +808,7 @@ def overview(today: dt.date | None = None) -> dict[str, Any]:
 
 
 def employee_summary(today: dt.date | None = None) -> dict[str, Any]:
-    """Employee list strip: active headcount, branches, on leave today, no sign-in, monthly gross.
+    """Employee list strip: active headcount, on leave today, no sign-in, monthly gross.
 
     Calculated on every request (never stored). Gross is basic + allowances of active employees;
     the template shows it only to staff who may see salaries.
@@ -829,7 +817,6 @@ def employee_summary(today: dt.date | None = None) -> dict[str, Any]:
     active = Employee.objects.filter(status=EmploymentStatus.ACTIVE)
     figures = active.aggregate(
         active=Count("pk"),
-        branches=Count("branch", distinct=True),
         no_signin=Count("pk", filter=Q(user__isnull=True)),
         gross=Sum(F("basic_salary") + F("allowances")),
     )

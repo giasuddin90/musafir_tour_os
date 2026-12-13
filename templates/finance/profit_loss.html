@@ -3,7 +3,7 @@
 {% block title %}{% translate "Profit & loss" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
 {% block page_title %}{% translate "Profit & loss" %}{% endblock %}
-{% block page_meta %}<span class="mono">{{ pl.current.start|date:"j M Y" }} – {{ pl.current.end|date:"j M Y" }}</span>, {% if pl.branch %}{{ pl.branch }}{% else %}{% translate "all branches" %}{% endif %}{% endblock %}
+{% block page_meta %}<span class="mono">{{ pl.current.start|date:"j M Y" }} – {{ pl.current.end|date:"j M Y" }}</span>{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&amp;format=csv"><i class="bi bi-download" aria-hidden="true"></i> {% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:profit-loss-print' %}?{{ request.GET.urlencode }}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>{% endblock %}
 {% block content %}
 {% with c=pl.current p=pl.comparison %}

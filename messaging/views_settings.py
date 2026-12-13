@@ -1,7 +1,5 @@
 """Channel account settings (env prefix only; secrets stay in the environment)."""
 
-from typing import Any
-
 from django.utils.translation import gettext_lazy as _
 
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
@@ -34,10 +32,6 @@ class ChannelListView(SettingsListView):
     create_url_name = "messaging:channel-new"
     create_perm = "messaging.add_channelaccount"
     edit_url_name = "messaging:channel-edit"
-
-    def get_queryset(self) -> Any:
-        """With branch names."""
-        return super().get_queryset().select_related("branch")
 
 
 class _ChannelForm:

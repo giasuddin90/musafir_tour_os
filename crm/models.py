@@ -152,7 +152,6 @@ class Lead(UUIDModel, SoftDeleteModel, AuditedModel):
         on_delete=models.PROTECT,
         related_name="owned_leads",
     )
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="leads")
     assigned_at = models.DateTimeField(null=True, blank=True)
     first_response_at = models.DateTimeField(null=True, blank=True)
     loss_reason = models.ForeignKey(
@@ -250,20 +249,12 @@ class LossReason(TimeStampedModel, AuditedModel):
 
 
 class AssignmentRule(TimeStampedModel, AuditedModel):
-    """Assignment by service/branch; lowest priority number wins (research R10)."""
+    """Assignment by service; lowest priority number wins (research R10)."""
 
     name = models.CharField(max_length=100)
     priority = models.PositiveIntegerField(default=100)
     service = models.CharField(
         max_length=12, choices=LeadService.choices, blank=True, help_text="Blank = any"
-    )
-    branch = models.ForeignKey(
-        "company.Branch",
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="assignment_rules",
-        help_text="Empty = any branch",
     )
     strategy = models.CharField(max_length=12, choices=AssignmentStrategy.choices)
     pool = models.ManyToManyField(
@@ -292,7 +283,6 @@ class FollowUpQuerySet(SoftDeleteQuerySet):
 
     scope_module = Module.CRM
     owner_lookup = "assigned_to"
-    branch_lookup = "assigned_to__staff_profile__branch"
 
     def scope_q(self, user: Any) -> Q | None:
         """The assignee's scope, widened to follow-ups on leads the user may see."""

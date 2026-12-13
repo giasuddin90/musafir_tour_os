@@ -27,10 +27,10 @@ def _on_leave(employee, leave_types, hr_officer, start, end, approve=True):
 
 
 def test_employee_summary_counts_active_people(
-    now, make_user, make_employee, other_branch, leave_types, hr_officer
+    now, make_user, make_employee, leave_types, hr_officer
 ):
     linked = make_employee("Rafiq Ahmed", user=make_user(name="Rafiq"))
-    away = make_employee("Nadia Rahman", branch=other_branch, allowances=D("4000.50"))
+    away = make_employee("Nadia Rahman", allowances=D("4000.50"))
     make_employee("Old Hand", status=EmploymentStatus.LEFT, left_on=date(2026, 1, 31))
     _on_leave(away, leave_types, hr_officer, now, date(2026, 11, 25))
     _on_leave(linked, leave_types, hr_officer, date(2026, 11, 26), date(2026, 11, 26))
@@ -39,7 +39,6 @@ def test_employee_summary_counts_active_people(
 
     assert summary == {
         "active": 2,
-        "branches": 2,
         "on_leave": 1,
         "no_signin": 1,
         "gross": D("70000.50"),
@@ -49,7 +48,6 @@ def test_employee_summary_counts_active_people(
 def test_employee_summary_with_no_employees(now):
     assert services.employee_summary(now) == {
         "active": 0,
-        "branches": 0,
         "on_leave": 0,
         "no_signin": 0,
         "gross": D("0.00"),
@@ -91,34 +89,29 @@ def test_employee_list_tabs_default_to_active_with_counts(client, now, hr_office
     assert everyone.context["paginator"].count == 3
 
 
-def test_employee_list_tab_counts_follow_search_and_branch(
-    client, now, hr_officer, make_employee, other_branch
-):
+def test_employee_list_tab_counts_follow_search(client, now, hr_officer, make_employee):
     make_employee("Rafiq Ahmed")
-    make_employee("Rafiq Uddin", branch=other_branch)
+    make_employee("Rafiq Uddin")
     make_employee("Nadia Rahman")
     client.force_login(hr_officer)
 
-    response = client.get(reverse("hr:employee-list"), {"q": "rafiq", "branch": other_branch.pk})
+    response = client.get(reverse("hr:employee-list"), {"q": "uddin"})
     assert [e.full_name for e in response.context["page_obj"]] == ["Rafiq Uddin"]
     assert response.context["status_counts"] == {"active": 1, "left": 0, "all": 1}
 
 
-def test_employee_list_sign_in_filter_and_chips(
-    client, now, hr_officer, make_user, make_employee, branch
-):
+def test_employee_list_sign_in_filter_and_chips(client, now, hr_officer, make_user, make_employee):
     make_employee("Rafiq Ahmed", user=make_user(name="Rafiq"))
     make_employee("Nadia Rahman")
     client.force_login(hr_officer)
     url = reverse("hr:employee-list")
 
-    none = client.get(url, {"signin": "none", "branch": branch.pk, "q": "nad"})
+    none = client.get(url, {"signin": "none", "q": "nad"})
     assert [e.full_name for e in none.context["page_obj"]] == ["Nadia Rahman"]
     chips = dict(none.context["active_filters"])
-    assert chips["No sign-in"] == f"?branch={branch.pk}&q=nad"
-    assert chips["Dhaka"] == "?signin=none&q=nad"
-    assert chips["“nad”"] == f"?signin=none&branch={branch.pk}"
-    assert none.context["more_filters"] == 2
+    assert chips["No sign-in"] == "?q=nad"
+    assert chips["“nad”"] == "?signin=none"
+    assert none.context["more_filters"] == 1
 
     linked = client.get(url, {"signin": "linked"})
     assert [e.full_name for e in linked.context["page_obj"]] == ["Rafiq Ahmed"]

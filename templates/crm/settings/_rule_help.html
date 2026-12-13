@@ -1,9 +1,9 @@
 {% load i18n %}<aside class="card mf-card mb-0" aria-labelledby="rule-help-h"><div class="card-body">
   <h2 class="h6" id="rule-help-h">{% translate "How assignment rules work" %}</h2>
   <ul class="mf-settings-help">
-    <li>{% translate "Active rules are checked from the lowest priority number. The first rule whose service and branch match the lead picks the owner." %}</li>
-    <li>{% translate "Keep a last rule with no service and no branch, so every lead gets an owner." %}</li>
+    <li>{% translate "Active rules are checked from the lowest priority number. The first rule whose service matches the lead picks the owner." %}</li>
+    <li>{% translate "Keep a last rule with no service, so every lead gets an owner." %}</li>
     <li>{% translate "Manual leaves the lead unassigned for a manager to hand out." %}</li>
-    <li>{% translate "Response time counts working minutes only, from the branch’s working hours." %}</li>
+    <li>{% translate "Response time counts every minute from when the lead is assigned." %}</li>
   </ul>
 </div></aside>

@@ -169,7 +169,7 @@ class PaymentDetailView(ModulePermissionRequiredMixin, View):
         """Detail."""
         payment = get_object_or_404(
             Payment.objects.visible_to(request.user).select_related(
-                "customer", "receiving_account", "received_by", "branch"
+                "customer", "receiving_account", "received_by"
             ),
             pk=pk,
         )
@@ -203,14 +203,13 @@ class ReceiptPrintView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Print."""
         payment = get_object_or_404(
-            Payment.objects.visible_to(request.user).select_related("customer", "branch"), pk=pk
+            Payment.objects.visible_to(request.user).select_related("customer"), pk=pk
         )
         return render(
             request,
             "sales/print/receipt.html",
             {
                 "payment": payment,
-                "branch": payment.branch,
                 "allocations": payment.allocations.select_related("invoice"),
             },
         )
@@ -224,9 +223,7 @@ class RefundNotePrintView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Print (scope via the customer)."""
         payout = get_object_or_404(
-            CustomerRefundPayout.objects.select_related(
-                "customer", "branch", "refund__line__invoice"
-            ),
+            CustomerRefundPayout.objects.select_related("customer", "refund__line__invoice"),
             pk=pk,
         )
         allowed = (
@@ -243,7 +240,7 @@ class RefundNotePrintView(ModulePermissionRequiredMixin, View):
         return render(
             request,
             "sales/print/refund_note.html",
-            {"payout": payout, "branch": payout.branch},
+            {"payout": payout},
         )
 
 

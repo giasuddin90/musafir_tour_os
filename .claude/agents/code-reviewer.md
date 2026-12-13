@@ -108,7 +108,7 @@ Then the findings, grouped and most severe first. One block each, at most 15 (sa
 
 ```
 BLOCKER  sales/views.py:88 — InvoiceDetailView looks up the invoice with Invoice.objects.get(pk=…),
-         not visible_to(request.user), so sales staff can open other branches' invoices by URL.
+         not visible_to(request.user), so sales staff can open other people's invoices by URL.
          Fix: inherit ScopedObjectMixin (as InvoiceListView does) or use Invoice.objects.visible_to(user).
 
 SHOULD   finance/services.py:142 — record_expense updates MoneyAccount.balance with a Python read-modify-write

@@ -39,9 +39,7 @@ PICK_LIMIT = 20  # customers shown on the "Bill to" step
 def scoped_invoice(request: HttpRequest, pk: Any) -> Invoice:
     """An invoice inside the user's data level, else 404."""
     return get_object_or_404(
-        Invoice.objects.visible_to(request.user).select_related(
-            "customer", "branch", "owner", "lead"
-        ),
+        Invoice.objects.visible_to(request.user).select_related("customer", "owner", "lead"),
         pk=pk,
     )
 
@@ -73,8 +71,6 @@ class InvoiceListView(ModulePermissionRequiredMixin, ListView):
             qs = qs.filter(lines__service_type=g["service"]).distinct()
         if g.get("owner"):
             qs = qs.filter(owner_id=g["owner"])
-        if g.get("branch"):
-            qs = qs.filter(branch_id=g["branch"])
         if g.get("date_from"):
             qs = qs.filter(issue_date__gte=g["date_from"])
         if g.get("date_to"):
@@ -96,7 +92,7 @@ class InvoiceListView(ModulePermissionRequiredMixin, ListView):
         return (
             Invoice.objects.visible_to(self.request.user)
             .with_totals()
-            .select_related("customer", "owner", "branch")
+            .select_related("customer", "owner")
         )
 
     def _active_filters(self) -> list[tuple[str, str]]:
@@ -493,7 +489,7 @@ def print_context(invoice: Invoice) -> dict[str, Any]:
                 "travellers": list(line.travellers.all()),
             }
         )
-    return {"invoice": invoice, "totals": invoice.totals, "lines": lines, "branch": invoice.branch}
+    return {"invoice": invoice, "totals": invoice.totals, "lines": lines}
 
 
 class InvoiceShareView(ModulePermissionRequiredMixin, View):

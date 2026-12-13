@@ -74,7 +74,7 @@ class ConversationQuerySet(models.QuerySet):
         )
 
     def visible_to(self, user: Any) -> ConversationQuerySet:
-        """Own/team/branch/company like leads, plus unassigned ones for pick-up users (FR-019e)."""
+        """Own/team/company like leads, plus unassigned ones for pick-up users (FR-019e)."""
         from users.services import visible_scope
 
         if user is None or not user.is_authenticated:
@@ -83,10 +83,7 @@ class ConversationQuerySet(models.QuerySet):
         scope = visible_scope(user, Module.CRM)
         if scope.everything:
             return qs
-        if scope.branch_id is not None:
-            cond = Q(branch_id=scope.branch_id)
-        else:
-            cond = Q(derived_owner_id__in=list(scope.user_ids))
+        cond = Q(derived_owner_id__in=list(scope.user_ids))
         if user.has_perm("messaging.view_unassigned_conversation"):
             cond |= Q(derived_owner_id__isnull=True)
         return qs.filter(cond)

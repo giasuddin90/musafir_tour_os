@@ -121,7 +121,6 @@ def test_confirm_refusals(seller, customer):
     empty = Invoice.objects.create(
         customer=customer,
         owner=seller,
-        branch=customer.branch,
         issue_date=dt.date.today(),
         due_date=dt.date.today(),
     )
@@ -165,7 +164,7 @@ def test_vendor_cost_rules(seller, customer, abc, make_user):
     assert codes(s.set_vendor_cost, line, abc, "1", "", None, seller) == "CANCELLED"
 
 
-def test_payment_refusals_and_duplicates(seller, customer, cash, make_user, branch):
+def test_payment_refusals_and_duplicates(seller, customer, cash, make_user):
     from customers.services import create_opening_balance
     from customers.tests.factories import CustomerFactory
 
@@ -187,7 +186,7 @@ def test_payment_refusals_and_duplicates(seller, customer, cash, make_user, bran
         )
         == "ALLOCATION_REQUIRED"
     )
-    other = CustomerFactory(branch=branch)
+    other = CustomerFactory()
     foreign = make_invoice(other, seller, [visa_line("100")])
     assert (
         codes(
@@ -216,10 +215,6 @@ def test_payment_refusals_and_duplicates(seller, customer, cash, make_user, bran
         )
         == "ALLOCATION_TOO_HIGH"
     )
-    nobody = make_user()
-    nobody.staff_profile.delete()
-    nobody = type(nobody).objects.get(pk=nobody.pk)
-    assert s._branch_for(nobody, customer) == customer.branch
 
 
 def test_reissue_refusals_and_preview(seller, approver, customer, abc, cash):
@@ -331,9 +326,7 @@ def test_overdue_notifications_and_lists(seller, customer, time_machine):
     time_machine.move_to("2026-11-24 10:00 +06:00")
     from crm.models import Lead
 
-    lead = Lead.objects.create(
-        customer=customer, source_id="PHONE", service="VISA", owner=seller, branch=customer.branch
-    )
+    lead = Lead.objects.create(customer=customer, source_id="PHONE", service="VISA", owner=seller)
     make_invoice(
         customer,
         seller,
@@ -544,7 +537,6 @@ def test_lead_sales_by_owner_sums_confirmed_invoices_per_lead_owner(seller, cust
             source_id="PHONE",
             service=service,
             owner=owner,
-            branch=customer.branch,
         )
         for service, owner in (("VISA", seller), ("TOUR", seller), ("HOTEL", other))
     ]

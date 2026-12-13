@@ -64,10 +64,10 @@ def test_stop_withdraws_consent_without_lead(post_webhook, wa_account):
     assert Interaction.objects.count() == 1
 
 
-def test_known_customer_is_linked(post_webhook, wa_account, branch):
+def test_known_customer_is_linked(post_webhook, wa_account):
     from customers.tests.factories import CustomerFactory
 
-    existing = CustomerFactory(primary_phone="01711000001", branch=branch)
+    existing = CustomerFactory(primary_phone="01711000001")
     post_webhook(wa_account, load("whatsapp_text"))
     assert Lead.objects.get().customer == existing
     assert Customer.objects.count() == 1

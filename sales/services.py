@@ -65,10 +65,6 @@ def as_date(value: Any) -> dt.date | None:
     return parsed
 
 
-def _branch_for(by_user: Any, customer: Any) -> Any:
-    return getattr(by_user, "branch", None) or customer.branch
-
-
 def discount_percent(quantity: int, unit_price: Decimal, discount: Decimal) -> Decimal:
     """Discount as a percentage of the line price."""
     gross = Decimal(quantity) * unit_price
@@ -240,7 +236,7 @@ def save_draft(data: dict[str, Any], by_user: Any, invoice: Invoice | None = Non
     if not data.get("lines"):
         raise DomainError("NO_LINES", "Add at least one service.")
     if invoice is None:
-        invoice = Invoice(customer=customer, owner=by_user, branch=_branch_for(by_user, customer))
+        invoice = Invoice(customer=customer, owner=by_user)
     elif invoice.state != InvoiceState.DRAFT:
         raise DomainError("NOT_DRAFT", "Only drafts can be edited.", 409)
     issue = as_date(data.get("issue_date")) or timezone.localdate()
@@ -315,7 +311,7 @@ def confirm_invoice(
         if line.vendor_id and line.vendor_cost_due_date is None:
             line.vendor_cost_due_date = _vendor_due_date(line, invoice.issue_date)
         line.save(update_fields=["vat_amount", "vendor_cost_due_date", "updated_at"])
-    invoice.number = next_document_number(DocType.INVOICE, invoice.branch, invoice.issue_date)
+    invoice.number = next_document_number(DocType.INVOICE, invoice.issue_date)
     invoice.state = InvoiceState.CONFIRMED
     invoice.confirmed_at = timezone.now()
     invoice.confirmed_by = by_user
@@ -441,7 +437,6 @@ def record_payment(
     method = data.get("method") or CustomerPaymentMethod.CASH
     if amount <= 0:
         raise DomainError("AMOUNT_INVALID", "The amount must be more than zero.")
-    branch = _branch_for(by_user, customer)
     account = None
     reference = (data.get("reference") or "").strip()
     if method == CustomerPaymentMethod.CUSTOMER_CREDIT:
@@ -451,7 +446,6 @@ def record_payment(
         account = money_account_for(
             data.get("receiving_account_id") or getattr(data.get("receiving_account"), "pk", None),
             method,
-            branch,
         )
         if method in REFERENCE_REQUIRED and not reference:
             raise DomainError(
@@ -466,7 +460,7 @@ def record_payment(
         )
     received_on = as_date(data.get("received_on")) or timezone.localdate()
     payment = Payment.objects.create(
-        number=next_document_number(DocType.RECEIPT, branch, received_on),
+        number=next_document_number(DocType.RECEIPT, received_on),
         customer=customer,
         amount=amount,
         received_on=received_on,
@@ -474,7 +468,6 @@ def record_payment(
         receiving_account=account,
         reference=reference,
         received_by=by_user,
-        branch=branch,
     )
     for item in allocations:
         value = to_money(item["amount"])
@@ -1051,18 +1044,15 @@ def pay_out_customer_refund(
     if value > customer_credit(customer):
         raise DomainError("CREDIT_TOO_LOW", "That is more than the customer's credit.")
     method = data.get("method") or "CASH"
-    branch = _branch_for(by_user, customer)
     account = money_account_for(
         data.get("paying_account_id") or getattr(data.get("paying_account"), "pk", None),
         method,
-        branch,
     )
     paid_on = as_date(data.get("paid_on")) or timezone.localdate()
     payout = CustomerRefundPayout.objects.create(
-        number=next_document_number(DocType.REFUND_NOTE, branch, paid_on),
+        number=next_document_number(DocType.REFUND_NOTE, paid_on),
         refund=refund,
         customer=customer,
-        branch=branch,
         amount=value,
         paid_on=paid_on,
         method=method,
@@ -1451,12 +1441,10 @@ class FigureRow:
     url: str
 
 
-def _period_sources(start: dt.date, end: dt.date, branch: Any = None) -> dict[str, Any]:
+def _period_sources(start: dt.date, end: dt.date) -> dict[str, Any]:
     from django.db.models import F
 
     inv_filter: dict[str, Any] = {"invoice__deleted_at__isnull": True}
-    if branch is not None:
-        inv_filter["invoice__branch"] = branch
     lines = InvoiceLine.objects.filter(
         invoice__state=InvoiceState.CONFIRMED,
         invoice__issue_date__gte=start,
@@ -1500,11 +1488,11 @@ def _merge(target: dict[str, Decimal], source: dict[str, Decimal], sign: int = 1
         target[key] = target.get(key, ZERO) + sign * to_money(value)
 
 
-def sales_figures(start: dt.date, end: dt.date, branch: Any = None) -> SalesFigures:
+def sales_figures(start: dt.date, end: dt.date) -> SalesFigures:
     """Sales and vendor costs by service type, VAT note and vendor-cost-missing count (R23 table)."""
     from django.db.models import Sum
 
-    src = _period_sources(start, end, branch)
+    src = _period_sources(start, end)
     sales: dict[str, Decimal] = {}
     costs: dict[str, Decimal] = {}
     _merge(sales, _group(src["lines"], "service_type", "net"))
@@ -1531,10 +1519,10 @@ def sales_figures(start: dt.date, end: dt.date, branch: Any = None) -> SalesFigu
 
 
 def sales_figure_rows(
-    figure: str, service_type: str | None, start: dt.date, end: dt.date, branch: Any = None
+    figure: str, service_type: str | None, start: dt.date, end: dt.date
 ) -> list[FigureRow]:
     """The rows behind one figure (drill-down); they add up to it (SC-009)."""
-    src = _period_sources(start, end, branch)
+    src = _period_sources(start, end)
     rows: list[FigureRow] = []
 
     def keep(st: str) -> bool:

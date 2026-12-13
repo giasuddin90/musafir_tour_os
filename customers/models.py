@@ -60,7 +60,6 @@ class Customer(UUIDModel, SoftDeleteModel, AuditedModel):
         on_delete=models.PROTECT,
         related_name="owned_customers",
     )
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="customers")
     merged_into = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="merged_customers"
     )

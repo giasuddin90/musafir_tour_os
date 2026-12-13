@@ -12,12 +12,11 @@ class ScopedQuerySet(models.QuerySet):
     """QuerySet whose rows are filtered by the user's data level for `scope_module`.
 
     Subclasses set `scope_module` (a `core.constants.Module` value) and may override
-    `owner_lookup` / `branch_lookup` when the owner or branch lives on a related row.
+    `owner_lookup` when the owner lives on a related row.
     """
 
     scope_module: str = ""
     owner_lookup: str = "owner"
-    branch_lookup: str = "branch"
 
     def scope_q(self, user: Any) -> Q | None:
         """Return the Q object for the user's scope, or None when the user sees everything."""
@@ -26,8 +25,6 @@ class ScopedQuerySet(models.QuerySet):
         scope = visible_scope(user, self.scope_module)
         if scope.everything:
             return None
-        if scope.branch_id is not None:
-            return Q(**{f"{self.branch_lookup}_id": scope.branch_id})
         return Q(**{f"{self.owner_lookup}_id__in": list(scope.user_ids)})
 
     def visible_to(self, user: Any) -> Self:

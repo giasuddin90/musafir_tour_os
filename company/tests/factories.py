@@ -2,17 +2,7 @@
 
 import factory
 
-from company.models import Branch, MessageTemplate
-
-
-class BranchFactory(factory.django.DjangoModelFactory):
-    class Meta:
-        model = Branch
-        django_get_or_create = ("code",)
-
-    name = factory.Sequence(lambda n: f"Branch {n}")
-    code = factory.Sequence(lambda n: "B" + "".join(chr(65 + int(d)) for d in f"{n:02d}"))
-    address = "House 1, Road 2, Dhaka"
+from company.models import MessageTemplate
 
 
 class MessageTemplateFactory(factory.django.DjangoModelFactory):

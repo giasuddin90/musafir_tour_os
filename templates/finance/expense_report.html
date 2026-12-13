@@ -3,7 +3,7 @@
 {% block title %}{% translate "Expense report" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
 {% block page_title %}{% translate "Expense report" %}{% endblock %}
-{% block page_meta %}<span class="mono">{{ report.start|date:"j M Y" }} – {{ report.end|date:"j M Y" }}</span>, {% if branch %}{{ branch }}{% else %}{% translate "all branches" %}{% endif %}{% endblock %}
+{% block page_meta %}<span class="mono">{{ report.start|date:"j M Y" }} – {{ report.end|date:"j M Y" }}</span>{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&amp;format=csv"><i class="bi bi-download" aria-hidden="true"></i> {% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:expense-report-print' %}?{{ request.GET.urlencode }}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>{% endblock %}
 {% block content %}
 <div class="mf-stack">

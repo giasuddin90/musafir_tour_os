@@ -44,7 +44,6 @@ class EmployeeForm(BootstrapModelForm):
             "full_name",
             "user",
             "designation",
-            "branch",
             "reports_to",
             "mobile",
             "email",

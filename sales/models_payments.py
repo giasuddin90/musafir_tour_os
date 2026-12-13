@@ -41,7 +41,6 @@ class Payment(UUIDModel, AuditedModel):
     received_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="received_payments"
     )
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="payments")
     share_token_issued_at = models.DateTimeField(null=True, blank=True)
 
     objects = PaymentQuerySet.as_manager()
@@ -103,10 +102,6 @@ class CustomerRefundPayout(UUIDModel, AuditedModel):
     )
     customer = models.ForeignKey(
         "customers.Customer", on_delete=models.PROTECT, related_name="refund_payouts"
-    )
-    # The branch that numbered the refund note and paid it out; printed in its header.
-    branch = models.ForeignKey(
-        "company.Branch", on_delete=models.PROTECT, related_name="refund_payouts"
     )
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     paid_on = models.DateField()

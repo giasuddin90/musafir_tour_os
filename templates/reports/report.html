@@ -3,7 +3,7 @@
 {% block title %}{{ report.name }} · {% translate "Reports" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/reports.css' %}">{% endblock %}
 {% block page_title %}{% translate "Reports" %}{% endblock %}
-{% block page_meta %}RP-01 · {% if filters.branch %}{{ filters.branch }}{% else %}{% translate "all branches" %}{% endif %}{% endblock %}
+{% block page_meta %}RP-01{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ query }}{% if query %}&amp;{% endif %}format=xlsx"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> {% translate "Export Excel" %}</a><a class="btn btn-primary" href="{% url 'reports:print' report.key %}?{{ query }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {% translate "Download PDF" %}</a>{% endblock %}
 {% block content %}
 <div class="mf-stack">
@@ -44,7 +44,6 @@
         <div class="mf-field rp-filters__date"><label class="form-label" for="rp-s">{% translate "From" %}</label><input class="form-control" type="date" id="rp-s" name="start" value="{% if period == 'custom' %}{{ filters.start|date:'Y-m-d' }}{% endif %}"></div>
         {% endif %}
         <div class="mf-field rp-filters__date"><label class="form-label" for="rp-e">{% if report.periodic %}{% translate "To" %}{% else %}{% translate "As of" %}{% endif %}</label><input class="form-control" type="date" id="rp-e" name="end" value="{% if period == 'custom' or not report.periodic and request.GET.end %}{{ filters.end|date:'Y-m-d' }}{% endif %}"></div>
-        {% if "branch" in usable %}<div class="mf-field"><label class="form-label" for="rp-b">{% translate "Branch" %}</label><select class="form-select" id="rp-b" name="branch"><option value="">{% translate "All branches" %}</option>{% for b in branches %}<option value="{{ b.pk }}"{% if filters.branch.pk == b.pk %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>{% endif %}
         {% if "service" in usable %}<div class="mf-field"><label class="form-label" for="rp-sv">{% translate "Service" %}</label><select class="form-select" id="rp-sv" name="service"><option value="">{% translate "All services" %}</option>{% for v, l in services %}<option value="{{ v }}"{% if filters.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>{% endif %}
         {% if "employee" in usable %}<div class="mf-field"><label class="form-label" for="rp-em">{% translate "Employee" %}</label><select class="form-select" id="rp-em" name="employee"><option value="">{% translate "Everyone" %}</option>{% for u in employees %}<option value="{{ u.pk }}"{% if filters.employee.pk == u.pk %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>{% endif %}
         <div class="rp-filters__actions">
@@ -96,7 +95,7 @@
       {% else %}
       <div class="card mf-card rp-empty">
         {% if request.GET %}
-        {% include "includes/empty_state.html" with icon="funnel" text=_("No figures match these filters. Try a longer period or another branch.") %}
+        {% include "includes/empty_state.html" with icon="funnel" text=_("No figures match these filters. Try a longer period or another service.") %}
         <a class="btn btn-outline-secondary btn-sm" href="{% url 'reports:report' report.key %}">{% translate "Reset filters" %}</a>
         {% else %}
         {% include "includes/empty_state.html" with icon="bar-chart-line" text=_("Nothing to report for this period yet. Figures appear here as invoices, payments and bookings are recorded.") %}

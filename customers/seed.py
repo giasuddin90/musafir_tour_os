@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from company.models import Branch
 from customers.models import Customer, Traveller
 from users.models import User
 
@@ -21,7 +20,6 @@ def seed(context: dict[str, Any], stdout: Any) -> None:
         primary_phone="01712345678",
         email="rahman.family@example.com",
         owner=owner,
-        branch=Branch.objects.get(code="DHK"),
         city="Dhaka",
     )
     Traveller.objects.create(

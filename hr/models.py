@@ -75,7 +75,6 @@ class Employee(UUIDModel, SoftDeleteModel, AuditedModel):
         related_name="employee",
     )
     designation = models.CharField(max_length=100)
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="employees")
     reports_to = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="direct_reports"
     )
@@ -344,7 +343,6 @@ class Payslip(TimeStampedModel):
 
     run = models.ForeignKey(PayrollRun, on_delete=models.CASCADE, related_name="payslips")
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="payslips")
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="+")
     designation = models.CharField(max_length=100)
     basic = models.DecimalField(max_digits=12, decimal_places=2)
     allowances = models.DecimalField(max_digits=12, decimal_places=2)

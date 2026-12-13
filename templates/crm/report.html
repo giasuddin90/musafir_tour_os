@@ -3,7 +3,7 @@
 {% block title %}{% translate "CRM report" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/crm.css' %}">{% endblock %}
 {% block page_title %}{% translate "CRM report" %}{% endblock %}
-{% block page_meta %}<span class="mono">{{ report.filters.start|date:"j M Y" }} – {{ report.filters.end|date:"j M Y" }}</span>, {% if report.filters.branch %}{{ report.filters.branch }}{% else %}{% translate "all branches" %}{% endif %}{% endblock %}
+{% block page_meta %}<span class="mono">{{ report.filters.start|date:"j M Y" }} – {{ report.filters.end|date:"j M Y" }}</span>{% endblock %}
 {% block content %}
 <div class="mf-stack crm-report">
   <p class="mf-lede">{% translate "How leads are moving and how each salesperson is doing. Open a figure to see the leads or follow-ups behind it." %}</p>

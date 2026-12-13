@@ -41,12 +41,10 @@ def approver(make_user):
 
 
 @pytest.fixture
-def customer(branch, seller):
+def customer(seller):
     from customers.tests.factories import CustomerFactory
 
-    return CustomerFactory(
-        name="Rahman Family", branch=branch, owner=seller, email="rahman@example.com"
-    )
+    return CustomerFactory(name="Rahman Family", owner=seller, email="rahman@example.com")
 
 
 @pytest.fixture

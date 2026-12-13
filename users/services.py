@@ -22,11 +22,10 @@ LOCK_WINDOW_SECONDS = 15 * 60
 
 @dataclass(frozen=True)
 class DataScope:
-    """What a user sees in a module: everything, one branch, or a set of owners."""
+    """What a user sees in a module: everything, or a set of owners."""
 
     level: str
     user_ids: frozenset[int] = field(default_factory=frozenset)
-    branch_id: int | None = None
 
     @property
     def everything(self) -> bool:
@@ -80,11 +79,6 @@ def visible_scope(user: Any, module: str) -> DataScope:
     level = data_level(user, module)
     if level == DataLevel.COMPANY:
         return DataScope(level)
-    if level == DataLevel.BRANCH:
-        branch = user.branch
-        if branch is not None:
-            return DataScope(level, branch_id=branch.pk)
-        return DataScope(DataLevel.OWN, user_ids=frozenset({user.pk}))
     if level == DataLevel.TEAM:
         return DataScope(level, user_ids=frozenset(team_user_ids(user)))
     return DataScope(DataLevel.OWN, user_ids=frozenset({user.pk}))
@@ -202,15 +196,13 @@ def can_deactivate(user: Any) -> list[str]:
     return reasons
 
 
-def active_users_with_perm(perm: str, branch: Any = None) -> list[Any]:
-    """Active users holding `app_label.codename` (optionally in one branch), for notifications."""
+def active_users_with_perm(perm: str) -> list[Any]:
+    """Active users holding `app_label.codename`, for notifications."""
     app_label, codename = perm.split(".")
     User = get_user_model()
     qs = User.objects.filter(is_active=True).filter(
         role__group__permissions__codename=codename,
         role__group__permissions__content_type__app_label=app_label,
     )
-    if branch is not None:
-        qs = qs.filter(staff_profile__branch=branch)
     supers = User.objects.filter(is_active=True, is_superuser=True)
     return list({u.pk: u for u in list(qs.distinct()) + list(supers)}.values())

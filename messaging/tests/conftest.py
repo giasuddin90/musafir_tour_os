@@ -41,21 +41,17 @@ def meta_env(monkeypatch):
 
 
 @pytest.fixture
-def wa_account(db, branch):
+def wa_account(db):
     from messaging.tests.factories import ChannelAccountFactory
 
-    return ChannelAccountFactory(
-        channel="WHATSAPP", env_prefix="WA_MAIN", external_id="PHONE_ID", branch=branch
-    )
+    return ChannelAccountFactory(channel="WHATSAPP", env_prefix="WA_MAIN", external_id="PHONE_ID")
 
 
 @pytest.fixture
-def fb_account(db, branch):
+def fb_account(db):
     from messaging.tests.factories import ChannelAccountFactory
 
-    return ChannelAccountFactory(
-        channel="MESSENGER", env_prefix="FB_MAIN", external_id="PAGE_ID", branch=branch
-    )
+    return ChannelAccountFactory(channel="MESSENGER", env_prefix="FB_MAIN", external_id="PAGE_ID")
 
 
 @pytest.fixture

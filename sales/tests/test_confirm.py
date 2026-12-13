@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 
 def test_worked_example(seller, customer, abc):
     inv = make_invoice(customer, seller, [ticket_line(abc), visa_line()])
-    assert inv.number.startswith("INV-DHK-") and inv.state == "CONFIRMED"
+    assert inv.number.startswith(f"INV-{inv.issue_date.year}-") and inv.state == "CONFIRMED"
     assert inv.totals.total == D("83000")
     profits = sorted(line.amounts.profit for line in inv.lines.all())
     assert profits == [D("3000"), D("8000")]
@@ -32,9 +32,7 @@ def test_vat_snapshot_and_lead_won(seller, customer, abc, make_user):
     from company.services import clear_settings_cache
 
     clear_settings_cache()
-    lead = Lead.objects.create(
-        customer=customer, source_id="PHONE", service="VISA", owner=seller, branch=customer.branch
-    )
+    lead = Lead.objects.create(customer=customer, source_id="PHONE", service="VISA", owner=seller)
     inv = make_invoice(customer, seller, [visa_line("10000")], lead=lead)
     assert inv.vat_applies and inv.vat_rate_snapshot == D("15.00")
     assert inv.totals.vat_amount == D("1500.00") and inv.totals.total == D("11500.00")
@@ -49,10 +47,10 @@ def test_vendor_cost_missing_notifies(seller, customer, abc, make_user):
     assert Notification.objects.filter(user=vendor_manager, kind="VENDOR_COST_MISSING").exists()
 
 
-def test_save_and_send_needs_contact(seller, branch, abc):
+def test_save_and_send_needs_contact(seller, abc):
     from customers.tests.factories import CustomerFactory
 
-    nobody = CustomerFactory(primary_phone="", email="", branch=branch)
+    nobody = CustomerFactory(primary_phone="", email="")
     draft = save_draft({"customer": nobody, "lines": [visa_line()]}, seller)
     with pytest.raises(DomainError) as err:
         confirm_invoice(draft, seller, send_via=["EMAIL"])
@@ -73,7 +71,7 @@ def test_save_and_receive_payment_in_one_step(seller, customer, abc, cash):
         draft, seller, payment={"amount": "83000", "method": "CASH", "receiving_account": cash}
     )
     assert inv.totals.status == "PAID"
-    assert payment.number.startswith("RCP-DHK-")
+    assert payment.number.startswith(f"RCP-{payment.received_on.year}-")
 
 
 def test_seller_without_cost_permission_leaves_cost_missing(make_user, customer, abc):

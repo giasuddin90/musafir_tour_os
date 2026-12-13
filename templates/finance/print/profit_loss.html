@@ -5,12 +5,11 @@
 {% block body_class %}print-body{% endblock %}
 {% block shell %}<main id="main" class="print-page">
   {% url 'finance:profit-loss' as pl_url %}{% with back_url=pl_url|add:"?"|add:request.GET.urlencode %}{% include "sales/print/_toolbar.html" with back_label=_("Back to profit & loss") %}{% endwith %}
-  {% include "includes/company_header.html" with doc_title=_("Profit & loss") branch=pl.branch %}
+  {% include "includes/company_header.html" with doc_title=_("Profit & loss") %}
   {% with c=pl.current p=pl.comparison %}
   <dl class="doc-facts fin-print-facts">
     <div><dt>{% translate "Period" %}</dt><dd class="doc-num">{{ c.start|date:"j M Y" }} – {{ c.end|date:"j M Y" }}</dd></div>
     <div><dt>{% translate "Compared with" %}</dt><dd class="doc-num">{{ p.start|date:"j M Y" }} – {{ p.end|date:"j M Y" }}</dd></div>
-    <div><dt>{% translate "Branch" %}</dt><dd>{% if pl.branch %}{{ pl.branch }}{% else %}{% translate "All branches" %}{% endif %}</dd></div>
     <div><dt>{% translate "Printed" %}</dt><dd class="doc-num">{% now "j M Y, g:i a" %}</dd></div>
   </dl>
   {% endwith %}

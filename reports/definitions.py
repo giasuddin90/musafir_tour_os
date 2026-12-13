@@ -1,6 +1,6 @@
 """Standard reports (FR-069). Each report reads live, permission-scoped data and returns a `Result`.
 
-Every report takes the same `Filters` (FR-070: date range, branch, service, employee); a report ignores the
+Every report takes the same `Filters` (FR-070: date range, service, employee); a report ignores the
 filters it cannot apply and says so in `Result.ignored`.
 """
 
@@ -27,11 +27,10 @@ SERVICE_LABELS = dict(ServiceType.choices)
 
 @dataclass
 class Filters:
-    """What the user picked; `branch` / `employee` are model instances or None."""
+    """What the user picked; `employee` is a user or None."""
 
     start: dt.date
     end: dt.date
-    branch: Any = None
     service: str = ""
     employee: Any = None
     label: str = ""
@@ -77,7 +76,7 @@ class ReportDef:
     perms: tuple[str, ...]
     periodic: bool
     build: Callable[[Any, Filters], Result]
-    filters: tuple[str, ...] = ("branch", "service", "employee")
+    filters: tuple[str, ...] = ("service", "employee")
     # Sidebar items (features.json keys) the report reads from: it hides while any is off.
     pages: tuple[str, ...] = ()
 
@@ -127,8 +126,6 @@ def _invoices(user: Any, f: Filters) -> Any:
     from sales.models import Invoice
 
     qs = Invoice.objects.visible_to(user).filter(state=InvoiceState.CONFIRMED)
-    if f.branch:
-        qs = qs.filter(branch=f.branch)
     if f.employee:
         qs = qs.filter(owner=f.employee)
     return qs
@@ -211,9 +208,7 @@ def sales_by_service(user: Any, f: Filters) -> Result:
         if can_cost:
             profit = to_money(d["sales"] - d["cost"])
             cells += [to_money(d["cost"]), profit, pct(profit, d["sales"])]
-        url = "/invoices/?" + _qs(
-            service=service, date_from=f.start, date_to=f.end, branch=getattr(f.branch, "pk", "")
-        )
+        url = "/invoices/?" + _qs(service=service, date_from=f.start, date_to=f.end)
         rows.append(Row(cells, url))
     total: list[Any] = ["Total", _sum(rows, 1), _sum(rows, 2)]
     tiles = [("Sales", total[2], "money")]
@@ -372,8 +367,6 @@ def vendor_payables(user: Any, f: Filters) -> Result:
     due_week = ZERO
     for d in dues():
         line = d.line
-        if f.branch and line.invoice.branch_id != f.branch.pk:
-            continue
         if f.service and line.service_type != f.service:
             continue
         g = grouped.setdefault(
@@ -417,8 +410,6 @@ def _lead_scope(user: Any, f: Filters) -> Any:
     from crm.models import Lead
 
     qs = Lead.objects.visible_to(user)
-    if f.branch:
-        qs = qs.filter(branch=f.branch)
     if f.service:
         qs = qs.filter(service=f.service)
     if f.employee:
@@ -522,8 +513,6 @@ def visa_results(user: Any, f: Filters) -> Result:
     cases = ServiceCase.objects.visible_to(user).filter(
         service_type=ServiceType.VISA, created_at__date__gte=f.start, created_at__date__lte=f.end
     )
-    if f.branch:
-        cases = cases.filter(branch=f.branch)
     if f.employee:
         cases = cases.filter(Q(owner=f.employee) | Q(assigned_to=f.employee))
     data: dict[str, dict[str, Any]] = defaultdict(lambda: {"n": 0, "ok": 0, "no": 0, "days": []})
@@ -586,7 +575,7 @@ def customers(user: Any, f: Filters) -> Result:
         .order_by("-sales")
     )
     ids = [r["invoice__customer"] for r in per_customer]
-    invoices = _invoices(user, Filters(f.start, f.end, f.branch, "", f.employee))
+    invoices = _invoices(user, Filters(f.start, f.end, "", f.employee))
     firsts = dict(
         invoices.filter(customer_id__in=ids).values_list("customer").annotate(d=Min("issue_date"))
     )
@@ -613,8 +602,6 @@ def customers(user: Any, f: Filters) -> Result:
             )
         )
     scoped = Customer.objects.visible_to(user)
-    if f.branch:
-        scoped = scoped.filter(branch=f.branch)
     new = scoped.filter(created_at__date__gte=f.start, created_at__date__lte=f.end).count()
     cutoff = f.end - dt.timedelta(days=365)
     recent = invoices.filter(issue_date__gt=cutoff).values("customer")
@@ -661,11 +648,6 @@ def money_flow(user: Any, f: Filters) -> Result:
         4: Expense.objects.visible_to(user).filter(spent_on__range=(f.start, f.end)),
     }
     date_field = {1: "received_on", 2: "paid_on", 3: "paid_on", 4: "spent_on"}
-    if f.branch:
-        sources[1] = sources[1].filter(branch=f.branch)
-        sources[2] = sources[2].filter(branch=f.branch)
-        sources[3] = sources[3].filter(refund__line__invoice__branch=f.branch)
-        sources[4] = sources[4].filter(branch=f.branch)
     table: dict[dt.date, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO, ZERO, ZERO])
     for col, qs in sources.items():
         for day, amount in qs.order_by().values_list(date_field[col]).annotate(t=Sum("amount")):
@@ -783,8 +765,6 @@ def loans(user: Any, f: Filters) -> Result:
     from investments.models import Loan, LoanInstalment
 
     qs = Loan.objects.filter(start_date__lte=f.end)
-    if f.branch:
-        qs = qs.filter(branch=f.branch)
     rows = []
     paid_out = collected = ZERO
     for loan in qs.order_by("direction", "start_date"):
@@ -876,7 +856,7 @@ REPORTS: list[ReportDef] = [
         ("vendors.view_vendor", "sales.view_cost_price"),
         False,
         vendor_payables,
-        ("branch", "service"),
+        ("service",),
         pages=("vendors:dues",),
     ),
     ReportDef(
@@ -904,7 +884,7 @@ REPORTS: list[ReportDef] = [
         ("operations.view_servicecase",),
         True,
         visa_results,
-        ("branch", "employee"),
+        ("employee",),
         pages=("operations:case-list",),
     ),
     ReportDef(
@@ -923,7 +903,7 @@ REPORTS: list[ReportDef] = [
         ("finance.view_profit_loss",),
         True,
         money_flow,
-        ("branch",),
+        (),
         pages=("finance:profit-loss",),
     ),
     ReportDef(
@@ -942,7 +922,7 @@ REPORTS: list[ReportDef] = [
         ("investments.view_loan",),
         True,
         loans,
-        ("branch",),
+        (),
         pages=("investments:loan-list",),
     ),
 ]

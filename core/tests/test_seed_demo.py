@@ -163,9 +163,9 @@ def test_adds_a_period_of_business_through_the_services(demo_company: None) -> N
     first = invoices.order_by("issue_date").first()
     confirmed = AuditEntry.objects.filter(object_id=str(first.pk), action="CONFIRM").get()
     assert confirmed.created_at.astimezone(DHAKA).date() == first.issue_date
-    # Numbers are gapless: the counter equals the number of invoices of that branch and year.
+    # Numbers are gapless: the counter equals the number of invoices of that year.
     for seq in DocumentSequence.objects.filter(doc_type="INVOICE"):
-        count = Invoice.all_objects.filter(branch=seq.branch, number__contains="-2026-").count()
+        count = Invoice.all_objects.filter(number__contains="-2026-").count()
         assert seq.last_number == count
 
 

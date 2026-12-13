@@ -115,11 +115,9 @@ class EmployeeListView(ModulePermissionRequiredMixin, ListView):
     paginate_by = PAGE_SIZE
 
     def _filtered(self) -> Any:
-        """Search, branch and sign-in filters, but not status: the tabs count across statuses."""
+        """Search and sign-in filters, but not status: the tabs count across statuses."""
         g = self.request.GET
-        qs = Employee.objects.select_related("branch", "reports_to", "user")
-        if g.get("branch"):
-            qs = qs.filter(branch_id=g["branch"])
+        qs = Employee.objects.select_related("reports_to", "user")
         if g.get("signin") in SIGNIN_FILTERS:
             qs = qs.filter(user__isnull=SIGNIN_FILTERS[g["signin"]])
         q = (g.get("q") or "").strip()
@@ -142,8 +140,6 @@ class EmployeeListView(ModulePermissionRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Tabs, filter chips, the summary strip, and each row's leave today."""
-        from company.models import Branch
-
         ctx = super().get_context_data(**kwargs)
         today = timezone.localdate()
         page = ctx["page_obj"]
@@ -152,11 +148,9 @@ class EmployeeListView(ModulePermissionRequiredMixin, ListView):
         for row in rows:
             setattr(row, "leave_today", leaves.get(row.pk))
         page.object_list = rows
-        branches = list(Branch.objects.all())
-        labels = _employee_filter_labels(self.request.GET, branches)
+        labels = _employee_filter_labels(self.request.GET)
         ctx.update(
             {
-                "branches": branches,
                 "status": self.request.GET.get("status", EmploymentStatus.ACTIVE),
                 "status_counts": self._filtered().aggregate(
                     active=Count("pk", filter=Q(status=EmploymentStatus.ACTIVE)),
@@ -173,16 +167,13 @@ class EmployeeListView(ModulePermissionRequiredMixin, ListView):
         return ctx
 
 
-def _employee_filter_labels(params: Any, branches: list[Any]) -> list[tuple[str, str]]:
+def _employee_filter_labels(params: Any) -> list[tuple[str, str]]:
     """(label, query parameter) for each employee-list filter in use, shown as removable chips."""
     labels: list[tuple[str, str]] = []
     if params.get("signin") in SIGNIN_FILTERS:
         labels.append(
             (_("No sign-in") if params["signin"] == "none" else _("Sign-in linked"), "signin")
         )
-    if params.get("branch"):
-        name = next((b.name for b in branches if str(b.pk) == params["branch"]), params["branch"])
-        labels.append((name, "branch"))
     if (params.get("q") or "").strip():
         labels.append((f"“{params['q'].strip()}”", "q"))
     return labels
@@ -209,7 +200,6 @@ class EmployeeCreateView(ModulePermissionRequiredMixin, View):
                         "full_name": user.full_name,
                         "email": user.email,
                         "mobile": user.mobile,
-                        "branch": profile.branch_id if profile else None,
                         "designation": profile.designation if profile else "",
                     }
                 )
@@ -273,9 +263,7 @@ class EmployeeDetailView(ModulePermissionRequiredMixin, View):
 
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render the profile."""
-        employee = get_object_or_404(
-            Employee.objects.select_related("branch", "reports_to", "user"), pk=pk
-        )
+        employee = get_object_or_404(Employee.objects.select_related("reports_to", "user"), pk=pk)
         today = timezone.localdate()
         start, end = month_bounds(today)
         can_salary = request.user.has_perm("hr.view_salary")
@@ -415,18 +403,13 @@ class AttendanceView(ModulePermissionRequiredMixin, View):
     permission_required = "hr.view_attendancerecord"
 
     def _context(self, request: HttpRequest, day: dt.date) -> dict[str, Any]:
-        from company.models import Branch
-
-        branch = request.GET.get("branch") or ""
-        board = services.attendance_board(day, branch or None)
+        board = services.attendance_board(day)
         return {
             "day": day,
             "today": timezone.localdate(),
             "prev_day": day - dt.timedelta(days=1),
             "next_day": day + dt.timedelta(days=1),
             "board": board,
-            "branches": Branch.objects.all(),
-            "branch": branch,
             "row_statuses": ROW_STATUSES,
             "can_edit": request.user.has_perm("hr.add_attendancerecord")
             and day <= timezone.localdate(),
@@ -682,9 +665,9 @@ class PayrollDetailView(ModulePermissionRequiredMixin, View):
             {
                 "run": run,
                 "totals": run.totals(),
-                "payslips": run.payslips.select_related("employee", "branch"),
+                "payslips": run.payslips.select_related("employee"),
                 "accounts": _money_accounts(),
-                "expenses": run.expenses.select_related("branch"),
+                "expenses": run.expenses.all(),
                 "tones": STATUS_TONE,
                 "can_approve": request.user.has_perm("hr.approve_payroll"),
             },
@@ -753,7 +736,7 @@ class PayslipView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any, slip: int) -> HttpResponse:
         """Render."""
         payslip = get_object_or_404(
-            Payslip.objects.select_related("run", "employee", "branch"), pk=slip, run_id=pk
+            Payslip.objects.select_related("run", "employee"), pk=slip, run_id=pk
         )
         return render(request, "hr/payslip.html", _payslip_context(payslip))
 
@@ -875,7 +858,7 @@ class MyPayslipView(LoginRequiredMixin, View):
         if employee is None:
             raise Http404
         payslip = get_object_or_404(
-            Payslip.objects.select_related("run", "employee", "branch"),
+            Payslip.objects.select_related("run", "employee"),
             pk=pk,
             employee=employee,
             run__status=PayrollStatus.PAID,

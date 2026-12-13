@@ -11,7 +11,6 @@ from django.utils.functional import lazy
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
-from company.models import Branch
 from core.constants import DataLevel, Module
 from core.forms import BootstrapForm, BootstrapModelForm
 from users.models import Role, User
@@ -50,8 +49,7 @@ MODULE_APPS: dict[str, list[str]] = {
 LEVEL_HINTS = {
     DataLevel.OWN: _("only their own records"),
     DataLevel.TEAM: _("their records and those of people who report to them"),
-    DataLevel.BRANCH: _("every record in their branch"),
-    DataLevel.COMPANY: _("every record in every branch"),
+    DataLevel.COMPANY: _("every record in the company"),
 }
 # Columns of the permission matrix, in display order (Django's default model permissions).
 PERM_ACTIONS: list[tuple[str, Any]] = [
@@ -141,11 +139,8 @@ class ResetPasswordForm(BootstrapForm, NewPasswordMixin):
 
 
 class StaffUserForm(BootstrapModelForm):
-    """Create or edit a staff member with role, branch and reporting line."""
+    """Create or edit a staff member with role and reporting line."""
 
-    branch = forms.ModelChoiceField(
-        queryset=Branch.objects.filter(is_active=True), label=_("Branch")
-    )
     reports_to = forms.ModelChoiceField(
         queryset=User.objects.filter(is_active=True),
         required=False,
@@ -185,7 +180,6 @@ class StaffUserForm(BootstrapModelForm):
             if profile:
                 self.initial.update(
                     {
-                        "branch": profile.branch_id,
                         "reports_to": profile.reports_to_id,
                         "designation": profile.designation,
                     }

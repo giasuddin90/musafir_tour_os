@@ -28,14 +28,13 @@ class CrmReportView(ModulePermissionRequiredMixin, View):
         today = timezone.localdate()
         filters = reports.filters_from_query(request.GET, today)
         report = reports.build(request.user, filters)
-        # The standard reports take the same dates, branch and service (not the channel).
+        # The standard reports take the same dates and service (not the channel).
         report_query = urlencode(
             {
                 k: v
                 for k, v in {
                     "start": filters.start,
                     "end": filters.end,
-                    "branch": getattr(filters.branch, "pk", ""),
                     "service": filters.service,
                 }.items()
                 if v

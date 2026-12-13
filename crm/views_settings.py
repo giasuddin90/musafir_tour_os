@@ -30,7 +30,7 @@ class RuleListView(SettingsListView):
     title = _("Assignment rules")
     intro = _(
         "Who gets a new lead. Rules are checked from the lowest priority number; the first one "
-        "that matches the lead's service and branch picks the owner."
+        "that matches the lead's service picks the owner."
     )
     create_label = _("Add assignment rule")
     empty_text = _("No assignment rules yet. New leads stay unassigned until you add one.")
@@ -39,7 +39,6 @@ class RuleListView(SettingsListView):
         (_("Priority"), "priority"),
         (_("Name"), "name"),
         (_("Service"), "get_service_display"),
-        (_("Branch"), "branch"),
         (_("Strategy"), "get_strategy_display"),
         (_("Active"), "is_active"),
     ]
@@ -48,14 +47,8 @@ class RuleListView(SettingsListView):
     edit_url_name = "crm:rule-edit"
 
     def get_queryset(self) -> Any:
-        """With the branch and the size of each rule's staff pool."""
-        return (
-            super()
-            .get_queryset()
-            .select_related("branch")
-            .annotate(pool_size=Count("pool"))
-            .order_by("priority", "id")
-        )
+        """With the size of each rule's staff pool."""
+        return super().get_queryset().annotate(pool_size=Count("pool")).order_by("priority", "id")
 
 
 class _RuleForm:

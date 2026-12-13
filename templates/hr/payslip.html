@@ -6,7 +6,7 @@
 {% block shell %}<main id="main" class="print-page">
   {% if perms.hr.view_salary %}{% url 'hr:payroll-detail' run.pk as back_url %}{% translate "Back to payroll" as back_label %}{% else %}{% url 'hr:me' as back_url %}{% translate "Back to My HR" as back_label %}{% endif %}
   {% include "sales/print/_toolbar.html" with back_url=back_url back_label=back_label %}
-  {% include "includes/company_header.html" with doc_title=_("Payslip") doc_number=run.month|date:"F Y" branch=slip.branch %}
+  {% include "includes/company_header.html" with doc_title=_("Payslip") doc_number=run.month|date:"F Y" %}
 
   {% if run.status != "PAID" %}<p class="hr-slip__draft" role="note"><strong>{% translate "Not final." %}</strong> {% if run.status == "DRAFT" %}{% translate "This payroll is still a draft, so the figures can change until it is approved." %}{% else %}{% translate "This payroll is approved but not paid yet." %}{% endif %}</p>{% endif %}
 
@@ -14,7 +14,7 @@
     <div class="doc-party">
       <h2 class="doc-label">{% translate "Employee" %}</h2>
       <p class="doc-party__name">{{ slip.employee.full_name }}</p>
-      <p class="doc-party__line">{{ slip.designation }}, {{ slip.branch }}</p>
+      <p class="doc-party__line">{{ slip.designation }}</p>
       <p class="doc-party__line">{% translate "Employee ID" %} <span class="doc-num">{{ slip.employee.code }}</span></p>
       {% if slip.employee.bank_account %}<p class="doc-party__line">{% translate "Bank account" %} <span class="doc-num">{{ slip.employee.bank_account }}</span></p>{% endif %}
     </div>

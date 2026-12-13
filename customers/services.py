@@ -126,9 +126,7 @@ def preferred_match(result: MatchResult) -> Any:
 
 
 @transaction.atomic
-def get_or_create_from_contact(
-    contact: ContactInfo, owner: Any, branch: Any
-) -> tuple[Customer, bool]:
+def get_or_create_from_contact(contact: ContactInfo, owner: Any) -> tuple[Customer, bool]:
     """Link to the matching customer or create one; conflicts are flagged, never merged.
 
     `owner` may be None for an unassigned inbound contact (research R25).
@@ -169,7 +167,6 @@ def get_or_create_from_contact(
         whatsapp_id=contact.whatsapp_id,
         messenger_psid=contact.psid,
         owner=owner,
-        branch=branch,
     )
     if contact.passport or contact.nid:
         Traveller.objects.create(

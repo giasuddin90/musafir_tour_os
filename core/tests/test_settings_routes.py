@@ -6,8 +6,6 @@ pytestmark = pytest.mark.django_db
 ROUTES = [
     ("/settings/company/", "includes/settings_form.html"),
     ("/settings/preferences/", "includes/settings_form.html"),
-    ("/settings/branches/", "includes/settings_list.html"),
-    ("/settings/branches/new/", "includes/settings_form.html"),
     ("/settings/templates/", "includes/settings_list.html"),
     ("/settings/templates/new/", "includes/settings_form.html"),
     ("/settings/users/", "includes/settings_list.html"),
@@ -48,7 +46,13 @@ def test_super_admin_and_access_rule(client, superadmin, make_user, url, templat
     assert client.get(url).status_code == 302
 
 
-def test_create_rule_channel_service_account(client, superadmin, make_user, branch):
+@pytest.mark.parametrize("url", ["/settings/branches/", "/settings/branches/new/"])
+def test_branch_settings_are_gone(client, superadmin, url):
+    client.force_login(superadmin)
+    assert client.get(url).status_code == 404
+
+
+def test_create_rule_channel_service_account(client, superadmin, make_user):
     from crm.models import AssignmentRule, LossReason
     from finance.models import MoneyAccount
     from messaging.models import ChannelAccount

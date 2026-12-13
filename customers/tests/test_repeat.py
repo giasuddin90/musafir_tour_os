@@ -48,22 +48,22 @@ def people(make_user):
     return manager, exec_
 
 
-def test_listing_rules(people, branch, django_assert_max_num_queries):
+def test_listing_rules(people, django_assert_max_num_queries):
     manager, exec_ = people
     march = dt.date(2025, 3, 1)
-    rahman = CustomerFactory(name="Rahman Family", owner=exec_, branch=branch)
+    rahman = CustomerFactory(name="Rahman Family", owner=exec_)
     record_consent(rahman, "WHATSAPP", "GRANTED", "FORM")
     make_invoice(rahman, exec_, [umrah(dt.date(2025, 3, 5))])
     make_invoice(rahman, exec_, [umrah(dt.date(2025, 3, 20))])
-    managers = CustomerFactory(name="Manager Client", owner=manager, branch=branch)
+    managers = CustomerFactory(name="Manager Client", owner=manager)
     make_invoice(managers, manager, [umrah(dt.date(2025, 3, 10))])
-    refunded = CustomerFactory(name="Refunded", owner=exec_, branch=branch)
+    refunded = CustomerFactory(name="Refunded", owner=exec_)
     inv = make_invoice(refunded, exec_, [umrah(dt.date(2025, 3, 11))])
     [refund] = request_refund(
         [inv.lines.get()], {"reason": "x", "vendor_refund_amount": "0", "refund_charge": "0"}, exec_
     )
     approve_refund(refund, manager)
-    make_invoice(CustomerFactory(owner=exec_, branch=branch), exec_, [umrah(dt.date(2025, 4, 1))])
+    make_invoice(CustomerFactory(owner=exec_), exec_, [umrah(dt.date(2025, 4, 1))])
 
     rows = list(repeat_candidates("HAJJ_UMRAH", march, manager))
     assert {r.invoice.customer.name for r in rows} == {"Rahman Family", "Manager Client"}

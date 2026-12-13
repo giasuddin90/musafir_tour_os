@@ -21,7 +21,7 @@ BASE = [
 def owner(make_user):
     return make_user(
         perms=BASE + ["customers.view_identity_documents"],
-        levels={Module.CUSTOMERS: DataLevel.BRANCH},
+        levels={Module.CUSTOMERS: DataLevel.COMPANY},
     )
 
 
@@ -32,8 +32,8 @@ def upload(client, customer, name="passport.pdf", content=PDF, doc_type="PASSPOR
     )
 
 
-def test_upload_and_private_serving(client, owner, branch):
-    customer = CustomerFactory(owner=owner, branch=branch)
+def test_upload_and_private_serving(client, owner):
+    customer = CustomerFactory(owner=owner)
     client.force_login(owner)
     assert upload(client, customer).status_code == 302
     document = CustomerDocument.objects.get()
@@ -45,8 +45,8 @@ def test_upload_and_private_serving(client, owner, branch):
     assert AuditEntry.objects.count() == before  # viewing is not audited
 
 
-def test_rejects_bad_files(client, owner, branch):
-    customer = CustomerFactory(owner=owner, branch=branch)
+def test_rejects_bad_files(client, owner):
+    customer = CustomerFactory(owner=owner)
     client.force_login(owner)
     assert upload(client, customer, "x.pdf", b"MZ" * 20).status_code == 200
     assert (
@@ -55,13 +55,13 @@ def test_rejects_bad_files(client, owner, branch):
     assert not CustomerDocument.objects.exists()
 
 
-def test_identity_documents_hidden_and_numbers_masked(client, owner, make_user, branch):
-    customer = CustomerFactory(owner=owner, branch=branch)
+def test_identity_documents_hidden_and_numbers_masked(client, owner, make_user):
+    customer = CustomerFactory(owner=owner)
     TravellerFactory(customer=customer, passport_number="EB1234567")
     client.force_login(owner)
     upload(client, customer)
     document = CustomerDocument.objects.get()
-    support = make_user(perms=BASE, levels={Module.CUSTOMERS: DataLevel.BRANCH})
+    support = make_user(perms=BASE, levels={Module.CUSTOMERS: DataLevel.COMPANY})
     client.force_login(support)
     html = client.get(f"/customers/{customer.pk}/").content.decode()
     assert "EB1234567" not in html and "67" in html

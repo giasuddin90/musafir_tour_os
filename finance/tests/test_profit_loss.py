@@ -5,7 +5,6 @@ from decimal import Decimal as D
 
 import pytest
 
-from company.tests.factories import BranchFactory
 from finance.reports import company_net_profit, profit_and_loss, to_csv
 from finance.services import record_expense
 from sales.services import (
@@ -225,12 +224,11 @@ def test_vat_note_cost_missing_and_net_loss(
     assert csv_text.startswith("﻿") and "Net loss,-1000.00" in csv_text and "Period" in csv_text
 
 
-def test_branches_add_up_and_comparison(
+def test_sales_add_up_and_comparison(
     accountant, seller, customer, abc, cats, bank, time_machine, make_user
 ):
     time_machine.move_to("2026-11-20 10:00 +06:00")
-    ctg = BranchFactory(code="CTG")
-    ctg_seller = make_user(perms=["sales.add_invoice", "sales.view_cost_price"], user_branch=ctg)
+    other_seller = make_user(perms=["sales.add_invoice", "sales.view_cost_price"])
     make_invoice(
         customer,
         seller,
@@ -240,7 +238,7 @@ def test_branches_add_up_and_comparison(
     )
     make_invoice(
         customer,
-        ctg_seller,
+        other_seller,
         [ticket_line(abc)],
         issue_date=dt.date(2026, 11, 12),
         due_date=dt.date(2026, 11, 12),
@@ -253,10 +251,7 @@ def test_branches_add_up_and_comparison(
         due_date=dt.date(2026, 11, 7),
     )
     whole = profit_and_loss(*NOV, accountant).current
-    dhk = profit_and_loss(*NOV, accountant, branch=accountant.branch).current
-    ctg_pl = profit_and_loss(*NOV, accountant, branch=ctg).current
-    assert dhk.total_sales + ctg_pl.total_sales == whole.total_sales
-    assert dhk.net_profit + ctg_pl.net_profit == whole.net_profit
+    assert whole.total_sales == D("83100")
     custom = profit_and_loss(dt.date(2026, 11, 10), dt.date(2026, 11, 19), accountant)
     assert (custom.comparison.start, custom.comparison.end) == (
         dt.date(2026, 10, 31),

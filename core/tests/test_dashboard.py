@@ -20,9 +20,9 @@ NOW = dt.datetime(2026, 12, 10, 10, 0, tzinfo=DHAKA)
 CRM = ["crm.view_lead", "crm.view_followup"]
 
 
-def make_lead(owner, branch, **extra):
+def make_lead(owner, **extra):
     return Lead.objects.create(
-        contact_name="Rahim", source_id="PHONE", service="VISA", owner=owner, branch=branch, **extra
+        contact_name="Rahim", source_id="PHONE", service="VISA", owner=owner, **extra
     )
 
 
@@ -111,10 +111,10 @@ def test_quick_actions_hide_without_permission(client, make_user):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_pipeline_rows_show_each_stage_share_and_shade_by_progress(make_user, branch):
+def test_pipeline_rows_show_each_stage_share_and_shade_by_progress(make_user):
     user = make_user(perms=["crm.view_lead"], levels={Module.CRM: DataLevel.OWN})
     for stage in ("NEW", "NEW", "NEW", "FOLLOW_UP"):
-        make_lead(user, branch, stage=stage)
+        make_lead(user, stage=stage)
 
     pipeline = dashboard_context(user)["pipeline"]
     rows = {row["label"]: row for row in pipeline["rows"]}
@@ -133,9 +133,9 @@ def test_pipeline_rows_show_each_stage_share_and_shade_by_progress(make_user, br
 
 
 @time_machine.travel(NOW, tick=False)
-def test_attention_lists_only_items_above_zero(client, make_user, branch):
+def test_attention_lists_only_items_above_zero(client, make_user):
     user = make_user(perms=CRM, levels={Module.CRM: DataLevel.OWN})
-    lead = make_lead(user, branch)
+    lead = make_lead(user)
     FollowUp.objects.create(lead=lead, due_at=NOW - dt.timedelta(days=2), assigned_to=user)
 
     context = dashboard_context(user)
@@ -153,9 +153,9 @@ def test_attention_lists_only_items_above_zero(client, make_user, branch):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_follow_up_items_need_the_follow_up_permission(make_user, branch):
+def test_follow_up_items_need_the_follow_up_permission(make_user):
     user = make_user(perms=["crm.view_lead"], levels={Module.CRM: DataLevel.OWN})
-    lead = make_lead(user, branch, stage="CONTACTED")
+    lead = make_lead(user, stage="CONTACTED")
     FollowUp.objects.create(lead=lead, due_at=NOW - dt.timedelta(hours=1), assigned_to=user)
 
     context = dashboard_context(user)
@@ -164,12 +164,12 @@ def test_follow_up_items_need_the_follow_up_permission(make_user, branch):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_home_follow_ups_are_read_only_with_a_link_to_the_lead(client, make_user, branch):
+def test_home_follow_ups_are_read_only_with_a_link_to_the_lead(client, make_user):
     viewer = make_user(perms=CRM, levels={Module.CRM: DataLevel.OWN})
     editor = make_user(perms=[*CRM, "crm.change_followup"], levels={Module.CRM: DataLevel.OWN})
     for user in (viewer, editor):
         FollowUp.objects.create(
-            lead=make_lead(user, branch), due_at=NOW + dt.timedelta(hours=2), assigned_to=user
+            lead=make_lead(user), due_at=NOW + dt.timedelta(hours=2), assigned_to=user
         )
 
     client.force_login(viewer)

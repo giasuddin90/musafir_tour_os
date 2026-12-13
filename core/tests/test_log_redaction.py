@@ -23,7 +23,7 @@ def log_stream():
 
 def test_redact():
     assert "EB1234567" not in redact("passport EB1234567 and nid 1990123456789")
-    assert redact("invoice INV-DHK-2026-00001") == "invoice INV-DHK-2026-00001"
+    assert redact("invoice INV-2026-00001") == "invoice INV-2026-00001"
 
 
 def test_demo_flows_do_not_log_identity_numbers(client, make_user, log_stream, settings):

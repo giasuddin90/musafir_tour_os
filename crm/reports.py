@@ -27,7 +27,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
-from company.models import Branch
 from company.services import get_settings
 from core.constants import Module
 from core.dates import comparison_range, month_bounds
@@ -81,11 +80,10 @@ def format_minutes(minutes: float | None) -> str:
 
 @dataclass(frozen=True)
 class ReportFilters:
-    """What the user picked: a date range plus optional branch, service and channel."""
+    """What the user picked: a date range plus optional service and channel."""
 
     start: dt.date
     end: dt.date
-    branch: Any = None
     service: str = ""
     source: str = ""
 
@@ -107,7 +105,6 @@ class ReportFilters:
 
     def _url(self, name: str, extra: dict[str, Any]) -> str:
         params = {
-            "branch": getattr(self.branch, "pk", ""),
             "service": self.service,
             "source": self.source,
             **extra,
@@ -122,14 +119,11 @@ def filters_from_query(params: Any, today: dt.date) -> ReportFilters:
     start, end = _date(params.get("start")) or start, _date(params.get("end")) or end
     if end < start:
         start, end = end, start
-    branch_id = params.get("branch") or ""
-    branch = Branch.objects.filter(pk=branch_id).first() if branch_id.isdigit() else None
     service = params.get("service") or ""
     source = params.get("source") or ""
     return ReportFilters(
         start,
         end,
-        branch,
         service if service in LeadService.values else "",
         source if source and LeadSource.objects.filter(code=source).exists() else "",
     )
@@ -143,9 +137,8 @@ def _date(value: str | None) -> dt.date | None:
 
 
 def filter_choices() -> dict[str, Any]:
-    """Options for the branch, service and channel selects."""
+    """Options for the service and channel selects."""
     return {
-        "branches": Branch.objects.all(),
         "services": LeadService.choices,
         "sources": LeadSource.objects.values_list("code", "name"),
     }
@@ -361,8 +354,6 @@ def _in(prefix: str, start: dt.date, end: dt.date) -> Q:
 
 def _leads(user: Any, f: ReportFilters) -> Any:
     qs = Lead.objects.visible_to(user)
-    if f.branch is not None:
-        qs = qs.filter(branch=f.branch)
     if f.service:
         qs = qs.filter(service=f.service)
     if f.source:
@@ -428,20 +419,13 @@ def _totals(report: CrmReport, leads: Any) -> None:
 
 
 def _team(user: Any, f: ReportFilters) -> list[Any]:
-    """Active salespeople inside the user's CRM scope (and the branch filter)."""
+    """Active salespeople inside the user's CRM scope."""
     from users.services import active_users_with_perm, visible_scope
 
     scope = visible_scope(user, Module.CRM)
-    people = [p for p in active_users_with_perm(SELLER_PERM, f.branch) if not p.is_superuser]
+    people = [p for p in active_users_with_perm(SELLER_PERM) if not p.is_superuser]
     if scope.everything:
         return people
-    if scope.branch_id is not None:
-        allowed = set(
-            get_user_model()
-            .objects.filter(staff_profile__branch_id=scope.branch_id)
-            .values_list("pk", flat=True)
-        )
-        return [p for p in people if p.pk in allowed]
     return [p for p in people if p.pk in scope.user_ids]
 
 

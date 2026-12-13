@@ -20,15 +20,14 @@ def test_card_account_icon():
     assert MoneyAccount(kind="CARD").kind_icon == "credit-card"
 
 
-def test_account_list_rows(client, superadmin, branch):
+def test_account_list_rows(client, superadmin):
     MoneyAccountFactory(name="City Bank current", kind="BANK")
-    MoneyAccountFactory(name="Cash – Dhaka office", kind="CASH", branch=branch, is_active=False)
+    MoneyAccountFactory(name="Cash – office", kind="CASH", is_active=False)
     client.force_login(superadmin)
     response = client.get("/settings/money-accounts/")
     assert "finance/settings/_account_rows.html" in [t.name for t in response.templates]
     html = response.content.decode()
-    assert "Every branch" in html
-    assert str(branch) in html
+    assert "Cash – office" in html and "Every branch" not in html
     assert "bi-bank" in html
     assert "Add money account" in html
     assert "mf-status--inactive" in html
@@ -104,7 +103,7 @@ def test_account_form_wording(client, superadmin):
     response = client.get("/settings/money-accounts/new/")
     assert "finance/settings/_account_fields.html" in [t.name for t in response.templates]
     form = response.context["form"]
-    assert form.fields["branch"].empty_label == "Every branch"
+    assert "branch" not in form.fields
     assert form.fields["is_active"].label == "Active"
     html = response.content.decode()
     assert "Kind must match the payment method" in html

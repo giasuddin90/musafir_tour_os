@@ -1,4 +1,4 @@
-"""Company profile, branches, settings and message templates."""
+"""Company profile, settings and message templates."""
 
 from django.apps import AppConfig
 

@@ -6,10 +6,7 @@
     {% include "includes/form_field.html" with field=form.name %}
     {% include "includes/form_field.html" with field=form.priority %}
   </div>
-  <div class="mf-settings-form__pair">
-    {% include "includes/form_field.html" with field=form.service %}
-    {% include "includes/form_field.html" with field=form.branch %}
-  </div>
+  {% include "includes/form_field.html" with field=form.service %}
 </section>
 <section class="mf-settings-sec" aria-labelledby="sec-owner">
   <h2 class="mf-settings-sec__title" id="sec-owner">{% translate "Who gets them" %}</h2>

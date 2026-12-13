@@ -23,14 +23,12 @@ class ServiceCaseQuerySet(ScopedQuerySet):
     scope_module = Module.OPERATIONS
 
     def scope_q(self, user: Any) -> Q | None:
-        """Owner or assignee inside the user's people; branch level by case branch."""
+        """Owner or assignee inside the user's people."""
         from users.services import visible_scope
 
         scope = visible_scope(user, self.scope_module)
         if scope.everything:
             return None
-        if scope.branch_id is not None:
-            return Q(branch_id=scope.branch_id)
         ids = list(scope.user_ids)
         return Q(owner_id__in=ids) | Q(assigned_to_id__in=ids)
 
@@ -107,9 +105,6 @@ class ServiceCase(UUIDModel, AuditedModel):
         blank=True,
         on_delete=models.PROTECT,
         related_name="service_cases",
-    )
-    branch = models.ForeignKey(
-        "company.Branch", on_delete=models.PROTECT, related_name="service_cases"
     )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sold_cases"

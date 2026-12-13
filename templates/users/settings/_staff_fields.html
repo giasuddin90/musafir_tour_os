@@ -1,4 +1,4 @@
-{# Staff fields for includes/settings_form.html (fields_template): person, role and branch, sign-in. #}
+{# Staff fields for includes/settings_form.html (fields_template): person, role and reporting line, sign-in. #}
 {% load i18n %}
 <section class="mf-settings-sec" aria-labelledby="sec-person">
   <h2 class="mf-settings-sec__title" id="sec-person">{% translate "Person" %}</h2>
@@ -9,15 +9,12 @@
   </div>
 </section>
 <section class="mf-settings-sec" aria-labelledby="sec-role">
-  <h2 class="mf-settings-sec__title" id="sec-role">{% translate "Role and branch" %}</h2>
+  <h2 class="mf-settings-sec__title" id="sec-role">{% translate "Role and reporting line" %}</h2>
   <div class="mf-settings-form__pair">
     {% include "includes/form_field.html" with field=form.role %}
-    {% include "includes/form_field.html" with field=form.branch %}
-  </div>
-  <div class="mf-settings-form__pair">
     {% include "includes/form_field.html" with field=form.designation %}
-    {% include "includes/form_field.html" with field=form.reports_to %}
   </div>
+  {% include "includes/form_field.html" with field=form.reports_to %}
 </section>
 <section class="mf-settings-sec" aria-labelledby="sec-signin">
   <h2 class="mf-settings-sec__title" id="sec-signin">{% translate "Sign-in" %}</h2>

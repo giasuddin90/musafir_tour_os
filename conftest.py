@@ -34,22 +34,6 @@ def _isolated(settings: Any, tmp_path: Any) -> Any:
     cache.clear()
 
 
-@pytest.fixture
-def branch(db: Any) -> Any:
-    """The Dhaka branch."""
-    from company.tests.factories import BranchFactory
-
-    return BranchFactory(name="Dhaka", code="DHK")
-
-
-@pytest.fixture
-def other_branch(db: Any) -> Any:
-    """The Chattogram branch."""
-    from company.tests.factories import BranchFactory
-
-    return BranchFactory(name="Chattogram", code="CTG")
-
-
 def grant(user: Any, perms: Iterable[str]) -> None:
     """Add `app_label.codename` permissions to the user's role group."""
     group: Group = user.role.group
@@ -64,7 +48,7 @@ def grant(user: Any, perms: Iterable[str]) -> None:
 
 
 @pytest.fixture
-def make_user(db: Any, branch: Any) -> Any:
+def make_user(db: Any) -> Any:
     """Build a staff user with permissions and data levels: make_user(perms=[...], levels={...})."""
     from users.models import Role, RoleModuleScope
     from users.tests.factories import UserFactory
@@ -75,7 +59,6 @@ def make_user(db: Any, branch: Any) -> Any:
         perms: Iterable[str] = (),
         levels: dict[str, str] | None = None,
         *,
-        user_branch: Any = None,
         reports_to: Any = None,
         superuser: bool = False,
         name: str = "",
@@ -93,7 +76,6 @@ def make_user(db: Any, branch: Any) -> Any:
             is_superuser=superuser,
             is_staff=superuser,
             full_name=name or f"Staff {counter['n']}",
-            staff_profile__branch=user_branch or branch,
             staff_profile__reports_to=reports_to,
         )
         grant(user, perms)

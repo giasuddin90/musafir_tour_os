@@ -78,12 +78,6 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel, AuditedModel):
         """Return the first name."""
         return self.full_name.split(" ")[0] if self.full_name else self.email
 
-    @property
-    def branch(self) -> Any:
-        """The user's branch (None for users without a staff profile)."""
-        profile = getattr(self, "staff_profile", None)
-        return profile.branch if profile else None
-
 
 class Role(TimeStampedModel, AuditedModel):
     """A named set of module actions (its group) plus a data level per module."""
@@ -128,12 +122,11 @@ class RoleModuleScope(TimeStampedModel):
 
 
 class StaffProfile(TimeStampedModel, AuditedModel):
-    """Branch and reporting line of a staff member; `reports_to` defines TEAM."""
+    """Reporting line and designation of a staff member; `reports_to` defines TEAM."""
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="staff_profile"
     )
-    branch = models.ForeignKey("company.Branch", on_delete=models.PROTECT, related_name="staff")
     reports_to = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -144,7 +137,7 @@ class StaffProfile(TimeStampedModel, AuditedModel):
     designation = models.CharField(max_length=100, blank=True)
 
     def __str__(self) -> str:
-        return f"{self.user} ({self.branch.code})"
+        return str(self.user)
 
     def clean(self) -> None:
         """Refuse a reporting line that loops back to this user."""

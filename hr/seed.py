@@ -63,7 +63,6 @@ def _demo(stdout: Any) -> None:
                 "full_name": user.full_name,
                 "user": user,
                 "designation": user.staff_profile.designation or "Staff",
-                "branch": user.staff_profile.branch,
                 "email": user.email,
                 "joined_on": today.replace(year=today.year - 1, day=1),
                 "basic_salary": Decimal(basic),

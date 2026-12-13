@@ -53,9 +53,7 @@ def test_deactivation_blocked_while_owning_open_work(client, make_user, superadm
     from crm.models import Lead
 
     user = make_user()
-    Lead.objects.create(
-        contact_name="X", source_id="PHONE", service="VISA", owner=user, branch=user.branch
-    )
+    Lead.objects.create(contact_name="X", source_id="PHONE", service="VISA", owner=user)
     assert can_deactivate(user) == ["1 open leads"]
     client.force_login(superadmin)
     response = client.post(
@@ -64,7 +62,6 @@ def test_deactivation_blocked_while_owning_open_work(client, make_user, superadm
             "email": user.email,
             "full_name": user.full_name,
             "role": user.role_id,
-            "branch": user.branch.pk,
             "is_active": "",
         },
     )

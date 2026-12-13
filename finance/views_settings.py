@@ -25,17 +25,12 @@ class MoneyAccountListView(SettingsListView):
     columns = [
         (_("Name"), "name"),
         (_("Kind"), "get_kind_display"),
-        (_("Branch"), "branch"),
         (_("Active"), "is_active"),
     ]
     create_url_name = "finance:account-new"
     create_perm = "finance.add_moneyaccount"
     edit_url_name = "finance:account-edit"
     search_fields = ("name",)
-
-    def get_queryset(self) -> Any:
-        """With branch names."""
-        return super().get_queryset().select_related("branch")
 
 
 class MoneyAccountCreateView(SettingsCreateView):

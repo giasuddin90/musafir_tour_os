@@ -11,12 +11,12 @@ from messaging.tests.factories import ConversationFactory, InteractionFactory
 pytestmark = pytest.mark.django_db
 
 
-def test_merge_moves_everything(make_user, branch):
+def test_merge_moves_everything(make_user):
     user = make_user()
-    survivor = CustomerFactory(branch=branch)
-    dup = CustomerFactory(branch=branch, email="dup@example.com")
+    survivor = CustomerFactory()
+    dup = CustomerFactory(email="dup@example.com")
     TravellerFactory(customer=dup)
-    Lead.objects.create(customer=dup, source_id="PHONE", service="VISA", owner=user, branch=branch)
+    Lead.objects.create(customer=dup, source_id="PHONE", service="VISA", owner=user)
     conv = ConversationFactory(customer=dup)
     InteractionFactory(conversation=conv)
     merge_customers(survivor, dup, user)
@@ -31,9 +31,9 @@ def test_merge_moves_everything(make_user, branch):
     assert survivor.email == "dup@example.com"
 
 
-def test_flags_resolve(client, make_user, branch):
+def test_flags_resolve(client, make_user):
     user = make_user(perms=["customers.merge_customer", "customers.view_customer"])
-    a, b = CustomerFactory(branch=branch), CustomerFactory(branch=branch)
+    a, b = CustomerFactory(), CustomerFactory()
     flag = DuplicateFlag.objects.create(customer_a=a, customer_b=b, matched_on="PHONE")
     client.force_login(user)
     assert client.get("/customers/duplicates/").status_code == 200

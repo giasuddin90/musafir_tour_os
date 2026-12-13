@@ -16,7 +16,7 @@ from django.db.models.functions import TruncMonth
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from core.constants import DataLevel, Module, ServiceType
+from core.constants import ServiceType
 from core.dates import add_months, comparison_range
 from core.exceptions import DomainError
 from core.money import ZERO, to_money
@@ -79,8 +79,6 @@ class ExpenseReport:
 
 def _expenses(user: Any, start: dt.date, end: dt.date, filters: dict[str, Any]) -> Any:
     qs = Expense.objects.visible_to(user).filter(spent_on__gte=start, spent_on__lte=end)
-    if filters.get("branch"):
-        qs = qs.filter(branch=filters["branch"])
     if filters.get("category"):
         qs = qs.filter(category=filters["category"])
     if filters.get("account"):
@@ -95,14 +93,13 @@ def expense_report(
     end: dt.date,
     user: Any,
     *,
-    branch: Any = None,
     category: Any = None,
     account: Any = None,
     owner: Any = None,
     page: Any = 1,
 ) -> ExpenseReport:
     """Totals per category with share and change, last-12-month totals and the rows (scoped)."""
-    filters = {"branch": branch, "category": category, "account": account, "owner": owner}
+    filters = {"category": category, "account": account, "owner": owner}
     cstart, cend = comparison_range(start, end)
     current = {
         r["category"]: r["t"]
@@ -137,7 +134,7 @@ def expense_report(
     ]
     rows_qs = (
         _expenses(user, start, end, filters)
-        .select_related("category", "paid_from", "owner", "branch")
+        .select_related("category", "paid_from", "owner")
         .order_by("spent_on", "number")
     )
     return ExpenseReport(
@@ -210,7 +207,6 @@ class ProfitAndLoss:
 
     current: PeriodFigures
     comparison: PeriodFigures
-    branch: Any
     service_rows: list[tuple[str, str]]
     category_rows: list[ExpenseCategory]
 
@@ -226,22 +222,11 @@ class ProfitAndLoss:
         return self.current.net_profit - self.comparison.net_profit
 
 
-def profit_branch(user: Any, branch: Any) -> Any:
-    """Users without company-wide FINANCE access only see their own branch."""
-    from users.services import data_level
-
-    if data_level(user, Module.FINANCE) == DataLevel.COMPANY:
-        return branch
-    return user.branch
-
-
-def _period(start: dt.date, end: dt.date, branch: Any) -> PeriodFigures:
+def _period(start: dt.date, end: dt.date) -> PeriodFigures:
     from sales.services import sales_figures
 
-    figures = sales_figures(start, end, branch)
+    figures = sales_figures(start, end)
     qs = Expense.objects.filter(spent_on__gte=start, spent_on__lte=end)
-    if branch is not None:
-        qs = qs.filter(branch=branch)
     expenses = {
         r["category"]: to_money(r["t"]) for r in qs.values("category").annotate(t=Sum("amount"))
     }
@@ -258,20 +243,17 @@ def _period(start: dt.date, end: dt.date, branch: Any) -> PeriodFigures:
 
 def company_net_profit(start: dt.date, end: dt.date) -> Decimal:
     """Company-wide net profit for a period, the same figure the P&L shows (used for investor shares)."""
-    return _period(start, end, None).net_profit
+    return _period(start, end).net_profit
 
 
-def profit_and_loss(
-    start: dt.date, end: dt.date, user: Any, *, branch: Any = None
-) -> ProfitAndLoss:
+def profit_and_loss(start: dt.date, end: dt.date, user: Any) -> ProfitAndLoss:
     """Sales and vendor costs by service type, gross profit, expenses by category, net profit (R23)."""
     if not user.has_perm("finance.view_profit_loss"):
         raise DomainError("FORBIDDEN", "You cannot see the profit & loss.", 403)
     if end < start:
         raise DomainError("RANGE_INVALID", "The end date is before the start date.")
-    branch = profit_branch(user, branch)
-    current = _period(start, end, branch)
-    comparison = _period(*comparison_range(start, end), branch)
+    current = _period(start, end)
+    comparison = _period(*comparison_range(start, end))
     types = [
         t
         for t in ServiceType.values
@@ -287,9 +269,7 @@ def profit_and_loss(
     ]
     cat_ids = set(current.expenses) | set(comparison.expenses)
     categories = list(ExpenseCategory.objects.filter(pk__in=cat_ids).order_by("sort_order", "name"))
-    return ProfitAndLoss(
-        current, comparison, branch, [(t, SERVICE_LABELS[t]) for t in types], categories
-    )
+    return ProfitAndLoss(current, comparison, [(t, SERVICE_LABELS[t]) for t in types], categories)
 
 
 FIGURE_LABELS = {
@@ -312,22 +292,19 @@ def figure_title(figure: str, key: str) -> tuple[str, str]:
 
 
 def profit_and_loss_rows(
-    figure: str, key: str, start: dt.date, end: dt.date, user: Any, *, branch: Any = None
+    figure: str, key: str, start: dt.date, end: dt.date, user: Any
 ) -> list[Any]:
     """Records behind one P&L figure; their total equals it."""
     from sales.services import FigureRow, sales_figure_rows
 
     if not user.has_perm("finance.view_profit_loss"):
         raise DomainError("FORBIDDEN", "You cannot see the profit & loss.", 403)
-    branch = profit_branch(user, branch)
     if figure in ("sales", "vendor_costs", "cost_missing"):
-        return sales_figure_rows(figure, key or None, start, end, branch)
+        return sales_figure_rows(figure, key or None, start, end)
     if figure == "expenses":
         qs = Expense.objects.filter(spent_on__gte=start, spent_on__lte=end).select_related(
             "category"
         )
-        if branch is not None:
-            qs = qs.filter(branch=branch)
         if key:
             qs = qs.filter(category_id=key)
         return [
@@ -365,7 +342,6 @@ def to_csv(report: Any) -> Iterator[str]:
             ["Profit & loss"],
             ["Period", f"{c.start:%Y-%m-%d} to {c.end:%Y-%m-%d}"],
             ["Comparison", f"{p.start:%Y-%m-%d} to {p.end:%Y-%m-%d}"],
-            ["Branch", str(report.branch) if report.branch else "All branches"],
             [],
             ["Line", "Current", "Comparison"],
         ]

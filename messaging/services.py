@@ -415,8 +415,6 @@ def get_or_create_conversation(
     account: ChannelAccount, contact_id: str, contact_name: str = ""
 ) -> Conversation:
     """The one conversation for (account, contact), row-locked."""
-    from company.models import Branch
-
     with transaction.atomic():
         conversation = (
             Conversation.objects.select_for_update(of=("self",))
@@ -425,14 +423,12 @@ def get_or_create_conversation(
         )
         if conversation is not None:
             return conversation
-        branch = account.branch or Branch.objects.filter(is_active=True).order_by("id").first()
         try:
             with transaction.atomic():
                 return Conversation.objects.create(
                     channel_account=account,
                     contact_external_id=contact_id,
                     contact_name=contact_name[:150],
-                    branch=branch,
                 )
         except IntegrityError:
             return Conversation.objects.get(channel_account=account, contact_external_id=contact_id)
@@ -514,7 +510,7 @@ def notify_new_message(conversation: Conversation) -> int:
     else:
         from crm.services import pickup_users
 
-        users = pickup_users(conversation.branch)
+        users = pickup_users()
     count = 0
     for user in users:
         if notify(

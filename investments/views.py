@@ -380,7 +380,7 @@ class LoanDetailView(ModulePermissionRequiredMixin, View):
 
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render."""
-        loan = get_object_or_404(Loan.objects.select_related("account", "branch"), pk=pk)
+        loan = get_object_or_404(Loan.objects.select_related("account"), pk=pk)
         schedule = loan.schedule.select_related("paid_account", "interest_expense")
         return render(
             request,

@@ -2,7 +2,6 @@
 
 import factory
 
-from company.tests.factories import BranchFactory
 from customers.models import Customer, Traveller
 
 
@@ -12,7 +11,6 @@ class CustomerFactory(factory.django.DjangoModelFactory):
 
     name = factory.Sequence(lambda n: f"Customer {n}")
     primary_phone = factory.Sequence(lambda n: f"0171{n:07d}")
-    branch = factory.SubFactory(BranchFactory)
     owner = None
 
 

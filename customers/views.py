@@ -63,7 +63,7 @@ def scoped_customer(request: HttpRequest, pk: Any) -> Customer:
 
 def filtered_customers(request: HttpRequest) -> Any:
     """Scoped customers after the list pane's search and type tab."""
-    qs = Customer.objects.visible_to(request.user).select_related("owner", "branch")
+    qs = Customer.objects.visible_to(request.user).select_related("owner")
     qs = search_customers(qs, request.GET.get("q", ""))
     if request.GET.get("type"):
         qs = qs.filter(customer_type=request.GET["type"])
@@ -162,11 +162,6 @@ class CustomerCreateView(ModulePermissionRequiredMixin, View):
             with transaction.atomic():
                 customer = form.save(commit=False)
                 customer.owner = request.user
-                customer.branch = request.user.branch
-                if customer.branch is None:
-                    from company.models import Branch
-
-                    customer.branch = Branch.objects.filter(is_active=True).first()
                 customer.save()
                 if form.cleaned_data.get("opening_direction"):
                     services.create_opening_balance(

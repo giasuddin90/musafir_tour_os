@@ -12,7 +12,6 @@
     <div><dt>{% translate "Loan date" %}</dt><dd>{{ loan.start_date|date:"j M Y" }}</dd></div>
     <div><dt>{% translate "Terms" %}</dt><dd>{% if loan.annual_interest_percent %}{% blocktranslate with r=loan.annual_interest_percent|floatformat:"-2" n=loan.instalments %}{{ r }}% a year, {{ n }} months{% endblocktranslate %}{% else %}{% blocktranslate with n=loan.instalments %}No interest, {{ n }} months{% endblocktranslate %}{% endif %}</dd></div>
     <div><dt>{% translate "Account" %}</dt><dd>{{ loan.account }}</dd></div>
-    <div><dt>{% translate "Branch" %}</dt><dd>{{ loan.branch|default:"—" }}</dd></div>
   </dl>
 
   <section class="mf-summary ivs-summary" aria-label="{% translate 'Summary' %}">

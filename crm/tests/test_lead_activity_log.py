@@ -21,13 +21,12 @@ def exec_(make_user):
     return make_user(perms=PERMS, levels={Module.CRM: DataLevel.OWN})
 
 
-def make_lead(owner, branch, **extra):
+def make_lead(owner, **extra):
     fields = {
         "contact_name": "Rahim",
         "source_id": "PHONE",
         "service": "VISA",
         "owner": owner,
-        "branch": branch,
     }
     return Lead.objects.create(**{**fields, **extra})
 
@@ -45,9 +44,9 @@ def notes_card(html):
 # --------------------------------------------------------------------------- service
 
 
-def test_log_activity_records_a_call_on_the_lead_and_its_customer(exec_, branch):
+def test_log_activity_records_a_call_on_the_lead_and_its_customer(exec_):
     customer = CustomerFactory()
-    lead = make_lead(exec_, branch, customer=customer)
+    lead = make_lead(exec_, customer=customer)
     entry = services.log_activity(lead, "CALL", "  Talked with the lead.  ", exec_)
     assert entry.lead == lead and entry.customer == customer
     assert entry.channel == "CALL" and entry.direction == "OUTBOUND"
@@ -55,8 +54,8 @@ def test_log_activity_records_a_call_on_the_lead_and_its_customer(exec_, branch)
     assert entry.conversation is None
 
 
-def test_call_and_meeting_count_as_first_response_but_a_note_does_not(exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_call_and_meeting_count_as_first_response_but_a_note_does_not(exec_):
+    lead = make_lead(exec_)
     services.log_activity(lead, "NOTE", "Lead is taking time to decide.", exec_)
     lead.refresh_from_db()
     assert lead.first_response_at is None
@@ -66,8 +65,8 @@ def test_call_and_meeting_count_as_first_response_but_a_note_does_not(exec_, bra
     assert Interaction.objects.get(channel="MEETING").direction == "INTERNAL"
 
 
-def test_log_activity_works_for_a_lead_without_a_customer(exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_log_activity_works_for_a_lead_without_a_customer(exec_):
+    lead = make_lead(exec_)
     entry = services.log_activity(lead, "NOTE", "Asked for hotel options.", exec_)
     assert entry.customer is None and entry.lead == lead
 
@@ -75,8 +74,8 @@ def test_log_activity_works_for_a_lead_without_a_customer(exec_, branch):
 @pytest.mark.parametrize(
     "kind,text,code", [("NOTE", "   ", "EMPTY_NOTE"), ("WHATSAPP", "Hi", "INVALID_ACTIVITY")]
 )
-def test_log_activity_refuses_empty_text_and_other_kinds(exec_, branch, kind, text, code):
-    lead = make_lead(exec_, branch)
+def test_log_activity_refuses_empty_text_and_other_kinds(exec_, kind, text, code):
+    lead = make_lead(exec_)
     with pytest.raises(DomainError) as err:
         services.log_activity(lead, kind, text, exec_)
     assert err.value.code == code
@@ -86,8 +85,8 @@ def test_log_activity_refuses_empty_text_and_other_kinds(exec_, branch, kind, te
 # --------------------------------------------------------------------------- view
 
 
-def test_staff_add_a_note_from_the_lead_page(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_staff_add_a_note_from_the_lead_page(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     response = client.post(
         f"/leads/{lead.pk}/notes/", {"kind": "NOTE", "text": "Lead is taking time to decide."}
@@ -98,17 +97,17 @@ def test_staff_add_a_note_from_the_lead_page(client, exec_, branch):
     assert entry.lead == lead and entry.channel == "NOTE" and entry.author == exec_
 
 
-def test_empty_note_is_refused_with_a_message(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_empty_note_is_refused_with_a_message(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     response = client.post(f"/leads/{lead.pk}/notes/", {"kind": "NOTE", "text": " "}, follow=True)
     assert "Write what happened, then save." in response.content.decode()
     assert not Interaction.objects.exists()
 
 
-def test_adding_activity_needs_the_interaction_permission(client, make_user, branch):
+def test_adding_activity_needs_the_interaction_permission(client, make_user):
     user = make_user(perms=["crm.view_lead"], levels={Module.CRM: DataLevel.OWN})
-    lead = make_lead(user, branch)
+    lead = make_lead(user)
     client.force_login(user)
     response = client.post(f"/leads/{lead.pk}/notes/", {"kind": "NOTE", "text": "Hi"})
     assert response.status_code == 404
@@ -118,9 +117,9 @@ def test_adding_activity_needs_the_interaction_permission(client, make_user, bra
     assert "Add note" not in html
 
 
-def test_cannot_add_activity_to_a_lead_outside_scope(client, exec_, make_user, branch):
+def test_cannot_add_activity_to_a_lead_outside_scope(client, exec_, make_user):
     other = make_user(perms=PERMS, levels={Module.CRM: DataLevel.OWN})
-    lead = make_lead(other, branch)
+    lead = make_lead(other)
     client.force_login(exec_)
     response = client.post(f"/leads/{lead.pk}/notes/", {"kind": "NOTE", "text": "Hi"})
     assert response.status_code == 404
@@ -130,8 +129,8 @@ def test_cannot_add_activity_to_a_lead_outside_scope(client, exec_, make_user, b
 # --------------------------------------------------------------------------- lead page
 
 
-def test_lead_page_keeps_notes_apart_from_activity(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_lead_page_keeps_notes_apart_from_activity(client, exec_):
+    lead = make_lead(exec_)
     change = LeadStageChange.objects.create(lead=lead, from_stage="NEW", to_stage="CONTACTED")
     LeadStageChange.objects.filter(pk=change.pk).update(
         created_at=timezone.now() - dt.timedelta(hours=2)
@@ -157,8 +156,8 @@ def test_lead_page_keeps_notes_apart_from_activity(client, exec_, branch):
     assert "Met the lead" not in conversation
 
 
-def test_note_composer_opens_from_the_add_note_button(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_note_composer_opens_from_the_add_note_button(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     notes = notes_card(client.get(f"/leads/{lead.pk}/").content.decode())
     # Closed by default: the header's Add note button opens the composer as a dropdown, like
@@ -172,15 +171,15 @@ def test_note_composer_opens_from_the_add_note_button(client, exec_, branch):
     assert "<form" not in notes.split("</header>", 1)[1]
 
 
-def test_notes_card_has_an_empty_state(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_notes_card_has_an_empty_state(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     notes = notes_card(client.get(f"/leads/{lead.pk}/").content.decode())
     assert "No notes yet." in notes
 
 
-def test_panel_lists_notes_with_the_rest_of_the_activity(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_panel_lists_notes_with_the_rest_of_the_activity(client, exec_):
+    lead = make_lead(exec_)
     LeadStageChange.objects.create(lead=lead, from_stage="NEW", to_stage="CONTACTED")
     services.log_activity(lead, "CALL", "Talked with the lead.", exec_)
     client.force_login(exec_)
@@ -202,12 +201,12 @@ def page_columns(html):
     return main.split('class="mf-split__main lead-main"', 1)[1], side
 
 
-def test_lead_page_puts_activity_on_the_right_under_sales(client, make_user, branch):
+def test_lead_page_puts_activity_on_the_right_under_sales(client, make_user):
     user = make_user(
         perms=[*PERMS, "sales.view_invoice"],
         levels={Module.CRM: DataLevel.OWN, Module.SALES: DataLevel.OWN},
     )
-    lead = make_lead(user, branch, customer=CustomerFactory())
+    lead = make_lead(user, customer=CustomerFactory())
     client.force_login(user)
     main, side = page_columns(client.get(f"/leads/{lead.pk}/").content.decode())
     # Left: follow-ups, then notes, then the conversation.
@@ -220,8 +219,8 @@ def test_lead_page_puts_activity_on_the_right_under_sales(client, make_user, bra
     assert side.index('id="lead-sales-title"') < side.index('id="activity"')
 
 
-def test_activity_card_starts_collapsed_behind_view_more(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_activity_card_starts_collapsed_behind_view_more(client, exec_):
+    lead = make_lead(exec_)
     client.force_login(exec_)
     card = activity_card(client.get(f"/leads/{lead.pk}/").content.decode())
     # JavaScript clamps the list and shows the button only when the list is taller than the

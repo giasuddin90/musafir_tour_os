@@ -16,7 +16,7 @@ from sales.tests.factories import make_invoice, visa_line
 pytestmark = pytest.mark.django_db
 
 
-def test_record_number_and_rules(accountant, cats, bank, other_branch):
+def test_record_number_and_rules(accountant, cats, bank):
     e = record_expense(
         {
             "spent_on": timezone.localdate(),
@@ -28,7 +28,7 @@ def test_record_number_and_rules(accountant, cats, bank, other_branch):
         None,
         accountant,
     )
-    assert e.number.startswith("EXP-DHK-") and e.branch == accountant.branch
+    assert e.number.startswith(f"EXP-{timezone.localdate().year}-")
     cats["Other"].is_active = False
     cats["Other"].save()
     with pytest.raises(DomainError):
@@ -37,10 +37,12 @@ def test_record_number_and_rules(accountant, cats, bank, other_branch):
         )
     from finance.tests.factories import MoneyAccountFactory
 
-    ctg_cash = MoneyAccountFactory(kind="CASH", branch=other_branch)
+    closed_cash = MoneyAccountFactory(kind="CASH", is_active=False)
     with pytest.raises(DomainError):
         record_expense(
-            {"category": cats["Utilities"], "amount": "1", "paid_from": ctg_cash}, None, accountant
+            {"category": cats["Utilities"], "amount": "1", "paid_from": closed_cash},
+            None,
+            accountant,
         )
     with pytest.raises(DomainError):
         record_expense(

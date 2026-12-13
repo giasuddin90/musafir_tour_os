@@ -1925,7 +1925,7 @@ textarea.form-control {
   margin-bottom: 0;
 }
 
-/* From and To sit side by side even at 360px; the branch select takes its own row. */
+/* From and To sit side by side even at 360px. */
 .mf-period__form .mf-field {
   flex: 1 1 7.5rem;
   min-width: 0;
@@ -2256,32 +2256,6 @@ textarea.form-control {
   .mf-checks__list--days {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-}
-
-/* Weekly hours: one row per day, the day name beside a short input (branch form). */
-.mf-hours {
-  display: grid;
-  gap: var(--mf-space-2);
-  max-width: 24rem;
-}
-
-.mf-hours__row {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  align-items: start;
-  gap: var(--mf-space-3);
-}
-
-.mf-hours__day {
-  display: flex;
-  align-items: center;
-  min-height: var(--mf-control-height);
-  color: var(--mf-ink-2);
-  font-weight: 500;
-}
-
-.mf-hours__input .form-control {
-  font-family: var(--mf-font-mono);
 }
 
 /* Message template help: each purpose with its placeholders as small mono tags that wrap. */

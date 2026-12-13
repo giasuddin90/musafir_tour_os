@@ -238,15 +238,9 @@ def record_vendor_payment(
     if amount <= 0:
         raise DomainError("AMOUNT_INVALID", "The amount must be more than zero.")
     method = data.get("method") or "CASH"
-    branch = getattr(by_user, "branch", None)
-    if branch is None:
-        from company.models import Branch
-
-        branch = Branch.objects.filter(is_active=True).first()
     account = money_account_for(
         data.get("paying_account_id") or getattr(data.get("paying_account"), "pk", None),
         method,
-        branch,
     )
     reference = (data.get("reference") or "").strip()
     if method != "CASH" and not reference:
@@ -256,14 +250,13 @@ def record_vendor_payment(
         raise DomainError("ALLOCATION_TOO_HIGH", "Allocations are more than the payment.")
     paid_on = as_date(data.get("paid_on")) or timezone.localdate()
     payment = VendorPayment.objects.create(
-        number=next_document_number(DocType.VENDOR_PAYMENT, branch, paid_on),
+        number=next_document_number(DocType.VENDOR_PAYMENT, paid_on),
         vendor=vendor,
         amount=amount,
         paid_on=paid_on,
         method=method,
         paying_account=account,
         reference=reference,
-        branch=branch,
         paid_by=by_user,
         note=data.get("note", "") or "",
     )
@@ -299,9 +292,8 @@ def settle_vendor_refund(refund: Any, mode: str, data: dict[str, Any], by_user: 
     settled_on = as_date(data.get("settled_on")) or timezone.localdate()
     if mode == "RECEIVED":
         method = data.get("method") or "BANK_TRANSFER"
-        branch = getattr(by_user, "branch", None)
         account = money_account_for(
-            data.get("account_id") or getattr(data.get("account"), "pk", None), method, branch
+            data.get("account_id") or getattr(data.get("account"), "pk", None), method
         )
         refund.vendor_refund_method = method
         refund.vendor_refund_account = account

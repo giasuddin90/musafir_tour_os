@@ -58,7 +58,6 @@ LEAD_DATE_RANGES = {
 # Lead list filters with no field in the filter bar (the CRM report links to them). The bar's form
 # carries them as hidden inputs, so a search keeps them; their chips remove them.
 LEAD_HIDDEN_FILTERS = (
-    "branch",
     "arrived_from",
     "arrived_to",
     "closed_from",
@@ -124,9 +123,9 @@ def chip_links(request: HttpRequest, chips: list[tuple[str, tuple[str, ...]]]) -
 
 
 def filter_leads(qs: Any, params: Any, user: Any) -> Any:
-    """Apply list/board filters: stage, score, source, service, owner, branch, overdue, q, plus
+    """Apply list/board filters: stage, score, source, service, owner, overdue, q, plus
     the ones the CRM report links to (date ranges, open only, no next step, no reply, added by)."""
-    for field in ("stage", "score", "source", "service", "branch"):
+    for field in ("stage", "score", "source", "service"):
         value = params.get(field)
         if value:
             qs = qs.filter(**{field: value})
@@ -269,14 +268,8 @@ class LeadFilterContext:
 
 
 def lead_chips(g: Any) -> list[tuple[str, tuple[str, ...]]]:
-    """Chips for the lead filters the lead list and follow-ups page share: branch, service,
-    channel."""
-    from company.services import branch_name
-
+    """Chips for the lead filters the lead list and follow-ups page share: service, channel."""
     labels: list[tuple[str, tuple[str, ...]]] = []
-    branch = g.get("branch") or ""
-    if branch.isdigit():
-        labels.append((branch_name(int(branch)) or branch, ("branch",)))
     if g.get("source"):
         source = LeadSource.objects.filter(code=g["source"]).first()
         labels.append((source.name if source else g["source"], ("source",)))
@@ -330,7 +323,7 @@ class LeadListView(ModulePermissionRequiredMixin, LeadFilterContext, ListView):
     def get_queryset(self) -> Any:
         """Scoped and filtered leads."""
         qs = Lead.objects.visible_to(self.request.user).select_related(
-            "customer", "owner", "branch", "source"
+            "customer", "owner", "source"
         )
         return filter_leads(qs, self.request.GET, self.request.user).order_by("-created_at")
 
@@ -815,16 +808,13 @@ class FollowUpListView(ModulePermissionRequiredMixin, ListView):
     @staticmethod
     def narrow(qs: Any, g: Any) -> Any:
         """Filters the CRM report links to: assignee, done dates, lead follow-ups only and the
-        lead's branch, service and channel."""
+        lead's service and channel."""
         assigned = g.get("assigned") or ""
         if assigned.isdigit():
             qs = qs.filter(assigned_to_id=assigned)
         qs = filter_dates(qs, g, "done", "completed_at")
         if g.get("about") == "lead":
             qs = qs.filter(lead__isnull=False)
-        branch = g.get("branch") or ""
-        if branch.isdigit():
-            qs = qs.filter(lead__branch_id=branch)
         for field in ("service", "source"):
             if g.get(field):
                 qs = qs.filter(**{f"lead__{field}": g[field]})

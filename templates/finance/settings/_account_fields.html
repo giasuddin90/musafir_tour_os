@@ -1,7 +1,4 @@
-{# Money account fields for includes/settings_form.html (fields_template): kind and branch side by side. #}
+{# Money account fields for includes/settings_form.html (fields_template): name, kind, active. #}
 {% include "includes/form_field.html" with field=form.name %}
-<div class="mf-settings-form__pair">
-  {% include "includes/form_field.html" with field=form.kind %}
-  {% include "includes/form_field.html" with field=form.branch %}
-</div>
+{% include "includes/form_field.html" with field=form.kind %}
 {% include "includes/form_field.html" with field=form.is_active %}

@@ -9,8 +9,8 @@ from crm.models import AssignmentRule, CampaignTag, Lead, LeadSource, LossReason
 pytestmark = pytest.mark.django_db
 
 
-def make_lead(branch, **extra):
-    fields = {"contact_name": "Rahim", "source_id": "WHATSAPP", "service": "VISA", "branch": branch}
+def make_lead(**extra):
+    fields = {"contact_name": "Rahim", "source_id": "WHATSAPP", "service": "VISA"}
     return Lead.objects.create(**{**fields, **extra})
 
 
@@ -24,9 +24,9 @@ def _templates(response) -> list[str]:
     return [t.name for t in response.templates]
 
 
-def test_rule_list_rows(client, superadmin, make_user, branch):
+def test_rule_list_rows(client, superadmin, make_user):
     visa = AssignmentRule.objects.create(
-        name="Visa desk", priority=10, service="VISA", strategy="ROUND_ROBIN", branch=branch
+        name="Visa desk", priority=10, service="VISA", strategy="ROUND_ROBIN"
     )
     visa.pool.add(make_user(), make_user())
     AssignmentRule.objects.create(
@@ -38,8 +38,7 @@ def test_rule_list_rows(client, superadmin, make_user, branch):
     html = response.content.decode()
     assert "Round robin" in html
     assert "Any service" in html
-    assert "Any branch" in html
-    assert "Dhaka" in html
+    assert "Any branch" not in html
     assert "2 staff" in html
     assert "Company default" in html
     assert "30 min" in html
@@ -70,12 +69,12 @@ def test_rule_form_sections_and_translated_help(client, superadmin):
     assert "Add assignment rule" in html
 
 
-def test_loss_reason_list_counts_leads_but_not_deleted_ones(client, superadmin, branch):
+def test_loss_reason_list_counts_leads_but_not_deleted_ones(client, superadmin):
     price = LossReason.objects.create(name="Price too high", sort_order=1)
     LossReason.objects.create(name="Went elsewhere", sort_order=2)
-    make_lead(branch, stage="LOST", loss_reason=price)
-    make_lead(branch, stage="LOST", loss_reason=price)
-    make_lead(branch, stage="LOST", loss_reason=price).soft_delete()
+    make_lead(stage="LOST", loss_reason=price)
+    make_lead(stage="LOST", loss_reason=price)
+    make_lead(stage="LOST", loss_reason=price).soft_delete()
     client.force_login(superadmin)
     response = client.get("/settings/loss-reasons/")
     assert "crm/settings/_lead_count_rows.html" in _templates(response)
@@ -93,8 +92,8 @@ def test_loss_reason_form_wording(client, superadmin):
     assert "How loss reasons are used" in response.content.decode()
 
 
-def test_lead_source_list_rows(client, superadmin, branch):
-    make_lead(branch, source_id="WHATSAPP")
+def test_lead_source_list_rows(client, superadmin):
+    make_lead(source_id="WHATSAPP")
     client.force_login(superadmin)
     response = client.get("/settings/lead-sources/")
     assert "crm/settings/_source_rows.html" in _templates(response)
@@ -116,9 +115,9 @@ def test_lead_source_form_explains_the_fixed_code(client, superadmin):
     assert "this source stays on" in html
 
 
-def test_campaign_tag_list_and_form(client, superadmin, branch):
+def test_campaign_tag_list_and_form(client, superadmin):
     eid = CampaignTag.objects.create(name="Eid offer 2026", sort_order=1)
-    make_lead(branch, campaign_tag=eid)
+    make_lead(campaign_tag=eid)
     client.force_login(superadmin)
     response = client.get("/settings/campaign-tags/")
     assert "crm/settings/_lead_count_rows.html" in _templates(response)
@@ -132,12 +131,12 @@ def test_campaign_tag_list_and_form(client, superadmin, branch):
 @pytest.mark.parametrize(
     "url", ["/settings/loss-reasons/", "/settings/lead-sources/", "/settings/campaign-tags/"]
 )
-def test_lead_count_lists_query_count_does_not_grow(client, superadmin, branch, url):
+def test_lead_count_lists_query_count_does_not_grow(client, superadmin, url):
     def add(i):
         reason = LossReason.objects.create(name=f"Reason {i}")
         tag = CampaignTag.objects.create(name=f"Tag {i}")
         LeadSource.objects.create(name=f"Source {i}")
-        make_lead(branch, stage="LOST", loss_reason=reason, campaign_tag=tag)
+        make_lead(stage="LOST", loss_reason=reason, campaign_tag=tag)
 
     client.force_login(superadmin)
     add(0)

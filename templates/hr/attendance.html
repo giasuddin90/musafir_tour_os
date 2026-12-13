@@ -10,14 +10,13 @@
 
   <form class="hr-day" method="get" aria-label="{% translate 'Choose the day' %}">
     <div class="hr-day__nav">
-      <a class="btn btn-outline-secondary hr-day__step" href="?date={{ prev_day|date:'Y-m-d' }}{% if branch %}&amp;branch={{ branch }}{% endif %}" aria-label="{% translate 'Previous day' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+      <a class="btn btn-outline-secondary hr-day__step" href="?date={{ prev_day|date:'Y-m-d' }}" aria-label="{% translate 'Previous day' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
       <div class="mf-field hr-day__field"><label class="form-label" for="at-d">{% translate "Date" %}</label><input class="form-control" type="date" id="at-d" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
-      {% if day < today %}<a class="btn btn-outline-secondary hr-day__step" href="?date={{ next_day|date:'Y-m-d' }}{% if branch %}&amp;branch={{ branch }}{% endif %}" aria-label="{% translate 'Next day' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+      {% if day < today %}<a class="btn btn-outline-secondary hr-day__step" href="?date={{ next_day|date:'Y-m-d' }}" aria-label="{% translate 'Next day' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
     </div>
-    <div class="mf-field hr-day__field"><label class="form-label" for="at-b">{% translate "Branch" %}</label><select class="form-select" id="at-b" name="branch"><option value="">{% translate "All branches" %}</option>{% for b in branches %}<option value="{{ b.pk }}"{% if branch == b.pk|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
     <div class="hr-day__go">
       <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
-      {% if day != today %}<a class="btn btn-link" href="?{% if branch %}branch={{ branch }}{% endif %}">{% translate "Back to today" %}</a>{% endif %}
+      {% if day != today %}<a class="btn btn-link" href="?">{% translate "Back to today" %}</a>{% endif %}
     </div>
   </form>
 
@@ -82,7 +81,7 @@
     </div>
     {% endif %}
     {% else %}
-    <div class="mf-table-wrap">{% include "includes/empty_state.html" with icon="calendar-check" text=_("No active employees on this day. Pick another day or branch.") %}</div>
+    <div class="mf-table-wrap">{% include "includes/empty_state.html" with icon="calendar-check" text=_("No active employees on this day. Pick another day.") %}</div>
     {% endif %}
   </form>
 </div>

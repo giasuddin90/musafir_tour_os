@@ -1,7 +1,7 @@
 """`python manage.py seed_demo_crm` — demo customers, leads, chats and follow-ups for the CRM screens.
 
 Safe to run twice: it stops when the demo customers already exist. Needs `seed_release1 --demo`
-first (branches, users and channel accounts).
+first (users and channel accounts).
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from company.models import Branch
 from crm.constants import LeadStage
 from crm.models import FollowUp, Lead, LeadStageChange, LossReason
 from customers.models import Customer, Traveller
@@ -23,7 +22,7 @@ from users.models import User
 
 MARKER = "Nasima Akter"
 
-# name, type, phone, email, city, branch, owner, channel
+# name, type, phone, email, city, owner, channel
 CUSTOMERS = [
     (
         "Nasima Akter",
@@ -31,7 +30,6 @@ CUSTOMERS = [
         "01711482210",
         "nasima.a@example.com",
         "Dhaka",
-        "DHK",
         "exec2",
         "WHATSAPP",
     ),
@@ -41,7 +39,6 @@ CUSTOMERS = [
         "01819220145",
         "accounts@karimtraders.example.com",
         "Dhaka",
-        "DHK",
         "exec1",
         "",
     ),
@@ -51,7 +48,6 @@ CUSTOMERS = [
         "01913774501",
         "farhana.islam@example.com",
         "Sylhet",
-        "DHK",
         "exec1",
         "MESSENGER",
     ),
@@ -61,7 +57,6 @@ CUSTOMERS = [
         "01715903322",
         "tanvir.h@example.com",
         "Dhaka",
-        "DHK",
         "exec3",
         "WHATSAPP",
     ),
@@ -71,7 +66,6 @@ CUSTOMERS = [
         "01611250987",
         "sabbir.r@example.com",
         "Rajshahi",
-        "CTG",
         "exec3",
         "",
     ),
@@ -81,7 +75,6 @@ CUSTOMERS = [
         "01556120433",
         "arif.c@example.com",
         "Chattogram",
-        "CTG",
         "exec2",
         "WHATSAPP",
     ),
@@ -91,7 +84,6 @@ CUSTOMERS = [
         "01730556210",
         "mahbub.alam@example.com",
         "Dhaka",
-        "DHK",
         "exec1",
         "MESSENGER",
     ),
@@ -101,7 +93,6 @@ CUSTOMERS = [
         "01822661094",
         "kamal.uddin@example.com",
         "Cumilla",
-        "DHK",
         "exec2",
         "MESSENGER",
     ),
@@ -111,7 +102,6 @@ CUSTOMERS = [
         "01977340912",
         "dr.shirin@example.com",
         "Dhaka",
-        "DHK",
         "exec1",
         "",
     ),
@@ -121,7 +111,6 @@ CUSTOMERS = [
         "01713009988",
         "travel@northernpharma.example.com",
         "Dhaka",
-        "DHK",
         "exec2",
         "",
     ),
@@ -342,29 +331,27 @@ class Command(BaseCommand):
         users = {
             u.email.split("@")[0]: u for u in User.objects.filter(email__endswith="@musafir.test")
         }
-        branches = {b.code: b for b in Branch.objects.all()}
         accounts = {a.channel: a for a in ChannelAccount.objects.all()}
-        if not branches or "exec1" not in users or not accounts:
+        if "exec1" not in users or not accounts:
             raise CommandError("Run `manage.py seed_release1 --demo` first.")
         now = timezone.now()
-        customers = self._customers(users, branches)
-        leads = self._leads(customers, users, branches, now)
+        customers = self._customers(users)
+        leads = self._leads(customers, users, now)
         self._chats(customers, leads, users, accounts, now)
         self._follow_ups(leads, users, now)
         self.stdout.write(
             self.style.SUCCESS(f"Demo CRM ready: {len(customers)} customers, {len(leads)} leads.")
         )
 
-    def _customers(self, users: dict, branches: dict) -> dict[str, Customer]:
+    def _customers(self, users: dict) -> dict[str, Customer]:
         made = {}
-        for name, kind, phone, email, city, branch, owner, _channel in CUSTOMERS:
+        for name, kind, phone, email, city, owner, _channel in CUSTOMERS:
             made[name] = Customer.objects.create(
                 customer_type=kind,
                 name=name,
                 primary_phone=phone,
                 email=email,
                 city=city,
-                branch=branches.get(branch) or next(iter(branches.values())),
                 owner=users.get(owner),
                 corporate_contact_person="Mr. Rashed Karim" if kind == "CORPORATE" else "",
             )
@@ -386,9 +373,7 @@ class Command(BaseCommand):
         )
         return made
 
-    def _leads(
-        self, customers: dict, users: dict, branches: dict, now: dt.datetime
-    ) -> dict[str, Lead]:
+    def _leads(self, customers: dict, users: dict, now: dt.datetime) -> dict[str, Lead]:
         made = {}
         prospects = iter(PROSPECTS)
         for row in LEADS:
@@ -409,7 +394,6 @@ class Command(BaseCommand):
                 stage=stage,
                 score=score,
                 owner=users.get(owner),
-                branch=customer.branch if customer else branches["DHK"],
                 assigned_at=created if owner else None,
                 closed_at=now - dt.timedelta(days=2) if stage in ("WON", "LOST") else None,
                 loss_reason=(
@@ -435,7 +419,7 @@ class Command(BaseCommand):
     def _chats(
         self, customers: dict, leads: dict, users: dict, accounts: dict, now: dt.datetime
     ) -> None:
-        channels = {row[0]: row[7] for row in CUSTOMERS}
+        channels = {row[0]: row[6] for row in CUSTOMERS}
         for name, messages in CHATS.items():
             customer = customers[name]
             channel = channels[name] or "WHATSAPP"
@@ -448,7 +432,6 @@ class Command(BaseCommand):
                 ),
                 contact_name=name,
                 customer=customer,
-                branch=customer.branch,
             )
             for i, (minutes, direction, text, author) in enumerate(messages):
                 Interaction.objects.create(

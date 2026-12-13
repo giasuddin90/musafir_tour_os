@@ -13,8 +13,8 @@ def _queries(client, url) -> int:
     return len(ctx.captured_queries)
 
 
-def test_staff_list_rows(client, superadmin, make_user, other_branch):
-    rahim = make_user(name="Rahim Khan", user_branch=other_branch)
+def test_staff_list_rows(client, superadmin, make_user):
+    rahim = make_user(name="Rahim Khan")
     rahim.staff_profile.designation = "Senior consultant"
     rahim.staff_profile.save()
     nadia = make_user(name="Nadia Akter")
@@ -27,7 +27,6 @@ def test_staff_list_rows(client, superadmin, make_user, other_branch):
     assert ">RK</span>" in html
     assert rahim.email in html
     assert "Senior consultant" in html
-    assert "Chattogram" in html
     assert "mf-avatar--muted" in html
     assert "mf-status--inactive" in html
     assert "Add staff member" in html
@@ -60,7 +59,7 @@ def test_new_staff_form_sections_and_wording(client, superadmin):
     assert form.fields["is_active"].label == "Active"
     assert form.fields["mobile"].widget.attrs["inputmode"] == "tel"
     html = response.content.decode()
-    for heading in ("Person", "Role and branch", "Sign-in"):
+    for heading in ("Person", "Role and reporting line", "Sign-in"):
         assert f">{heading}</h2>" in html
     assert 'name="password"' in html
     assert "How staff access works" in html

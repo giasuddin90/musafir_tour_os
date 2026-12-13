@@ -285,13 +285,6 @@ MENU: list[tuple[str, Any, list[MenuItem]]] = [
                 "/settings/preferences/",
             ),
             MenuItem(
-                _("Branches"),
-                "company:branch-list",
-                "geo-alt",
-                ("company.view_branch",),
-                "/settings/branches/",
-            ),
-            MenuItem(
                 _("Staff"),
                 "users:user-list",
                 "person-badge",

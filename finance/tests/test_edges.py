@@ -7,7 +7,6 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
-from core.constants import DataLevel, Module
 from core.exceptions import DomainError
 from finance import reports, services
 from finance.models import Expense
@@ -36,12 +35,9 @@ def test_record_and_update_paths(accountant, cats, bank, make_user, seller, cust
     homeless = make_user(perms=["finance.add_expense"])
     homeless.staff_profile.delete()
     homeless = type(homeless).objects.get(pk=homeless.pk)
-    assert (
-        services.record_expense(
-            {"category": cats["Utilities"], "amount": "1", "paid_from": bank}, None, homeless
-        ).branch
-        is not None
-    )
+    assert services.record_expense(
+        {"category": cats["Utilities"], "amount": "1", "paid_from": bank}, None, homeless
+    ).number.startswith("EXP-")
     e = services.record_expense(
         {"category": cats["Utilities"], "amount": "100", "paid_from": bank}, None, accountant
     )
@@ -78,7 +74,7 @@ def test_record_and_update_paths(accountant, cats, bank, make_user, seller, cust
     assert e.invoice_line is None
 
 
-def test_report_filters_and_branch_scope(accountant, cats, bank, make_user, other_branch):
+def test_report_filters_and_range_check(accountant, cats, bank):
     e = services.record_expense(
         {"category": cats["Utilities"], "amount": "100", "paid_from": bank}, None, accountant
     )
@@ -87,20 +83,13 @@ def test_report_filters_and_branch_scope(accountant, cats, bank, make_user, othe
         today.replace(day=1),
         today,
         accountant,
-        branch=accountant.branch,
         category=cats["Utilities"],
         account=bank,
         owner=accountant,
     )
     assert report.total == D("100")
     csv_text = "".join(reports.to_csv(report))
-    assert "Branch" in csv_text and e.number in csv_text
-    branch_user = make_user(
-        perms=["finance.view_profit_loss"],
-        levels={Module.FINANCE: DataLevel.BRANCH},
-        user_branch=other_branch,
-    )
-    assert reports.profit_branch(branch_user, None) == other_branch
+    assert "Branch" not in csv_text and e.number in csv_text
     assert (
         codes(reports.profit_and_loss, today, today - dt.timedelta(days=1), accountant)
         == "RANGE_INVALID"
@@ -115,14 +104,7 @@ def test_rows_dispatch(accountant, cats, bank, make_user):
     )
     today = timezone.localdate()
     start = today.replace(day=1)
-    assert (
-        len(
-            services.profit_and_loss_rows(
-                "expenses", "", start, today, accountant, branch=accountant.branch
-            )
-        )
-        == 1
-    )
+    assert len(services.profit_and_loss_rows("expenses", "", start, today, accountant)) == 1
     assert services.profit_and_loss_rows("sales", "", start, today, accountant) == []
     assert (
         codes(reports.profit_and_loss_rows, "nope", "", start, today, accountant)

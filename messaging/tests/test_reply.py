@@ -33,12 +33,10 @@ def agent(make_user):
 
 
 @pytest.fixture
-def conversation(agent, branch):
+def conversation(agent):
     conv = ConversationFactory(
         channel_account=ChannelAccountFactory(channel="WHATSAPP"),
-        branch=branch,
         customer__owner=agent,
-        customer__branch=branch,
     )
     InteractionFactory(conversation=conv, occurred_at=timezone.now() - dt.timedelta(hours=1))
     return conv
@@ -84,11 +82,10 @@ def test_template_outside_window_on_whatsapp(conversation, agent, send, time_mac
     assert reply.outbound.template_params == ["Rahim", "Karim"]
 
 
-def test_messenger_template_unsupported(agent, branch):
+def test_messenger_template_unsupported(agent):
     conv = ConversationFactory(
         channel_account=ChannelAccountFactory(channel="MESSENGER"),
         customer__owner=agent,
-        branch=branch,
     )
     with pytest.raises(DomainError) as err:
         services.reply_in_conversation(conv, agent, template_key="FOLLOW_UP")
@@ -142,35 +139,28 @@ def test_reply_sets_first_response(conversation, agent, send):
         source_id="WHATSAPP",
         service="VISA",
         owner=agent,
-        branch=conversation.branch,
     )
     send(conversation, agent, text="hello")
     lead.refresh_from_db()
     assert lead.first_response_at is not None
 
 
-def test_reply_to_unassigned_takes_it(agent, branch, send):
-    conv = ConversationFactory(
-        channel_account=ChannelAccountFactory(), customer__owner=None, branch=branch
-    )
+def test_reply_to_unassigned_takes_it(agent, send):
+    conv = ConversationFactory(channel_account=ChannelAccountFactory(), customer__owner=None)
     InteractionFactory(conversation=conv)
-    lead = Lead.objects.create(
-        customer=conv.customer, source_id="WHATSAPP", service="VISA", branch=branch
-    )
+    lead = Lead.objects.create(customer=conv.customer, source_id="WHATSAPP", service="VISA")
     send(conv, agent, text="hello")
     lead.refresh_from_db()
     assert lead.owner == agent
 
 
-def test_take_race(make_user, branch):
+def test_take_race(make_user):
     from crm.services import take_conversation
 
     a = make_user(perms=["messaging.view_unassigned_conversation"])
     b = make_user(perms=["messaging.view_unassigned_conversation"])
-    conv = ConversationFactory(
-        channel_account=ChannelAccountFactory(), customer__owner=None, branch=branch
-    )
-    Lead.objects.create(customer=conv.customer, source_id="WHATSAPP", service="VISA", branch=branch)
+    conv = ConversationFactory(channel_account=ChannelAccountFactory(), customer__owner=None)
+    Lead.objects.create(customer=conv.customer, source_id="WHATSAPP", service="VISA")
     take_conversation(conv, a)
     with pytest.raises(DomainError) as err:
         take_conversation(conv, b)

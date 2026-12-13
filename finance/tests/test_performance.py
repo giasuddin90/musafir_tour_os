@@ -21,19 +21,18 @@ LINES = 36_000
 EXPENSES = 6_000
 
 
-def test_one_year_reports_are_fast(accountant, branch):
+def test_one_year_reports_are_fast(accountant):
     rng = random.Random(7)
     vendor = VendorFactory()
-    customers = [CustomerFactory(branch=branch) for _ in range(50)]
+    customers = [CustomerFactory() for _ in range(50)]
     account = MoneyAccountFactory(kind="CASH")
     categories = [ExpenseCategory.objects.create(name=f"Cat {i}", sort_order=i) for i in range(13)]
     start = dt.date(2025, 1, 1)
     invoices = [
         Invoice(
             id=uuid.uuid4(),
-            number=f"INV-DHK-2025-{i:05d}",
+            number=f"INV-2025-{i:05d}",
             customer=customers[i % 50],
-            branch=branch,
             owner=accountant,
             issue_date=start + dt.timedelta(days=i % 365),
             due_date=start + dt.timedelta(days=i % 365),
@@ -64,12 +63,11 @@ def test_one_year_reports_are_fast(accountant, branch):
         [
             Expense(
                 id=uuid.uuid4(),
-                number=f"EXP-DHK-2025-{i:05d}",
+                number=f"EXP-2025-{i:05d}",
                 spent_on=start + dt.timedelta(days=i % 365),
                 category=categories[i % 13],
                 amount=D(rng.randint(100, 10000)),
                 paid_from=account,
-                branch=branch,
                 owner=accountant,
             )
             for i in range(EXPENSES)

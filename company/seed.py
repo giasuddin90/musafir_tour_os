@@ -1,48 +1,24 @@
-"""Company seed: profile, settings and (demo) branches, staff and money accounts."""
+"""Company seed: profile, settings and (demo) staff and money accounts."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from company.models import Branch, CompanyProfile, CompanySettings
+from company.models import CompanyProfile, CompanySettings
 
 DEMO_USERS = [
-    # email, name, role, branch code, reports-to email
-    ("owner@musafir.test", "Owner Rahman", "Management/Owner", "DHK", None),
-    (
-        "salesmanager@musafir.test",
-        "Nadia Sales Manager",
-        "Sales Manager",
-        "DHK",
-        "owner@musafir.test",
-    ),
-    (
-        "exec1@musafir.test",
-        "Karim Executive",
-        "Sales Executive",
-        "DHK",
-        "salesmanager@musafir.test",
-    ),
-    ("exec2@musafir.test", "Sumi Executive", "Sales Executive", "DHK", "salesmanager@musafir.test"),
-    (
-        "exec3@musafir.test",
-        "Tanvir Executive",
-        "Sales Executive",
-        "CTG",
-        "salesmanager@musafir.test",
-    ),
-    (
-        "operations@musafir.test",
-        "Rafi Operations",
-        "Operations Officer",
-        "DHK",
-        "owner@musafir.test",
-    ),
-    ("accounts@musafir.test", "Farhana Accounts", "Accounts Officer", "DHK", "owner@musafir.test"),
-    ("vendors@musafir.test", "Jamal Vendor Manager", "Vendor Manager", "DHK", "owner@musafir.test"),
-    ("hr@musafir.test", "Lima HR", "HR Officer", "DHK", "owner@musafir.test"),
-    ("support@musafir.test", "Rumi Support", "Customer Support", "CTG", "owner@musafir.test"),
-    ("investor@musafir.test", "Investor One", "Investor", "DHK", None),
+    # email, name, role, reports-to email
+    ("owner@musafir.test", "Owner Rahman", "Management/Owner", None),
+    ("salesmanager@musafir.test", "Nadia Sales Manager", "Sales Manager", "owner@musafir.test"),
+    ("exec1@musafir.test", "Karim Executive", "Sales Executive", "salesmanager@musafir.test"),
+    ("exec2@musafir.test", "Sumi Executive", "Sales Executive", "salesmanager@musafir.test"),
+    ("exec3@musafir.test", "Tanvir Executive", "Sales Executive", "salesmanager@musafir.test"),
+    ("operations@musafir.test", "Rafi Operations", "Operations Officer", "owner@musafir.test"),
+    ("accounts@musafir.test", "Farhana Accounts", "Accounts Officer", "owner@musafir.test"),
+    ("vendors@musafir.test", "Jamal Vendor Manager", "Vendor Manager", "owner@musafir.test"),
+    ("hr@musafir.test", "Lima HR", "HR Officer", "owner@musafir.test"),
+    ("support@musafir.test", "Rumi Support", "Customer Support", "owner@musafir.test"),
+    ("investor@musafir.test", "Investor One", "Investor", None),
 ]
 
 
@@ -57,24 +33,10 @@ DEMO_PROFILE = {
     "iata_code": "IATA-SAMPLE-4231",
     "atab_no": "ATAB-SAMPLE-1234",
 }
-DEMO_BRANCHES = {
-    "DHK": {
-        "name": "Dhaka (Gulshan)",
-        "address": DEMO_PROFILE["address"],
-        "phone": "+8801711000001",
-        "email": "dhaka@musafir.test",
-    },
-    "CTG": {
-        "name": "Chattogram (Agrabad)",
-        "address": "Agrabad C/A, Chattogram (sample address)",
-        "phone": "+8801811000001",
-        "email": "ctg@musafir.test",
-    },
-}
 
 
 def seed(context: dict[str, Any], stdout: Any) -> None:
-    """Profile and settings always; branches, users and money accounts with --demo."""
+    """Profile and settings always; users and money accounts with --demo."""
     CompanyProfile.load()
     CompanySettings.load()
     if not context["demo"]:
@@ -89,24 +51,15 @@ def seed(context: dict[str, Any], stdout: Any) -> None:
         for field, value in blanks.items():
             setattr(profile, field, value)
         profile.save()
-    branches = {}
-    for code, defaults in DEMO_BRANCHES.items():
-        branches[code], _ = Branch.objects.get_or_create(code=code, defaults=defaults)
-    dhk, ctg = branches["DHK"], branches["CTG"]
-    hours = {d: ["09:30", "19:00"] for d in ["sat", "sun", "mon", "tue", "wed", "thu"]}
-    for branch in (dhk, ctg):
-        if not branch.working_hours:
-            branch.working_hours = hours
-            branch.save()
 
     if not User.objects.filter(email="admin@musafir.test").exists():
         password = new_password()
         admin = User.objects.create_superuser(
             "admin@musafir.test", password, full_name="Super Admin"
         )
-        StaffProfile.objects.create(user=admin, branch=dhk, designation="Super admin")
+        StaffProfile.objects.create(user=admin, designation="Super admin")
         context["passwords"]["admin@musafir.test"] = password
-    for email, name, role_name, code, manager_email in DEMO_USERS:
+    for email, name, role_name, manager_email in DEMO_USERS:
         if User.objects.filter(email=email).exists():
             continue
         password = new_password()
@@ -114,18 +67,13 @@ def seed(context: dict[str, Any], stdout: Any) -> None:
             email, password, full_name=name, role=context["roles"][role_name]
         )
         manager = User.objects.filter(email=manager_email).first() if manager_email else None
-        StaffProfile.objects.create(
-            user=user, branch=branches[code], reports_to=manager, designation=role_name
-        )
+        StaffProfile.objects.create(user=user, reports_to=manager, designation=role_name)
         context["passwords"][email] = password
-    accounts: list[tuple[str, str, Any]] = [
-        ("Cash – Dhaka office", "CASH", dhk),
-        ("Cash – Chattogram office", "CASH", ctg),
-        ("City Bank current", "BANK", None),
-        ("bKash merchant", "BKASH", None),
+    accounts = [
+        ("Cash – office", "CASH"),
+        ("City Bank current", "BANK"),
+        ("bKash merchant", "BKASH"),
     ]
-    for name, kind, account_branch in accounts:
-        MoneyAccount.objects.get_or_create(
-            name=name, defaults={"kind": kind, "branch": account_branch}
-        )
-    stdout.write("Demo branches, staff and money accounts ready.")
+    for name, kind in accounts:
+        MoneyAccount.objects.get_or_create(name=name, defaults={"kind": kind})
+    stdout.write("Demo staff and money accounts ready.")

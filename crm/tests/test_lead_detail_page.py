@@ -25,13 +25,12 @@ def exec_(make_user):
     return make_user(perms=PERMS, levels={Module.CRM: DataLevel.OWN})
 
 
-def make_lead(owner, branch, **extra):
+def make_lead(owner, **extra):
     fields = {
         "contact_name": "Rahim",
         "source_id": "PHONE",
         "service": "VISA",
         "owner": owner,
-        "branch": branch,
     }
     return Lead.objects.create(**{**fields, **extra})
 
@@ -40,8 +39,8 @@ def make_lead(owner, branch, **extra):
     "stage,expected",
     [("NEW", "CONTACTED"), ("OFFER_SENT", "FOLLOW_UP"), ("FOLLOW_UP", "WON"), ("WON", None)],
 )
-def test_next_stage_walks_the_pipeline(exec_, branch, stage, expected):
-    lead = make_lead(exec_, branch, stage=stage)
+def test_next_stage_walks_the_pipeline(exec_, stage, expected):
+    lead = make_lead(exec_, stage=stage)
     found = next_stage(lead)
     assert (found.value if found else None) == expected
 
@@ -50,8 +49,8 @@ def test_next_stage_is_none_for_lost():
     assert next_stage(Lead(stage="LOST")) is None
 
 
-def test_change_stage_menu_lists_every_stage_with_current_marked(client, exec_, branch):
-    lead = make_lead(exec_, branch, stage="QUALIFIED")
+def test_change_stage_menu_lists_every_stage_with_current_marked(client, exec_):
+    lead = make_lead(exec_, stage="QUALIFIED")
     client.force_login(exec_)
     html = client.get(f"/leads/{lead.pk}/").content.decode()
     assert "Change stage" in html and "Other stage" not in html
@@ -61,8 +60,8 @@ def test_change_stage_menu_lists_every_stage_with_current_marked(client, exec_, 
     assert re.search(r'disabled aria-current="step">.*Qualified', html)
 
 
-def test_open_lead_has_one_primary_move_button(client, exec_, branch):
-    lead = make_lead(exec_, branch, stage="NEW")
+def test_open_lead_has_one_primary_move_button(client, exec_):
+    lead = make_lead(exec_, stage="NEW")
     LossReason.objects.create(name="Price")
     client.force_login(exec_)
     html = client.get(f"/leads/{lead.pk}/").content.decode()
@@ -71,8 +70,8 @@ def test_open_lead_has_one_primary_move_button(client, exec_, branch):
     assert f'action="/leads/{lead.pk}/lose/"' in html and "Price" in html
 
 
-def test_mark_as_lost_saves_reason_and_note(client, exec_, branch):
-    lead = make_lead(exec_, branch, stage="QUALIFIED")
+def test_mark_as_lost_saves_reason_and_note(client, exec_):
+    lead = make_lead(exec_, stage="QUALIFIED")
     reason = LossReason.objects.create(name="Price")
     client.force_login(exec_)
     data = {"loss_reason": reason.pk, "loss_note": "Too dear"}
@@ -81,32 +80,32 @@ def test_mark_as_lost_saves_reason_and_note(client, exec_, branch):
     assert lead.stage == "LOST" and lead.loss_reason == reason and lead.loss_note == "Too dear"
 
 
-def test_mark_as_lost_refuses_without_reason(client, exec_, branch):
-    lead = make_lead(exec_, branch, stage="QUALIFIED")
+def test_mark_as_lost_refuses_without_reason(client, exec_):
+    lead = make_lead(exec_, stage="QUALIFIED")
     client.force_login(exec_)
     client.post(f"/leads/{lead.pk}/lose/", {})
     lead.refresh_from_db()
     assert lead.stage == "QUALIFIED"
 
 
-def test_closed_lead_offers_reopen_not_move(client, make_user, branch):
+def test_closed_lead_offers_reopen_not_move(client, make_user):
     manager = make_user(perms=[*PERMS, "crm.reopen_lead"], levels={Module.CRM: DataLevel.OWN})
-    lead = make_lead(manager, branch, stage="WON")
+    lead = make_lead(manager, stage="WON")
     client.force_login(manager)
     html = client.get(f"/leads/{lead.pk}/").content.decode()
     assert "Move to" not in html and f'action="/leads/{lead.pk}/reopen/"' in html
 
 
-def test_old_lead_shows_created_date_without_ago(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_old_lead_shows_created_date_without_ago(client, exec_):
+    lead = make_lead(exec_)
     Lead.objects.filter(pk=lead.pk).update(created_at=timezone.now() - dt.timedelta(days=30))
     client.force_login(exec_)
     html = client.get(f"/leads/{lead.pk}/").content.decode()
     assert " ago" not in html
 
 
-def test_pending_follow_ups_come_first(client, exec_, branch):
-    lead = make_lead(exec_, branch)
+def test_pending_follow_ups_come_first(client, exec_):
+    lead = make_lead(exec_)
     now = timezone.now()
     FollowUp.objects.create(
         lead=lead,

@@ -39,7 +39,6 @@ def shared_receipt(request: HttpRequest, token: str) -> HttpResponse:
             "sales/public/receipt.html",
             {
                 "payment": payment,
-                "branch": payment.branch,
                 "allocations": payment.allocations.select_related("invoice"),
                 "public": True,
             },
@@ -57,6 +56,6 @@ def shared_refund_note(request: HttpRequest, token: str) -> HttpResponse:
         render(
             request,
             "sales/public/refund_note.html",
-            {"payout": payout, "branch": payout.branch, "public": True},
+            {"payout": payout, "public": True},
         )
     )

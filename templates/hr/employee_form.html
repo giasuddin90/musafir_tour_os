@@ -21,7 +21,7 @@
     <div class="card-body">
       <h2 class="mf-form-sec__title" id="sec-work">{% translate "Work and schedule" %}</h2>
       <div class="mf-form-grid">
-        {% for name in "branch reports_to joined_on status left_on"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
+        {% for name in "reports_to joined_on status left_on"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
       </div>
       <div class="mf-form-grid">
         {% for name in "shift_start shift_end"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}

@@ -32,24 +32,24 @@ def babul(make_user):
 
 
 @pytest.fixture
-def business(asha, babul, branch):
+def business(asha, babul):
     """November for Asha and Babul, plus older leads and follow-ups the links must leave out."""
     with time_machine.travel(NOW, tick=False):
-        return _business(asha, babul, branch)
+        return _business(asha, babul)
 
 
-def _business(asha, babul, branch):
+def _business(asha, babul):
     price = LossReason.objects.create(name="Price too high")
-    added = make_lead(asha, branch, at(2), stage="CONTACTED")
+    added = make_lead(asha, at(2), stage="CONTACTED")
     LeadStageChange.objects.create(lead=added, to_stage="NEW", changed_by=asha, reason="CREATED")
-    make_lead(asha, branch, at(3), source_id="WHATSAPP")  # new, nobody has replied
-    make_lead(asha, branch, at(10, 10), stage="QUALIFIED")  # arrived in October
-    won(asha, branch, at(4), at(9))
-    won(asha, branch, at(5, 10), at(11))  # arrived in October, won in November
-    won(asha, branch, at(5, 10), at(20, 10))  # won in October
-    lost(babul, branch, at(6), at(12), price, service="TOUR")
-    make_lead(None, branch, at(7), source_id="WHATSAPP")
-    lost(None, branch, at(7), at(8), price, source_id="WHATSAPP")
+    make_lead(asha, at(3), source_id="WHATSAPP")  # new, nobody has replied
+    make_lead(asha, at(10, 10), stage="QUALIFIED")  # arrived in October
+    won(asha, at(4), at(9))
+    won(asha, at(5, 10), at(11))  # arrived in October, won in November
+    won(asha, at(5, 10), at(20, 10))  # won in October
+    lost(babul, at(6), at(12), price, service="TOUR")
+    make_lead(None, at(7), source_id="WHATSAPP")
+    lost(None, at(7), at(8), price, source_id="WHATSAPP")
     FollowUp.objects.create(
         lead=added, assigned_to=asha, due_at=at(8), status="DONE", completed_at=at(8)
     )
@@ -110,9 +110,9 @@ def test_tiles_and_breakdowns_open_exactly_their_records(client, boss, business)
 
 
 @time_machine.travel(NOW, tick=False)
-def test_links_keep_the_report_filters(client, boss, asha, branch, business):
+def test_links_keep_the_report_filters(client, boss, asha, business):
     client.force_login(boss)
-    f = ReportFilters(NOV.start, NOV.end, branch, "TOUR", "PHONE")
+    f = ReportFilters(NOV.start, NOV.end, "TOUR", "PHONE")
     report = build(boss, f)
 
     assert report.lost == 1
@@ -163,7 +163,7 @@ def test_lead_list_ignores_bad_filter_values(client, boss, asha, business):
 
 
 @time_machine.travel(NOW, tick=False)
-def test_score_tabs_count_closed_leads_on_a_closed_list(client, boss, asha, branch, business):
+def test_score_tabs_count_closed_leads_on_a_closed_list(client, boss, asha, business):
     client.force_login(boss)
     response = client.get("/leads/?stage=WON")
     tabs = response.context["score_tabs"]
@@ -171,15 +171,15 @@ def test_score_tabs_count_closed_leads_on_a_closed_list(client, boss, asha, bran
 
 
 @time_machine.travel(NOW, tick=False)
-def test_follow_ups_page_shows_the_new_filters_as_chips(client, boss, asha, branch):
+def test_follow_ups_page_shows_the_new_filters_as_chips(client, boss, asha):
     client.force_login(boss)
     response = client.get(
         f"/follow-ups/?status=DONE&assigned={asha.pk}&done_from=2026-11-01&done_to=2026-11-30"
-        f"&about=lead&branch={branch.pk}&service=TOUR&source=PHONE"
+        "&about=lead&service=TOUR&source=PHONE"
     )
 
     chips = dict(response.context["active_filters"])
-    assert {"Asha", "Done 1 Nov – 30 Nov 2026", "Lead follow-ups", branch.name} <= set(chips)
+    assert {"Asha", "Done 1 Nov – 30 Nov 2026", "Lead follow-ups"} <= set(chips)
     assert "assigned" not in chips["Asha"] and "done_from" in chips["Asha"]
     html = response.content.decode()
     assert "Remove filter" in html

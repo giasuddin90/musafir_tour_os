@@ -77,7 +77,7 @@
         <tbody>
         {% for p in payslips %}
           <tr>
-            <td class="hr-slips__who"><a class="mf-cell__main stretched-link" href="{% url 'hr:payslip' run.pk p.pk %}">{{ p.employee }}</a><span class="mf-cell__sub" title="{{ p.designation }}, {{ p.branch }}">{{ p.designation }}, {{ p.branch }}</span></td>
+            <td class="hr-slips__who"><a class="mf-cell__main stretched-link" href="{% url 'hr:payslip' run.pk p.pk %}">{{ p.employee }}</a><span class="mf-cell__sub" title="{{ p.designation }}">{{ p.designation }}</span></td>
             <td class="num hr-slips__salary" data-label="{% translate 'Salary' %}"><span class="mf-cell__main">{{ p.basic|bdt }}</span>{% if p.allowances %}<span class="mf-cell__sub">{% blocktranslate with a=p.allowances|bdt %}+ {{ a }} allowances{% endblocktranslate %}</span>{% endif %}</td>
             <td class="num hr-slips__comm" data-label="{% translate 'Commission' %}">{% if p.commission %}<span class="mf-cell__main">{{ p.commission|bdt }}</span><span class="mf-cell__sub">{% blocktranslate with pc=p.commission_percent|floatformat:"-2" s=p.sales_total|bdt %}{{ pc }}% of {{ s }}{% endblocktranslate %}</span>{% else %}<span class="mf-cell__main hr-nil">—</span>{% endif %}</td>
             <td class="num hr-slips__ded" data-label="{% translate 'Deductions' %}">{% if p.total_deductions %}<span class="mf-cell__main">−{{ p.total_deductions|bdt }}</span>{% else %}<span class="mf-cell__main hr-nil">—</span>{% endif %}{% if p.late_days or p.unpaid_leave_days %}<span class="mf-cell__sub">{% if p.late_days %}{% blocktranslate count n=p.late_days %}{{ n }} late day{% plural %}{{ n }} late days{% endblocktranslate %}{% endif %}{% if p.late_days and p.unpaid_leave_days %}, {% endif %}{% if p.unpaid_leave_days %}{% blocktranslate count n=p.unpaid_leave_days %}{{ n }} unpaid day{% plural %}{{ n }} unpaid days{% endblocktranslate %}{% endif %}</span>{% endif %}</td>
@@ -109,7 +109,7 @@
         <ul class="hr-booked">
           {% for e in expenses %}
           <li class="hr-booked__row">
-            <span class="hr-booked__what">{% if perms.finance.view_expense %}<a class="mf-id" href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a>{% else %}<span class="mf-id">{{ e.number }}</span>{% endif %}<span class="mf-cell__sub">{{ e.branch }}</span></span>
+            <span class="hr-booked__what">{% if perms.finance.view_expense %}<a class="mf-id" href="{% url 'finance:expense-detail' e.pk %}">{{ e.number }}</a>{% else %}<span class="mf-id">{{ e.number }}</span>{% endif %}<span class="mf-cell__sub">{{ e.payee }}</span></span>
             <span class="hr-booked__amount">{{ e.amount|bdt }}</span>
           </li>
           {% endfor %}

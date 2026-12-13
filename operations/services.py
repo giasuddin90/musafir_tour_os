@@ -122,12 +122,11 @@ def open_case(line: Any, by_user: Any = None) -> ServiceCase | None:
                     pass
                 break
     case = ServiceCase.objects.create(
-        number=next_document_number(DocType.SERVICE_CASE, invoice.branch, timezone.localdate()),
+        number=next_document_number(DocType.SERVICE_CASE, timezone.localdate()),
         invoice_line=line,
         service_type=line.service_type,
         customer=invoice.customer,
         traveller=line.travellers.first(),
-        branch=invoice.branch,
         owner=invoice.owner,
         title=line.description,
         stage=stage,
@@ -813,7 +812,7 @@ def resolve_voucher_token(token: str) -> ServiceCase | None:
     if pk is None:
         return None
     case = (
-        ServiceCase.objects.select_related("customer", "branch", "invoice_line__invoice")
+        ServiceCase.objects.select_related("customer", "invoice_line__invoice")
         .filter(pk=pk)
         .first()
     )
@@ -842,7 +841,6 @@ def voucher_context(case: ServiceCase) -> dict[str, Any]:
     nights = (end - start).days if start and end and end > start else None
     return {
         "case": case,
-        "branch": case.branch,
         "title": VOUCHER_TITLES[case.service_type],
         "is_hotel": is_hotel,
         "place": details.get("hotel" if is_hotel else "package", "") or line.description,

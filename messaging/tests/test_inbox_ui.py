@@ -23,11 +23,10 @@ def agent(make_user):
 
 
 @pytest.fixture
-def conv(agent, branch):
+def conv(agent):
     """One unread WhatsApp chat owned by the agent, with an open lead."""
     conversation = ConversationFactory(
         channel_account=ChannelAccountFactory(),
-        branch=branch,
         customer__owner=agent,
         customer__name="Rahim Uddin",
     )
@@ -41,7 +40,6 @@ def conv(agent, branch):
         source_id="WHATSAPP",
         service="HAJJ_UMRAH",
         owner=agent,
-        branch=branch,
     )
     return conversation
 
@@ -85,9 +83,9 @@ def test_conversation_header_and_side_panel(client, agent, conv):
     assert html.count("btn btn-primary") == 1
 
 
-def test_empty_thread_has_a_next_step(client, agent, branch):
+def test_empty_thread_has_a_next_step(client, agent):
     conversation = ConversationFactory(
-        channel_account=ChannelAccountFactory(), branch=branch, customer__owner=agent
+        channel_account=ChannelAccountFactory(), customer__owner=agent
     )
     client.force_login(agent)
     html = client.get(reverse("messaging:conversation", args=[conversation.pk])).content.decode()

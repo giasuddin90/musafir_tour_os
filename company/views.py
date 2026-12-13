@@ -12,8 +12,8 @@ from django.utils.translation import gettext_lazy
 from django.views import View
 
 from company.constants import ALLOWED_PLACEHOLDERS, TemplateKey
-from company.forms import BranchForm, CompanyProfileForm, MessageTemplateForm, PreferencesForm
-from company.models import Branch, CompanyProfile, CompanySettings, MessageTemplate
+from company.forms import CompanyProfileForm, MessageTemplateForm, PreferencesForm
+from company.models import CompanyProfile, CompanySettings, MessageTemplate
 from company.services import clear_settings_cache
 from core.mixins import ModulePermissionRequiredMixin
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
@@ -71,53 +71,6 @@ class PreferencesView(_SingletonView):
     model = CompanySettings
     title = gettext_lazy("Preferences")
     fields_template = "company/settings/_preferences_fields.html"
-
-
-class BranchListView(SettingsListView):
-    """Branches."""
-
-    model = Branch
-    permission_required = "company.view_branch"
-    title = gettext_lazy("Branches")
-    intro = gettext_lazy(
-        "Each branch prints its own address on documents and numbers its invoices and receipts "
-        "with its code."
-    )
-    create_label = gettext_lazy("Add branch")
-    empty_text = gettext_lazy("No branches yet. Add the head office first.")
-    empty_icon = "geo-alt"
-    rows_template = "company/settings/_branch_rows.html"
-    columns = [
-        (gettext_lazy("Name"), "name"),
-        (gettext_lazy("Code"), "code"),
-        (gettext_lazy("Phone"), "phone"),
-        (gettext_lazy("Active"), "is_active"),
-    ]
-    create_url_name = "company:branch-new"
-    create_perm = "company.add_branch"
-    edit_url_name = "company:branch-edit"
-
-
-class BranchCreateView(SettingsCreateView):
-    """Add a branch."""
-
-    model = Branch
-    form_class = BranchForm
-    permission_required = "company.add_branch"
-    title = gettext_lazy("New branch")
-    list_url_name = "company:branch-list"
-    fields_template = "company/settings/_branch_fields.html"
-
-
-class BranchUpdateView(SettingsUpdateView):
-    """Edit a branch."""
-
-    model = Branch
-    form_class = BranchForm
-    permission_required = "company.change_branch"
-    title = gettext_lazy("Branch")
-    list_url_name = "company:branch-list"
-    fields_template = "company/settings/_branch_fields.html"
 
 
 class TemplateListView(SettingsListView):

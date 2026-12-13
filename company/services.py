@@ -10,7 +10,6 @@ from django.core.cache import cache
 
 from company.constants import ALLOWED_PLACEHOLDERS
 from company.models import (
-    Branch,
     CompanyProfile,
     CompanySettings,
     MessageTemplate,
@@ -49,20 +48,6 @@ def clear_settings_cache() -> None:
 def get_profile() -> CompanyProfile:
     """Return the company profile."""
     return CompanyProfile.load()  # type: ignore[no-any-return]
-
-
-def default_branch() -> Branch | None:
-    """The head office: the first active branch set up, for staff and channels with no branch.
-
-    Owners and super admins often have no staff profile, so they have no branch of their own.
-    """
-    return Branch.objects.filter(is_active=True).order_by("id").first()
-
-
-def branch_name(pk: int) -> str:
-    """A branch's name for a filter chip, or "" when there is no such branch."""
-    branch = Branch.objects.filter(pk=pk).first()
-    return branch.name if branch else ""
 
 
 class _SafeDict(dict[str, Any]):

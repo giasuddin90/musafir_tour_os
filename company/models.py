@@ -1,4 +1,4 @@
-"""Company profile, branches, settings and English message templates (data-model.md company)."""
+"""Company profile, settings and English message templates (data-model.md company)."""
 
 from __future__ import annotations
 
@@ -7,14 +7,14 @@ from decimal import Decimal
 from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from audit.mixins import AuditedModel
 from company.constants import ALLOWED_PLACEHOLDERS, TemplateChannel, TemplateKey
-from core.models import SoftDeleteModel, TimeStampedModel
+from core.models import TimeStampedModel
 from core.validators import UUIDUploadTo, validate_logo
 
 
@@ -46,48 +46,13 @@ class CompanyProfile(SingletonModel, TimeStampedModel, AuditedModel):
     trade_licence_no = models.CharField(max_length=60, blank=True)
     iata_code = models.CharField(max_length=20, blank=True)
     atab_no = models.CharField(max_length=30, blank=True)
-    address = models.TextField(
-        blank=True, help_text=_("Head office; printed when a branch has none.")
-    )
+    address = models.TextField(blank=True, help_text=_("Printed on customer documents."))
     phone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
     website = models.URLField(blank=True)
 
     def __str__(self) -> str:
         return self.name
-
-
-class Branch(SoftDeleteModel, AuditedModel):
-    """A branch office; its code is used in document numbers."""
-
-    name = models.CharField(max_length=100)
-    code = models.CharField(
-        max_length=5,
-        unique=True,
-        validators=[RegexValidator(r"^[A-Z]{2,5}$", _("2–5 upper-case letters."))],
-    )
-    address = models.TextField(blank=True)
-    phone = models.CharField(max_length=20, blank=True)
-    email = models.EmailField(blank=True)
-    # {"mon": ["09:00", "18:00"], …}; lead SLA timers pause outside these hours.
-    working_hours = models.JSONField(default=dict, blank=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["name"]
-        verbose_name_plural = "branches"
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(code__regex=r"^[A-Z]{2,5}$"), name="company_branch_code_format"
-            )
-        ]
-
-    def __str__(self) -> str:
-        return f"{self.name} ({self.code})"
-
-    def printed_address(self) -> str:
-        """The branch address, or the head-office address when the branch has none."""
-        return self.address or CompanyProfile.load().address
 
 
 class CompanySettings(SingletonModel, TimeStampedModel, AuditedModel):

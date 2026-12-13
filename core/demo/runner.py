@@ -22,8 +22,7 @@ DEMO_USERS = [
     "hr",
 ]
 ACCOUNTS = {
-    "cash_DHK": "Cash – Dhaka office",
-    "cash_CTG": "Cash – Chattogram office",
+    "cash": "Cash – office",
     "bank": "City Bank current",
     "bkash": "bKash merchant",
 }
@@ -54,7 +53,6 @@ def check_providers() -> None:
 
 def build_context(seed: int, start: dt.date, end: dt.date) -> DemoContext:
     """Load the demo company made by `seed_release1 --demo`; refuse if any part is missing."""
-    from company.models import Branch
     from crm.models import LossReason
     from finance.models import ExpenseCategory, MoneyAccount
     from hr.models import Employee, LeaveType
@@ -65,9 +63,8 @@ def build_context(seed: int, start: dt.date, end: dt.date) -> DemoContext:
         u.email.split("@")[0]: u
         for u in User.objects.filter(
             email__in=[f"{name}@musafir.test" for name in DEMO_USERS], is_active=True
-        ).select_related("staff_profile__branch")
+        ).select_related("staff_profile")
     }
-    branches = {b.code: b for b in Branch.objects.filter(code__in=["DHK", "CTG"])}
     accounts = {
         key: MoneyAccount.objects.filter(name=name, is_active=True).first()
         for key, name in ACCOUNTS.items()
@@ -75,14 +72,13 @@ def build_context(seed: int, start: dt.date, end: dt.date) -> DemoContext:
     categories = {c.name: c for c in ExpenseCategory.objects.filter(is_active=True)}
     employees = list(
         Employee.objects.filter(user__email__endswith="@musafir.test")
-        .select_related("user", "branch")
+        .select_related("user")
         .order_by("code")
     )
     leave_types = {t.name: t for t in LeaveType.objects.filter(name__in=LEAVE_TYPES)}
     loss_reasons = list(LossReason.objects.order_by("sort_order", "name"))
     missing = (
         [f"user {n}@musafir.test" for n in DEMO_USERS if n not in users]
-        + [f"branch {c}" for c in ("DHK", "CTG") if c not in branches]
         + [f"money account {ACCOUNTS[k]}" for k, a in accounts.items() if a is None]
         + [f"leave type {n}" for n in LEAVE_TYPES if n not in leave_types]
         + (["demo employees"] if not employees else [])
@@ -100,7 +96,6 @@ def build_context(seed: int, start: dt.date, end: dt.date) -> DemoContext:
         end=end,
         timeline=Timeline(start, end),
         users=users,
-        branches=branches,
         accounts=accounts,
         categories=categories,
         loss_reasons=loss_reasons,

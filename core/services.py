@@ -12,25 +12,23 @@ from core.constants import DOC_PREFIX
 from core.models import DocumentSequence, Notification
 
 
-def next_document_number(doc_type: str, branch: Any, on: dt.date) -> str:
-    """Issue the next gapless number, e.g. `INV-DHK-2026-00031` (row-locked).
+def next_document_number(doc_type: str, on: dt.date) -> str:
+    """Issue the next gapless number, e.g. `INV-2026-00031` (row-locked).
 
     Call inside the transaction that saves the document: if it rolls back, so does the number.
     """
     with transaction.atomic():
         try:
             with transaction.atomic():
-                DocumentSequence.objects.get_or_create(
-                    doc_type=doc_type, branch=branch, year=on.year
-                )
+                DocumentSequence.objects.get_or_create(doc_type=doc_type, year=on.year)
         except IntegrityError:  # another transaction created the row first
             pass
         sequence = DocumentSequence.objects.select_for_update(of=("self",)).get(
-            doc_type=doc_type, branch=branch, year=on.year
+            doc_type=doc_type, year=on.year
         )
         sequence.last_number += 1
         sequence.save(update_fields=["last_number", "updated_at"])
-    return f"{DOC_PREFIX[doc_type]}-{branch.code}-{on.year}-{sequence.last_number:05d}"
+    return f"{DOC_PREFIX[doc_type]}-{on.year}-{sequence.last_number:05d}"
 
 
 def notify(

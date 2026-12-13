@@ -1,6 +1,6 @@
 {# Money account rows for includes/settings_list.html (rows_template). #}
 {% load i18n %}
-<thead><tr><th scope="col">{% translate "Account" %}</th><th scope="col">{% translate "Branch" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+<thead><tr><th scope="col">{% translate "Account" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
 <tbody>
 {% for row in rows %}{% with a=row.obj %}
   <tr>
@@ -8,7 +8,6 @@
       <span class="mf-settings-list__icon" aria-hidden="true"><i class="bi bi-{{ a.kind_icon }}"></i></span>
       <span><a class="mf-settings-list__link stretched-link" href="{{ row.url }}">{{ a.name }}</a><span class="mf-cell__sub">{{ a.get_kind_display }}</span></span>
     </span></td>
-    <td class="mf-settings-list__wide" data-label="{% translate 'Branch' %}">{% if a.branch %}{{ a.branch }}{% else %}<span class="mf-settings-list__none">{% translate "Every branch" %}</span>{% endif %}</td>
     <td class="mf-settings-list__status">{% include "includes/active_badge.html" with active=a.is_active %}</td>
   </tr>
 {% endwith %}{% endfor %}

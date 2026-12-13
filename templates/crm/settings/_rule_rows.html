@@ -9,7 +9,7 @@
       <a class="mf-settings-list__link stretched-link" href="{{ row.url }}">{{ r.name }}</a>
       <span class="mf-cell__sub">{{ r.get_strategy_display }}</span>
     </td>
-    <td data-label="{% translate 'Matches' %}">{% if r.service %}{{ r.get_service_display }}{% else %}{% translate "Any service" %}{% endif %}<span class="mf-cell__sub">{% if r.branch %}{{ r.branch }}{% else %}{% translate "Any branch" %}{% endif %}</span></td>
+    <td data-label="{% translate 'Matches' %}">{% if r.service %}{{ r.get_service_display }}{% else %}{% translate "Any service" %}{% endif %}</td>
     <td data-label="{% translate 'Staff pool' %}">{% if r.pool_size %}{% blocktranslate count n=r.pool_size %}{{ n }} staff{% plural %}{{ n }} staff{% endblocktranslate %}{% else %}<span class="mf-settings-list__none">{% translate "No one" %}</span>{% endif %}</td>
     <td data-label="{% translate 'Response time' %}">{% if r.response_minutes %}{% blocktranslate with n=r.response_minutes %}{{ n }} min{% endblocktranslate %}{% else %}<span class="mf-settings-list__none">{% translate "Company default" %}</span>{% endif %}</td>
     <td class="mf-settings-list__status">{% include "includes/active_badge.html" with active=r.is_active %}</td>
