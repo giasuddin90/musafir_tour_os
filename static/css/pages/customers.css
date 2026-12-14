@@ -952,3 +952,12 @@ a.cust-list__title:hover {
     width: 100%;
   }
 }
+
+/* While the customer-split module loads another profile, the old one fades. */
+[data-customer-view] {
+  transition: opacity var(--mf-duration-fast) var(--mf-ease);
+}
+
+[data-customer-view][aria-busy="true"] {
+  opacity: 0.55;
+}

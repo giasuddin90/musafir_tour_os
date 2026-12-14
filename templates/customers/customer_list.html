@@ -6,9 +6,9 @@
 {% block page_meta %}{% blocktranslate count n=customer_total %}{{ n }} record{% plural %}{{ n }} records{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% include "customers/_head.html" %}{% endblock %}
 {% block content %}
-<div class="crm-split crm-split--list-left">
+<div class="crm-split crm-split--list-left" data-module="customer-split">
   {% include "customers/_pane.html" with rows=page_obj paginate=True %}
-  <section class="mf-pane cust-placeholder" aria-label="{% translate 'Customer profile' %}">
+  <section class="mf-pane cust-placeholder" data-customer-view="" aria-label="{% translate 'Customer profile' %}">
     {% include "includes/empty_state.html" with icon="person-vcard" text=_("Pick a customer to see their balance, bookings, travellers and documents in one place.") %}
   </section>
 </div>

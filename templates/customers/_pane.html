@@ -20,7 +20,7 @@
     <ul class="mf-rows">
       {% for c in rows %}
       <li>
-        <a class="mf-row cust-row{% if customer and c.pk == customer.pk %} mf-row--active{% endif %}" href="{% url 'customers:detail' c.pk %}{% if filter_qs %}?{{ filter_qs }}{% endif %}"{% if customer and c.pk == customer.pk %} aria-current="page"{% endif %}>
+        <a class="mf-row cust-row{% if customer and c.pk == customer.pk %} mf-row--active{% endif %}" href="{% url 'customers:detail' c.pk %}{% if filter_qs %}?{{ filter_qs }}{% endif %}" data-customer="{{ c.pk }}"{% if customer and c.pk == customer.pk %} aria-current="page"{% endif %}>
           <span class="mf-avatar mf-avatar--{% if c.customer_type == 'CORPORATE' %}info{% elif c.customer_type == 'FAMILY' %}success{% else %}soft{% endif %}" aria-hidden="true">{{ c.name|initials }}</span>
           <span class="mf-row__main">
             <span class="mf-row__name" title="{{ c.name }}">{{ c.name }}</span>

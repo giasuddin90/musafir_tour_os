@@ -116,3 +116,18 @@ def test_list_hides_balance_without_sales_access(client, staff):
     html = client.get("/customers/").content.decode()
     assert "Nasima Akter" in html
     assert "cust-row__bal" not in html
+
+
+def test_picking_a_customer_swaps_the_profile_in_place(client, staff):
+    """The customer-split module swaps the profile beside the list, keeping the row selected."""
+    customer = CustomerFactory(owner=staff, name="Nasima Akter")
+    client.force_login(staff)
+    html = client.get("/customers/").content.decode()
+    assert 'data-module="customer-split"' in html
+    assert f'data-customer="{customer.pk}"' in html
+    assert 'data-customer-view=""' in html
+    html = client.get(f"/customers/{customer.pk}/").content.decode()
+    assert 'data-module="customer-split"' in html
+    assert f'data-customer-view="{customer.pk}"' in html
+    row = html.split(f'data-customer="{customer.pk}"', 1)[1].split(">", 1)[0]
+    assert 'aria-current="page"' in row
