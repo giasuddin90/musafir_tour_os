@@ -221,30 +221,29 @@ def now() -> Any:
 
 
 def add_document(
-    customer: Customer, file: Any, doc_type: str, traveller: Any = None, by_user: Any = None
+    customer: Customer, file: Any, doc_type: str, by_user: Any = None, expiry_date: Any = None
 ) -> Any:
     """Store a file in the customer's vault with the upload view's validation (FR-027)."""
     from django.core.exceptions import ValidationError
 
     from core.exceptions import DomainError
     from core.validators import read_head, sniff_content_type, validate_document
+    from customers.constants import EXPIRING_DOC_TYPES
     from customers.models import CustomerDocument
 
     try:
         validate_document(file)
     except ValidationError as err:
         raise DomainError("FILE_INVALID", " ".join(err.messages)) from err
-    if traveller is not None and traveller.customer_id != customer.pk:
-        raise DomainError("TRAVELLER_MISMATCH", "The traveller belongs to another customer.")
     return CustomerDocument.objects.create(
         customer=customer,
-        traveller=traveller,
         doc_type=doc_type,
         file=file,
         original_name=(getattr(file, "name", "") or "document")[:255],
         content_type=sniff_content_type(read_head(file)) or "",
         size_bytes=getattr(file, "size", 0) or 0,
         uploaded_by=by_user,
+        expiry_date=expiry_date if doc_type in EXPIRING_DOC_TYPES else None,
     )
 
 

@@ -44,6 +44,19 @@ class DocType(models.TextChoices):
 
 IDENTITY_DOC_TYPES = frozenset({DocType.PASSPORT, DocType.NID, DocType.VISA, DocType.PHOTO})
 
+# Types that carry an expiry date; the upload form asks for one only for these.
+EXPIRING_DOC_TYPES = frozenset({DocType.PASSPORT, DocType.VISA, DocType.OTHER})
+
+# Bootstrap Icons name per type, for the upload chips and the document lists.
+DOC_TYPE_ICONS: dict[str, str] = {
+    DocType.PASSPORT: "passport",
+    DocType.PHOTO: "person-bounding-box",
+    DocType.NID: "person-vcard",
+    DocType.BANK_STATEMENT: "bank",
+    DocType.VISA: "postcard",
+    DocType.OTHER: "file-earmark-text",
+}
+
 
 class ConsentChannel(models.TextChoices):
     """Channels a customer can consent to."""

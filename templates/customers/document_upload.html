@@ -5,29 +5,66 @@
 {% block page_title %}{% translate "Upload document" %}{% endblock %}
 {% block page_meta %}<a href="{% url 'customers:detail' customer.pk %}?tab=documents">{{ customer }}</a>{% endblock %}
 {% block content %}
-<form method="post" enctype="multipart/form-data" class="mf-form-stack cust-upload">
-  {% csrf_token %}
-  {% include "includes/form_errors.html" %}
-  {% include "includes/form_error_summary.html" %}
-  <section class="card mf-card mf-form-sec" aria-labelledby="sec-doc">
-    <div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-doc">{% translate "Document" %}</h2>
-      <div class="mf-form-grid">
-        {% include "includes/form_field.html" with field=form.doc_type %}
-        {% include "includes/form_field.html" with field=form.traveller %}
+<div class="cust-upload-layout">
+  <form method="post" enctype="multipart/form-data" class="mf-form-stack cust-upload" data-module="doc-expiry file-drop">
+    {% csrf_token %}
+    {% include "includes/form_errors.html" %}
+    {% include "includes/form_error_summary.html" %}
+    <section class="card mf-card mf-form-sec" aria-labelledby="sec-doc">
+      <div class="card-body">
+        <h2 class="mf-form-sec__title" id="sec-doc">{% translate "Document" %}</h2>
+
+        <fieldset class="mf-field{% if form.doc_type.errors %} mf-field--error{% endif %}" data-expiring="{{ form.expiring_types }}">
+          <legend class="form-label">{{ form.doc_type.label }} <span class="mf-required" aria-hidden="true">*</span></legend>
+          <div class="cust-doctypes">
+            {% for value, label, icon in form.type_options %}
+            <input type="radio" name="{{ form.doc_type.html_name }}" class="btn-check" id="doctype-{{ value|lower }}" value="{{ value }}"{% if form.doc_type.value == value %} checked{% endif %}>
+            <label class="cust-doctype" for="doctype-{{ value|lower }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label }}</label>
+            {% endfor %}
+          </div>
+          {% for e in form.doc_type.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </fieldset>
+
+        <div class="mf-form-grid cust-upload__row" data-doc-expiry>
+          {% include "includes/form_field.html" with field=form.expiry_date %}
+        </div>
+
+        <div class="mf-field{% if form.file.errors %} mf-field--error{% endif %}">
+          <label class="form-label" for="{{ form.file.id_for_label }}">{{ form.file.label }} <span class="mf-required" aria-hidden="true">*</span></label>
+          <div class="cust-drop" data-drop>
+            {{ form.file }}
+            <div class="cust-drop__prompt" data-drop-prompt hidden>
+              <i class="bi bi-cloud-arrow-up cust-drop__icon" aria-hidden="true"></i>
+              <span class="cust-drop__lead">{% translate "Drag a file here or" %} <span class="cust-drop__link">{% translate "choose one" %}</span></span>
+            </div>
+            <div class="cust-drop__file" data-drop-file hidden>
+              <img class="cust-drop__thumb" data-drop-thumb alt="" hidden>
+              <i class="bi bi-file-earmark-pdf cust-drop__icon" data-drop-pdf aria-hidden="true" hidden></i>
+              <span class="cust-drop__name">
+                <span class="cust-drop__title" data-drop-name></span>
+                <span class="cust-drop__meta" data-drop-size></span>
+              </span>
+              <span class="cust-drop__change">{% translate "Change" %}</span>
+            </div>
+          </div>
+          <div class="form-text" id="{{ form.file.auto_id }}_help">{{ form.file.help_text }}</div>
+          {% for e in form.file.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
       </div>
-      <div>
-        {% include "includes/form_field.html" with field=form.file %}
-        <p class="mf-hint mt-1">{% translate "PDF, JPEG or PNG up to 10 MB. Files are private and shown only to authorised roles." %}</p>
-      </div>
-      <div class="mf-form-grid">
-        {% include "includes/form_field.html" with field=form.expiry_date %}
-      </div>
+    </section>
+    <div class="mf-form-foot">
+      <a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}?tab=documents">{% translate "Cancel" %}</a>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload" %}</button>
     </div>
-  </section>
-  <div class="mf-form-foot">
-    <a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}?tab=documents">{% translate "Cancel" %}</a>
-    <button class="btn btn-primary" type="submit"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload" %}</button>
-  </div>
-</form>
+  </form>
+
+  <aside class="card mf-card cust-upload__onfile" aria-labelledby="onfile-h">
+    <div class="card-body">
+      <h2 class="mf-form-sec__title" id="onfile-h">{% translate "Already on file" %}{% if documents %} <span class="cust-upload__count">{{ documents|length }}</span>{% endif %}</h2>
+      {% if not can_view_identity %}<p class="mf-hint">{% translate "Identity documents (passport, NID, visa, photo) are hidden for your role." %}</p>{% endif %}
+      {% translate "No documents on file yet." as no_docs %}
+      {% include "customers/_documents_list.html" with empty_text=no_docs %}
+    </div>
+  </aside>
+</div>
 {% endblock %}

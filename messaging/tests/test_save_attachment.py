@@ -44,7 +44,7 @@ def test_save_once_with_type(client, post_webhook, wa_account, make_user, monkey
     attachment.refresh_from_db()
     assert attachment.saved_document == document
     with pytest.raises(DomainError) as err:
-        save_attachment_to_vault(attachment, "OTHER", None, staff)
+        save_attachment_to_vault(attachment, "OTHER", staff)
     assert err.value.code == "ALREADY_SAVED"
 
 

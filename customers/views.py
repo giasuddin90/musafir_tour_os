@@ -62,6 +62,15 @@ def scoped_customer(request: HttpRequest, pk: Any) -> Customer:
     return get_object_or_404(Customer.objects.visible_to(request.user), pk=pk)
 
 
+def documents_context(request: HttpRequest, customer: Customer) -> dict[str, Any]:
+    """The customer's documents the user may see (identity types need their own permission)."""
+    can_id = request.user.has_perm("customers.view_identity_documents")
+    documents = customer.documents.select_related("uploaded_by")
+    if not can_id:
+        documents = documents.exclude(doc_type__in=IDENTITY_DOC_TYPES)
+    return {"documents": documents, "can_view_identity": can_id, "today": timezone.localdate()}
+
+
 def filtered_customers(request: HttpRequest) -> Any:
     """Scoped customers after the list pane's search and type tab, in the chosen order."""
     qs = Customer.objects.visible_to(request.user).select_related("owner")
@@ -199,10 +208,6 @@ class CustomerDetailView(ModulePermissionRequiredMixin, View):
         from messaging.services import timeline
 
         customer = scoped_customer(request, pk)
-        can_id = request.user.has_perm("customers.view_identity_documents")
-        documents = customer.documents.select_related("traveller", "uploaded_by")
-        if not can_id:
-            documents = documents.exclude(doc_type__in=IDENTITY_DOC_TYPES)
         consents = [
             (label, services.consent_status(customer, channel))
             for channel, label in ConsentChannel.choices
@@ -211,8 +216,7 @@ class CustomerDetailView(ModulePermissionRequiredMixin, View):
         context = {
             "customer": customer,
             "travellers": customer.travellers.all(),
-            "documents": documents,
-            "can_view_identity": can_id,
+            **documents_context(request, customer),
             "timeline_page": timeline(customer, request.GET.get("page")),
             "consents": consents,
             "consent_form": ConsentForm(),
@@ -230,7 +234,6 @@ class CustomerDetailView(ModulePermissionRequiredMixin, View):
             "sales_panel": sales_panel(customer, request.user),
             **customer_pane_context(request),
             "pane_customers": with_balances(request, filtered_customers(request)[:PAGE_SIZE]),
-            "today": today,
             "passport_warn_by": add_months(today, get_settings().passport_warning_months),
         }
         panel = context["sales_panel"]
@@ -324,32 +327,35 @@ class DocumentUploadView(ModulePermissionRequiredMixin, View):
         return render(
             request,
             "customers/document_upload.html",
-            {"form": DocumentUploadForm(customer=customer), "customer": customer},
+            {
+                "form": DocumentUploadForm(),
+                "customer": customer,
+                **documents_context(request, customer),
+            },
         )
 
     def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Validate and store privately."""
         customer = scoped_customer(request, pk)
-        form = DocumentUploadForm(request.POST, request.FILES, customer=customer)
+        form = DocumentUploadForm(request.POST, request.FILES)
         if form.is_valid():
             try:
-                document = services.add_document(
+                services.add_document(
                     customer,
                     form.cleaned_data["file"],
                     form.cleaned_data["doc_type"],
-                    traveller=form.cleaned_data.get("traveller"),
                     by_user=request.user,
+                    expiry_date=form.cleaned_data.get("expiry_date"),
                 )
             except DomainError as err:
                 form.add_error("file", err.message)
             else:
-                if form.cleaned_data.get("expiry_date"):
-                    document.expiry_date = form.cleaned_data["expiry_date"]
-                    document.save(update_fields=["expiry_date", "updated_at"])
                 messages.success(request, _("Document uploaded."))
                 return redirect(f"{reverse('customers:detail', args=[customer.pk])}?tab=documents")
         return render(
-            request, "customers/document_upload.html", {"form": form, "customer": customer}
+            request,
+            "customers/document_upload.html",
+            {"form": form, "customer": customer, **documents_context(request, customer)},
         )
 
 

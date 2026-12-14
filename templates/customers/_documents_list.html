@@ -1,0 +1,15 @@
+{% load i18n %}{% comment %}A customer's documents, one compact row each. Needs `customer`, `documents`, `today`; `empty_text` is optional.{% endcomment %}
+{% if documents %}
+<ul class="cust-docs">
+  {% for d in documents %}
+  <li class="cust-docs__item">
+    <i class="bi bi-{{ d.icon }} cust-docs__icon" aria-hidden="true"></i>
+    <div class="cust-docs__body">
+      <a class="cust-docs__title stretched-link" href="{% url 'customers:document' customer.pk d.pk %}">{{ d.get_doc_type_display }}</a>
+      <span class="cust-docs__meta">{% blocktranslate with day=d.created_at|date:"d M Y" %}Uploaded {{ day }}{% endblocktranslate %}{% if d.uploaded_by %} {% blocktranslate with by=d.uploaded_by %}by {{ by }}{% endblocktranslate %}{% endif %}</span>
+    </div>
+    {% if d.expiry_date %}<span class="cust-docs__expiry">{% if d.expiry_date < today %}<span class="mf-chip mf-chip--danger">{% blocktranslate with day=d.expiry_date|date:"d M Y" %}Expired {{ day }}{% endblocktranslate %}</span>{% else %}<span class="mono">{% blocktranslate with day=d.expiry_date|date:"d M Y" %}Expires {{ day }}{% endblocktranslate %}</span>{% endif %}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}{% include "includes/empty_state.html" with icon="folder2-open" text=empty_text|default:_("No documents yet. Upload passports, visas and tickets so the team can find them here.") %}{% endif %}

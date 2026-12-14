@@ -21,6 +21,8 @@ const KNOWN_MODULES = new Set([
   "show-more",
   "option-filter",
   "auto-submit",
+  "doc-expiry",
+  "file-drop",
 ]);
 
 const requested = new Set();

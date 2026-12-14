@@ -9,7 +9,14 @@ from django.utils.translation import gettext_lazy as _
 
 from core.forms import BootstrapForm, BootstrapModelForm, DateInput
 from core.validators import validate_document
-from customers.constants import BalanceDirection, ConsentChannel, ConsentStatus, DocType
+from customers.constants import (
+    DOC_TYPE_ICONS,
+    EXPIRING_DOC_TYPES,
+    BalanceDirection,
+    ConsentChannel,
+    ConsentStatus,
+    DocType,
+)
 from customers.models import Customer, Traveller
 
 
@@ -95,20 +102,35 @@ class TravellerForm(BootstrapModelForm):
 class DocumentUploadForm(BootstrapForm):
     """Upload to the vault (PDF/JPEG/PNG ≤ 10 MB)."""
 
-    doc_type = forms.ChoiceField(label=_("Type"), choices=DocType.choices)
-    traveller = forms.ModelChoiceField(
-        label=_("Traveller"), queryset=Traveller.objects.none(), required=False
+    doc_type = forms.ChoiceField(
+        label=_("Type"),
+        choices=DocType.choices,
+        initial=DocType.PASSPORT,
+        widget=forms.RadioSelect,
     )
     file = forms.FileField(
         label=_("File"),
         validators=[validate_document],
         widget=forms.ClearableFileInput(attrs={"accept": ".pdf,.jpg,.jpeg,.png"}),
+        help_text=_(
+            "PDF, JPEG or PNG up to 10 MB. Files are private and shown only to authorised roles."
+        ),
     )
-    expiry_date = forms.DateField(label=_("Expiry date"), required=False, widget=DateInput())
+    expiry_date = forms.DateField(
+        label=_("Expiry date"),
+        required=False,
+        widget=DateInput(),
+    )
 
-    def __init__(self, *args: Any, customer: Customer, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self.fields["traveller"].queryset = customer.travellers.all()  # type: ignore[attr-defined]
+    # Read by static/js/modules/doc-expiry.js to show Expiry date only where it applies.
+    expiring_types = " ".join(sorted(EXPIRING_DOC_TYPES))
+
+    def type_options(self) -> list[tuple[str, str, str]]:
+        """(value, label, icon) for each type chip."""
+        return [
+            (value, label, DOC_TYPE_ICONS.get(value, "file-earmark-text"))
+            for value, label in DocType.choices
+        ]
 
 
 class ConsentForm(BootstrapForm):

@@ -19,6 +19,7 @@ from customers.constants import (
     ConsentSource,
     ConsentStatus,
     CustomerType,
+    DOC_TYPE_ICONS,
     DocType,
     DuplicateStatus,
     Gender,
@@ -122,9 +123,6 @@ class CustomerDocument(UUIDModel, SoftDeleteModel, AuditedModel):
     """A private file in the customer's document vault (FR-027). Not encrypted; never public."""
 
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="documents")
-    traveller = models.ForeignKey(
-        Traveller, null=True, blank=True, on_delete=models.PROTECT, related_name="documents"
-    )
     doc_type = models.CharField(max_length=20, choices=DocType.choices)
     file = models.FileField(upload_to=UUIDUploadTo("documents"), validators=[validate_document])
     original_name = models.CharField(max_length=255, blank=True)
@@ -140,6 +138,11 @@ class CustomerDocument(UUIDModel, SoftDeleteModel, AuditedModel):
 
     def __str__(self) -> str:
         return f"{self.get_doc_type_display()} – {self.customer}"
+
+    @property
+    def icon(self) -> str:
+        """Bootstrap Icons name for this document's type."""
+        return DOC_TYPE_ICONS.get(self.doc_type, "file-earmark-text")
 
 
 class Consent(TimeStampedModel, AuditedModel):

@@ -133,7 +133,6 @@ class ConversationView(ModulePermissionRequiredMixin, View):
         last_inbound = services.conversation_last_inbound(conversation)
         window_ends = last_inbound + dt.timedelta(hours=24) if last_inbound else None
         lead = services.conversation_lead(conversation)
-        travellers = conversation.customer.travellers.all() if conversation.customer_id else []
         context = {
             **inbox_list_context(request),
             "conversation": conversation,
@@ -149,7 +148,6 @@ class ConversationView(ModulePermissionRequiredMixin, View):
             "can_reply": request.user.has_perm("messaging.add_interaction"),
             "can_save": request.user.has_perm("customers.add_customerdocument"),
             "doc_types": DocType.choices,
-            "travellers": travellers,
             "last_id": items[-1].pk if items else 0,
             "balance": _balance(conversation, request.user),
             "assignable": _assignable(request.user),
@@ -317,14 +315,9 @@ class SaveAttachmentView(ModulePermissionRequiredMixin, View):
         if not form.is_valid():
             messages.error(request, _("Choose a document type."))
             return redirect("messaging:conversation", pk=conversation.pk)
-        traveller = None
-        if form.cleaned_data.get("traveller") and conversation.customer_id:
-            traveller = conversation.customer.travellers.filter(
-                pk=form.cleaned_data["traveller"]
-            ).first()
         try:
             services.save_attachment_to_vault(
-                attachment, form.cleaned_data["doc_type"], traveller, request.user
+                attachment, form.cleaned_data["doc_type"], request.user
             )
             messages.success(request, _("Saved to the customer's documents."))
         except DomainError as err:

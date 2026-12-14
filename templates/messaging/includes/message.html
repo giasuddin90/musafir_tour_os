@@ -17,7 +17,6 @@
           <form class="msg__save-form" method="post" action="{% url 'messaging:attachment-save' m.conversation_id a.pk %}">{% csrf_token %}
             <label class="visually-hidden" for="doctype-{{ a.pk }}">{% translate "Document type" %}</label>
             <select class="form-select form-select-sm" id="doctype-{{ a.pk }}" name="doc_type">{% for v, l in doc_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
-            {% if travellers %}<label class="visually-hidden" for="trav-{{ a.pk }}">{% translate "Traveller" %}</label><select class="form-select form-select-sm" id="trav-{{ a.pk }}" name="traveller"><option value="">{% translate "No traveller" %}</option>{% for t in travellers %}<option value="{{ t.pk }}">{{ t.full_name }}</option>{% endfor %}</select>{% endif %}
             <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Save" %}</button>
           </form>
         </details>

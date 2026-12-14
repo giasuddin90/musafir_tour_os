@@ -121,20 +121,7 @@
       {% elif tab == "documents" %}
         <div class="cust-tab-body" id="documents">
           {% if not can_view_identity %}<p class="mf-hint">{% translate "Identity documents (passport, NID, visa, photo) are hidden for your role." %}</p>{% endif %}
-          {% if documents %}
-          <ul class="cust-docs">
-            {% for d in documents %}
-            <li class="cust-docs__item">
-              <i class="bi bi-file-earmark-text cust-docs__icon" aria-hidden="true"></i>
-              <div class="cust-docs__body">
-                <a class="cust-docs__title stretched-link" href="{% url 'customers:document' customer.pk d.pk %}">{{ d.get_doc_type_display }}{% if d.traveller %}<span class="cust-docs__who"> · {{ d.traveller.full_name }}</span>{% endif %}</a>
-                <span class="cust-docs__meta">{% blocktranslate with day=d.created_at|date:"d M Y" %}Uploaded {{ day }}{% endblocktranslate %}{% if d.uploaded_by %} {% blocktranslate with by=d.uploaded_by %}by {{ by }}{% endblocktranslate %}{% endif %}</span>
-              </div>
-              {% if d.expiry_date %}<span class="cust-docs__expiry">{% if d.expiry_date < today %}<span class="mf-chip mf-chip--danger">{% blocktranslate with day=d.expiry_date|date:"d M Y" %}Expired {{ day }}{% endblocktranslate %}</span>{% else %}<span class="mono">{% blocktranslate with day=d.expiry_date|date:"d M Y" %}Expires {{ day }}{% endblocktranslate %}</span>{% endif %}</span>{% endif %}
-            </li>
-            {% endfor %}
-          </ul>
-          {% else %}{% include "includes/empty_state.html" with icon="folder2-open" text=_("No documents yet. Upload passports, visas and tickets so the team can find them here.") %}{% endif %}
+          {% include "customers/_documents_list.html" %}
         </div>
         {% if perms.customers.add_customerdocument %}<div class="cust-tab-foot"><a class="btn btn-sm btn-outline-secondary" href="{% url 'customers:document-upload' customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload document" %}</a></div>{% endif %}
 

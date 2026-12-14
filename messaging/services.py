@@ -1018,7 +1018,7 @@ def reply(customer: Any, channel: str, text: str, by_user: Any) -> Interaction:
     return reply_in_conversation(conversation, by_user, text=text)
 
 
-def save_attachment_to_vault(attachment: Any, doc_type: str, traveller: Any, by_user: Any) -> Any:
+def save_attachment_to_vault(attachment: Any, doc_type: str, by_user: Any) -> Any:
     """'Save to documents': copy a chat file into the customer's vault once (FR-019g)."""
     from customers.services import add_document
     from messaging.models import MessageAttachment
@@ -1042,7 +1042,7 @@ def save_attachment_to_vault(attachment: Any, doc_type: str, traveller: Any, by_
             content = ContentFile(handle.read(), name=locked.original_name or "document")
         customer = conversation.customer
         assert customer is not None
-        document = add_document(customer, content, doc_type, traveller=traveller, by_user=by_user)
+        document = add_document(customer, content, doc_type, by_user=by_user)
         locked.saved_document = document
         locked.save(update_fields=["saved_document", "updated_at"])
     return document

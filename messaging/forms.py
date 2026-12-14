@@ -42,7 +42,6 @@ class SaveAttachmentForm(BootstrapForm):
     """'Save to documents'."""
 
     doc_type = forms.ChoiceField(label=_("Document type"), choices=DocType.choices)
-    traveller = forms.IntegerField(required=False)
 
 
 class ChannelAccountForm(BootstrapModelForm):
