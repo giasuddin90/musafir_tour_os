@@ -438,7 +438,8 @@ def build_leads(user: Any, f: ReportFilters, now: dt.datetime | None = None) -> 
 def _lead_sections(report: CrmReport, leads: Any, now: dt.datetime) -> None:
     f = report.filters
     _pipeline(report, leads, now)
-    report.channels = _breakdown(leads, f, "source", "source__name", "source")
+    active_sources = LeadSource.objects.filter(is_active=True).values_list("code", "name")
+    report.channels = _breakdown(leads, f, "source", "source__name", "source", every=active_sources)
     report.services = _breakdown(leads, f, "service", None, "service", every=LeadService.choices)
     _reasons(report, leads)
 

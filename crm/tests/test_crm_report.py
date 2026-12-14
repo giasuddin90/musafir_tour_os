@@ -8,7 +8,7 @@ import time_machine
 
 from core.constants import DataLevel, Module
 from crm.constants import LeadService
-from crm.models import FollowUp, Lead, LeadStageChange, LossReason
+from crm.models import FollowUp, Lead, LeadSource, LeadStageChange, LossReason
 from crm.reports import ReportFilters, build, format_minutes
 from sales.tests.conftest import customer, seller  # noqa: F401
 
@@ -293,6 +293,7 @@ def test_channels_services_and_loss_reasons(boss, asha, price):
     lost(asha, at(2), at(4), price, source_id="WHATSAPP", service="VISA")
     lost(asha, at(2), at(5), price, source_id="PHONE", service="VISA")
     lost(asha, at(2), at(6), no_reply, source_id="PHONE", service="VISA")
+    LeadSource.objects.create(code="OLD_FAIR", name="Old fair", is_active=False)
 
     report = build(boss, NOV)
 
@@ -304,6 +305,12 @@ def test_channels_services_and_loss_reasons(boss, asha, price):
     assert channels["PHONE"].urls["lost"] == (
         "/leads/?source=PHONE&stage=LOST&closed_from=2026-11-01&closed_to=2026-11-30"
     )
+    # Every active source is listed, the quiet ones after the busy ones; switched-off ones are not.
+    assert set(channels) == set(
+        LeadSource.objects.filter(is_active=True).values_list("code", flat=True)
+    )
+    assert [c.is_quiet for c in report.channels][:2] == [False, False]
+    assert all(c.is_quiet for c in report.channels[2:])
     services = {s.key: s for s in report.services}
     assert (services["VISA"].new, services["VISA"].lost) == (3, 3)
     assert services["TOUR"].label == "Tour package"
@@ -367,11 +374,12 @@ def test_lead_report_shows_pipeline_losses_channels_and_services(client, boss, a
     html = response.content.decode()
     assert all(t in html for t in ("Pipeline now", "Why leads were lost", "Channels", "Services"))
     assert "Price too high" in html
-    # Left column: pipeline, services. Right column: channels, then loss reasons.
+    # Pipeline, then services and channels side by side, then loss reasons.
     ids = ("crr-pipe", "crr-services", "crr-channels", "crr-loss")
     order = [html.index(f'id="{i}"') for i in ids]
     assert order == sorted(order)
-    assert html.count('class="crm-report__quiet"') == len(LeadService.values) - 1
+    quiet_sources = LeadSource.objects.filter(is_active=True).count() - 1
+    assert html.count('class="crm-report__quiet"') == len(LeadService.values) - 1 + quiet_sources
     assert "mf-stat" not in html.split("<main")[1]
     assert "Team performance" not in html
 
