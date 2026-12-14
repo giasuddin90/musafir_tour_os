@@ -91,3 +91,13 @@ class BalanceDirection(models.TextChoices):
 
     CUSTOMER_OWES = "CUSTOMER_OWES", _("Customer owes Musafir")
     MUSAFIR_OWES = "MUSAFIR_OWES", _("Musafir owes the customer")
+
+
+class CustomerSort(models.TextChoices):
+    """Orders the customer list offers; recent activity is the default."""
+
+    ACTIVITY = "activity", _("Recent activity")
+    NAME = "name", _("Name A–Z")
+    NAME_DESC = "-name", _("Name Z–A")
+    NEWEST = "newest", _("Newest added")
+    OLDEST = "oldest", _("Oldest added")

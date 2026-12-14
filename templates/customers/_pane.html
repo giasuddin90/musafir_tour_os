@@ -1,16 +1,20 @@
 {% load i18n core_tags money %}<aside class="mf-pane crm-split__list cust-pane" aria-label="{% translate 'Customer list' %}">
-  <div class="mf-pane__head">
-    <form method="get" action="{% url 'customers:list' %}" role="search">
+  <div class="mf-pane__head" data-module="auto-submit">
+    <form id="cust-filter" method="get" action="{% url 'customers:list' %}" role="search">
       {% if request.GET.type %}<input type="hidden" name="type" value="{{ request.GET.type }}">{% endif %}
-      <label class="mf-search">
-        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
-        <span class="visually-hidden">{% translate "Search customers" %}</span>
-        <input class="form-control" type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, phone, email or passport' %}">
-      </label>
+      <div class="cust-pane__search">
+        <label class="visually-hidden" for="cust-q">{% translate "Search customers" %}</label>
+        <input class="form-control" id="cust-q" type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, phone, email or passport' %}" enterkeyhint="search">
+        <button class="btn btn-soft cust-pane__search-btn" type="submit" title="{% translate 'Search' %}"><i class="bi bi-search" aria-hidden="true"></i><span class="cust-pane__search-text">{% translate "Search" %}</span></button>
+      </div>
     </form>
     <nav class="mf-seg mf-seg--block" aria-label="{% translate 'Customer type' %}">
       {% for t in type_tabs %}<a class="mf-seg__item" href="{% url 'customers:list' %}{% if t.query %}?{{ t.query }}{% endif %}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
     </nav>
+    <div class="cust-pane__sort">
+      <label class="cust-pane__sort-label" for="cust-sort"><i class="bi bi-sort-down" aria-hidden="true"></i>{% translate "Sort by" %}</label>
+      <select class="form-select form-select-sm" id="cust-sort" name="sort" form="cust-filter" data-auto-submit>{% for v, l in sort_choices %}<option value="{{ v }}"{% if v == current_sort %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    </div>
   </div>
   <div class="mf-pane__body">
     <ul class="mf-rows">

@@ -24,6 +24,7 @@ from customers.constants import (
     IDENTITY_DOC_TYPES,
     ConsentChannel,
     ConsentSource,
+    CustomerSort,
     CustomerType,
     DuplicateStatus,
 )
@@ -62,19 +63,25 @@ def scoped_customer(request: HttpRequest, pk: Any) -> Customer:
 
 
 def filtered_customers(request: HttpRequest) -> Any:
-    """Scoped customers after the list pane's search and type tab."""
+    """Scoped customers after the list pane's search and type tab, in the chosen order."""
     qs = Customer.objects.visible_to(request.user).select_related("owner")
     qs = search_customers(qs, request.GET.get("q", ""))
     if request.GET.get("type"):
         qs = qs.filter(customer_type=request.GET["type"])
-    return qs.order_by("name")
+    return services.sort_customers(qs, request.GET.get("sort", ""))
+
+
+def current_sort(request: HttpRequest) -> str:
+    """The list pane's sort from the query string, recent activity when missing or unknown."""
+    sort = request.GET.get("sort", "")
+    return sort if sort in CustomerSort.values else CustomerSort.ACTIVITY
 
 
 def customer_pane_context(request: HttpRequest) -> dict[str, Any]:
-    """Search, type tabs and the query string the list pane keeps between pages."""
+    """Search, type tabs, sort choices and the query string the list pane keeps between pages."""
     params = request.GET.copy()
     for key in list(params):
-        if key not in ("q", "type") or not params.get(key):
+        if key not in ("q", "type", "sort") or not params.get(key):
             del params[key]
     current = params.get("type", "")
     tabs = []
@@ -92,6 +99,8 @@ def customer_pane_context(request: HttpRequest) -> dict[str, Any]:
     return {
         "filter_qs": params.urlencode(),
         "type_tabs": tabs,
+        "sort_choices": CustomerSort.choices,
+        "current_sort": current_sort(request),
         "customer_total": Customer.objects.visible_to(request.user).count(),
         "open_duplicates": open_duplicates,
     }

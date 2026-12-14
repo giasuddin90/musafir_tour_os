@@ -6,9 +6,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.db import transaction
+from django.db.models import DateTimeField, F, Max, OuterRef, QuerySet, Subquery
+from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
-from customers.constants import ConsentStatus, DuplicateStatus, MatchedOn
+from customers.constants import ConsentStatus, CustomerSort, DuplicateStatus, MatchedOn
 from customers.models import Consent, Customer, DuplicateFlag, Traveller
 from customers.normalise import normalise_email, normalise_id, normalise_phone
 
@@ -415,6 +417,55 @@ def passport_expiry_alerts(today: Any = None) -> int:
         ):
             count += 1
     return count
+
+
+# Records whose newest time counts as activity on the customer (reverse relation paths, so this
+# app doesn't import the other apps' models). Messages, calls and notes use when they happened.
+ACTIVITY_PATHS = (
+    "interactions__occurred_at",
+    "invoices__updated_at",
+    "payments__updated_at",
+    "refund_payouts__updated_at",
+    "leads__updated_at",
+    "follow_ups__updated_at",
+    "service_cases__updated_at",
+    "travellers__updated_at",
+    "documents__updated_at",
+)
+
+SORT_ORDERS: dict[str, tuple[str, ...]] = {
+    CustomerSort.ACTIVITY: ("-last_activity", "name"),
+    CustomerSort.NAME: ("name", "-created_at"),
+    CustomerSort.NAME_DESC: ("-name", "-created_at"),
+    CustomerSort.NEWEST: ("-created_at", "name"),
+    CustomerSort.OLDEST: ("created_at", "name"),
+}
+
+
+def _latest(path: str) -> Coalesce:
+    """Newest `path` time for the outer customer, else the customer's own last edit."""
+    sub = Customer.all_objects.filter(pk=OuterRef("pk")).annotate(t=Max(path)).values("t")
+    return Coalesce(Subquery(sub, output_field=DateTimeField()), F("updated_at"))
+
+
+def with_last_activity(qs: QuerySet[Customer]) -> QuerySet[Customer]:
+    """Annotate `last_activity`: the latest edit of the customer or anything linked to them.
+
+    Calculated on read, not stored, so it can't drift from the records it comes from. Each part
+    falls back to `updated_at` because SQLite's MAX() returns NULL when any argument is NULL.
+    """
+    return qs.annotate(
+        last_activity=Greatest(F("updated_at"), *(_latest(path) for path in ACTIVITY_PATHS))
+    )
+
+
+def sort_customers(qs: QuerySet[Customer], sort: str) -> QuerySet[Customer]:
+    """Order customers by a `CustomerSort` value; unknown values fall back to recent activity."""
+    if sort not in SORT_ORDERS:
+        sort = CustomerSort.ACTIVITY
+    if sort == CustomerSort.ACTIVITY:
+        qs = with_last_activity(qs)
+    return qs.order_by(*SORT_ORDERS[sort])
 
 
 def service_history(customer: Customer, user: Any = None) -> list[Any]:

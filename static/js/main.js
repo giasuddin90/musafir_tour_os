@@ -20,6 +20,7 @@ const KNOWN_MODULES = new Set([
   "followup-when",
   "show-more",
   "option-filter",
+  "auto-submit",
 ]);
 
 const requested = new Set();
