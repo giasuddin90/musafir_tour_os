@@ -1149,12 +1149,24 @@
 }
 
 /* ---------- CRM reports ----------
-   Employee report: the team table (cards on a phone). Lead report from 992px: two columns that
-   grow on their own, pipeline then services on the left, channels then loss reasons on the
-   right; one column below 992px. */
+   Employee report: the team table (cards on a phone). Lead report: a 12-column grid. Pipeline
+   and loss reasons span all 12; services and channels take 6 each, side by side from 992px.
+   One column below 992px. Cards keep their natural height. */
 .crm-report__grid {
   display: grid;
-  gap: var(--mf-space-4);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--mf-space-5);
+}
+
+/* The grid gap spaces the cards, so they drop their own bottom margin. */
+.crm-report__grid .mf-card {
+  margin-bottom: 0;
+}
+
+.crm-report__full,
+.crm-report__half {
+  grid-column: span 12;
 }
 
 .crm-report__scores {
@@ -1286,8 +1298,7 @@
 }
 
 @media (min-width: 992px) {
-  .crm-report__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+  .crm-report__half {
+    grid-column: span 6;
   }
 }

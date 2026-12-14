@@ -10,62 +10,61 @@
   <div class="mf-toolbar">{% include "includes/period_form.html" with extra_filters="crm/_report_filters.html" %}</div>
 
   <div class="crm-report__grid">
-    <div class="mf-stack">
-      <section class="card mf-card" aria-labelledby="crr-pipe">
-        <div class="card-header mf-card__head">
-          <h2 class="mf-card__title" id="crr-pipe">{% translate "Pipeline now" %}</h2>
-          <ul class="crm-report__scores" aria-label="{% translate 'Open leads by score' %}">
-            <li><span class="mf-chip mf-chip--hot">{% translate "Hot" %}</span> {{ report.scores.HOT }}</li>
-            <li><span class="mf-chip mf-chip--warm">{% translate "Warm" %}</span> {{ report.scores.WARM }}</li>
-            <li><span class="mf-chip mf-chip--cold">{% translate "Cold" %}</span> {{ report.scores.COLD }}</li>
-            <li><span class="mf-chip">{% translate "Not scored" %}</span> {{ report.unscored }}</li>
-          </ul>
-        </div>
-        <div class="table-responsive">
-          <table class="table mf-table table-hover align-middle mb-0 crm-report__rows">
-            <thead><tr><th scope="col">{% translate "Stage" %}</th><th scope="col" class="num">{% translate "Leads" %}</th><th scope="col" class="num d-none d-sm-table-cell">{% translate "Budget" %}</th><th scope="col" class="num">{% translate "No move in 14 days" %}</th></tr></thead>
-            <tbody>{% for s in report.pipeline %}<tr>
-              <th scope="row"><a class="stretched-link" href="{{ s.url }}">{{ s.label }}</a></th>
-              <td class="num mono">{{ s.count }}</td>
-              <td class="num mono d-none d-sm-table-cell">{{ s.budget|bdt:0 }}</td>
-              <td class="num mono">{% if s.stale %}<span class="crm-report__stale">{{ s.stale }}</span>{% else %}0{% endif %}</td>
-            </tr>{% endfor %}</tbody>
-            <tfoot><tr><th scope="row">{% translate "Total" %}</th><td class="num mono">{{ report.pipeline_total }}</td><td class="num mono d-none d-sm-table-cell">{{ report.pipeline_budget|bdt:0 }}</td><td></td></tr></tfoot>
-          </table>
-        </div>
-      </section>
+    <section class="card mf-card crm-report__full" aria-labelledby="crr-pipe">
+      <div class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="crr-pipe">{% translate "Pipeline now" %}</h2>
+        <ul class="crm-report__scores" aria-label="{% translate 'Open leads by score' %}">
+          <li><span class="mf-chip mf-chip--hot">{% translate "Hot" %}</span> {{ report.scores.HOT }}</li>
+          <li><span class="mf-chip mf-chip--warm">{% translate "Warm" %}</span> {{ report.scores.WARM }}</li>
+          <li><span class="mf-chip mf-chip--cold">{% translate "Cold" %}</span> {{ report.scores.COLD }}</li>
+          <li><span class="mf-chip">{% translate "Not scored" %}</span> {{ report.unscored }}</li>
+        </ul>
+      </div>
+      <div class="table-responsive">
+        <table class="table mf-table table-hover align-middle mb-0 crm-report__rows">
+          <thead><tr><th scope="col">{% translate "Stage" %}</th><th scope="col" class="num">{% translate "Leads" %}</th><th scope="col" class="num d-none d-sm-table-cell">{% translate "Budget" %}</th><th scope="col" class="num">{% translate "No move in 14 days" %}</th></tr></thead>
+          <tbody>{% for s in report.pipeline %}<tr>
+            <th scope="row"><a class="stretched-link" href="{{ s.url }}">{{ s.label }}</a></th>
+            <td class="num mono">{{ s.count }}</td>
+            <td class="num mono d-none d-sm-table-cell">{{ s.budget|bdt:0 }}</td>
+            <td class="num mono">{% if s.stale %}<span class="crm-report__stale">{{ s.stale }}</span>{% else %}0{% endif %}</td>
+          </tr>{% endfor %}</tbody>
+          <tfoot><tr><th scope="row">{% translate "Total" %}</th><td class="num mono">{{ report.pipeline_total }}</td><td class="num mono d-none d-sm-table-cell">{{ report.pipeline_budget|bdt:0 }}</td><td></td></tr></tfoot>
+        </table>
+      </div>
+    </section>
 
+    <div class="crm-report__half">
       {% include "crm/_report_breakdown.html" with rows=report.services id="crr-services" title=_("Services") label=_("Service") more_url="" %}
     </div>
-
-    <div class="mf-stack">
+    <div class="crm-report__half">
       {% url 'reports:report' 'lead-channels' as channels_report %}
       {% with more=channels_report|add:"?"|add:report_query %}
       {% include "crm/_report_breakdown.html" with rows=report.channels id="crr-channels" title=_("Channels") label=_("Channel") more_url=more more_label=_("Channel report") %}
       {% endwith %}
-
-      <section class="card mf-card" aria-labelledby="crr-loss">
-        <div class="card-header mf-card__head">
-          <h2 class="mf-card__title" id="crr-loss">{% translate "Why leads were lost" %}</h2>
-          <a class="mf-card__link" href="{% url 'reports:report' 'lead-loss' %}?{{ report_query }}">{% translate "Lead loss report" %}</a>
-        </div>
-        {% if report.reasons %}
-        <div class="card-body">
-          <ul class="mf-bars">
-            {% for r in report.reasons %}
-            <li class="mf-bars__row">
-              <span class="mf-bars__name text-truncate" title="{{ r.reason }}">{{ r.reason }}</span>
-              <progress class="mf-bar{% if forloop.first %} mf-bar--accent{% endif %}" value="{{ r.count }}" max="{{ report.lost }}" aria-label="{{ r.reason }}">{{ r.share }}%</progress>
-              <span class="mf-bars__value">{{ r.count }} <span class="crm-report__share">({{ r.share }}%)</span></span>
-            </li>
-            {% endfor %}
-          </ul>
-        </div>
-        {% else %}
-        {% include "includes/empty_state.html" with icon="emoji-smile" text=_("No leads were lost in this period.") %}
-        {% endif %}
-      </section>
     </div>
+
+    <section class="card mf-card crm-report__full" aria-labelledby="crr-loss">
+      <div class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="crr-loss">{% translate "Why leads were lost" %}</h2>
+        <a class="mf-card__link" href="{% url 'reports:report' 'lead-loss' %}?{{ report_query }}">{% translate "Lead loss report" %}</a>
+      </div>
+      {% if report.reasons %}
+      <div class="card-body">
+        <ul class="mf-bars">
+          {% for r in report.reasons %}
+          <li class="mf-bars__row">
+            <span class="mf-bars__name text-truncate" title="{{ r.reason }}">{{ r.reason }}</span>
+            <progress class="mf-bar{% if forloop.first %} mf-bar--accent{% endif %}" value="{{ r.count }}" max="{{ report.lost }}" aria-label="{{ r.reason }}">{{ r.share }}%</progress>
+            <span class="mf-bars__value">{{ r.count }} <span class="crm-report__share">({{ r.share }}%)</span></span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% else %}
+      {% include "includes/empty_state.html" with icon="emoji-smile" text=_("No leads were lost in this period.") %}
+      {% endif %}
+    </section>
   </div>
 </div>
 {% endblock %}
