@@ -478,12 +478,16 @@ def sidebar_menu(context: Any) -> dict[str, Any]:
             inbox_unread = unread_total(user)
         except ImportError:  # pragma: no cover - messaging not installed
             inbox_unread = 0
+    path = request.path if request is not None else None
+    # Prefixes nest (/vendors/ holds /vendors/dues/): only the longest match is current, the same
+    # rule core.features uses to pick a page's switch.
+    matches = [i for _l, its in groups for i in its if path is not None and i.is_active(path)]
+    current = max(matches, key=lambda i: len(i.prefix.rstrip("$")), default=None)
     entries = []
     for label, items in groups:
         rows = []
         for item in items:
-            path = request.path if request is not None else None
-            here = path is not None and item.is_active(path)
+            here = item is current
             children = [
                 {
                     "label": c.label,

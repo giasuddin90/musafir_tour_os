@@ -20,3 +20,17 @@ def test_owner_menu_has_settings(client, superadmin):
     html = client.get("/").content.decode()
     assert "/settings/users/" in html
     assert "/settings/audit/" in html
+
+
+def _current_links(html: str) -> list[str]:
+    """Hrefs of the sidebar links marked as the current page."""
+    import re
+
+    return re.findall(r'href="([^"]+)" aria-current="page"', html)
+
+
+def test_nested_prefix_marks_only_the_most_specific_item(client, superadmin):
+    """/vendors/dues/ sits under /vendors/: only Vendor dues is current, not Vendors too."""
+    client.force_login(superadmin)
+    assert _current_links(client.get("/vendors/dues/").content.decode()) == ["/vendors/dues/"]
+    assert _current_links(client.get("/vendors/").content.decode()) == ["/vendors/"]
