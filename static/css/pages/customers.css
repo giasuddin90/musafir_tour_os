@@ -18,6 +18,73 @@
 }
 
 /* ---------- List pane ---------- */
+/* Search, then the type tabs, then the sort. The sort select sits outside the search form but
+   belongs to it (`form="cust-filter"`), so a new search keeps the chosen order. */
+
+/* A visible Search button: not everyone knows Enter searches, and some phone keyboards
+   have no Enter key. It also applies the sort when JavaScript is off. */
+.cust-pane__search {
+  display: flex;
+  gap: var(--mf-space-2);
+}
+
+.cust-pane__search .form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cust-pane__search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mf-space-1);
+  flex-shrink: 0;
+}
+
+/* The sort is secondary: a quiet line under the tabs, label on the left, select on the right. */
+.cust-pane__sort {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+}
+
+.cust-pane__sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+  color: var(--mf-ink-2);
+}
+
+/* Sized to its longest option, so no choice is ever clipped (Bangla labels run longer). */
+.cust-pane__sort .form-select {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+/* On desktop the list is a 20rem side column: the button keeps only its icon (the word stays
+   for screen readers, the title shows it on hover) so the search box gets the width. */
+@media (min-width: 992px) {
+  .cust-pane__search-btn {
+    width: var(--mf-control-height);
+    padding: 0;
+  }
+
+  .cust-pane__search-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .cust-row {
   align-items: center;
 }
