@@ -31,6 +31,7 @@ from customers.constants import (
 from customers.forms import (
     ConsentForm,
     CustomerForm,
+    DocumentEditForm,
     DocumentUploadForm,
     NewCustomerForm,
     TravellerForm,
@@ -69,6 +70,28 @@ def documents_context(request: HttpRequest, customer: Customer) -> dict[str, Any
     if not can_id:
         documents = documents.exclude(doc_type__in=IDENTITY_DOC_TYPES)
     return {"documents": documents, "can_view_identity": can_id, "today": timezone.localdate()}
+
+
+def upload_page_context(request: HttpRequest, customer: Customer) -> dict[str, Any]:
+    """The upload and edit pages' side panel: documents on file and their history."""
+    context = documents_context(request, customer)
+    context["history"] = services.document_history(customer, context["can_view_identity"])
+    return context
+
+
+def scoped_document(request: HttpRequest, customer: Customer, doc_pk: Any) -> CustomerDocument:
+    """One of the customer's documents, or 404 when it is an identity type the user can't see."""
+    document = get_object_or_404(CustomerDocument, pk=doc_pk, customer=customer)
+    if document.doc_type in IDENTITY_DOC_TYPES and not request.user.has_perm(
+        "customers.view_identity_documents"
+    ):
+        raise Http404
+    return document
+
+
+def upload_page_url(customer: Customer) -> str:
+    """Where edits and deletions return: the upload page, with the list and its history."""
+    return reverse("customers:document-upload", args=[customer.pk])
 
 
 def filtered_customers(request: HttpRequest) -> Any:
@@ -330,7 +353,7 @@ class DocumentUploadView(ModulePermissionRequiredMixin, View):
             {
                 "form": DocumentUploadForm(),
                 "customer": customer,
-                **documents_context(request, customer),
+                **upload_page_context(request, customer),
             },
         )
 
@@ -355,8 +378,65 @@ class DocumentUploadView(ModulePermissionRequiredMixin, View):
         return render(
             request,
             "customers/document_upload.html",
-            {"form": form, "customer": customer, **documents_context(request, customer)},
+            {"form": form, "customer": customer, **upload_page_context(request, customer)},
         )
+
+
+class DocumentEditView(ModulePermissionRequiredMixin, View):
+    """Change a document's type or expiry date, or replace its file."""
+
+    permission_required = "customers.change_customerdocument"
+
+    def render_form(
+        self, request: HttpRequest, customer: Customer, document: Any, form: Any
+    ) -> HttpResponse:
+        """The upload page in edit mode."""
+        context = {"form": form, "customer": customer, "document": document}
+        return render(
+            request,
+            "customers/document_upload.html",
+            {**context, **upload_page_context(request, customer)},
+        )
+
+    def get(self, request: HttpRequest, pk: Any, doc_pk: Any) -> HttpResponse:
+        """Form with the document's values."""
+        customer = scoped_customer(request, pk)
+        document = scoped_document(request, customer, doc_pk)
+        return self.render_form(request, customer, document, DocumentEditForm(document=document))
+
+    def post(self, request: HttpRequest, pk: Any, doc_pk: Any) -> HttpResponse:
+        """Validate and save; the audit trail records what changed."""
+        customer = scoped_customer(request, pk)
+        document = scoped_document(request, customer, doc_pk)
+        form = DocumentEditForm(request.POST, request.FILES, document=document)
+        if form.is_valid():
+            try:
+                services.update_document(
+                    document,
+                    form.cleaned_data["doc_type"],
+                    expiry_date=form.cleaned_data.get("expiry_date"),
+                    file=form.cleaned_data.get("file"),
+                )
+            except DomainError as err:
+                form.add_error("file", err.message)
+            else:
+                messages.success(request, _("Document saved."))
+                return redirect(upload_page_url(customer))
+        return self.render_form(request, customer, document, form)
+
+
+class DocumentDeleteView(ModulePermissionRequiredMixin, View):
+    """Take a document out of the vault (soft delete)."""
+
+    permission_required = "customers.delete_customerdocument"
+
+    def post(self, request: HttpRequest, pk: Any, doc_pk: Any) -> HttpResponse:
+        """Delete and go back to the upload page."""
+        customer = scoped_customer(request, pk)
+        document = scoped_document(request, customer, doc_pk)
+        services.delete_document(document, by_user=request.user)
+        messages.success(request, _("Document deleted."))
+        return redirect(upload_page_url(customer))
 
 
 class DocumentFileView(ModulePermissionRequiredMixin, View):
@@ -367,11 +447,7 @@ class DocumentFileView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any, doc_pk: Any) -> FileResponse:
         """Identity documents need `view_identity_documents`."""
         customer = scoped_customer(request, pk)
-        document = get_object_or_404(CustomerDocument, pk=doc_pk, customer=customer)
-        if document.doc_type in IDENTITY_DOC_TYPES and not request.user.has_perm(
-            "customers.view_identity_documents"
-        ):
-            raise Http404
+        document = scoped_document(request, customer, doc_pk)
         if not request.user.has_perm(
             "customers.view_customerdocument"
         ) and not request.user.has_perm("customers.view_identity_documents"):

@@ -38,6 +38,16 @@ urlpatterns = [
         views.DocumentFileView.as_view(),
         name="document",
     ),
+    path(
+        "customers/<uuid:pk>/documents/<uuid:doc_pk>/edit/",
+        views.DocumentEditView.as_view(),
+        name="document-edit",
+    ),
+    path(
+        "customers/<uuid:pk>/documents/<uuid:doc_pk>/delete/",
+        views.DocumentDeleteView.as_view(),
+        name="document-delete",
+    ),
     path("customers/<uuid:pk>/consent/", views.ConsentView.as_view(), name="consent"),
     path("customers/<uuid:pk>/ledger/", views.CustomerLedgerView.as_view(), name="ledger"),
     path("api/customers/search/", views_api.customer_search, name="api-search"),

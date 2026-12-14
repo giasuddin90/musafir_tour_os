@@ -133,6 +133,21 @@ class DocumentUploadForm(BootstrapForm):
         ]
 
 
+class DocumentEditForm(DocumentUploadForm):
+    """Change a vault document's type and expiry; a new file is optional and replaces the old."""
+
+    def __init__(self, *args: Any, document: Any, **kwargs: Any) -> None:
+        """Start from the document's values; name the current file in the help text."""
+        kwargs.setdefault(
+            "initial", {"doc_type": document.doc_type, "expiry_date": document.expiry_date}
+        )
+        super().__init__(*args, **kwargs)
+        self.fields["file"].required = False
+        self.fields["file"].help_text = _(
+            "Leave empty to keep %(name)s. A new file must be a PDF, JPEG or PNG up to 10 MB."
+        ) % {"name": document.original_name or _("the current file")}
+
+
 class ConsentForm(BootstrapForm):
     """Grant or withdraw consent per channel."""
 

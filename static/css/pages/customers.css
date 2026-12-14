@@ -635,6 +635,66 @@ a.cust-list__title:hover {
   margin-left: calc(2rem + var(--mf-space-3));
 }
 
+/* Rows with an actions menu: the title shrinks so the menu stays on the first line, and the
+   expiry always takes its own line under the title. */
+.cust-upload__onfile .cust-docs__body:has(+ .cust-docs__menu) {
+  flex-basis: 0;
+}
+
+.cust-upload__onfile .cust-docs__menu + .cust-docs__expiry {
+  flex-basis: calc(100% - 2rem - var(--mf-space-3));
+}
+
+.cust-docs__menu {
+  flex-shrink: 0;
+}
+
+/* Document history starts collapsed; the whole heading row opens it. */
+.cust-upload__history-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  list-style: none;
+  cursor: pointer;
+}
+
+.cust-upload__history-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.cust-upload__history-toggle .mf-form-sec__title {
+  margin: 0;
+}
+
+.cust-upload__chevron {
+  color: var(--mf-ink-2);
+  transition: transform var(--mf-duration) var(--mf-ease);
+}
+
+.cust-upload__history details[open] .cust-upload__chevron {
+  transform: rotate(180deg);
+}
+
+.cust-upload__history details[open] > .mf-timeline,
+.cust-upload__history details[open] > .mf-hint {
+  margin-top: var(--mf-space-3);
+}
+
+/* The side column is narrow: each history entry puts its time above the text. */
+.cust-upload__history .mf-timeline__item {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem;
+}
+
+/* "Already on file" and the document history, stacked in the side column. */
+.cust-upload__side {
+  display: grid;
+  gap: var(--mf-space-4);
+  min-width: 0;
+}
+
 /* Type chips: radios (`.btn-check`) drawn as icon tiles, two columns on a phone, three above. */
 .cust-doctypes {
   display: grid;

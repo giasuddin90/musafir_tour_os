@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n static %}
-{% block title %}{% translate "Upload document" %}{% endblock %}
+{% block title %}{% if document %}{% translate "Edit document" %}{% else %}{% translate "Upload document" %}{% endif %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/customers.css' %}">{% endblock %}
-{% block page_title %}{% translate "Upload document" %}{% endblock %}
+{% block page_title %}{% if document %}{% translate "Edit document" %}{% else %}{% translate "Upload document" %}{% endif %}{% endblock %}
 {% block page_meta %}<a href="{% url 'customers:detail' customer.pk %}?tab=documents">{{ customer }}</a>{% endblock %}
 {% block content %}
 <div class="cust-upload-layout">
@@ -30,7 +30,7 @@
         </div>
 
         <div class="mf-field{% if form.file.errors %} mf-field--error{% endif %}">
-          <label class="form-label" for="{{ form.file.id_for_label }}">{{ form.file.label }} <span class="mf-required" aria-hidden="true">*</span></label>
+          <label class="form-label" for="{{ form.file.id_for_label }}">{% if document %}{% translate "Replace file" %}{% else %}{{ form.file.label }} <span class="mf-required" aria-hidden="true">*</span>{% endif %}</label>
           <div class="cust-drop" data-drop>
             {{ form.file }}
             <div class="cust-drop__prompt" data-drop-prompt hidden>
@@ -53,18 +53,32 @@
       </div>
     </section>
     <div class="mf-form-foot">
+      {% if document %}
+      <a class="btn btn-outline-secondary" href="{% url 'customers:document-upload' customer.pk %}">{% translate "Cancel" %}</a>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> {% translate "Save changes" %}</button>
+      {% else %}
       <a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}?tab=documents">{% translate "Cancel" %}</a>
       <button class="btn btn-primary" type="submit"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload" %}</button>
+      {% endif %}
     </div>
   </form>
 
+  <div class="cust-upload__side">
   <aside class="card mf-card cust-upload__onfile" aria-labelledby="onfile-h">
     <div class="card-body">
       <h2 class="mf-form-sec__title" id="onfile-h">{% translate "Already on file" %}{% if documents %} <span class="cust-upload__count">{{ documents|length }}</span>{% endif %}</h2>
       {% if not can_view_identity %}<p class="mf-hint">{% translate "Identity documents (passport, NID, visa, photo) are hidden for your role." %}</p>{% endif %}
       {% translate "No documents on file yet." as no_docs %}
-      {% include "customers/_documents_list.html" with empty_text=no_docs %}
+      {% include "customers/_documents_list.html" with empty_text=no_docs manage=True %}
     </div>
   </aside>
+
+  <section class="card mf-card cust-upload__history" aria-labelledby="doc-history-h">
+    <details class="card-body">
+      <summary class="cust-upload__history-toggle"><h2 class="mf-form-sec__title" id="doc-history-h">{% translate "Document history" %}{% if history %} <span class="cust-upload__count">{{ history|length }}</span>{% endif %}</h2><i class="bi bi-chevron-down cust-upload__chevron" aria-hidden="true"></i></summary>
+      {% if history %}{% include "includes/history_timeline.html" with entries=history %}{% else %}<p class="mf-hint">{% translate "No document activity yet." %}</p>{% endif %}
+    </details>
+  </section>
+  </div>
 </div>
 {% endblock %}

@@ -224,27 +224,133 @@ def add_document(
     customer: Customer, file: Any, doc_type: str, by_user: Any = None, expiry_date: Any = None
 ) -> Any:
     """Store a file in the customer's vault with the upload view's validation (FR-027)."""
+    from customers.constants import EXPIRING_DOC_TYPES
+    from customers.models import CustomerDocument
+
+    return CustomerDocument.objects.create(
+        customer=customer,
+        doc_type=doc_type,
+        uploaded_by=by_user,
+        expiry_date=expiry_date if doc_type in EXPIRING_DOC_TYPES else None,
+        **document_file_fields(file),
+    )
+
+
+def document_file_fields(file: Any) -> dict[str, Any]:
+    """Validate an uploaded vault file and return the model fields that describe it."""
     from django.core.exceptions import ValidationError
 
     from core.exceptions import DomainError
     from core.validators import read_head, sniff_content_type, validate_document
-    from customers.constants import EXPIRING_DOC_TYPES
-    from customers.models import CustomerDocument
 
     try:
         validate_document(file)
     except ValidationError as err:
         raise DomainError("FILE_INVALID", " ".join(err.messages)) from err
-    return CustomerDocument.objects.create(
-        customer=customer,
-        doc_type=doc_type,
-        file=file,
-        original_name=(getattr(file, "name", "") or "document")[:255],
-        content_type=sniff_content_type(read_head(file)) or "",
-        size_bytes=getattr(file, "size", 0) or 0,
-        uploaded_by=by_user,
-        expiry_date=expiry_date if doc_type in EXPIRING_DOC_TYPES else None,
+    return {
+        "file": file,
+        "original_name": (getattr(file, "name", "") or "document")[:255],
+        "content_type": sniff_content_type(read_head(file)) or "",
+        "size_bytes": getattr(file, "size", 0) or 0,
+    }
+
+
+def update_document(document: Any, doc_type: str, expiry_date: Any = None, file: Any = None) -> Any:
+    """Change a vault document's type and expiry, and replace its file when one is given.
+
+    The old file stays in storage: the document is a business record and its history
+    (the audit trail) still points at it.
+    """
+    from customers.constants import EXPIRING_DOC_TYPES
+
+    if file:
+        for name, value in document_file_fields(file).items():
+            setattr(document, name, value)
+    document.doc_type = doc_type
+    document.expiry_date = expiry_date if doc_type in EXPIRING_DOC_TYPES else None
+    document.save()
+    return document
+
+
+def delete_document(document: Any, by_user: Any) -> None:
+    """Take a document out of the vault (soft delete; it stays in the history)."""
+    document.soft_delete(by_user=by_user)
+
+
+def document_history(customer: Customer, include_identity: bool, limit: int = 30) -> list[dict]:
+    """Uploads, edits and deletions of the customer's documents for `history_timeline.html`.
+
+    Deleted documents are included, so their removal shows. Without `include_identity`, the
+    history of passports, NIDs, visas and photos is left out, as the documents themselves are.
+    """
+    from django.contrib.contenttypes.models import ContentType
+    from django.utils.translation import gettext as _
+
+    from audit.constants import AuditAction
+    from audit.models import AuditEntry
+    from customers.constants import IDENTITY_DOC_TYPES
+    from customers.models import CustomerDocument
+
+    documents = CustomerDocument.all_objects.filter(customer=customer)
+    if not include_identity:
+        documents = documents.exclude(doc_type__in=IDENTITY_DOC_TYPES)
+    labels = {str(d.pk): d.get_doc_type_display() for d in documents}
+    entries = AuditEntry.objects.filter(
+        content_type=ContentType.objects.get_for_model(CustomerDocument),
+        object_id__in=list(labels),
+    ).select_related("actor")[:limit]
+    titles: dict[str, str] = {
+        AuditAction.CREATE: _("Uploaded %(type)s"),
+        AuditAction.UPDATE: _("Edited %(type)s"),
+        AuditAction.DELETE: _("Deleted %(type)s"),
+        AuditAction.RESTORE: _("Restored %(type)s"),
+    }
+    return [
+        {
+            "at": entry.created_at,
+            "title": (
+                titles[entry.action] % {"type": labels[entry.object_id]}
+                if entry.action in titles
+                else entry.get_action_display()
+            ),
+            "text": document_changes(entry.changes) if entry.action == AuditAction.UPDATE else "",
+            "user": entry.actor or _("System"),
+        }
+        for entry in entries
+    ]
+
+
+def document_changes(changes: dict[str, Any]) -> str:
+    """An edit's audit diff in words: type, expiry date and file; storage details are skipped."""
+    from django.utils.dateformat import format as format_date
+    from django.utils.dateparse import parse_date
+    from django.utils.translation import gettext as _
+
+    from customers.constants import DocType
+
+    def show_type(value: Any) -> str:
+        return str(DocType(value).label) if value in DocType.values else "—"
+
+    def show_date(value: Any) -> str:
+        day = parse_date(value) if value else None
+        return format_date(day, "d M Y") if day else "—"
+
+    def show_text(value: Any) -> str:
+        return str(value or "—")
+
+    fields = (
+        ("doc_type", _("Type"), show_type),
+        ("expiry_date", _("Expiry date"), show_date),
+        ("original_name", _("File"), show_text),
     )
+    parts = [
+        f"{label}: {show(changes[name][0])} → {show(changes[name][1])}"
+        for name, label, show in fields
+        if name in changes
+    ]
+    if "file" in changes and "original_name" not in changes:
+        parts.append(_("File replaced"))
+    return "; ".join(parts)
 
 
 @transaction.atomic

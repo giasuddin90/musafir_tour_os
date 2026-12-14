@@ -123,7 +123,6 @@
           {% if not can_view_identity %}<p class="mf-hint">{% translate "Identity documents (passport, NID, visa, photo) are hidden for your role." %}</p>{% endif %}
           {% include "customers/_documents_list.html" %}
         </div>
-        {% if perms.customers.add_customerdocument %}<div class="cust-tab-foot"><a class="btn btn-sm btn-outline-secondary" href="{% url 'customers:document-upload' customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload document" %}</a></div>{% endif %}
 
       {% elif tab == "timeline" %}
         <div class="cust-tab-body" id="timeline" data-module="timeline">

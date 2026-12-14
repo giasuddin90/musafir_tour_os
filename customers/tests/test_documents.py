@@ -117,3 +117,162 @@ def test_identity_documents_hidden_and_numbers_masked(client, owner, make_user):
     assert client.get(f"/customers/{customer.pk}/documents/{document.pk}/").status_code == 404
     client.force_login(owner)
     assert "EB1234567" in client.get(f"/customers/{customer.pk}/").content.decode()
+
+
+# --------------------------------------------------------------------------- open, edit, delete, history
+
+MANAGE = BASE + [
+    "customers.view_identity_documents",
+    "customers.change_customerdocument",
+    "customers.delete_customerdocument",
+]
+
+
+@pytest.fixture
+def manager(make_user):
+    return make_user(perms=MANAGE, levels={Module.CUSTOMERS: DataLevel.COMPANY})
+
+
+def doc_url(customer, document, action=""):
+    return f"/customers/{customer.pk}/documents/{document.pk}/{action}"
+
+
+def test_document_links_open_in_a_new_tab(client, owner):
+    customer = CustomerFactory(owner=owner)
+    client.force_login(owner)
+    upload(client, customer, doc_type="BANK_STATEMENT")
+    document = CustomerDocument.objects.get()
+    link = f'href="{doc_url(customer, document)}" target="_blank" rel="noopener"'
+    assert link in client.get(f"/customers/{customer.pk}/?tab=documents").content.decode()
+    assert link in client.get(f"/customers/{customer.pk}/documents/upload/").content.decode()
+
+
+def test_upload_page_shows_edit_and_delete_only_with_permission(client, owner, manager):
+    customer = CustomerFactory(owner=owner)
+    client.force_login(owner)
+    upload(client, customer, doc_type="BANK_STATEMENT")
+    document = CustomerDocument.objects.get()
+    page = f"/customers/{customer.pk}/documents/upload/"
+    client.force_login(manager)
+    html = client.get(page).content.decode()
+    assert doc_url(customer, document, "edit/") in html
+    assert doc_url(customer, document, "delete/") in html
+    client.force_login(owner)  # can upload, cannot edit or delete
+    html = client.get(page).content.decode()
+    assert doc_url(customer, document, "edit/") not in html
+    assert doc_url(customer, document, "delete/") not in html
+
+
+def test_edit_changes_type_and_expiry_and_keeps_the_file(client, manager):
+    customer = CustomerFactory(owner=manager)
+    client.force_login(manager)
+    upload(client, customer, doc_type="OTHER", expiry_date="2030-01-31")
+    document = CustomerDocument.objects.get()
+    old_file = document.file.name
+    url = doc_url(customer, document, "edit/")
+    html = client.get(url).content.decode()
+    assert "Edit document" in html and 'value="OTHER" checked' in html and "2030-01-31" in html
+    response = client.post(url, {"doc_type": "PASSPORT", "expiry_date": "2031-05-01"})
+    assert response.status_code == 302
+    assert response["Location"] == f"/customers/{customer.pk}/documents/upload/"
+    document.refresh_from_db()
+    assert document.doc_type == "PASSPORT" and str(document.expiry_date) == "2031-05-01"
+    assert document.file.name == old_file
+
+
+def test_edit_replaces_the_file_and_drops_expiry_for_types_without_one(client, manager):
+    customer = CustomerFactory(owner=manager)
+    client.force_login(manager)
+    upload(client, customer, doc_type="PASSPORT", expiry_date="2030-01-31")
+    document = CustomerDocument.objects.get()
+    old_file = document.file.name
+    response = client.post(
+        doc_url(customer, document, "edit/"),
+        {
+            "doc_type": "PHOTO",
+            "expiry_date": "2030-01-31",
+            "file": SimpleUploadedFile("new.pdf", PDF),
+        },
+    )
+    assert response.status_code == 302
+    document.refresh_from_db()
+    assert document.file.name != old_file and document.original_name == "new.pdf"
+    assert document.expiry_date is None
+
+
+def test_edit_rejects_a_bad_replacement_file(client, manager):
+    customer = CustomerFactory(owner=manager)
+    client.force_login(manager)
+    upload(client, customer)
+    document = CustomerDocument.objects.get()
+    response = client.post(
+        doc_url(customer, document, "edit/"),
+        {"doc_type": "PASSPORT", "file": SimpleUploadedFile("x.pdf", b"MZ" * 20)},
+    )
+    assert response.status_code == 200
+    document.refresh_from_db()
+    assert document.original_name == "passport.pdf"
+
+
+def test_delete_soft_deletes_and_hides_the_document(client, manager):
+    customer = CustomerFactory(owner=manager)
+    client.force_login(manager)
+    upload(client, customer, doc_type="BANK_STATEMENT")
+    document = CustomerDocument.objects.get()
+    url = doc_url(customer, document, "delete/")
+    assert client.get(url).status_code == 405
+    response = client.post(url)
+    assert response["Location"] == f"/customers/{customer.pk}/documents/upload/"
+    assert not CustomerDocument.objects.exists()
+    assert CustomerDocument.all_objects.get().deleted_by == manager
+    assert client.get(doc_url(customer, document)).status_code == 404
+
+
+def test_edit_and_delete_answer_404_without_permission(client, owner, make_user):
+    customer = CustomerFactory(owner=owner)
+    client.force_login(owner)
+    upload(client, customer)
+    document = CustomerDocument.objects.get()
+    # Can edit and delete, but not see identity documents: a passport "doesn't exist".
+    no_identity = make_user(
+        perms=BASE + ["customers.change_customerdocument", "customers.delete_customerdocument"],
+        levels={Module.CUSTOMERS: DataLevel.COMPANY},
+    )
+    for user in (owner, no_identity):
+        client.force_login(user)
+        assert client.get(doc_url(customer, document, "edit/")).status_code == 404
+        assert client.post(doc_url(customer, document, "delete/")).status_code == 404
+    assert CustomerDocument.objects.exists()
+
+
+def test_upload_page_shows_document_activity(client, manager, make_user):
+    customer = CustomerFactory(owner=manager)
+    client.force_login(manager)
+    page = f"/customers/{customer.pk}/documents/upload/"
+    html = client.get(page).content.decode()
+    assert "No document activity yet." in html
+    assert '<details class="card-body">' in html  # collapsed until opened
+    upload(client, customer, doc_type="OTHER", expiry_date="2030-01-31")
+    upload(client, customer, "statement.pdf", doc_type="BANK_STATEMENT")
+    upload(client, customer, "passport.pdf", doc_type="PASSPORT")
+    other = CustomerDocument.objects.get(doc_type="OTHER")
+    statement = CustomerDocument.objects.get(doc_type="BANK_STATEMENT")
+    client.post(doc_url(customer, other, "edit/"), {"doc_type": "OTHER", "expiry_date": ""})
+    client.post(doc_url(customer, statement, "delete/"))
+    html = client.get(page).content.decode()
+    assert "Uploaded Other" in html and "Uploaded Bank statement" in html
+    assert "Edited Other" in html and "Expiry date: 31 Jan 2030 → —" in html
+    assert "Deleted Bank statement" in html and "Uploaded Passport" in html
+    assert str(manager) in html
+    support = make_user(perms=BASE, levels={Module.CUSTOMERS: DataLevel.COMPANY})
+    client.force_login(support)
+    html = client.get(page).content.decode()
+    assert "Deleted Bank statement" in html and "Uploaded Passport" not in html
+
+
+def test_documents_tab_has_no_second_upload_button(client, owner):
+    customer = CustomerFactory(owner=owner)
+    client.force_login(owner)
+    html = client.get(f"/customers/{customer.pk}/?tab=documents").content.decode()
+    # The header's Upload document button (and its menu item on a phone) is enough.
+    assert html.count(f'href="/customers/{customer.pk}/documents/upload/"') == 2
