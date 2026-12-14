@@ -1,0 +1,25 @@
+{% load i18n %}{# Markup for the date-field module (static/js/modules/date-field.js): every date input gets a dd/mm/yyyy text box and this calendar. Kept here so its words can be translated. Without JavaScript the browser's own date input stays. #}
+<template class="mf-date-template">
+  <div class="mf-date">
+    <input class="form-control mf-date__text" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="24" placeholder="{% translate 'dd/mm/yyyy' %}">
+    <button class="mf-date__toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="{% translate 'Choose a date' %}" title="{% translate 'Choose a date' %}"><i class="bi bi-calendar3" aria-hidden="true"></i></button>
+    <div class="mf-date__pop" role="dialog" aria-label="{% translate 'Choose a date' %}" hidden>
+      <div class="mf-date__head">
+        <button class="mf-date__nav" type="button" data-step="-1" aria-label="{% translate 'Previous month' %}" title="{% translate 'Previous month' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <select class="form-select form-select-sm mf-date__month" aria-label="{% translate 'Month' %}"></select>
+        <select class="form-select form-select-sm mf-date__year" aria-label="{% translate 'Year' %}"></select>
+        <button class="mf-date__nav" type="button" data-step="1" aria-label="{% translate 'Next month' %}" title="{% translate 'Next month' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <div class="mf-date__grid"></div>
+      <div class="mf-date__foot">
+        <button class="btn btn-sm btn-soft" type="button" data-pick="today">{% translate "Today" %}</button>
+        <button class="btn btn-sm btn-link mf-date__clear" type="button" data-pick="clear">{% translate "Clear" %}</button>
+      </div>
+    </div>
+  </div>
+  <p class="mf-date__error" hidden></p>
+  <span class="mf-date__msg" data-msg="format">{% translate "Enter the date as dd/mm/yyyy, for example 25/12/2026." %}</span>
+  <span class="mf-date__msg" data-msg="min">{% translate "Pick a date on or after %(date)s." %}</span>
+  <span class="mf-date__msg" data-msg="max">{% translate "Pick a date on or before %(date)s." %}</span>
+  <span class="mf-date__msg" data-msg="required">{% translate "Enter a date." %}</span>
+</template>

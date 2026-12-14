@@ -853,6 +853,204 @@ textarea.form-control {
   color: var(--mf-danger);
 }
 
+/* ---------- Date field (js/modules/date-field.js, includes/date_picker.html) ----------
+   A dd/mm/yyyy text box with a calendar button inside its right edge, and a calendar that
+   floats under it (above it when the page has no room). */
+.mf-date {
+  position: relative;
+}
+
+.mf-date__text {
+  padding-right: var(--mf-control-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.mf-date--invalid .mf-date__text,
+.mf-date--invalid .mf-date__text:focus {
+  border-color: var(--mf-danger);
+}
+
+.mf-date__toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--mf-control-height);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--mf-radius) var(--mf-radius) 0;
+  background: transparent;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-md);
+  transition: color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.mf-date__toggle:hover,
+.mf-date--open .mf-date__toggle {
+  color: var(--mf-accent-ink);
+}
+
+.mf-date__toggle:focus-visible {
+  outline: 0;
+  box-shadow: var(--mf-focus);
+}
+
+.mf-date__toggle:disabled {
+  color: var(--mf-ink-3);
+}
+
+.mf-date__error {
+  margin: var(--mf-space-1) 0 0;
+  color: var(--mf-danger);
+  font-size: var(--mf-text-xs);
+}
+
+.mf-date__pop {
+  position: absolute;
+  top: calc(100% + var(--mf-space-1));
+  left: 50%;
+  z-index: var(--mf-z-sticky);
+  /* Phone: nearly the screen's width, centred on the field, so each day is a 44px tap target. */
+  width: min(22rem, calc(100vw - 2 * var(--mf-space-3)));
+  padding: var(--mf-space-2);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-lg);
+  background: var(--mf-surface);
+  box-shadow: var(--mf-shadow-pop);
+  transform: translateX(-50%);
+}
+
+.mf-date__pop--up {
+  top: auto;
+  bottom: calc(100% + var(--mf-space-1));
+}
+
+.mf-date__head {
+  display: grid;
+  grid-template-columns: auto 1fr 5.25rem auto;
+  gap: var(--mf-space-1);
+  align-items: center;
+  margin-bottom: var(--mf-space-2);
+}
+
+.mf-date__head .form-select {
+  padding-right: var(--mf-space-5);
+  padding-left: var(--mf-space-2);
+  background-position: right var(--mf-space-2) center;
+  font-weight: 600;
+}
+
+.mf-date__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--mf-control-height-sm);
+  height: var(--mf-control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--mf-radius);
+  background: transparent;
+  color: var(--mf-ink-2);
+  transition: background-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.mf-date__nav:hover:not(:disabled) {
+  background: var(--mf-surface-muted);
+  color: var(--mf-ink);
+}
+
+.mf-date__nav:disabled {
+  color: var(--mf-ink-3);
+}
+
+.mf-date__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.mf-date__weekday {
+  padding-bottom: var(--mf-space-1);
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.mf-date__day {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mf-radius);
+  background: transparent;
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--mf-duration-fast) var(--mf-ease),
+    color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.mf-date__day:hover:not(:disabled) {
+  background: var(--mf-surface-muted);
+}
+
+.mf-date__day--out {
+  color: var(--mf-ink-3);
+}
+
+.mf-date__day--today {
+  box-shadow: inset 0 0 0 1px var(--mf-accent);
+  color: var(--mf-orange-ink);
+  font-weight: 600;
+}
+
+.mf-date__day--picked,
+.mf-date__day--picked:hover:not(:disabled) {
+  background: var(--mf-accent);
+  box-shadow: none;
+  color: var(--mf-on-accent);
+  font-weight: 600;
+}
+
+.mf-date__day:disabled {
+  color: var(--mf-ink-3);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mf-date__day:focus-visible {
+  outline: 0;
+  box-shadow: var(--mf-focus);
+}
+
+.mf-date__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--mf-space-2);
+  padding-top: var(--mf-space-2);
+  border-top: 1px solid var(--mf-border);
+}
+
+@media (min-width: 576px) {
+  .mf-date__pop {
+    left: 0;
+    width: 18rem;
+    padding: var(--mf-space-3);
+    transform: none;
+  }
+
+  .mf-date__pop--end {
+    right: 0;
+    left: auto;
+  }
+}
+
 /* Search input with leading icon */
 .mf-search {
   position: relative;

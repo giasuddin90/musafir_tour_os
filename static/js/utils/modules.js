@@ -24,11 +24,16 @@ const KNOWN_MODULES = new Set([
   "auto-submit",
   "doc-expiry",
   "file-drop",
+  "date-field",
 ]);
+
+// Modules that enhance an element type wherever it appears, without a data-module attribute:
+// every date input gets the date field (one picker for the whole app, nothing to forget).
+const AUTO_MODULES = { "date-field": 'input[type="date"]' };
 
 // The elements under `scope` (and `scope` itself) that ask for module `name`.
 function rootsFor(scope, name) {
-  const selector = `[data-module~="${name}"]`;
+  const selector = AUTO_MODULES[name] || `[data-module~="${name}"]`;
   const roots = Array.from(scope.querySelectorAll(selector));
   if (scope instanceof Element && scope.matches(selector)) roots.unshift(scope);
   return roots;
@@ -42,6 +47,12 @@ export function initModules(scope = document) {
   if (scope instanceof Element && scope.dataset.module) {
     scope.dataset.module.split(/\s+/).filter(Boolean).forEach((name) => requested.add(name));
   }
+
+  Object.entries(AUTO_MODULES).forEach(([name, selector]) => {
+    if (scope.querySelector(selector) || (scope instanceof Element && scope.matches(selector))) {
+      requested.add(name);
+    }
+  });
 
   requested.forEach((name) => {
     if (!KNOWN_MODULES.has(name)) {
