@@ -28,16 +28,18 @@
         </ul>
       </div>
       <div class="cust-hero__actions">
-        {% if perms.crm.add_followup %}<a class="btn btn-outline-secondary d-none d-sm-inline-flex" href="{% url 'crm:followup-new' %}?customer={{ customer.pk }}"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Schedule follow-up" %}</a>{% endif %}
+        {# Wide panes show these as a grid: Create invoice across the top, then pairs of outline buttons. #}
         {% include "sales/includes/customer_panel.html" with mode="actions" %}
+        {% if perms.crm.add_followup %}<a class="btn btn-outline-secondary d-none d-sm-inline-flex" href="{% url 'crm:followup-new' %}?customer={{ customer.pk }}"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Schedule follow-up" %}</a>{% endif %}
+        {% if perms.customers.change_customer %}<a class="btn btn-outline-secondary d-none d-sm-inline-flex" href="{% url 'customers:edit' customer.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit details" %}</a>{% endif %}
+        {% if perms.customers.add_customerdocument %}<a class="btn btn-outline-secondary d-none d-sm-inline-flex" href="{% url 'customers:document-upload' customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload document" %}</a>{% endif %}
         {% if perms.customers.change_customer or perms.customers.add_customerdocument or perms.crm.add_followup or perms.sales.add_payment %}
-        <details class="mf-menu" data-module="menu">
+        <details class="mf-menu d-sm-none" data-module="menu">
           <summary class="btn btn-outline-secondary" aria-label="{% translate 'More actions' %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
           <div class="mf-menu__list">
             {% include "sales/includes/customer_panel.html" with mode="menu" %}
             {% if perms.crm.add_followup %}<a class="mf-menu__item d-sm-none" href="{% url 'crm:followup-new' %}?customer={{ customer.pk }}"><i class="bi bi-alarm" aria-hidden="true"></i> {% translate "Schedule follow-up" %}</a>{% endif %}
-            {% if perms.customers.change_customer %}<a class="mf-menu__item" href="{% url 'customers:edit' customer.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit details" %}</a>
-            <a class="mf-menu__item" href="{% url 'customers:traveller-new' customer.pk %}"><i class="bi bi-person-plus" aria-hidden="true"></i> {% translate "Add traveller" %}</a>{% endif %}
+            {% if perms.customers.change_customer %}<a class="mf-menu__item" href="{% url 'customers:edit' customer.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit details" %}</a>{% endif %}
             {% if perms.customers.add_customerdocument %}<a class="mf-menu__item" href="{% url 'customers:document-upload' customer.pk %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Upload document" %}</a>{% endif %}
           </div>
         </details>

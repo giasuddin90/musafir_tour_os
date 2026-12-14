@@ -154,8 +154,9 @@
 
 .cust-contact {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--mf-space-1) var(--mf-space-4);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mf-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -190,6 +191,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Actions as one group: beside the identity block when the pane has room, under it otherwise.
+   The main action spans the top row; the outline buttons pair up below it. */
+@container (min-width: 30rem) {
+  .cust-hero__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cust-hero__actions .btn-primary {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Phone: the call and email links are full tap targets; the main button takes the row. */
