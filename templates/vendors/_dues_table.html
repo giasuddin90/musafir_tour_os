@@ -1,22 +1,24 @@
-{% load i18n money %}{% if dues %}<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0 ven-dues ven-stack">
+{% load i18n money %}{% comment %}
+Unpaid vendor costs, one short row each: when it is due, (vendor), which invoice and customer,
+and what is still unpaid. The full service description lives on the invoice page; here it is
+cut to one line with the whole text in the tooltip.
+{% endcomment %}{% if dues %}<div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0 ven-dues ven-stack">
   <thead><tr>
     <th scope="col">{% translate "Due" %}</th>
     {% if show_vendor %}<th scope="col">{% translate "Vendor" %}</th>{% endif %}
-    <th scope="col">{% translate "Invoice / service" %}</th>
-    <th scope="col" class="num">{% translate "Cost" %}</th>
-    <th scope="col" class="num">{% translate "Still unpaid" %}</th>
+    <th scope="col">{% translate "Invoice" %}</th>
+    <th scope="col" class="num">{% translate "Unpaid" %}</th>
   </tr></thead>
-  <tbody>{% for d in dues %}<tr{% if d.due_date < today %} class="ven-dues__late"{% endif %}>
+  <tbody>{% for d in dues %}<tr{% if d.days_late %} class="ven-dues__late"{% endif %}>
     <td class="ven-date ven-c-date">
       <span class="ven-due">{{ d.due_date|date:"d M Y" }}</span>
-      {% if d.due_date < today %}<span class="ven-due__state">{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %} {% blocktranslate with t=d.due_date|timesince:today %}{{ t }} late{% endblocktranslate %}</span>{% elif d.due_date == today %}<span class="ven-due__state">{% include "includes/status_badge.html" with status="PENDING" label=_("Due today") %}</span>{% endif %}
+      {% if d.days_late %}<span class="ven-due__state">{% blocktranslate count n=d.days_late asvar late %}{{ n }} day late{% plural %}{{ n }} days late{% endblocktranslate %}{% include "includes/status_badge.html" with status="OVERDUE" label=late %}</span>{% elif d.due_date == today %}<span class="ven-due__state">{% include "includes/status_badge.html" with status="PENDING" label=_("Due today") %}</span>{% endif %}
     </td>
     {% if show_vendor %}<td class="ven-c-vendor"><a href="{% url 'vendors:detail' d.vendor.pk %}">{{ d.vendor }}</a></td>{% endif %}
     <td class="ven-c-entry"><div class="ven-entry">
       <a class="mf-id" href="{% url 'sales:invoice-detail' d.line.invoice_id %}">{{ d.line.invoice }}</a>
-      <span class="ven-entry__kind">{{ d.line.description }}</span>
+      <span class="ven-entry__kind ven-clip" title="{{ d.line.invoice.customer }} · {{ d.line.description }}">{{ d.line.invoice.customer }} · {{ d.line.description }}</span>
     </div></td>
-    <td class="num ven-amount ven-amount--muted ven-c-sub"><span class="ven-cell-label">{% translate "Cost" %}</span>{{ d.amount|bdt }}</td>
-    <td class="num ven-amount ven-amount--strong ven-c-amount"><span class="ven-cell-label">{% translate "Still unpaid" %}</span>{{ d.remaining|bdt }}</td>
+    <td class="num ven-amount ven-c-amount"><span class="ven-cell-label">{% translate "Unpaid" %}</span><span class="ven-amount--strong">{{ d.remaining|bdt }}</span>{% if d.remaining != d.amount %}<span class="ven-amount__of">{% blocktranslate with a=d.amount|bdt %}of {{ a }}{% endblocktranslate %}</span>{% endif %}</td>
   </tr>{% endfor %}</tbody>
 </table></div>{% else %}{% translate "Nothing unpaid. New vendor costs show here when an invoice is confirmed." as empty_text %}{% include "includes/empty_state.html" with icon="check2-circle" text=empty_text %}{% endif %}

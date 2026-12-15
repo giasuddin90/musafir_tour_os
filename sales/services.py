@@ -13,7 +13,7 @@ from typing import Any
 
 from django.core.paginator import Page, Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Max, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
@@ -21,7 +21,7 @@ from django.utils.translation import gettext_lazy
 from audit.constants import AuditAction
 from audit.services import record
 from company.services import get_settings
-from core.constants import DocType, NotificationKind
+from core.constants import DocType, NotificationKind, ServiceType
 from core.exceptions import DomainError
 from core.money import ZERO, percent_of, to_money
 from core.services import next_document_number, notify, notify_many
@@ -1347,6 +1347,23 @@ def vendor_source_rows(vendor: Any) -> list[LedgerRow]:
                 )
             )
     return rows
+
+
+def vendor_services(vendor_ids: list[Any]) -> dict[Any, list[dict[str, Any]]]:
+    """Per vendor: the services it supplied on confirmed invoices, most used first, with the
+    number of invoices and the last issue date (one query for a whole page of vendors)."""
+    result: dict[Any, list[dict[str, Any]]] = {}
+    rows = (
+        InvoiceLine.objects.filter(vendor_id__in=vendor_ids, invoice__state=InvoiceState.CONFIRMED)
+        .values("vendor_id", "service_type")
+        .annotate(invoices=Count("invoice", distinct=True), last_used=Max("invoice__issue_date"))
+        .order_by("vendor_id", "-invoices", "service_type")
+    )
+    for row in rows:
+        result.setdefault(row["vendor_id"], []).append(
+            {**row, "label": ServiceType(row["service_type"]).label}
+        )
+    return result
 
 
 def vendor_cost_items(vendor: Any) -> list[dict[str, Any]]:

@@ -1,23 +1,26 @@
-{% load i18n money %}<section class="mf-summary ven-summary" aria-label="{% translate 'Vendor dues summary' %}">
-  {% url 'vendors:list' as list_url %}
-  <a class="mf-stat mf-summary__item mf-summary__item--link" href="{% url 'vendors:dues' %}">
-    <span class="mf-stat__label">{% translate "Unpaid dues" %}</span>
-    <span class="mf-stat__value mf-summary__value">{{ overview.summary.unpaid_total|bdt }}</span>
-    <span class="mf-summary__note">{% blocktranslate count n=overview.summary.count %}{{ n }} unpaid cost{% plural %}{{ n }} unpaid costs{% endblocktranslate %}</span>
+{% load i18n money %}{% comment %}
+Dues page summary cards. Due and Overdue split the unpaid costs with no overlap (Due in
+7 days is part of Due). Each card filters the page with ?show=…; the active card is
+marked and a second click clears it.
+{% endcomment %}{% url 'vendors:dues' as dues_url %}<section class="mf-summary ven-summary" aria-label="{% translate 'Vendor dues summary' %}">
+  <a class="mf-stat mf-summary__item mf-summary__item--link{% if show == 'upcoming' %} ven-summary__item--active{% endif %}" href="{% if show == 'upcoming' %}{{ dues_url }}{% else %}?show=upcoming{% endif %}"{% if show == 'upcoming' %} aria-current="true"{% endif %}>
+    <span class="mf-stat__label">{% translate "Due" %}</span>
+    <span class="mf-stat__value mf-summary__value">{{ overview.summary.upcoming_total|bdt }}</span>
+    <span class="mf-summary__note">{% blocktranslate count n=overview.summary.upcoming_count %}{{ n }} cost due today or later{% plural %}{{ n }} costs due today or later{% endblocktranslate %}</span>
   </a>
-  <a class="mf-stat mf-summary__item mf-summary__item--link{% if overview.summary.overdue_count %} ven-summary__item--danger{% endif %}" href="{{ list_url }}?due=overdue">
+  <a class="mf-stat mf-summary__item mf-summary__item--link{% if overview.summary.overdue_count %} ven-summary__item--danger{% endif %}{% if show == 'overdue' %} ven-summary__item--active{% endif %}" href="{% if show == 'overdue' %}{{ dues_url }}{% else %}?show=overdue{% endif %}"{% if show == 'overdue' %} aria-current="true"{% endif %}>
     <span class="mf-stat__label">{% translate "Overdue" %}</span>
     <span class="mf-stat__value mf-summary__value">{{ overview.summary.overdue_total|bdt }}</span>
     <span class="mf-summary__note">{% if overview.summary.overdue_count %}{% blocktranslate count n=overview.summary.overdue_count %}{{ n }} due past its date{% plural %}{{ n }} dues past their date{% endblocktranslate %}{% else %}{% translate "Nothing late" %}{% endif %}</span>
   </a>
-  <div class="mf-stat mf-summary__item">
+  <a class="mf-stat mf-summary__item mf-summary__item--link{% if show == 'soon' %} ven-summary__item--active{% endif %}" href="{% if show == 'soon' %}{{ dues_url }}{% else %}?show=soon{% endif %}"{% if show == 'soon' %} aria-current="true"{% endif %}>
     <span class="mf-stat__label">{% translate "Due in 7 days" %}</span>
     <span class="mf-stat__value mf-summary__value">{{ overview.summary.due_soon_total|bdt }}</span>
     <span class="mf-summary__note">{% blocktranslate with d=overview.summary.soon_until|date:"d M Y" %}Up to {{ d }}{% endblocktranslate %}</span>
-  </div>
-  <div class="mf-stat mf-summary__item">
+  </a>
+  <a class="mf-stat mf-summary__item mf-summary__item--link{% if show == 'refunds' %} ven-summary__item--active{% endif %}" href="{% if show == 'refunds' %}{{ dues_url }}{% else %}?show=refunds{% endif %}"{% if show == 'refunds' %} aria-current="true"{% endif %}>
     <span class="mf-stat__label">{% translate "Refunds to come back" %}</span>
     <span class="mf-stat__value mf-summary__value">{{ overview.pending_refunds|bdt }}</span>
     <span class="mf-summary__note">{% blocktranslate count n=overview.pending_count %}{{ n }} refund pending{% plural %}{{ n }} refunds pending{% endblocktranslate %}</span>
-  </div>
+  </a>
 </section>

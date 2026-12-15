@@ -2,8 +2,8 @@
 {% load i18n static %}
 {% block title %}{% if is_new %}{% translate "New vendor" %}{% else %}{% blocktranslate with v=vendor %}Edit {{ v }}{% endblocktranslate %}{% endif %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
-{% block page_title %}{% if is_new %}{% translate "New vendor" %}{% else %}{{ vendor }}{% endif %}{% endblock %}
-{% block page_meta %}{% if not is_new %}{% translate "Edit details" %}{% endif %}{% endblock %}
+{% block page_title %}{% if is_new %}{% translate "New vendor" %}{% else %}{% translate "Edit vendor" %}{% endif %}{% endblock %}
+{% block page_meta %}{% if not is_new %}{{ vendor }} · {{ vendor.get_vendor_type_display }}{% endif %}{% endblock %}
 {% block content %}
 <form method="post" class="ven-form">
   {% csrf_token %}
@@ -17,15 +17,14 @@
         {% include "includes/form_field.html" with field=form.name %}
         {% include "includes/form_field.html" with field=form.vendor_type %}
       </div>
-      {% include "includes/form_field.html" with field=form.is_active %}
     </div>
   </section>
 
   <section class="card mf-card ven-sec" aria-labelledby="sec-contact">
     <div class="card-body">
       <h2 class="ven-sec__title" id="sec-contact">{% translate "Contact" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      {% include "includes/form_field.html" with field=form.contact_person %}
       <div class="ven-grid">
-        {% include "includes/form_field.html" with field=form.contact_person %}
         {% include "includes/form_field.html" with field=form.phone %}
         {% include "includes/form_field.html" with field=form.email %}
       </div>
@@ -58,8 +57,16 @@
   </section>
   {% endif %}
 
+  <section class="card mf-card ven-sec" aria-labelledby="sec-status">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-status">{% translate "Status" %}</h2>
+      {% include "includes/form_field.html" with field=form.is_active %}
+      <p class="ven-hint mb-0">{% translate "Turn this off when you stop buying from the vendor. Old invoices, dues and the ledger stay as they are." %}</p>
+    </div>
+  </section>
+
   <div class="ven-actions">
-    <a class="btn btn-outline-secondary" href="{% url 'vendors:list' %}">{% translate "Cancel" %}</a>
+    <a class="btn btn-outline-secondary" href="{% if not is_new and perms.sales.view_cost_price %}{% url 'vendors:detail' vendor.pk %}{% else %}{% url 'vendors:list' %}{% endif %}">{% translate "Cancel" %}</a>
     <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if is_new %}{% translate "Add vendor" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
   </div>
 </form>

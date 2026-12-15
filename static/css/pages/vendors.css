@@ -46,73 +46,91 @@
   color: var(--mf-ink-2);
 }
 
-/* ---------- Balance tiles: balance first and full width on a phone ---------- */
-.ven-kpis {
+/* ---------- Vendor page: profile and services side by side from 992px ---------- */
+.ven-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  align-items: start;
+}
+
+.ven-facts--card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ven-meta {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-xs);
+}
+
+/* ---------- Vendor page: the account in one row of four figures ---------- */
+.ven-balance {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--mf-space-3);
+  margin: 0;
 }
 
-.ven-kpi {
-  gap: var(--mf-space-2);
+.ven-balance__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
   min-width: 0;
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-top: 1px solid var(--mf-row-line);
 }
 
-.ven-kpi__value {
+.ven-balance__item:nth-child(even) {
+  border-left: 1px solid var(--mf-row-line);
+}
+
+.ven-balance dt {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ven-balance dd {
+  margin: 0;
+}
+
+.ven-balance__value {
   font-family: var(--mf-font-mono);
   font-size: var(--mf-text-md);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
   white-space: nowrap;
 }
 
-.ven-kpi__note {
+.ven-balance__note {
   color: var(--mf-ink-2);
   font-size: var(--mf-text-sm);
 }
 
-.ven-kpi__ok {
+.ven-balance__ok {
   color: var(--mf-success);
 }
 
-.ven-kpi--balance,
-.ven-kpi:last-child:nth-child(even) {
-  /* Balance spans the phone width; with four tiles the last would sit alone, so it spans too. */
-  grid-column: 1 / -1;
-}
-
-.ven-kpi--balance .ven-kpi__value {
-  font-size: var(--mf-text-2xl);
-}
-
-.ven-kpi--owe {
+.ven-balance__item--owe {
   background: var(--mf-accent-soft);
-  border-color: var(--mf-accent-line);
 }
 
-.ven-kpi--owe .mf-stat__label,
-.ven-kpi--owe .ven-kpi__note {
+.ven-balance__item--owe dt,
+.ven-balance__item--owe .ven-balance__note {
   color: var(--mf-orange-ink);
 }
 
-.ven-kpi--credit {
-  background: var(--mf-info-soft);
-  border-color: var(--mf-info-line);
-}
-
-.ven-kpi--credit .mf-stat__label,
-.ven-kpi--credit .ven-kpi__note,
-.ven-kpi--credit .ven-kpi__value {
+.ven-balance__item--credit dt,
+.ven-balance__item--credit .ven-balance__value,
+.ven-balance__item--credit .ven-balance__note {
   color: var(--mf-info);
 }
 
-.ven-kpi--danger {
-  border-color: var(--mf-danger-line);
-}
-
-.ven-kpi--danger .mf-stat__label,
-.ven-kpi--danger .ven-kpi__value,
-.ven-kpi--danger .ven-kpi__note {
+.ven-balance__item--danger dt,
+.ven-balance__item--danger .ven-balance__value,
+.ven-balance__item--danger .ven-balance__note {
   color: var(--mf-danger);
 }
 
@@ -240,12 +258,34 @@
   grid-area: act;
 }
 
-/* Directory rows on a phone: name and edit on top, contact beside the balance, due beside refunds. */
+/* Directory rows on a phone: name and edit on top, then contact, services and terms. */
 .mf-card .mf-table.ven-directory > tbody > tr {
   grid-template-areas:
     "date act"
-    "entry amount"
-    "sub extra";
+    "entry entry"
+    "sub sub"
+    "extra extra";
+}
+
+.ven-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ven-services__n {
+  color: var(--mf-ink-3);
+  font-family: var(--mf-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mf-card .mf-table.ven-directory > tbody > tr > .ven-terms {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  text-align: left;
 }
 
 .mf-card .mf-table.ven-directory > tbody > tr > .ven-c-act {
@@ -412,13 +452,6 @@ a.ven-entry__main {
   font-weight: 600;
 }
 
-.ven-due-cell {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mf-space-2);
-}
-
 /* Quiet per-row edit: an icon, not a button in every row. */
 .ven-row-edit {
   border-color: transparent;
@@ -432,12 +465,6 @@ a.ven-entry__main {
 .ven-row-edit:focus-visible {
   background: var(--mf-surface-muted);
   color: var(--mf-ink);
-}
-
-.ven-settled {
-  color: var(--mf-success);
-  font-family: var(--mf-font);
-  font-weight: 500;
 }
 
 .ven-filter__type {
@@ -457,6 +484,100 @@ a.ven-entry__main {
 
 .ven-summary__item--danger.mf-summary__item--link:hover {
   border-color: var(--mf-danger);
+}
+
+/* Dues page: the summary cards are filters; the one in use is marked like a selected row. */
+.ven-summary__item--active,
+.ven-summary__item--active.mf-summary__item--link:hover {
+  background: var(--mf-accent-soft);
+  border-color: var(--mf-accent);
+}
+
+.ven-summary__item--active .mf-stat__label {
+  color: var(--mf-orange-ink);
+}
+
+/* Dues page: the one way back from a card filter, under the cards on the left. */
+.ven-filter-bar {
+  display: flex;
+}
+
+.ven-head__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+  font-weight: 500;
+}
+
+/* Card title with its row count and total underneath on a phone, beside it from 576px. */
+.ven-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mf-space-1) var(--mf-space-3);
+  min-width: 0;
+}
+
+.ven-head__meta {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-sm);
+}
+
+.ven-head__total {
+  color: var(--mf-ink-2);
+  font-family: var(--mf-font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ven-foot .mf-pagination {
+  display: flex;
+  justify-content: center;
+}
+
+/* One line of secondary text, cut with an ellipsis; the full text is in `title` and on the invoice. */
+.ven-clip {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ven-amount__of {
+  display: block;
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-xs);
+  font-weight: 400;
+}
+
+.ven-list__vendor {
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+}
+
+.ven-list__meta {
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-xs);
+}
+
+/* "View all …" under a shortened list: one full-width soft button, as on other clamped lists. */
+.ven-foot--link {
+  padding: var(--mf-space-3) var(--mf-space-4);
+}
+
+/* Dues page with no filter: refunds (a short card) above the costs until 1200px, then beside them. */
+.ven-dues-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
+  align-items: start;
+}
+
+.ven-dues-layout__side {
+  order: -1;
 }
 
 /* ---------- Forms: vendor, payment, settle refund ---------- */
@@ -629,20 +750,17 @@ a.ven-entry__main {
   }
 
   .ven-dues {
-    min-width: 34rem;
+    min-width: 30rem;
   }
 
-  .ven-facts {
-    grid-template-columns: repeat(4, minmax(0, max-content));
+  .ven-dues .ven-c-entry .ven-clip {
+    max-width: 14rem;
+  }
+
+  .ven-facts,
+  .ven-facts--card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--mf-space-6);
-  }
-
-  .ven-kpis {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .ven-kpi__value {
-    font-size: var(--mf-text-lg);
   }
 
   .ven-entry a,
@@ -668,9 +786,19 @@ a.ven-entry__main {
   .ven-actions .btn {
     flex: 0 0 auto;
   }
+}
 
-  .ven-kpi:last-child:nth-child(even) {
-    grid-column: auto;
+@media (min-width: 768px) {
+  .ven-balance {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ven-balance__item + .ven-balance__item {
+    border-left: 1px solid var(--mf-row-line);
+  }
+
+  .ven-balance__value {
+    font-size: var(--mf-text-lg);
   }
 }
 
@@ -684,15 +812,18 @@ a.ven-entry__main {
     display: table-cell;
   }
 
-  .ven-kpis {
-    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
-  }
-
-  .ven-kpi--balance {
-    grid-column: auto;
-  }
-
-  .ven-layout {
+  .ven-layout,
+  .ven-profile {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
+  .ven-dues-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .ven-dues-layout__side {
+    order: 0;
   }
 }

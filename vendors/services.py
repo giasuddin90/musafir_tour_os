@@ -43,6 +43,7 @@ class DueRow:
     due_date: dt.date
     amount: Decimal
     remaining: Decimal
+    days_late: int = 0
 
 
 @transaction.atomic
@@ -162,6 +163,7 @@ def dues(
                     due_date=item["due_date"],
                     amount=item["amount"],
                     remaining=remaining,
+                    days_late=max((today - item["due_date"]).days, 0),
                 )
             )
     result.sort(key=lambda r: (r.due_date, r.vendor.name))
@@ -176,6 +178,8 @@ class DuesSummary:
     unpaid_total: Decimal
     overdue_count: int
     overdue_total: Decimal
+    upcoming_count: int
+    upcoming_total: Decimal
     due_soon_total: Decimal
     soon_until: dt.date
     next_due: DueRow | None
@@ -191,10 +195,27 @@ def dues_summary(rows: list[DueRow], today: dt.date, soon_days: int = 7) -> Dues
         unpaid_total=sum((r.remaining for r in rows), ZERO),
         overdue_count=len(overdue),
         overdue_total=sum((r.remaining for r in overdue), ZERO),
+        upcoming_count=len(upcoming),
+        upcoming_total=sum((r.remaining for r in upcoming), ZERO),
         due_soon_total=sum((r.remaining for r in upcoming if r.due_date <= soon_until), ZERO),
         soon_until=soon_until,
         next_due=min(upcoming, key=lambda r: r.due_date, default=None),
     )
+
+
+def filter_dues(rows: list[DueRow], show: str, today: dt.date) -> list[DueRow]:
+    """Rows behind a dues summary card: `upcoming` (due today or later), `overdue`, `soon` (same
+    window as the card), `refunds` (no costs, only refunds) or anything else (every unpaid cost)."""
+    if show == "upcoming":
+        return [r for r in rows if r.due_date >= today]
+    if show == "overdue":
+        return [r for r in rows if r.due_date < today]
+    if show == "soon":
+        until = dues_summary([], today).soon_until
+        return [r for r in rows if today <= r.due_date <= until]
+    if show == "refunds":
+        return []
+    return rows
 
 
 @dataclass(frozen=True)

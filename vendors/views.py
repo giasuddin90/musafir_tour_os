@@ -21,13 +21,18 @@ from vendors.models import Vendor, VendorPayment
 
 
 class VendorListView(ModulePermissionRequiredMixin, View):
-    """Directory with balance owed and pending refunds (cost figures only with `view_cost_price`)."""
+    """Directory: who each vendor is, how to reach them and what they supply.
+
+    Money (balances, dues, refunds) lives on the vendor dues page and each vendor's page.
+    """
 
     permission_required = "vendors.view_vendor"
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """List, with a dues summary strip and All / With dues / Overdue tabs for cost viewers."""
+        """List with name search and a type filter."""
         from django.core.paginator import Paginator
+
+        from sales.services import vendor_services
 
         g = request.GET
         qs = Vendor.objects.all()
@@ -35,38 +40,18 @@ class VendorListView(ModulePermissionRequiredMixin, View):
             qs = qs.filter(name__icontains=g["q"])
         if g.get("type"):
             qs = qs.filter(vendor_type=g["type"])
-        show_cost = request.user.has_perm("sales.view_cost_price")
-        context: dict[str, Any] = {"types": VendorType.choices, "show_cost": show_cost}
-        if show_cost:
-            overview = services.dues_overview(timezone.localdate())
-            open_ids = list(overview.by_vendor)
-            late_ids = [pk for pk, s in overview.by_vendor.items() if s.overdue_count]
-            context["overview"] = overview
-            context["due_tabs"] = [
-                {"key": "", "label": _("All"), "count": qs.count()},
-                {
-                    "key": "open",
-                    "label": _("With dues"),
-                    "count": qs.filter(pk__in=open_ids).count(),
-                },
-                {
-                    "key": "overdue",
-                    "label": _("Overdue"),
-                    "count": qs.filter(pk__in=late_ids).count(),
-                },
-            ]
-            if g.get("due") == "open":
-                qs = qs.filter(pk__in=open_ids)
-            elif g.get("due") == "overdue":
-                qs = qs.filter(pk__in=late_ids)
         page = Paginator(qs.order_by("name"), PAGE_SIZE).get_page(g.get("page"))
-        balances = services.balances_for(list(page.object_list)) if show_cost else {}
-        by_vendor = context["overview"].by_vendor if show_cost else {}
+        services_by_vendor = vendor_services([v.pk for v in page.object_list])
         rows = [
-            {"vendor": v, "balance": balances.get(v.pk), "dues": by_vendor.get(v.pk)}
-            for v in page.object_list
+            {"vendor": v, "services": services_by_vendor.get(v.pk, [])} for v in page.object_list
         ]
-        context.update({"page_obj": page, "rows": rows, "active_filters": _active_filters(g)})
+        context = {
+            "types": VendorType.choices,
+            "show_cost": request.user.has_perm("sales.view_cost_price"),
+            "page_obj": page,
+            "rows": rows,
+            "active_filters": _active_filters(g),
+        }
         return render(request, "vendors/vendor_list.html", context)
 
 
@@ -142,18 +127,22 @@ class VendorEditView(ModulePermissionRequiredMixin, View):
         if form.is_valid():
             form.save()
             messages.success(request, _("Vendor saved."))
-            return redirect("vendors:list")
+            return (
+                redirect("vendors:detail", pk=vendor.pk)
+                if request.user.has_perm("sales.view_cost_price")
+                else redirect("vendors:list")
+            )
         return render(request, "vendors/vendor_form.html", {"form": form, "vendor": vendor})
 
 
 class VendorDetailView(ModulePermissionRequiredMixin, View):
-    """Balance, dues, pending refunds and the ledger with running balance."""
+    """Profile and services supplied first; then balance, dues, refunds, payments and ledger."""
 
     permission_required = ("vendors.view_vendor", "sales.view_cost_price")
 
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Vendor page."""
-        from sales.services import pending_vendor_refunds
+        from sales.services import pending_vendor_refunds, vendor_services
 
         vendor = get_object_or_404(Vendor, pk=pk)
         today = timezone.localdate()
@@ -161,14 +150,16 @@ class VendorDetailView(ModulePermissionRequiredMixin, View):
         context = {
             "vendor": vendor,
             "today": today,
+            "services": vendor_services([vendor.pk]).get(vendor.pk, []),
             "balance": services.vendor_balance(vendor),
             "dues": vendor_dues,
             "summary": services.dues_summary(vendor_dues, today),
             "pending": pending_vendor_refunds(vendor),
             "page_obj": services.vendor_ledger(vendor, request.GET.get("page")),
+            # The ledger lists every payment; the side card shows only the latest few.
             "payments": VendorPayment.objects.filter(vendor=vendor).select_related(
                 "paying_account"
-            )[:20],
+            )[:5],
         }
         return render(request, "vendors/vendor_detail.html", context)
 
@@ -272,23 +263,44 @@ class SettleRefundView(ModulePermissionRequiredMixin, View):
 
 
 class DuesView(ModulePermissionRequiredMixin, View):
-    """All vendors: unpaid costs oldest due first + pending vendor refunds."""
+    """All vendors: unpaid costs oldest due first + pending vendor refunds.
+
+    The summary cards filter the page (`?show=upcoming|overdue|soon|refunds`; `unpaid` is every
+    cost, from the "View all" link); a second click on
+    the active card clears it. With no filter the costs (first few, oldest due first) and the
+    refunds sit side by side, with a link to every cost; a filtered list is paginated.
+    """
 
     permission_required = ("vendors.view_vendor", "sales.view_cost_price")
+    FILTERS = ("unpaid", "upcoming", "overdue", "soon", "refunds")
+    PREVIEW_SIZE = 10
+    PREVIEW_REFUNDS = 5
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Dues list with the same summary strip as the directory."""
+        """Dues list with the summary cards as filters."""
+        from django.core.paginator import Paginator
+
         from sales.services import pending_vendor_refunds
 
         today = timezone.localdate()
+        show = request.GET.get("show", "")
+        show = show if show in self.FILTERS else ""
         overview = services.dues_overview(today)
+        rows = services.filter_dues(overview.rows, show, today)
+        per_page = PAGE_SIZE if show else self.PREVIEW_SIZE
+        page = Paginator(rows, per_page).get_page(request.GET.get("page") if show else 1)
         return render(
             request,
             "vendors/dues.html",
             {
                 "overview": overview,
-                "dues": overview.rows,
-                "pending": pending_vendor_refunds(),
+                "show": show,
+                "show_costs": show != "refunds",
+                "show_refunds": show in ("", "refunds"),
+                "page_obj": page,
+                "dues": page.object_list,
+                "shown": services.dues_summary(rows, today),
+                "pending": pending_vendor_refunds()[: None if show else self.PREVIEW_REFUNDS],
                 "today": today,
             },
         )

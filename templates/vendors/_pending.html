@@ -1,10 +1,14 @@
-{% load i18n money %}{% if pending %}<ul class="ven-list">
+{% load i18n money %}{% comment %}
+Approved refunds the vendor still has to pay back: invoice, (vendor), customer and service on
+one cut line (full text in the tooltip and on the invoice), when it was approved, the amount.
+{% endcomment %}{% if pending %}<ul class="ven-list">
   {% for r in pending %}
   <li class="ven-list__item">
     <span class="ven-list__main">
       <a class="mf-id" href="{% url 'sales:invoice-detail' r.line.invoice_id %}">{{ r.line.invoice }}</a>
-      {% if show_vendor %}<span class="ven-list__sub">{{ r.line.vendor }}</span>{% endif %}
-      <span class="ven-list__sub" title="{{ r.line.description }}">{{ r.line.description }}</span>
+      {% if show_vendor %}<span class="ven-list__vendor">{{ r.line.vendor }}</span>{% endif %}
+      <span class="ven-list__sub ven-clip" title="{{ r.line.invoice.customer }} · {{ r.line.description }}">{{ r.line.invoice.customer }} · {{ r.line.description }}</span>
+      {% if r.approved_at %}<span class="ven-list__meta">{% blocktranslate with d=r.approved_at|date:"d M Y" %}Approved {{ d }}{% endblocktranslate %}</span>{% endif %}
     </span>
     <span class="ven-list__end">
       <span class="ven-list__amount">{{ r.vendor_refund_amount|bdt }}</span>

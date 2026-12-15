@@ -39,6 +39,20 @@ class VendorForm(BootstrapModelForm):
             "address": forms.Textarea(attrs={"rows": 2}),
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
+        labels = {
+            "name": _("Vendor name"),
+            "default_payment_days": _("Payment terms (days)"),
+            "is_active": _("Active: can be picked on new invoices"),
+        }
+        help_texts = {
+            "contact_person": _("Who you call for bookings and payments."),
+            "phone": _("With country code, e.g. +8801711000000."),
+            "default_payment_days": _(
+                "Days after the invoice date that a vendor cost falls due. "
+                "Leave empty to make it due on the invoice date."
+            ),
+            "notes": _("Booking rules, bank details for payments, anything the team should know."),
+        }
 
 
 class NewVendorForm(VendorForm):

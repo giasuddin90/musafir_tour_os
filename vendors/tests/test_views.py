@@ -43,7 +43,7 @@ def test_create_with_opening_and_pages(client, make_user, seller, customer):
     inv = make_invoice(customer, seller, [ticket_line(xyz)])
     page = client.get(f"/vendors/{xyz.pk}/").content.decode()
     assert "৳1,72,000.00" in page and inv.number in page and f"/invoices/{inv.pk}/" in page
-    assert "৳1,72,000.00" in client.get("/vendors/").content.decode()
+    assert "৳" not in client.get("/vendors/").content.decode()
     assert client.get("/vendors/dues/").status_code == 200
     from finance.tests.factories import MoneyAccountFactory
 
@@ -118,7 +118,7 @@ def test_detail_shows_balance_overdue_and_credit(client, make_user, seller, cust
     assert "Vendor owes us" in html and "৳94,000.00" in html and "Inactive" in html
 
 
-def test_list_summary_and_due_tabs(client, make_user, seller, customer, time_machine):
+def test_list_filters_by_name_and_type(client, make_user, seller, customer, time_machine):
     import datetime as dt
 
     from vendors.tests.factories import VendorFactory
@@ -133,11 +133,10 @@ def test_list_summary_and_due_tabs(client, make_user, seller, customer, time_mac
     client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
 
     page = client.get("/vendors/")
-    assert page.context["overview"].summary.overdue_count == 1
-    assert [t["count"] for t in page.context["due_tabs"]] == [3, 2, 1]
+    assert "overview" not in page.context and "due_tabs" not in page.context
     names = lambda r: [row["vendor"].name for row in r.context["rows"]]  # noqa: E731
-    assert names(client.get("/vendors/?due=open")) == ["Late Air", "Soon Hotel"]
-    assert names(client.get("/vendors/?due=overdue")) == ["Late Air"]
+    assert names(page) == ["Late Air", "Quiet Visa", "Soon Hotel"]
+    assert names(client.get("/vendors/?q=late")) == ["Late Air"]
     assert names(client.get("/vendors/?type=HOTEL")) == ["Soon Hotel"]
     html = client.get("/vendors/?type=HOTEL").content.decode()
     assert "Clear all" in html
@@ -177,3 +176,106 @@ def test_form_pages_render_sections(client, make_user, seller, approver, custome
     approve_refund(refund, approver)
     html = client.get(f"/vendors/refunds/{refund.pk}/settle/").content.decode()
     assert "Settle vendor refund" in html and inv.number in html
+
+
+def test_dues_cards_filter_the_page(client, make_user, seller, customer, abc, time_machine):
+    import datetime as dt
+
+    time_machine.move_to("2026-12-09 09:00 +06:00")
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    late = make_invoice(customer, seller, [ticket_line(abc, travel_date=dt.date(2026, 12, 1))])
+    soon = make_invoice(customer, seller, [ticket_line(abc, travel_date=dt.date(2026, 12, 12))])
+    later = make_invoice(customer, seller, [ticket_line(abc, travel_date=dt.date(2027, 2, 1))])
+
+    def page(query=""):
+        response = client.get(f"/vendors/dues/{query}")
+        assert response.status_code == 200
+        return response.content.decode()
+
+    everything = page()
+    assert all(i.number in everything for i in (late, soon, later))
+    assert 'id="refunds-h"' in everything and 'aria-current="true"' not in everything
+    overdue = page("?show=overdue")
+    assert late.number in overdue and soon.number not in overdue and later.number not in overdue
+    assert 'id="refunds-h"' not in overdue and 'aria-current="true"' in overdue
+    due_soon = page("?show=soon")
+    assert soon.number in due_soon and late.number not in due_soon
+    assert later.number not in due_soon
+    refunds = page("?show=refunds")
+    assert 'id="refunds-h"' in refunds and 'id="dues-h"' not in refunds
+    unpaid = page("?show=unpaid")
+    assert all(i.number in unpaid for i in (late, soon, later)) and 'id="refunds-h"' not in unpaid
+    upcoming = page("?show=upcoming")
+    assert late.number not in upcoming and soon.number in upcoming and later.number in upcoming
+    assert 'class="btn btn-outline-secondary btn-sm" href="/vendors/dues/"' in upcoming
+    junk = page("?show=junk")
+    assert all(i.number in junk for i in (late, soon, later)) and 'id="refunds-h"' in junk
+
+
+def test_directory_has_no_money_and_shows_services(client, make_user, seller, customer, abc):
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    make_invoice(customer, seller, [ticket_line(abc)])
+    page = client.get("/vendors/").content.decode()
+    assert "Vendor dues summary" not in page and "We owe" not in page and "৳" not in page
+    assert "Air ticket" in page and abc.name in page
+    assert client.get("/vendors/?due=overdue").status_code == 200
+
+
+def test_detail_shows_profile_services_then_money(client, make_user, seller, customer, abc):
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    abc.address = "Motijheel, Dhaka"
+    abc.save()
+    inv = make_invoice(customer, seller, [ticket_line(abc)])
+    page = client.get(f"/vendors/{abc.pk}/").content.decode()
+    assert "Motijheel, Dhaka" in page and "Services supplied" in page and "Air ticket" in page
+    assert page.index("Services supplied") < page.index("Unpaid dues") and inv.number in page
+    assert f"/vendors/{abc.pk}/edit/" in page
+
+
+def test_edit_returns_to_vendor_page(client, make_user, abc):
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    form = client.get(f"/vendors/{abc.pk}/edit/").content.decode()
+    assert f'href="/vendors/{abc.pk}/"' in form
+    response = client.post(
+        f"/vendors/{abc.pk}/edit/",
+        {"name": abc.name, "vendor_type": abc.vendor_type, "is_active": "on"},
+    )
+    assert response.status_code == 302 and response.url == f"/vendors/{abc.pk}/"
+
+
+def test_dues_default_view_shows_first_ten_and_links_to_all(
+    client, make_user, seller, customer, abc
+):
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    for _ in range(11):
+        make_invoice(customer, seller, [ticket_line(abc)])
+    first = client.get("/vendors/dues/")
+    assert len(first.context["dues"]) == 10 and "View all 11 unpaid costs" in first.content.decode()
+    assert len(client.get("/vendors/dues/?show=unpaid").context["dues"]) == 11
+
+
+def test_dues_default_view_caps_refunds(
+    client, make_user, seller, approver, customer, abc, cash, monkeypatch
+):
+    from sales.services import approve_refund, record_payment, request_refund
+    from vendors.views import DuesView
+
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    inv = make_invoice(customer, seller, [ticket_line(abc)])
+    record_payment(
+        customer,
+        {"amount": "80000", "method": "CASH", "receiving_account": cash},
+        [{"invoice": inv, "amount": "80000"}],
+        seller,
+    )
+    [refund] = request_refund(
+        [inv.lines.get()],
+        {"reason": "x", "vendor_refund_amount": "65000", "refund_charge": "10000"},
+        seller,
+    )
+    approve_refund(refund, approver)
+    page = client.get("/vendors/dues/").content.decode()
+    assert "Approved " in page and "View all 1 refund" not in page
+    monkeypatch.setattr(DuesView, "PREVIEW_REFUNDS", 0)
+    assert "View all 1 refund" in client.get("/vendors/dues/").content.decode()
+    assert inv.number in client.get("/vendors/dues/?show=refunds").content.decode()

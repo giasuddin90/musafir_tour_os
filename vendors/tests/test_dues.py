@@ -22,6 +22,8 @@ def test_dues_order_and_alert_once(make_user, seller, customer, abc, time_machin
     )
     rows = dues()
     assert [r.due_date for r in rows] == [dt.date(2026, 11, 26), dt.date(2026, 12, 30)]
+    assert [r.days_late for r in rows] == [0, 0]
+    assert dues(today=dt.date(2026, 11, 29))[0].days_late == 3
     assert alert_vendor_dues() == 1
     Notification.objects.update(is_read=True)
     assert alert_vendor_dues() == 0
@@ -53,6 +55,7 @@ def test_dues_summary_splits_overdue_soon_and_next():
     assert s.soon_until == dt.date(2026, 12, 16)
     assert s.next_due is rows[2]
     assert s.unpaid_total == Decimal("210") and s.count == 5
+    assert (s.upcoming_total, s.upcoming_count) == (Decimal("60"), 3)  # today onwards
 
 
 def test_dues_summary_empty():
@@ -93,3 +96,24 @@ def test_dues_overview_totals_and_per_vendor(seller, approver, customer, abc, ca
     assert o.by_vendor[abc.pk].overdue_count == 1
     assert o.by_vendor[other.pk].next_due.due_date == dt.date(2026, 12, 12)
     assert (o.pending_refunds, o.pending_count) == (Decimal("65000"), 1)
+
+
+def test_filter_dues_by_card():
+    from decimal import Decimal
+
+    from vendors.services import filter_dues
+
+    today = dt.date(2026, 12, 9)
+    rows = [
+        _row(dt.date(2026, 11, 20), Decimal("100")),
+        _row(dt.date(2026, 12, 9), Decimal("30")),
+        _row(dt.date(2026, 12, 16), Decimal("20")),
+        _row(dt.date(2026, 12, 17), Decimal("10")),
+    ]
+    assert filter_dues(rows, "", today) == rows
+    assert filter_dues(rows, "unpaid", today) == rows
+    assert filter_dues(rows, "upcoming", today) == rows[1:]
+    assert filter_dues(rows, "overdue", today) == rows[:1]
+    assert filter_dues(rows, "soon", today) == rows[1:3]
+    assert filter_dues(rows, "refunds", today) == []
+    assert filter_dues(rows, "junk", today) == rows
