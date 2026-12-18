@@ -410,7 +410,11 @@ def test_sidebar_folds_both_reports_under_crm_report(client, boss):
 
 def test_report_filters_offer_clear_once_applied(client, boss):
     client.force_login(boss)
-    clear = 'class="btn btn-link mf-filter__clear" href="/crm/report/employees/"'
+    # The same tinted "Clear all" button as the vendor pages, beside Show.
+    clear = (
+        '<a class="btn btn-soft-primary" href="/crm/report/employees/">'
+        '<i class="bi bi-x-lg" aria-hidden="true"></i> Clear all</a>'
+    )
     assert clear not in client.get("/crm/report/employees/").content.decode()
     assert clear in client.get("/crm/report/employees/?service=TOUR").content.decode()
 

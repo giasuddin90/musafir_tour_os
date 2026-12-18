@@ -74,6 +74,17 @@ def test_list_has_summary_method_tabs_and_filter(client, seller, ledger, custome
     assert [p.method for p in rows] == ["BKASH"]
 
 
+def test_list_offers_clear_all_once_filtered(client, seller):
+    client.force_login(seller)
+    # The same tinted "Clear all" button as the vendor pages and the report filters.
+    clear = (
+        '<a class="btn btn-soft-primary" href="/payments/">'
+        '<i class="bi bi-x-lg" aria-hidden="true"></i> Clear all</a>'
+    )
+    assert clear not in client.get("/payments/").content.decode()
+    assert clear in client.get("/payments/?q=zzz").content.decode()
+
+
 def test_list_empty_states(client, seller):
     client.force_login(seller)
     assert "No payments recorded yet." in client.get("/payments/").content.decode()

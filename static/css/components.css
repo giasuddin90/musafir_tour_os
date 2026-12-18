@@ -2073,12 +2073,6 @@ textarea.form-control {
   font-weight: 500;
 }
 
-.mf-filter__clear {
-  min-height: var(--mf-control-height-sm);
-  display: inline-flex;
-  align-items: center;
-}
-
 @media (min-width: 576px) {
   .mf-summary {
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
@@ -2127,11 +2121,6 @@ textarea.form-control {
 
 .mf-period__form {
   margin-bottom: 0;
-}
-
-/* Clear sits level with Show: same height as the controls at every width. */
-.mf-period__form .mf-filter__clear {
-  min-height: var(--mf-control-height);
 }
 
 /* From and To sit side by side even at 360px. */

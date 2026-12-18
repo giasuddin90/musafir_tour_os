@@ -40,7 +40,7 @@
         <input class="form-control" type="search" id="q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Receipt, customer or reference' %}">
       </div>
       <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-      {% if filtered %}<a class="btn btn-link mf-filter__clear" href="{% url 'sales:payment-list' %}">{% translate "Clear" %}</a>{% endif %}
+      {% if filtered %}<a class="btn btn-soft-primary" href="{% url 'sales:payment-list' %}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
     </form>
     {% endwith %}
   </div>
