@@ -1191,9 +1191,11 @@
   font-weight: 400;
 }
 
+/* "How these figures are counted": a tinted footer bar under the table, not another row. The
+   chevron right after the text points down when closed and up when open. */
 .crm-report__help {
-  padding: var(--mf-space-2) var(--mf-space-4) var(--mf-space-3);
   border-top: 1px solid var(--mf-border);
+  background: var(--mf-surface-muted);
   color: var(--mf-ink-2);
   font-size: var(--mf-text-sm);
 }
@@ -1201,15 +1203,42 @@
 .crm-report__help summary {
   display: flex;
   align-items: center;
+  gap: var(--mf-space-2);
   min-height: var(--mf-control-height);
-  color: var(--mf-ink);
-  font-weight: 500;
+  padding: 0 var(--mf-space-4);
+  color: var(--mf-ink-2);
+  font-weight: 600;
+  list-style: none;
   cursor: pointer;
+  transition: color var(--mf-duration-fast) var(--mf-ease);
 }
 
+.crm-report__help summary::-webkit-details-marker {
+  display: none;
+}
+
+.crm-report__help summary:hover {
+  color: var(--mf-ink);
+}
+
+.crm-report__help summary:focus-visible {
+  outline: none;
+  box-shadow: var(--mf-focus);
+}
+
+.crm-report__help-chevron {
+  font-size: var(--mf-text-xs);
+  transition: transform var(--mf-duration) var(--mf-ease);
+}
+
+.crm-report__help[open] .crm-report__help-chevron {
+  transform: rotate(180deg);
+}
+
+/* Bullets line up under the heading text (past the info icon). */
 .crm-report__help ul {
   margin: 0;
-  padding-left: var(--mf-space-4);
+  padding: 0 var(--mf-space-4) var(--mf-space-3) calc(var(--mf-space-4) + var(--mf-space-5));
 }
 
 .crm-team__idle,
