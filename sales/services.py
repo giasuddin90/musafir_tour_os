@@ -94,12 +94,19 @@ def can_see_cost(user: Any) -> bool:
 
 
 def _vendor_due_date(line: InvoiceLine, issue_date: dt.date) -> dt.date | None:
+    """When the vendor must be paid: the earlier of its payment terms and the travel date.
+
+    A ticket issued now for a flight months away is due on the vendor's terms; a hotel stay
+    that starts before the terms run out is due by check-in. With no terms, the travel date
+    (or, without one, the invoice date).
+    """
     if line.vendor_id is None:
         return None
-    if line.travel_date:
-        return line.travel_date
     days = line.vendor.default_payment_days if line.vendor else None
-    return issue_date + dt.timedelta(days=days) if days else issue_date
+    by_terms = issue_date + dt.timedelta(days=days) if days else None
+    if by_terms and line.travel_date:
+        return min(by_terms, line.travel_date)
+    return by_terms or line.travel_date or issue_date
 
 
 # --------------------------------------------------------------------------- pricing and drafts

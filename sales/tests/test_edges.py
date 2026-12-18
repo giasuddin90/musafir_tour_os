@@ -45,6 +45,32 @@ def test_as_date_and_due_date_helpers(seller, customer, abc):
     assert s._vendor_due_date(direct.lines.get(), dt.date(2026, 11, 1)) is None
 
 
+@pytest.mark.parametrize(
+    ("days", "travel", "expected"),
+    [
+        # Ticket issued now for a flight months away: the payment terms decide, not the flight.
+        (10, dt.date(2027, 2, 1), dt.date(2026, 11, 11)),
+        # Hotel check-in before the terms run out: pay before the guest arrives.
+        (10, dt.date(2026, 11, 5), dt.date(2026, 11, 5)),
+        # No terms: the travel date, as before.
+        (None, dt.date(2027, 2, 1), dt.date(2027, 2, 1)),
+    ],
+)
+def test_vendor_due_date_is_the_earlier_of_terms_and_travel(
+    seller, customer, abc, days, travel, expected
+):
+    abc.default_payment_days = days
+    abc.save()
+    inv = make_invoice(
+        customer,
+        seller,
+        [ticket_line(abc, travel_date=travel)],
+        issue_date=dt.date(2026, 11, 1),
+        due_date=dt.date(2026, 11, 1),
+    )
+    assert inv.lines.get().vendor_cost_due_date == expected
+
+
 def test_price_invoice_paths(seller, customer, make_user, time_machine):
     from company.models import CompanySettings
     from company.services import clear_settings_cache
