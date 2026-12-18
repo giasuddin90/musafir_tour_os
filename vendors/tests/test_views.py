@@ -140,6 +140,8 @@ def test_list_filters_by_name_and_type(client, make_user, seller, customer, time
 
     page = client.get("/vendors/")
     assert "overview" not in page.context and "due_tabs" not in page.context
+    # Vendor dues has its own sidebar item; no second link beside "New vendor".
+    assert 'class="btn btn-outline-secondary" href="/vendors/dues/"' not in page.content.decode()
     names = lambda r: [row["vendor"].name for row in r.context["rows"]]  # noqa: E731
     assert names(page) == ["Late Air", "Quiet Visa", "Soon Hotel"]
     assert names(client.get("/vendors/?q=late")) == ["Late Air"]

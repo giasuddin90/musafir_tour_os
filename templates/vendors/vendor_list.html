@@ -3,7 +3,7 @@
 {% block title %}{% translate "Vendors" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
 {% block page_title %}{% translate "Vendors" %}{% endblock %}
-{% block page_actions %}{% if show_cost %}<a class="btn btn-outline-secondary" href="{% url 'vendors:dues' %}"><i class="bi bi-calendar2-week" aria-hidden="true"></i> {% translate "Dues" %}</a>{% endif %}{% if perms.vendors.add_vendor %}<a class="btn btn-primary" href="{% url 'vendors:new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New vendor" %}</a>{% endif %}{% endblock %}
+{% block page_actions %}{% if perms.vendors.add_vendor %}<a class="btn btn-primary" href="{% url 'vendors:new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New vendor" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
   <div class="mf-toolbar">
