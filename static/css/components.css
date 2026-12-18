@@ -2041,6 +2041,28 @@ textarea.form-control {
   justify-content: flex-end;
 }
 
+/* Charts (chart module, includes/chart.html): bars get one 2.5rem band per row plus the axis
+   (the script sets --chart-rows); a pie has its legend underneath on a phone (taller), beside
+   it from 576px. */
+.mf-chart__canvas {
+  position: relative;
+  height: calc(var(--chart-rows, 1) * 2.5rem + 2rem);
+}
+
+.mf-chart__wrap--pie .mf-chart__canvas {
+  height: 24rem;
+}
+
+.mf-chart__caption {
+  margin-bottom: var(--mf-space-2);
+}
+
+@media (min-width: 576px) {
+  .mf-chart__wrap--pie .mf-chart__canvas {
+    height: 16rem;
+  }
+}
+
 .mf-chips {
   display: flex;
   flex-wrap: wrap;

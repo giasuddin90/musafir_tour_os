@@ -29,6 +29,7 @@ from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 
 from company.services import get_settings
+from core.charts import pie_data, rate
 from core.constants import Module
 from core.dates import comparison_range, month_bounds
 from core.money import ZERO, to_money
@@ -47,13 +48,6 @@ from crm.models import FollowUp, Lead, LeadSource, LeadStageChange
 STALE_DAYS = 14
 # Staff who work leads; idle ones are listed too, so the owner sees who has nothing.
 SELLER_PERM = "crm.change_lead"
-
-
-def rate(part: int, whole: int) -> Decimal | None:
-    """`part` as a percentage of `whole`, one decimal; None without a base."""
-    if not whole:
-        return None
-    return (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.1"), ROUND_HALF_UP)
 
 
 def change(current: int, previous: int) -> Decimal | None:
@@ -354,33 +348,6 @@ def chart_data(chart: list[ChartRow], series: dict[str, str]) -> dict[str, Any]:
         ],
         "rates": [None if r.rate is None else str(r.rate) for r in chart],
         "rateLabel": _("Win rate"),
-    }
-
-
-# A pie with more slices than this folds the smallest into one "N more" slice: past six,
-# slices get too thin to tell apart and the palette runs out.
-PIE_SLICES = 6
-
-
-def pie_data(items: list[tuple[str, int]]) -> dict[str, Any]:
-    """(label, count) pairs as a pie for the chart script: biggest first, empty ones left out.
-
-    Shares are worked out here with `rate()`, so the pie, its legend and the tables round alike.
-    """
-    items = sorted(((label, n) for label, n in items if n), key=lambda i: (-i[1], i[0]))
-    rest = len(items) > PIE_SLICES
-    if rest:
-        tail = items[PIE_SLICES - 1 :]
-        more = _("%(count)s more") % {"count": len(tail)}
-        items = items[: PIE_SLICES - 1] + [(more, sum(n for _label, n in tail))]
-    total = sum(n for _label, n in items)
-    return {
-        "kind": "pie",
-        "labels": [label for label, _n in items],
-        "values": [n for _label, n in items],
-        "shares": [str(rate(n, total)) for _label, n in items],
-        "total": total,
-        "rest": rest,
     }
 
 

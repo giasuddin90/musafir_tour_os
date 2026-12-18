@@ -1280,27 +1280,6 @@
   margin-bottom: var(--mf-space-3);
 }
 
-/* The Chart.js version (crm-chart module): one 2.5rem band per salesperson plus the axis. */
-.crm-chart__canvas {
-  position: relative;
-  height: calc(var(--crm-chart-rows, 1) * 2.5rem + 2rem);
-}
-
-/* A pie: legend underneath on a phone (taller), beside it from 576px. */
-.crm-chart__wrap--pie .crm-chart__canvas {
-  height: 24rem;
-}
-
-.crm-chart__caption {
-  margin-bottom: var(--mf-space-2);
-}
-
-@media (min-width: 576px) {
-  .crm-chart__wrap--pie .crm-chart__canvas {
-    height: 16rem;
-  }
-}
-
 /* Phones: name, then the figures, then the bar, so long names are not cut short. */
 .crm-chart .mf-bars__row--stacked {
   grid-template-columns: minmax(0, 1fr);

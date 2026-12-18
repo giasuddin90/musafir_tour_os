@@ -25,7 +25,7 @@ const KNOWN_MODULES = new Set([
   "doc-expiry",
   "file-drop",
   "date-field",
-  "crm-chart",
+  "chart",
 ]);
 
 // Modules that enhance an element type wherever it appears, without a data-module attribute:

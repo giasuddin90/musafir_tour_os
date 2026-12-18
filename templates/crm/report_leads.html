@@ -20,7 +20,7 @@
           <li><span class="mf-chip">{% translate "Not scored" %}</span> {{ report.unscored }}</li>
         </ul>
       </div>
-      {% if report.pipeline_chart_data.labels %}{% include "crm/_report_canvas.html" with data=report.pipeline_chart_data data_id="crr-pipe-data" wrap="card-body pb-0" %}{% endif %}
+      {% if report.pipeline_chart_data.labels %}{% include "includes/chart.html" with data=report.pipeline_chart_data data_id="crr-pipe-data" wrap="card-body pb-0" %}{% endif %}
       <div class="table-responsive">
         <table class="table mf-table table-hover align-middle mb-0 crm-report__rows">
           <thead><tr><th scope="col">{% translate "Stage" %}</th><th scope="col" class="num">{% translate "Leads" %}</th><th scope="col" class="num d-none d-sm-table-cell">{% translate "Budget" %}</th><th scope="col" class="num">{% translate "No move in 14 days" %}</th></tr></thead>
@@ -52,8 +52,8 @@
       </div>
       {% if report.reasons %}
       <div class="card-body">
-        {% include "crm/_report_canvas.html" with data=report.reason_pie_data data_id="crr-loss-data" %}
-        <ul class="mf-bars crm-chart">
+        {% include "includes/chart.html" with data=report.reason_pie_data data_id="crr-loss-data" %}
+        <ul class="mf-bars crm-chart mf-chart__list">
           {% for r in report.reasons %}
           <li class="mf-bars__row">
             <span class="mf-bars__name text-truncate" title="{{ r.reason }}">{{ r.reason }}</span>

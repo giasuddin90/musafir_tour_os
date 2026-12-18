@@ -521,6 +521,7 @@ def test_chart_data_feeds_the_chart_script(boss, asha, babul, price):
         "labels": ["Asha", "Babul"],
         "values": [2, 1],
         "shares": ["66.7", "33.3"],
+        "texts": ["2", "1"],
         "total": 3,
         "rest": False,
     }
@@ -561,7 +562,7 @@ def test_employee_report_draws_the_charts_with_a_text_version(client, boss, asha
     assert "1 won · 0 lost" in chart and "100.0%" in chart
     assert "0 won · 1 lost" in chart
     assert "Leads per salesperson" in html
-    assert 'data-module="crm-chart"' in chart and 'id="crr-outcomes-data"' in chart
+    assert 'data-module="chart"' in chart and 'id="crr-outcomes-data"' in chart
     assert html.index('id="crr-outcomes"') < html.index('id="crr-team"')
 
 
@@ -608,14 +609,3 @@ def test_lead_report_page_has_its_charts(client, boss, asha, price):
 
     for source in ("crr-pipe-data", "crr-channels-data", "crr-services-data", "crr-loss-data"):
         assert f'data-source="{source}"' in html and f'id="{source}"' in html
-
-
-def test_pie_data_groups_the_smallest_slices():
-    from crm.reports import pie_data
-
-    data = pie_data([(f"S{i}", i) for i in range(1, 9)] + [("Zero", 0)])
-
-    assert data["labels"] == ["S8", "S7", "S6", "S5", "S4", "3 more"]
-    assert data["values"] == [8, 7, 6, 5, 4, 6]
-    assert data["total"] == 36 and data["rest"] is True
-    assert pie_data([("A", 0)])["labels"] == []

@@ -11,7 +11,7 @@
   {% if show %}<div>
     <a class="btn btn-soft-primary" href="{{ dues_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>
   </div>{% endif %}
-  {# Both lists always show, side by side from 1200px: the filtered one in full, the other as a preview. Narrower, the open list (or, unfiltered, the short refunds card) comes first. #}
+  {# Both lists always show, side by side from 1200px: the filtered one in full, the other as a preview, with the "Who we owe" pie above the refunds. Narrower, the open list (or, unfiltered, the pie and refunds) comes first. #}
   <div class="ven-dues-layout{% if costs_open %} ven-dues-layout--costs{% endif %}">
   <section class="card mf-card ven-card" aria-labelledby="dues-h">
     <div class="card-header mf-card__head">
@@ -25,7 +25,18 @@
     {% if not costs_open and page_obj.has_other_pages %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=unpaid">{% blocktranslate count n=shown.count %}View all {{ n }} unpaid cost{% plural %}View all {{ n }} unpaid costs{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
     {% elif page_obj.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" %}</div>{% endif %}
   </section>
-  <section class="card mf-card ven-card ven-dues-layout__side" aria-labelledby="refunds-h">
+  <div class="ven-dues-layout__side">
+  {% if owed_rows %}<section class="card mf-card ven-card ven-owed" aria-labelledby="owed-h">
+    <div class="card-header mf-card__head"><h2 class="mf-card__title" id="owed-h">{% translate "Who we owe" %}</h2></div>
+    {% translate "Share of the unpaid costs in this view, by vendor. Point at a slice to see the vendor." as owed_caption %}{% include "includes/chart.html" with data=owed_pie data_id="ven-owed-data" wrap="card-body" caption=owed_caption legend="off" %}
+    <details class="card-footer ven-foot ven-owed__more">
+      <summary class="btn btn-soft btn-sm w-100">{% blocktranslate count n=owed_rows|length %}Show {{ n }} vendor{% plural %}Show {{ n }} vendors{% endblocktranslate %} <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+      <ul class="list-unstyled mb-0 mt-3 ven-owed__list">{% for name, amount, share in owed_rows %}
+        <li class="ven-owed__row"><span class="ven-owed__name text-truncate" title="{{ name }}">{{ name }}</span><span class="ven-owed__amount">{{ amount }} <span class="ven-owed__share">({{ share }}%)</span></span></li>{% endfor %}
+      </ul>
+    </details>
+  </section>{% endif %}
+  <section class="card mf-card ven-card" aria-labelledby="refunds-h">
     <div class="card-header mf-card__head">
       <div class="ven-head">
         <h2 class="mf-card__title" id="refunds-h">{% translate "Refunds to come back" %}</h2>
@@ -35,6 +46,7 @@
     {% include "vendors/_pending.html" with show_vendor=True %}
     {% if not refunds_open and overview.pending_count > pending|length %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=refunds">{% blocktranslate count n=overview.pending_count %}View all {{ n }} refund{% plural %}View all {{ n }} refunds{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>{% endif %}
   </section>
+  </div>
   </div>
 </div>
 {% endblock %}

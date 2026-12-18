@@ -216,6 +216,14 @@ def filter_dues(rows: list[DueRow], show: str, today: dt.date) -> list[DueRow]:
     return rows
 
 
+def owed_by_vendor(rows: list[DueRow]) -> list[tuple[str, Decimal]]:
+    """(vendor name, still unpaid) for each vendor in `rows`, for the dues page pie."""
+    owed: dict[Any, list[Any]] = {}
+    for row in rows:
+        owed.setdefault(row.vendor.pk, [row.vendor.name, ZERO])[1] += row.remaining
+    return [(name, total) for name, total in owed.values()]
+
+
 @dataclass(frozen=True)
 class DuesOverview:
     """All vendors' dues at a glance: totals, per-vendor summaries and refunds still to come back."""

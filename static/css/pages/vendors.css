@@ -571,13 +571,46 @@ a.ven-entry__main {
   align-items: start;
 }
 
+/* The side column ("Who we owe" above the refunds) comes before the costs until 1200px. */
 .ven-dues-layout__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-4);
   order: -1;
 }
 
-/* A costs filter is open: the full costs list comes first, the refunds preview after it. */
+/* A costs filter is open: the full costs list comes first, the side column after it. */
 .ven-dues-layout--costs .ven-dues-layout__side {
   order: 0;
+}
+
+/* Who we owe: a pie with no legend (hovering a slice names the vendor), so it keeps one height
+   at every width; the names and amounts sit in a collapsed list under it. */
+.ven-owed .mf-chart__canvas {
+  height: 16rem;
+}
+
+.ven-owed__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
+}
+
+.ven-owed__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  min-width: 0;
+}
+
+.ven-owed__amount {
+  flex-shrink: 0;
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+}
+
+.ven-owed__share {
+  color: var(--mf-ink-2);
 }
 
 /* ---------- Forms: vendor, payment, settle refund ---------- */

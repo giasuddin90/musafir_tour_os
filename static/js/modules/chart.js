@@ -1,8 +1,8 @@
-// CRM report charts, drawn with the vendored Chart.js from the `json_script` data the server
-// wrote: stacked horizontal bars (crm.reports.chart_data) or a pie of shares
-// (crm.reports.pie_data). The canvas has no text to read, so the figures stay as text: a list
-// kept for screen readers only once the chart shows (`.crm-chart`), or the tables beside it.
-// Colours and fonts come from the --mf-* tokens.
+// Charts (CRM reports, vendor dues), drawn with the vendored Chart.js from the `json_script`
+// data the server wrote (includes/chart.html): stacked horizontal bars (crm.reports.chart_data)
+// or a pie of shares, counts or taka (core.charts.pie_data). The canvas has no text to read, so
+// the figures stay as text: a list kept for screen readers only once the chart shows
+// (`.mf-chart__list`), or the tables beside it. Colours and fonts come from the --mf-* tokens.
 import "../../vendor/chartjs-4.6.3/chart.umd.min.js";
 
 // Which chart token fills each part (CLAUDE.md, Charts): won is always orange, lost navy.
@@ -104,14 +104,17 @@ function drawPie(root, canvas, data, look) {
     data.rest && i === data.labels.length - 1 ? token("--mf-ink-3") : token(PIE[i % PIE.length]),
   );
   const side = () => (root.clientWidth < PIE_STACK ? "bottom" : "right");
-  root.classList.add("crm-chart__wrap--pie");
+  // data-legend="off": the tooltip alone names each slice (the page lists them elsewhere).
+  const legend = root.dataset.legend !== "off";
+  root.classList.add("mf-chart__wrap--pie");
   return new window.Chart(canvas, {
     type: "pie",
     data: {
       labels: data.labels,
       datasets: [
         {
-          data: data.values,
+          // Amounts come as decimal strings (never floats on the server); drawing needs numbers.
+          data: data.values.map(Number),
           backgroundColor: colours,
           borderColor: look.gap,
           borderWidth: 2,
@@ -125,6 +128,7 @@ function drawPie(root, canvas, data, look) {
       animation: false,
       layout: { padding: 8 },
       onResize(chart) {
+        if (!legend) return;
         const position = side();
         if (chart.options.plugins.legend.position !== position) {
           chart.options.plugins.legend.position = position;
@@ -133,6 +137,7 @@ function drawPie(root, canvas, data, look) {
       },
       plugins: {
         legend: {
+          display: legend,
           position: side(),
           labels: {
             color: look.ink,
@@ -146,7 +151,7 @@ function drawPie(root, canvas, data, look) {
               const base = window.Chart.overrides.pie.plugins.legend.labels.generateLabels(chart);
               return base.map((item, i) => ({
                 ...item,
-                text: `${data.labels[i]}  ${data.values[i]} (${data.shares[i]}%)`,
+                text: `${data.labels[i]}  ${data.texts[i]} (${data.shares[i]}%)`,
                 strokeStyle: colours[i],
               }));
             },
@@ -157,7 +162,7 @@ function drawPie(root, canvas, data, look) {
           callbacks: {
             label(item) {
               const i = item.dataIndex;
-              return ` ${data.values[i]} (${data.shares[i]}%)`;
+              return ` ${data.texts[i]} (${data.shares[i]}%)`;
             },
           },
         },
@@ -180,7 +185,7 @@ export function init(root) {
   const Chart = window.Chart;
   if (!source || !canvas || !Chart) return;
   const data = JSON.parse(source.textContent);
-  const list = root.parentElement.querySelector(".crm-chart");
+  const list = root.parentElement.querySelector(".mf-chart__list");
 
   const ink2 = token("--mf-ink-2");
   const line = token("--mf-border");
@@ -210,7 +215,7 @@ export function init(root) {
   const showRates = data.series.some((s) => s.key === "won");
   const totals = data.labels.map((_, i) => data.series.reduce((sum, s) => sum + s.values[i], 0));
 
-  root.style.setProperty("--crm-chart-rows", String(data.labels.length));
+  root.style.setProperty("--chart-rows", String(data.labels.length));
   root.hidden = false;
   list?.classList.add("visually-hidden");
 

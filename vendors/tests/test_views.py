@@ -300,3 +300,36 @@ def test_dues_default_view_caps_refunds(
     assert inv.number in client.get("/vendors/dues/?show=refunds").content.decode()
     unpaid = client.get("/vendors/dues/?show=unpaid").content.decode()
     assert "View all 1 refund" in unpaid and "ven-list__meta" not in unpaid
+
+
+def test_dues_pie_shows_who_we_owe_for_the_costs_listed(
+    client, make_user, seller, customer, abc, time_machine
+):
+    import datetime as dt
+
+    from vendors.tests.factories import VendorFactory
+
+    time_machine.move_to("2026-12-09 09:00 +06:00")
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    hotel = VendorFactory(name="Sea Hotel", vendor_type="HOTEL")
+    make_invoice(customer, seller, [ticket_line(abc, travel_date=dt.date(2026, 12, 1))])
+    make_invoice(customer, seller, [ticket_line(abc, travel_date=dt.date(2027, 2, 1))])
+    make_invoice(
+        customer, seller, [ticket_line(hotel, cost="30000", travel_date=dt.date(2027, 1, 5))]
+    )
+
+    page = client.get("/vendors/dues/")
+    pie = page.context["owed_pie"]
+    assert pie["labels"] == [abc.name, "Sea Hotel"] and pie["values"] == ["144000.00", "30000.00"]
+    html = page.content.decode()
+    assert 'data-module="chart" data-source="ven-owed-data" data-legend="off"' in html
+    # The pie sits above the refunds; its names are in a collapsed list, not a legend.
+    assert html.index('id="owed-h"') < html.index('id="refunds-h"')
+    assert (
+        '<details class="card-footer ven-foot ven-owed__more">' in html and "Show 2 vendors" in html
+    )
+    # The pie follows the costs filter: only the late ticket is overdue.
+    overdue = client.get("/vendors/dues/?show=overdue").context["owed_pie"]
+    assert overdue["labels"] == [abc.name] and overdue["values"] == ["72000.00"]
+    # Nothing unpaid in the view: no pie card.
+    assert 'id="owed-h"' not in client.get("/vendors/dues/?show=soon").content.decode()

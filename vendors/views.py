@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 
 from core.constants import PAGE_SIZE
+from core.charts import pie_data
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from vendors import services
@@ -291,6 +292,7 @@ class DuesView(ModulePermissionRequiredMixin, View):
         rows = services.filter_dues(overview.rows, show if costs_open else "", today)
         per_page = PAGE_SIZE if costs_open else self.PREVIEW_SIZE
         page = Paginator(rows, per_page).get_page(request.GET.get("page") if costs_open else 1)
+        owed_pie = pie_data(services.owed_by_vendor(rows), money=True)
         return render(
             request,
             "vendors/dues.html",
@@ -302,6 +304,10 @@ class DuesView(ModulePermissionRequiredMixin, View):
                 "page_obj": page,
                 "dues": page.object_list,
                 "shown": services.dues_summary(rows, today),
+                "owed_pie": owed_pie,
+                "owed_rows": list(
+                    zip(owed_pie["labels"], owed_pie["texts"], owed_pie["shares"], strict=True)
+                ),
                 "pending": pending_vendor_refunds()[
                     : None if refunds_open else self.PREVIEW_REFUNDS
                 ],
