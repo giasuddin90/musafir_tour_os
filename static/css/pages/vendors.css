@@ -497,11 +497,6 @@ a.ven-entry__main {
   color: var(--mf-orange-ink);
 }
 
-/* Dues page: the one way back from a card filter, under the cards on the left. */
-.ven-filter-bar {
-  display: flex;
-}
-
 .ven-head__link {
   display: inline-flex;
   align-items: center;

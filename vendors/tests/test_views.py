@@ -118,6 +118,12 @@ def test_detail_shows_balance_overdue_and_credit(client, make_user, seller, cust
     assert "Vendor owes us" in html and "৳94,000.00" in html and "Inactive" in html
 
 
+CLEAR_ALL = (
+    '<a class="btn btn-soft-primary" href="{href}">'
+    '<i class="bi bi-x-lg" aria-hidden="true"></i> Clear all</a>'
+)
+
+
 def test_list_filters_by_name_and_type(client, make_user, seller, customer, time_machine):
     import datetime as dt
 
@@ -138,8 +144,10 @@ def test_list_filters_by_name_and_type(client, make_user, seller, customer, time
     assert names(page) == ["Late Air", "Quiet Visa", "Soon Hotel"]
     assert names(client.get("/vendors/?q=late")) == ["Late Air"]
     assert names(client.get("/vendors/?type=HOTEL")) == ["Soon Hotel"]
+    # The select already shows the filter; one rectangular "Clear all" button resets it, no chips.
     html = client.get("/vendors/?type=HOTEL").content.decode()
-    assert "Clear all" in html
+    assert CLEAR_ALL.format(href="/vendors/") in html and "mf-chips" not in html
+    assert "Clear all" not in page.content.decode()
 
 
 def test_list_without_cost_permission_hides_money(client, make_user, abc):
@@ -209,11 +217,9 @@ def test_dues_cards_filter_the_page(client, make_user, seller, customer, abc, ti
     assert all(i.number in unpaid for i in (late, soon, later)) and 'id="refunds-h"' in unpaid
     upcoming = page("?show=upcoming")
     assert late.number not in upcoming and soon.number in upcoming and later.number in upcoming
-    assert (
-        'href="/vendors/dues/"><i class="bi bi-x-lg" aria-hidden="true"></i> Clear filter'
-        in upcoming
-    )
-    assert "Clear filter" not in everything
+    # The active card is highlighted; the same "Clear all" button as the vendor list resets it.
+    assert CLEAR_ALL.format(href="/vendors/dues/") in upcoming
+    assert "Clear all" not in everything and "mf-chips" not in upcoming
     junk = page("?show=junk")
     assert all(i.number in junk for i in (late, soon, later)) and 'id="refunds-h"' in junk
 

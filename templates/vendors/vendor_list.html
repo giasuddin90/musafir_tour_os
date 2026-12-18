@@ -18,14 +18,8 @@
         <select class="form-select" id="f-type" name="type"><option value="">{% translate "All types" %}</option>{% for v, l in types %}<option value="{{ v }}"{% if request.GET.type == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       </div>
       <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+      {% if active_filters %}<a class="btn btn-soft-primary" href="{{ request.path }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
     </form>
-
-    {% if active_filters %}
-    <div class="mf-chips" aria-label="{% translate 'Filters in use' %}">
-      {% for label, url in active_filters %}<a class="mf-chips__item" href="{{ request.path }}{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
-      <a class="mf-chips__clear" href="{{ request.path }}">{% translate "Clear all" %}</a>
-    </div>
-    {% endif %}
   </div>
 
   <section class="card mf-card ven-card" aria-label="{% translate 'Vendor list' %}">
@@ -63,7 +57,7 @@
     </div>
     {% if page_obj.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" %}</div>{% endif %}
     {% elif active_filters %}
-    {% translate "No vendors match these filters. Remove a filter or clear them all above." as empty_text %}
+    {% translate "No vendors match these filters. Change them or clear them all above." as empty_text %}
     {% include "includes/empty_state.html" with icon="search" text=empty_text %}
     {% else %}
     {% translate "No vendors yet. Add the airlines, hotels and partners you buy from." as empty_text %}

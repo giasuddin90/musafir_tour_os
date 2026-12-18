@@ -8,8 +8,8 @@
 {% url 'vendors:dues' as dues_url %}
 <div class="mf-stack">
   {% include "vendors/_summary.html" %}
-  {% if show %}<div class="ven-filter-bar">
-    <a class="btn btn-outline-secondary btn-sm" href="{{ dues_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear filter" %}</a>
+  {% if show %}<div>
+    <a class="btn btn-soft-primary" href="{{ dues_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>
   </div>{% endif %}
   {# Both lists always show, side by side from 1200px: the filtered one in full, the other as a preview. Narrower, the open list (or, unfiltered, the short refunds card) comes first. #}
   <div class="ven-dues-layout{% if costs_open %} ven-dues-layout--costs{% endif %}">
