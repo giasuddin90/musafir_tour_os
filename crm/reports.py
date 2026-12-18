@@ -26,6 +26,7 @@ from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.utils.translation import gettext as _
 
 from company.services import get_settings
 from core.constants import Module
@@ -284,6 +285,105 @@ class ReasonRow:
     share: Decimal | None
 
 
+@dataclass(frozen=True)
+class ChartPart:
+    """One segment of a chart bar; `x` and `width` are SVG units out of 100, as text."""
+
+    key: str
+    value: int
+    x: str
+    width: str
+
+
+@dataclass(frozen=True)
+class ChartRow:
+    """One salesperson's bar: its segments, their sum and (for outcomes) the win rate."""
+
+    label: str
+    parts: list[ChartPart]
+    total: int
+    rate: Decimal | None = None
+
+
+def _svg_unit(value: int, scale: int) -> Decimal:
+    """`value` as a share of `scale`, out of 100, two decimals."""
+    return (Decimal(value) * 100 / Decimal(scale)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
+def bar_chart(
+    rows: list[tuple[str, Any]], keys: tuple[str, ...], funnel: bool = False
+) -> list[ChartRow]:
+    """Stacked bars of the `keys` figures of each (label, row), biggest first.
+
+    Every bar uses the same scale (the biggest sum), so lengths compare rows. Rows with nothing
+    are left out, unless `funnel` keeps every row in its own order (pipeline stages). Widths are
+    formatted here, so the template writes them as they are whatever the active locale. Rows
+    with `won` and `lost` carry their win rate.
+    """
+    sums = [(label, r, [getattr(r, k) for k in keys]) for label, r in rows]
+    if not funnel:
+        sums = sorted(
+            (item for item in sums if sum(item[2])), key=lambda item: (-sum(item[2]), item[0])
+        )
+    if not any(sum(values) for _, _, values in sums):
+        return []
+    scale = max(sum(values) for _, _, values in sums)
+    chart = []
+    for label, r, values in sums:
+        parts, x = [], Decimal(0)
+        for key, value in zip(keys, values):
+            width = _svg_unit(value, scale)
+            parts.append(ChartPart(key, value, f"{x:.2f}", f"{width:.2f}"))
+            x += width
+        won, lost = getattr(r, "won", 0), getattr(r, "lost", 0)
+        chart.append(ChartRow(label, parts, sum(values), rate(won, won + lost)))
+    return chart
+
+
+def chart_data(chart: list[ChartRow], series: dict[str, str]) -> dict[str, Any]:
+    """`chart` as plain data for the chart script (`json_script`): names, one series per part."""
+    return {
+        "labels": [r.label for r in chart],
+        "series": [
+            {
+                "key": key,
+                "label": label,
+                "values": [p.value for r in chart for p in r.parts if p.key == key],
+            }
+            for key, label in series.items()
+        ],
+        "rates": [None if r.rate is None else str(r.rate) for r in chart],
+        "rateLabel": _("Win rate"),
+    }
+
+
+# A pie with more slices than this folds the smallest into one "N more" slice: past six,
+# slices get too thin to tell apart and the palette runs out.
+PIE_SLICES = 6
+
+
+def pie_data(items: list[tuple[str, int]]) -> dict[str, Any]:
+    """(label, count) pairs as a pie for the chart script: biggest first, empty ones left out.
+
+    Shares are worked out here with `rate()`, so the pie, its legend and the tables round alike.
+    """
+    items = sorted(((label, n) for label, n in items if n), key=lambda i: (-i[1], i[0]))
+    rest = len(items) > PIE_SLICES
+    if rest:
+        tail = items[PIE_SLICES - 1 :]
+        more = _("%(count)s more") % {"count": len(tail)}
+        items = items[: PIE_SLICES - 1] + [(more, sum(n for _label, n in tail))]
+    total = sum(n for _label, n in items)
+    return {
+        "kind": "pie",
+        "labels": [label for label, _n in items],
+        "values": [n for _label, n in items],
+        "shares": [str(rate(n, total)) for _label, n in items],
+        "total": total,
+        "rest": rest,
+    }
+
+
 @dataclass
 class CrmReport:
     """Everything the CRM report page shows."""
@@ -358,6 +458,52 @@ class CrmReport:
     def closed(self) -> int:
         """Won plus lost in the period."""
         return self.won + self.lost
+
+    @property
+    def _people(self) -> list[tuple[str, StaffRow]]:
+        """Staff rows by name for the charts; leads nobody owns have no bar (it is about people)."""
+        return [(str(r.user), r) for r in self.staff if r.user is not None]
+
+    @cached_property
+    def outcome_chart(self) -> list[ChartRow]:
+        """Leads each salesperson won and lost in the period, most closed first."""
+        return bar_chart(self._people, ("won", "lost"))
+
+    @cached_property
+    def workload_chart(self) -> list[ChartRow]:
+        """Leads of the period assigned to and added by each salesperson, busiest first."""
+        return bar_chart(self._people, ("assigned", "added"))
+
+    @property
+    def outcome_chart_data(self) -> dict[str, Any]:
+        """The wins-and-losses chart for the chart script."""
+        return chart_data(self.outcome_chart, {"won": _("Won"), "lost": _("Lost")})
+
+    @property
+    def workload_pie_data(self) -> dict[str, Any]:
+        """Each salesperson's share of the period's leads, as a pie."""
+        return pie_data([(label, r.total) for label, r in self._people])
+
+    @property
+    def pipeline_chart_data(self) -> dict[str, Any]:
+        """Open leads per stage, in stage order, for the chart script."""
+        rows = [(s.label, s) for s in self.pipeline]
+        return chart_data(bar_chart(rows, ("count",), funnel=True), {"count": _("Open leads")})
+
+    @property
+    def channel_pie_data(self) -> dict[str, Any]:
+        """Where the period's new leads came from, as a pie."""
+        return pie_data([(r.label, r.new) for r in self.channels])
+
+    @property
+    def service_pie_data(self) -> dict[str, Any]:
+        """Which services the period's new leads asked for, as a pie."""
+        return pie_data([(r.label, r.new) for r in self.services])
+
+    @property
+    def reason_pie_data(self) -> dict[str, Any]:
+        """Why the period's lost leads were lost, as a pie."""
+        return pie_data([(r.reason or _("No reason given"), r.count) for r in self.reasons])
 
     @cached_property
     def urls(self) -> dict[str, str]:

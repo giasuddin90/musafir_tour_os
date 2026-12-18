@@ -310,7 +310,8 @@ Sources: the logo files below and `prd and design/Musafir ERP Prototype.html` (h
 ### Logo palette (measured from the full-colour logo)
 
 These are the colours **in the artwork**. Use them for logo work, marketing and print artwork that sits
-outside the app. They are not UI tokens: the UI uses only the tokens in the next table.
+outside the app. In the UI they appear only as the chart tokens below; everything else uses the tokens in
+the next table.
 
 | Name | Hex | Where it is in the logo |
 |---|---|---|
@@ -357,7 +358,14 @@ Status colours are only for feedback (badges, alerts, validation), never decorat
   A panel's one key action (lead panel: Open lead) may use `btn-soft-primary` (orange tint, never filled).
 - Don't add new hues. Need a shade? Use an existing token; if none fits, add a tint of an existing hue to
   `tokens.css` and this table in the same change. The logo palette (navy, blues, gold) is not used in the UI
-  unless this section is changed first.
+  outside charts unless this section is changed first.
+- **Charts** (Chart.js, `static/js/modules/crm-chart.js`) may use the logo palette through the chart tokens
+  `--mf-chart-navy` `#11254D`, `--mf-chart-ocean` `#06559F`, `--mf-chart-sky` `#098DC5`, `--mf-chart-aqua`
+  `#24C5D7`, `--mf-chart-gold` `#F5D21C` and `--mf-chart-amber` `#F9880E`, plus `--mf-accent`. Only inside
+  a chart (bars, pie slices, legend swatches), never for text, buttons or panels. Won is always
+  `--mf-accent`; lost is `--mf-chart-navy`. Pie slices take orange, ocean, aqua, navy, gold, sky in turn,
+  biggest first; past six the smallest fold into one grey (`--mf-ink-3`) "N more" slice. Every chart writes
+  its figures as text too, so no colour has to carry meaning alone.
 - Text contrast is at least 4.5:1 (3:1 for text 18px+ or 14px bold, icons and borders). Check every new
   text/background pair.
 

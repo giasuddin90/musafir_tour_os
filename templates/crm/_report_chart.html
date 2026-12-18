@@ -1,0 +1,9 @@
+{% load i18n %}{# One stacked bar per salesperson (crm.reports.bar_chart). The bar is a picture of the figures written beside it, so screen readers skip it and read the text. `outcome` picks the wording: won/lost with win rate, else assigned/added. With JavaScript the crm-chart module draws `data` (Chart.js) in the canvas and keeps the list for screen readers only. #}
+{% if chart %}{% include "crm/_report_canvas.html" %}
+<ul class="mf-bars crm-chart">
+  {% for row in chart %}<li class="mf-bars__row mf-bars__row--stacked">
+    <span class="mf-bars__name text-truncate" title="{{ row.label }}">{{ row.label }}</span>
+    <span class="mf-bars__value crm-chart__value">{% if outcome %}{% blocktranslate with won=row.parts.0.value lost=row.parts.1.value %}{{ won }} won · {{ lost }} lost{% endblocktranslate %}<span class="crm-report__share"> · {% if row.rate is not None %}{{ row.rate }}%{% else %}—{% endif %}</span>{% else %}{% blocktranslate count n=row.total %}{{ n }} lead{% plural %}{{ n }} leads{% endblocktranslate %}<span class="crm-report__share"> · {% blocktranslate with assigned=row.parts.0.value added=row.parts.1.value %}{{ assigned }} assigned, {{ added }} added{% endblocktranslate %}</span>{% endif %}</span>
+    <svg class="crm-chart__bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">{% for p in row.parts %}{% if p.value %}<rect class="crm-chart__{{ p.key }}" x="{{ p.x }}" width="{{ p.width }}" height="10"/>{% endif %}{% endfor %}</svg>
+  </li>{% endfor %}
+</ul>{% else %}{% include "includes/empty_state.html" with icon="bar-chart" text=empty %}{% endif %}

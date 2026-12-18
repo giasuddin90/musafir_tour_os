@@ -9,6 +9,28 @@
   <p class="mf-lede">{% translate "How each salesperson is doing in the period. Open a figure to see the leads or follow-ups behind it." %}</p>
   <div class="mf-toolbar">{% include "includes/period_form.html" with extra_filters="crm/_report_filters.html" %}</div>
 
+  <div class="crm-report__grid">
+    <section class="card mf-card crm-report__half" aria-labelledby="crr-outcomes">
+      <div class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="crr-outcomes">{% translate "Wins and losses" %}</h2>
+        <ul class="crm-chart__legend" aria-hidden="true"><li><span class="crm-chart__key crm-chart__won"></span>{% translate "Won" %}</li><li><span class="crm-chart__key crm-chart__lost"></span>{% translate "Lost" %}</li></ul>
+      </div>
+      <div class="card-body">
+        <p class="mf-hint crm-chart__hint">{% translate "Leads closed in the period, with each person's win rate." %}</p>
+        {% include "crm/_report_chart.html" with chart=report.outcome_chart data=report.outcome_chart_data data_id="crr-outcomes-data" outcome=True empty=_("No leads won or lost in this period.") %}
+      </div>
+    </section>
+    <section class="card mf-card crm-report__half" aria-labelledby="crr-workload">
+      <div class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="crr-workload">{% translate "Leads per salesperson" %}</h2>
+      </div>
+      <div class="card-body">
+        <p class="mf-hint crm-chart__hint">{% translate "Each person's share of the leads that arrived in the period (assigned to them plus added by them)." %}</p>
+        {% include "crm/_report_chart.html" with chart=report.workload_chart data=report.workload_pie_data data_id="crr-workload-data" empty=_("No leads arrived in this period.") %}
+      </div>
+    </section>
+  </div>
+
   <section class="card mf-card" aria-labelledby="crr-team">
     <div class="card-header mf-card__head">
       <h2 class="mf-card__title" id="crr-team">{% translate "Team performance" %}</h2>

@@ -46,6 +46,14 @@
   --mf-warning-line: #ebd9a0;
   --mf-orange-ink: #9a4706;
 
+  /* Chart colours: the logo palette, for chart bars and their legend swatches only (CLAUDE.md) */
+  --mf-chart-navy: #11254d;
+  --mf-chart-ocean: #06559f;
+  --mf-chart-sky: #098dc5;
+  --mf-chart-aqua: #24c5d7;
+  --mf-chart-gold: #f5d21c;
+  --mf-chart-amber: #f9880e;
+
   /* Dark sidebar */
   --mf-sidebar-bg: #17181c;
   --mf-sidebar-line: rgba(255, 255, 255, 0.08);

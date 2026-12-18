@@ -468,3 +468,150 @@ def test_signed_out_visitors_go_to_sign_in(client):
     for url in ("/crm/report/", "/crm/report/employees/", "/crm/report/leads/"):
         response = client.get(url)
         assert response.status_code == 302 and "/sign-in/" in response["Location"]
+
+
+# --------------------------------------------------------------------------- charts
+
+
+def chart_rows(chart):
+    return [(r.label, [(p.key, p.value, p.x, p.width) for p in r.parts]) for r in chart]
+
+
+@time_machine.travel(NOW, tick=False)
+def test_outcome_chart_splits_wins_and_losses_on_one_scale(boss, asha, babul, price):
+    won(asha, at(2), at(3))
+    won(asha, at(2), at(4))
+    lost(asha, at(2), at(5), price)
+    lost(babul, at(2), at(6), price)
+    make_lead(None, at(3), source_id="WHATSAPP")  # nobody's: no bar
+
+    chart = build(boss, NOV).outcome_chart
+
+    assert chart_rows(chart) == [
+        ("Asha", [("won", 2, "0.00", "66.67"), ("lost", 1, "66.67", "33.33")]),
+        ("Babul", [("won", 0, "0.00", "0.00"), ("lost", 1, "0.00", "33.33")]),
+    ]
+    assert chart[0].rate == Decimal("66.7")
+    assert chart[0].total == 3
+
+
+@time_machine.travel(NOW, tick=False)
+def test_chart_data_feeds_the_chart_script(boss, asha, babul, price):
+    won(asha, at(2), at(3))
+    won(asha, at(2), at(4))
+    lost(babul, at(2), at(6), price)
+
+    report = build(boss, NOV)
+
+    assert report.outcome_chart_data == {
+        "labels": ["Asha", "Babul"],
+        "series": [
+            {"key": "won", "label": "Won", "values": [2, 0]},
+            {"key": "lost", "label": "Lost", "values": [0, 1]},
+        ],
+        "rates": ["100.0", "0.0"],
+        "rateLabel": "Win rate",
+    }
+    assert report.workload_pie_data == {
+        "kind": "pie",
+        "labels": ["Asha", "Babul"],
+        "values": [2, 1],
+        "shares": ["66.7", "33.3"],
+        "total": 3,
+        "rest": False,
+    }
+
+
+@time_machine.travel(NOW, tick=False)
+def test_workload_chart_lists_busiest_first_and_skips_idle_staff(boss, asha, babul):
+    added = make_lead(asha, at(2))
+    LeadStageChange.objects.create(lead=added, to_stage="NEW", changed_by=asha, reason="CREATED")
+    make_lead(babul, at(3), source_id="WHATSAPP")
+    make_lead(babul, at(4), source_id="WHATSAPP")
+    make_lead(babul, at(5), source_id="WHATSAPP")
+
+    chart = build(boss, NOV).workload_chart
+
+    assert chart_rows(chart) == [
+        ("Babul", [("assigned", 3, "0.00", "100.00"), ("added", 0, "100.00", "0.00")]),
+        ("Asha", [("assigned", 0, "0.00", "0.00"), ("added", 1, "0.00", "33.33")]),
+    ]
+
+
+def test_charts_are_empty_without_leads(boss):
+    report = build(boss, NOV)
+    assert report.outcome_chart == [] and report.workload_chart == []
+
+
+@time_machine.travel(NOW, tick=False)
+def test_employee_report_draws_the_charts_with_a_text_version(client, boss, asha, babul, price):
+    won(asha, at(2), at(3))
+    lost(babul, at(2), at(4), price)
+    client.force_login(boss)
+
+    html = client.get("/crm/report/employees/").content.decode()
+
+    chart = html.split('id="crr-outcomes"')[1].split("</section>")[0]
+    assert '<svg class="crm-chart__bar"' in chart and 'aria-hidden="true"' in chart
+    assert 'class="crm-chart__won" x="0.00" width="100.00"' in chart
+    assert "1 won · 0 lost" in chart and "100.0%" in chart
+    assert "0 won · 1 lost" in chart
+    assert "Leads per salesperson" in html
+    assert 'data-module="crm-chart"' in chart and 'id="crr-outcomes-data"' in chart
+    assert html.index('id="crr-outcomes"') < html.index('id="crr-team"')
+
+
+def test_employee_report_charts_say_when_there_is_nothing_to_draw(client, boss):
+    client.force_login(boss)
+
+    html = client.get("/crm/report/employees/").content.decode()
+
+    assert "No leads won or lost in this period." in html
+    assert "No leads arrived in this period." in html
+    assert "crm-chart__bar" not in html
+
+
+@time_machine.travel(NOW, tick=False)
+def test_lead_report_chart_data(boss, asha, price):
+    won(asha, at(2), at(3), source_id="WHATSAPP", service="TOUR")
+    lost(asha, at(2), at(4), price, source_id="PHONE", service="VISA")
+    lost(asha, at(2), at(5), price, source_id="PHONE", service="VISA")
+    make_lead(asha, at(6), stage="QUALIFIED")
+
+    report = build(boss, NOV)
+
+    pipe = report.pipeline_chart_data
+    # Every open stage in pipeline order, empty ones too: the chart is the funnel.
+    assert pipe["labels"] == [s.label for s in report.pipeline]
+    assert pipe["series"][0]["key"] == "count"
+    assert sum(pipe["series"][0]["values"]) == 1
+    assert pipe["rates"] == [None] * len(report.pipeline)
+    channels = report.channel_pie_data
+    # New leads per channel, biggest share first; channels with none are left out.
+    assert (channels["labels"], channels["values"]) == (["Phone call", "WhatsApp"], [3, 1])
+    assert channels["shares"] == ["75.0", "25.0"]
+    assert report.service_pie_data["labels"] == ["Visa", "Tour package"]
+    assert report.reason_pie_data["labels"] == ["Price too high"]
+
+
+@time_machine.travel(NOW, tick=False)
+def test_lead_report_page_has_its_charts(client, boss, asha, price):
+    lost(asha, at(2), at(3), price, source_id="PHONE")
+    make_lead(asha, at(4))
+    client.force_login(boss)
+
+    html = client.get("/crm/report/leads/").content.decode()
+
+    for source in ("crr-pipe-data", "crr-channels-data", "crr-services-data", "crr-loss-data"):
+        assert f'data-source="{source}"' in html and f'id="{source}"' in html
+
+
+def test_pie_data_groups_the_smallest_slices():
+    from crm.reports import pie_data
+
+    data = pie_data([(f"S{i}", i) for i in range(1, 9)] + [("Zero", 0)])
+
+    assert data["labels"] == ["S8", "S7", "S6", "S5", "S4", "3 more"]
+    assert data["values"] == [8, 7, 6, 5, 4, 6]
+    assert data["total"] == 36 and data["rest"] is True
+    assert pie_data([("A", 0)])["labels"] == []

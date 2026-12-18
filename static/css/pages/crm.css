@@ -1243,6 +1243,118 @@
   color: inherit;
 }
 
+/* Employee report charts: one stacked bar per salesperson, on a shared scale (crm.reports.
+   bar_chart), the figures written above it. Colours are the chart tokens (CLAUDE.md, Charts):
+   won orange, lost navy, assigned ocean blue, added aqua. A thin surface stroke keeps
+   neighbouring parts apart. */
+.crm-chart__hint {
+  margin-bottom: var(--mf-space-3);
+}
+
+/* The Chart.js version (crm-chart module): one 2.5rem band per salesperson plus the axis. */
+.crm-chart__canvas {
+  position: relative;
+  height: calc(var(--crm-chart-rows, 1) * 2.5rem + 2rem);
+}
+
+/* A pie: legend underneath on a phone (taller), beside it from 576px. */
+.crm-chart__wrap--pie .crm-chart__canvas {
+  height: 24rem;
+}
+
+.crm-chart__caption {
+  margin-bottom: var(--mf-space-2);
+}
+
+@media (min-width: 576px) {
+  .crm-chart__wrap--pie .crm-chart__canvas {
+    height: 16rem;
+  }
+}
+
+/* Phones: name, then the figures, then the bar, so long names are not cut short. */
+.crm-chart .mf-bars__row--stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-1);
+}
+
+.crm-chart__value {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+  font-weight: 500;
+  text-align: left;
+}
+
+@media (min-width: 576px) {
+  .crm-chart .mf-bars__row--stacked {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem var(--mf-space-2);
+  }
+
+  .crm-chart__value {
+    text-align: right;
+  }
+}
+
+.crm-chart__bar {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 0.625rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-surface-muted);
+  overflow: hidden;
+}
+
+.crm-chart__bar rect {
+  stroke: var(--mf-surface);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.crm-chart__won {
+  fill: var(--mf-accent);
+  background: var(--mf-accent);
+}
+
+.crm-chart__lost {
+  fill: var(--mf-chart-navy);
+  background: var(--mf-chart-navy);
+}
+
+.crm-chart__assigned {
+  fill: var(--mf-chart-ocean);
+  background: var(--mf-chart-ocean);
+}
+
+.crm-chart__added {
+  fill: var(--mf-chart-aqua);
+  background: var(--mf-chart-aqua);
+}
+
+.crm-chart__legend {
+  display: flex;
+  gap: var(--mf-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.crm-chart__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+}
+
+.crm-chart__key {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--mf-radius-pill);
+}
+
 /* Pipeline rows: the stage link covers the row (`stretched-link`), so the row is the tap target. */
 .crm-report__rows tbody tr {
   position: relative;
