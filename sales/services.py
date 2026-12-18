@@ -1373,6 +1373,17 @@ def vendor_services(vendor_ids: list[Any]) -> dict[Any, list[dict[str, Any]]]:
     return result
 
 
+def vendor_ids_supplying(service_type: str) -> Any:
+    """Ids of the vendors that supplied this service on a confirmed invoice (a subquery)."""
+    return (
+        InvoiceLine.objects.filter(
+            service_type=service_type, invoice__state=InvoiceState.CONFIRMED, vendor__isnull=False
+        )
+        .values("vendor_id")
+        .distinct()
+    )
+
+
 def vendor_cost_items(vendor: Any) -> list[dict[str, Any]]:
     """Per line: what Musafir still owes on it before payments (cost + reissues − approved vendor refund)."""
     items = []

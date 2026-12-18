@@ -1,61 +1,138 @@
 {% extends "base.html" %}
-{% load i18n static %}
+{% load i18n static core_tags money %}
 {% block title %}{% translate "Vendors" %}{% endblock %}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
 {% block page_title %}{% translate "Vendors" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=counts.total %}{{ n }} supplier{% plural %}{{ n }} suppliers{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% if perms.vendors.add_vendor %}<a class="btn btn-primary" href="{% url 'vendors:new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New vendor" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
-  <div class="mf-toolbar">
-    <form class="mf-filter" method="get" role="search">
+  {# The first two cards filter the list (a second click clears it); the third opens the dues. #}
+  {% url 'vendors:list' as list_url %}
+  <nav class="ven-kpis" aria-label="{% translate 'Vendors at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent{% if status == 'inactive' %} ven-kpi--muted{% endif %}" href="{{ list_url }}"{% if not status %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-people"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Total vendors" %}</span>
+        <span class="ven-kpi__value">{{ counts.total }}</span>
+        <span class="ven-kpi__note">{% if counts.new %}<i class="bi bi-arrow-up" aria-hidden="true"></i> {% blocktranslate count n=counts.new %}{{ n }} added this month{% plural %}{{ n }} added this month{% endblocktranslate %}{% else %}{% blocktranslate count n=counts.types %}{{ n }} vendor type{% plural %}{{ n }} vendor types{% endblocktranslate %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--success" href="{% if status == 'active' %}{{ list_url }}{% else %}?status=active{% endif %}"{% if status == 'active' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Active vendors" %}</span>
+        <span class="ven-kpi__value">{{ counts.active }}</span>
+        <span class="ven-kpi__note">{% if counts.inactive %}{% blocktranslate count n=counts.inactive %}{{ n }} inactive{% plural %}{{ n }} inactive{% endblocktranslate %}{% else %}{% translate "All can be picked on invoices" %}{% endif %}</span>
+      </span>
+    </a>
+    {% if dues %}
+    <a class="ven-kpi ven-kpi--info" href="{% url 'vendors:dues' %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Pending dues" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ dues.unpaid_total|bdt }}</span>
+        <span class="ven-kpi__note">{% if dues.overdue_count %}{% blocktranslate count n=dues.overdue_count with t=dues.overdue_total|bdt %}{{ n }} overdue · {{ t }}{% plural %}{{ n }} overdue · {{ t }}{% endblocktranslate %}{% elif dues.count %}{% translate "Nothing overdue" %}{% else %}{% translate "Nothing owed" %}{% endif %}</span>
+      </span>
+    </a>
+    {% else %}
+    <a class="ven-kpi ven-kpi--info" href="{% if status == 'inactive' %}{{ list_url }}{% else %}?status=inactive{% endif %}"{% if status == 'inactive' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-pause-circle"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Inactive vendors" %}</span>
+        <span class="ven-kpi__value">{{ counts.inactive }}</span>
+        <span class="ven-kpi__note">{% translate "Hidden from new invoice lines" %}</span>
+      </span>
+    </a>
+    {% endif %}
+  </nav>
+
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter vendors' %}">
+    <div class="mf-filter ven-panel__filters">
       <div class="mf-search mf-filter__search">
         <label class="visually-hidden" for="f-q">{% translate "Search vendors by name" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
-        <input class="form-control" type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Vendor name' %}">
+        <input class="form-control" type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Search by vendor name' %}">
       </div>
       <div class="mf-field ven-filter__type">
         <label class="visually-hidden" for="f-type">{% translate "Vendor type" %}</label>
         <select class="form-select" id="f-type" name="type"><option value="">{% translate "All types" %}</option>{% for v, l in types %}<option value="{{ v }}"{% if request.GET.type == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       </div>
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="f-service">{% translate "Service supplied" %}</label>
+        <select class="form-select" id="f-service" name="service"><option value="">{% translate "All services" %}</option>{% for v, l in service_types %}<option value="{{ v }}"{% if request.GET.service == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="mf-field ven-filter__status">
+        <label class="visually-hidden" for="f-status">{% translate "Status" %}</label>
+        <select class="form-select" id="f-status" name="status"><option value="">{% translate "Any status" %}</option><option value="active"{% if status == "active" %} selected{% endif %}>{% translate "Active" %}</option><option value="inactive"{% if status == "inactive" %} selected{% endif %}>{% translate "Inactive" %}</option></select>
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
       {% if active_filters %}<a class="btn btn-soft-primary" href="{{ request.path }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
-    </form>
-  </div>
+    </div>
+  </form>
 
-  <section class="card mf-card ven-card" aria-label="{% translate 'Vendor list' %}">
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="vendors-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-buildings"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="vendors-h">{% translate "Vendor directory" %}</h2>
+        <p class="ven-panel__sub">{% translate "Suppliers and service partners, how to reach them and what they supply" %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=page_obj.paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
     {% if rows %}
-    <div class="table-responsive mf-table-wrap">
-      <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory">
+    <div class="table-responsive mf-table-wrap ven-directory-wrap">
+      <table class="table mf-table align-middle mb-0 ven-stack ven-directory{% if show_cost %} table-hover ven-directory--links{% endif %}">
+        <caption class="visually-hidden">{% translate "Vendors with their contact, the services they supplied on confirmed invoices, payment terms and status." %}</caption>
         <thead><tr>
           <th scope="col">{% translate "Vendor" %}</th>
           <th scope="col">{% translate "Contact" %}</th>
           <th scope="col">{% translate "Services supplied" %}</th>
           <th scope="col" class="ven-col-wide">{% translate "Payment terms" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
           <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
         </tr></thead>
-        <tbody>
+        <tbody{% if show_cost %} data-module="row-link"{% endif %}>
           {% for row in rows %}{% with v=row.vendor %}
-          <tr>
-            <td class="ven-c-date"><div class="ven-entry">
-              <span class="ven-name">{% if show_cost %}<a class="ven-entry__main" href="{% url 'vendors:detail' v.pk %}">{{ v }}</a>{% else %}<span class="ven-entry__main">{{ v }}</span>{% endif %}{% if not v.is_active %} {% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</span>
-              <span class="ven-entry__kind">{{ v.get_vendor_type_display }}</span>
+          <tr{% if not v.is_active %} class="ven-row--inactive"{% endif %}{% if show_cost %} data-href="{% url 'vendors:detail' v.pk %}"{% endif %}>
+            <td class="ven-c-date"><div class="ven-who">
+              <span class="ven-who__icon" aria-hidden="true"><i class="bi bi-{{ row.icon }}"></i></span>
+              <span class="ven-entry">
+                <span class="ven-name">{% if show_cost %}<a class="ven-entry__main" href="{% url 'vendors:detail' v.pk %}">{{ v }}</a>{% else %}<span class="ven-entry__main">{{ v }}</span>{% endif %}</span>
+                <span class="ven-entry__kind">{{ v.get_vendor_type_display }}</span>
+              </span>
             </div></td>
-            <td class="ven-c-entry"><div class="ven-entry">
+            <td class="ven-c-entry"><div class="ven-entry ven-contact">
               {% if v.contact_person or v.phone or v.email %}
-              {% if v.contact_person %}<span>{{ v.contact_person }}</span>{% endif %}
-              {% if v.phone %}<span class="ven-entry__kind ven-ref">{{ v.phone }}</span>{% endif %}
-              {% if v.email %}<span class="ven-entry__kind">{{ v.email }}</span>{% endif %}
-              {% else %}<span class="ven-entry__kind">{% translate "No contact saved" %}</span>{% endif %}
+              {% if v.contact_person %}<span class="ven-contact__line ven-contact__person"><i class="bi bi-person" aria-hidden="true"></i>{{ v.contact_person }}</span>{% endif %}
+              {% if v.phone %}<span class="ven-contact__line ven-entry__kind ven-ref"><i class="bi bi-telephone" aria-hidden="true"></i><span class="visually-hidden">{% translate "Phone" %}</span>{{ v.phone }}</span>{% endif %}
+              {% if v.email %}<span class="ven-contact__line ven-entry__kind"><i class="bi bi-envelope" aria-hidden="true"></i><span class="visually-hidden">{% translate "Email" %}</span>{{ v.email }}</span>{% endif %}
+              {% else %}<span class="ven-entry__kind ven-missing">{% translate "No contact saved" %}</span>{% endif %}
             </div></td>
-            <td class="ven-c-sub">{% if row.services %}<ul class="ven-services" aria-label="{% translate 'Services supplied' %}">{% for s in row.services %}<li class="mf-chip">{{ s.label }} <span class="ven-services__n">{{ s.invoices }}</span></li>{% endfor %}</ul>{% else %}<span class="ven-entry__kind">{% translate "Not used yet" %}</span>{% endif %}</td>
-            <td class="ven-c-extra ven-col-wide ven-terms">{% if v.default_payment_days is not None %}{% blocktranslate count n=v.default_payment_days %}{{ n }} day{% plural %}{{ n }} days{% endblocktranslate %}{% else %}<span class="ven-entry__kind">{% translate "Not set" %}</span>{% endif %}</td>
-            <td class="text-end ven-c-act">{% if perms.vendors.change_vendor %}<a class="mf-icon-btn ven-row-edit" href="{% url 'vendors:edit' v.pk %}" title="{% translate 'Edit vendor' %}" aria-label="{% blocktranslate with n=v %}Edit {{ n }}{% endblocktranslate %}"><i class="bi bi-pencil" aria-hidden="true"></i></a>{% endif %}</td>
+            <td class="ven-c-sub">{% if row.services %}<ul class="ven-services" aria-label="{% translate 'Services supplied' %}">{% for s in row.services %}<li class="mf-chip ven-service" title="{% blocktranslate count n=s.invoices %}{{ n }} invoice{% plural %}{{ n }} invoices{% endblocktranslate %}"><i class="bi bi-{{ s.service_type|service_icon }}" aria-hidden="true"></i>{{ s.label }} <span class="ven-services__n">{{ s.invoices }}</span></li>{% endfor %}</ul>{% else %}<span class="ven-entry__kind ven-missing">{% translate "Not used yet" %}</span>{% endif %}</td>
+            <td class="ven-c-extra ven-col-wide ven-terms">{% if v.default_payment_days is not None %}<span class="ven-term"><i class="bi bi-calendar3" aria-hidden="true"></i>{% if v.default_payment_days == 0 %}{% translate "On invoice" %}{% else %}{% blocktranslate count n=v.default_payment_days %}{{ n }} day{% plural %}{{ n }} days{% endblocktranslate %}{% endif %}</span>{% else %}<span class="ven-entry__kind ven-missing">{% translate "Not set" %}</span>{% endif %}</td>
+            <td class="ven-c-status ven-state">{% if v.is_active %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% else %}{% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</td>
+            <td class="text-end ven-c-act">
+              {% if show_cost or perms.vendors.change_vendor or perms.vendors.add_vendorpayment %}
+              <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=v %}Actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                <div class="mf-menu__list">
+                  {% if show_cost %}<a class="mf-menu__item" href="{% url 'vendors:detail' v.pk %}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open vendor" %}</a>{% endif %}
+                  {% if perms.vendors.change_vendor %}<a class="mf-menu__item" href="{% url 'vendors:edit' v.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit vendor" %}</a>{% endif %}
+                  {% if perms.vendors.add_vendorpayment %}<a class="mf-menu__item" href="{% url 'vendors:payment-new' v.pk %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Record payment" %}</a>{% endif %}
+                </div>
+              </details>
+              {% endif %}
+            </td>
           </tr>
           {% endwith %}{% endfor %}
         </tbody>
       </table>
     </div>
-    {% if page_obj.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" %}</div>{% endif %}
+    <div class="card-footer ven-foot ven-list-foot">
+      <span class="ven-meta">{% blocktranslate count n=page_obj.paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} vendor{% plural %}Showing {{ a }}–{{ b }} of {{ n }} vendors{% endblocktranslate %}</span>
+      {% include "includes/pagination.html" %}
+    </div>
     {% elif active_filters %}
     {% translate "No vendors match these filters. Change them or clear them all above." as empty_text %}
     {% include "includes/empty_state.html" with icon="search" text=empty_text %}

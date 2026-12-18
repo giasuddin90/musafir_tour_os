@@ -43,7 +43,8 @@ def test_create_with_opening_and_pages(client, make_user, seller, customer):
     inv = make_invoice(customer, seller, [ticket_line(xyz)])
     page = client.get(f"/vendors/{xyz.pk}/").content.decode()
     assert "৳1,72,000.00" in page and inv.number in page and f"/invoices/{inv.pk}/" in page
-    assert "৳" not in client.get("/vendors/").content.decode()
+    # The directory shows one amount: the pending dues card, never money per vendor.
+    assert client.get("/vendors/").content.decode().count("৳") == 1
     assert client.get("/vendors/dues/").status_code == 200
     from finance.tests.factories import MoneyAccountFactory
 
@@ -226,11 +227,12 @@ def test_dues_cards_filter_the_page(client, make_user, seller, customer, abc, ti
     assert all(i.number in junk for i in (late, soon, later)) and 'id="refunds-h"' in junk
 
 
-def test_directory_has_no_money_and_shows_services(client, make_user, seller, customer, abc):
+def test_directory_has_no_vendor_money_and_shows_services(client, make_user, seller, customer, abc):
     client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
     make_invoice(customer, seller, [ticket_line(abc)])
     page = client.get("/vendors/").content.decode()
-    assert "Vendor dues summary" not in page and "We owe" not in page and "৳" not in page
+    # Only the pending dues total; balances per vendor stay on the dues and vendor pages.
+    assert "Vendor dues summary" not in page and "We owe" not in page and page.count("৳") == 1
     assert "Air ticket" in page and abc.name in page
     assert client.get("/vendors/?due=overdue").status_code == 200
 
@@ -333,3 +335,49 @@ def test_dues_pie_shows_who_we_owe_for_the_costs_listed(
     assert overdue["labels"] == [abc.name] and overdue["values"] == ["72000.00"]
     # Nothing unpaid in the view: no pie card.
     assert 'id="owed-h"' not in client.get("/vendors/dues/?show=soon").content.decode()
+
+
+def test_list_filters_by_status_and_service_and_counts(client, make_user, seller, customer):
+    from vendors.tests.factories import VendorFactory
+
+    air = VendorFactory(name="Sky Air")
+    VendorFactory(name="Old Hotel", vendor_type="HOTEL", is_active=False)
+    make_invoice(customer, seller, [ticket_line(air)])
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    names = lambda r: [row["vendor"].name for row in r.context["rows"]]  # noqa: E731
+
+    page = client.get("/vendors/")
+    assert page.context["counts"] == {
+        "total": 2,
+        "active": 1,
+        "inactive": 1,
+        "types": 2,
+        "new": 2,
+    }
+    html = page.content.decode()
+    assert "bi-airplane" in html and "bi-building" in html  # type tiles and service icons
+    assert "2 added this month" in html and "1 inactive" in html
+    # With the cost permission the third card is what Musafir still owes, linking to the dues.
+    assert page.context["dues"].unpaid_total > 0 and 'href="/vendors/dues/"' in html
+    assert names(client.get("/vendors/?status=active")) == ["Sky Air"]
+    assert names(client.get("/vendors/?status=inactive")) == ["Old Hotel"]
+    assert names(client.get("/vendors/?status=junk")) == ["Old Hotel", "Sky Air"]
+    assert names(client.get("/vendors/?service=AIR_TICKET")) == ["Sky Air"]
+    assert names(client.get("/vendors/?service=HOTEL")) == []
+    html = client.get("/vendors/?status=active").content.decode()
+    assert 'aria-current="true"' in html and "Clear all" in html
+
+
+def test_list_rows_link_to_the_vendor_and_carry_a_row_menu(client, make_user, abc):
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    html = client.get("/vendors/").content.decode()
+    assert f'data-href="/vendors/{abc.pk}/"' in html and 'data-module="row-link"' in html
+    assert 'class="mf-menu' in html and f"/vendors/{abc.pk}/payments/new/" in html
+    assert "Showing 1–1 of 1 vendor" in html
+    # Without the cost permission there is no vendor page: no row link, no menu.
+    client.force_login(make_user(perms=["vendors.view_vendor"]))
+    page = client.get("/vendors/")
+    html = page.content.decode()
+    assert "data-href" not in html and 'class="mf-menu' not in html
+    # Nor any dues: the third card counts inactive vendors instead.
+    assert page.context["dues"] is None and "Inactive vendors" in html

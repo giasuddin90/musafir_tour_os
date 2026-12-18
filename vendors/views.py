@@ -11,12 +11,12 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
 
-from core.constants import PAGE_SIZE
+from core.constants import PAGE_SIZE, ServiceType
 from core.charts import pie_data
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
 from vendors import services
-from vendors.constants import VendorType
+from vendors.constants import VENDOR_TYPE_ICONS, VendorType
 from vendors.forms import NewVendorForm, SettleRefundForm, VendorForm, VendorPaymentForm
 from vendors.models import Vendor, VendorPayment
 
@@ -24,31 +24,67 @@ from vendors.models import Vendor, VendorPayment
 class VendorListView(ModulePermissionRequiredMixin, View):
     """Directory: who each vendor is, how to reach them and what they supply.
 
-    Money (balances, dues, refunds) lives on the vendor dues page and each vendor's page.
+    Money per vendor (balances, dues, refunds) lives on the vendor dues page and each vendor's
+    page; the list shows only the pending dues total, as a link to the dues page.
     """
 
     permission_required = "vendors.view_vendor"
+    STATUSES = {"active": True, "inactive": False}
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """List with name search and a type filter."""
+        """List with name search and type, service and status filters."""
         from django.core.paginator import Paginator
+        from django.db.models import Count, Q
 
-        from sales.services import vendor_services
+        from sales.services import vendor_ids_supplying, vendor_services
+
+        from core.features import is_on
 
         g = request.GET
+        today = timezone.localdate()
         qs = Vendor.objects.all()
+        # Counted before the filters: the status cards are the filter, not its result.
+        counts = qs.aggregate(
+            total=Count("pk"),
+            active=Count("pk", filter=Q(is_active=True)),
+            inactive=Count("pk", filter=Q(is_active=False)),
+            types=Count("vendor_type", distinct=True),
+            new=Count("pk", filter=Q(created_at__date__gte=today.replace(day=1))),
+        )
+        show_cost = request.user.has_perm("sales.view_cost_price")
+        # The third card: what Musafir still owes, for staff who may see costs and the dues page.
+        dues = (
+            services.dues_summary(services.dues(today=today), today)
+            if show_cost and is_on("vendors:dues")
+            else None
+        )
         if g.get("q"):
             qs = qs.filter(name__icontains=g["q"])
         if g.get("type"):
             qs = qs.filter(vendor_type=g["type"])
+        if g.get("service"):
+            qs = qs.filter(pk__in=vendor_ids_supplying(g["service"]))
+        status = g.get("status", "")
+        status = status if status in self.STATUSES else ""
+        if status:
+            qs = qs.filter(is_active=self.STATUSES[status])
         page = Paginator(qs.order_by("name"), PAGE_SIZE).get_page(g.get("page"))
         services_by_vendor = vendor_services([v.pk for v in page.object_list])
         rows = [
-            {"vendor": v, "services": services_by_vendor.get(v.pk, [])} for v in page.object_list
+            {
+                "vendor": v,
+                "icon": VENDOR_TYPE_ICONS.get(v.vendor_type, "briefcase"),
+                "services": services_by_vendor.get(v.pk, []),
+            }
+            for v in page.object_list
         ]
         context = {
             "types": VendorType.choices,
-            "show_cost": request.user.has_perm("sales.view_cost_price"),
+            "service_types": ServiceType.choices,
+            "status": status,
+            "counts": counts,
+            "dues": dues,
+            "show_cost": show_cost,
             "page_obj": page,
             "rows": rows,
             "active_filters": _active_filters(g),
@@ -63,6 +99,10 @@ def _active_filters(params: Any) -> list[tuple[str, str]]:
         chips.append((f"“{params['q'].strip()}”", "q"))
     if params.get("type"):
         chips.append((str(dict(VendorType.choices).get(params["type"], params["type"])), "type"))
+    if params.get("service"):
+        chips.append((str(dict(ServiceType.choices).get(params["service"], "")), "service"))
+    if params.get("status") in VendorListView.STATUSES:
+        chips.append((params["status"], "status"))
     result = []
     for label, key in chips:
         rest = params.copy()

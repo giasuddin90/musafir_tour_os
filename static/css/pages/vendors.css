@@ -258,13 +258,318 @@
   grid-area: act;
 }
 
-/* Directory rows on a phone: name and edit on top, then contact, services and terms. */
+/* Directory rows on a phone: name and actions on top, then contact, services, terms and status. */
 .mf-card .mf-table.ven-directory > tbody > tr {
   grid-template-areas:
     "date act"
     "entry entry"
     "sub sub"
-    "extra extra";
+    "extra status";
+}
+
+.ven-c-status {
+  grid-area: status;
+}
+
+.mf-card .mf-table.ven-stack > tbody > tr > .ven-c-status {
+  text-align: right;
+}
+
+/* The row menus float out of the table, so its wrapper must not clip them. The directory has no
+   minimum width (cells wrap, long emails break), so nothing needs a sideways scroll. */
+.mf-card > .table-responsive.ven-directory-wrap {
+  overflow: visible;
+}
+
+/* With the cost permission a whole row opens the vendor (row-link.js); the name stays the link. */
+.ven-directory--links > tbody > tr[data-href] {
+  cursor: pointer;
+}
+
+.ven-missing {
+  color: var(--mf-ink-3);
+  font-style: italic;
+}
+
+/* KPI cards above the list: a tinted card per figure, icon tile on the left. On a phone the two
+   counts sit side by side without icons and the dues card spans the row; three across from 768px. */
+.ven-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mf-space-3);
+}
+
+.ven-kpi:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+.ven-kpi {
+  --ven-kpi-bg: var(--mf-surface);
+  --ven-kpi-line: var(--mf-border);
+  --ven-kpi-ink: var(--mf-ink-2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mf-space-3);
+  min-width: 0;
+  padding: var(--mf-space-4);
+  border: 1px solid var(--ven-kpi-line);
+  border-radius: var(--mf-radius-lg);
+  background: var(--ven-kpi-bg);
+  color: var(--mf-ink);
+  text-decoration: none;
+  transition: border-color var(--mf-duration-fast) var(--mf-ease), background-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.ven-kpi--accent {
+  --ven-kpi-bg: var(--mf-accent-soft);
+  --ven-kpi-line: var(--mf-accent-line);
+  --ven-kpi-ink: var(--mf-accent-ink);
+}
+
+.ven-kpi--success {
+  --ven-kpi-bg: var(--mf-success-soft);
+  --ven-kpi-line: var(--mf-success-line);
+  --ven-kpi-ink: var(--mf-success);
+}
+
+.ven-kpi--info {
+  --ven-kpi-bg: var(--mf-info-soft);
+  --ven-kpi-line: var(--mf-info-line);
+  --ven-kpi-ink: var(--mf-info);
+}
+
+.ven-kpi:hover {
+  border-color: var(--ven-kpi-ink);
+  color: var(--mf-ink);
+}
+
+/* The card whose filter is on gets a firm border in its own colour. */
+.ven-kpi[aria-current="true"] {
+  border-color: var(--ven-kpi-ink);
+  box-shadow: inset 0 0 0 1px var(--ven-kpi-ink);
+}
+
+.ven-kpi .ven-kpi__icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mf-radius-lg);
+  background: var(--mf-surface);
+  color: var(--ven-kpi-ink);
+  font-size: var(--mf-text-xl);
+}
+
+.ven-kpi__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-1);
+  min-width: 0;
+}
+
+.ven-kpi__label {
+  color: var(--mf-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 600;
+}
+
+.ven-kpi__value {
+  font-size: var(--mf-text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: var(--mf-leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.ven-kpi__value--money {
+  font-family: var(--mf-font-mono);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.ven-kpi__note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.ven-kpi__note > .bi {
+  color: var(--ven-kpi-ink);
+}
+
+/* Filter bar: its own card between the figures and the directory. */
+.ven-filterbar {
+  --bs-card-bg: var(--mf-surface);
+  margin-bottom: 0;
+  padding: var(--mf-space-3);
+}
+
+.ven-panel__filters {
+  align-items: center;
+}
+
+.ven-panel__filters .btn {
+  flex: 0 0 auto;
+}
+
+/* Directory head: icon tile, title over a one-line description, result count on the right. */
+.ven-panel__head {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-4);
+}
+
+.ven-panel__icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mf-radius);
+  background: var(--mf-accent-soft);
+  color: var(--mf-accent-ink);
+  font-size: var(--mf-text-lg);
+}
+
+.ven-panel__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ven-panel__sub {
+  margin: 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.ven-panel__head .ven-count {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* Vendor cell: a type tile, then name over type. */
+.ven-who {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+  min-width: 0;
+}
+
+.ven-who__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--mf-accent-soft);
+  border-radius: var(--mf-radius);
+  background: var(--mf-accent-soft);
+  color: var(--mf-accent-ink);
+  font-size: var(--mf-text-md);
+  transition: border-color var(--mf-duration-fast) var(--mf-ease);
+}
+
+.ven-directory--links > tbody > tr[data-href]:hover .ven-who__icon {
+  border-color: var(--mf-accent-line);
+}
+
+.ven-directory .ven-entry__main {
+  font-weight: 600;
+}
+
+/* Row menu: a small bordered square, as on the prototype. */
+.ven-directory .ven-row-edit {
+  border-color: var(--mf-border);
+  background: var(--mf-surface);
+}
+
+/* Status badge with a leading dot, so it reads without colour too. */
+.ven-state .mf-status::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--mf-radius-pill);
+  background: currentcolor;
+}
+
+.ven-state .mf-status {
+  border-radius: var(--mf-radius-pill);
+  padding: 0.25rem 0.5rem;
+}
+
+.ven-directory--links > tbody > tr[data-href]:hover .ven-name a.ven-entry__main {
+  color: var(--mf-accent-ink);
+}
+
+.ven-name a.ven-entry__main {
+  color: var(--mf-ink);
+  text-decoration: none;
+  transition: color var(--mf-duration-fast) var(--mf-ease);
+}
+
+/* Inactive vendors stay listed but step back. */
+.ven-row--inactive .ven-who__icon,
+.ven-row--inactive .ven-entry__main,
+.ven-row--inactive .ven-contact,
+.ven-row--inactive .ven-services {
+  opacity: 0.6;
+}
+
+.ven-contact__line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--mf-space-2);
+  min-width: 0;
+}
+
+.ven-contact__line > .bi {
+  flex-shrink: 0;
+  color: var(--mf-ink-3);
+  font-size: var(--mf-text-xs);
+}
+
+.ven-contact__person {
+  font-weight: 500;
+}
+
+.ven-service {
+  gap: var(--mf-space-1);
+  padding: 0.3125rem 0.625rem;
+  border-radius: var(--mf-radius-pill);
+  background: var(--mf-surface-alt);
+  font-size: var(--mf-text-xs);
+  font-weight: 500;
+}
+
+.ven-service > .bi {
+  color: var(--mf-ink-2);
+}
+
+.ven-term {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  color: var(--mf-ink);
+  white-space: nowrap;
+}
+
+.ven-term > .bi {
+  color: var(--mf-ink-3);
+}
+
+.ven-list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2) var(--mf-space-3);
 }
 
 .ven-services {
@@ -467,7 +772,8 @@ a.ven-entry__main {
   color: var(--mf-ink);
 }
 
-.ven-filter__type {
+.ven-filter__type,
+.ven-filter__status {
   flex: 1 1 12rem;
   margin: 0;
 }
@@ -782,6 +1088,19 @@ a.ven-entry__main {
     flex: 0 1 14rem;
   }
 
+  .ven-filter__status {
+    flex: 0 1 10rem;
+  }
+
+  .ven-panel__head {
+    padding: var(--mf-space-4) 1.125rem;
+  }
+
+  .mf-card .mf-table.ven-directory > tbody > tr > td {
+    padding-top: var(--mf-space-3);
+    padding-bottom: var(--mf-space-3);
+  }
+
   .ven-dues {
     min-width: 30rem;
   }
@@ -821,7 +1140,38 @@ a.ven-entry__main {
   }
 }
 
+@media (min-width: 576px) {
+  .ven-panel__icon {
+    display: inline-flex;
+  }
+}
+
 @media (min-width: 768px) {
+  .ven-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--mf-space-4);
+  }
+
+  .ven-kpi:nth-child(3) {
+    grid-column: auto;
+  }
+
+  .ven-kpi {
+    padding: var(--mf-space-5);
+  }
+
+  .ven-kpi__value {
+    font-size: var(--mf-text-3xl);
+  }
+
+  .ven-kpi__value--money {
+    font-size: var(--mf-text-xl);
+  }
+
+  .ven-filterbar {
+    padding: var(--mf-space-4);
+  }
+
   .ven-balance {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -836,10 +1186,6 @@ a.ven-entry__main {
 }
 
 @media (min-width: 992px) {
-  .ven-directory {
-    min-width: 46rem;
-  }
-
   .mf-card .mf-table.ven-stack > tbody > tr > td.ven-col-wide,
   .mf-table.ven-stack .ven-col-wide {
     display: table-cell;
@@ -848,6 +1194,34 @@ a.ven-entry__main {
   .ven-layout,
   .ven-profile {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
+  /* Room for the icon tiles once the three cards are wide enough for them and the amount. */
+  .ven-kpi .ven-kpi__icon {
+    display: inline-flex;
+  }
+
+  .ven-kpi__value--money {
+    font-size: var(--mf-text-2xl);
+  }
+
+  /* One filter row on a desktop: search takes the room left by the selects. */
+  .ven-panel__filters {
+    flex-wrap: nowrap;
+  }
+
+  .ven-panel__filters .mf-filter__search {
+    flex: 1 1 14rem;
+  }
+
+  .ven-panel__filters .ven-filter__type {
+    flex: 0 1 11rem;
+  }
+
+  .ven-panel__filters .ven-filter__status {
+    flex: 0 1 9rem;
   }
 }
 

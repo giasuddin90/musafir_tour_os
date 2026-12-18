@@ -24,3 +24,18 @@ class VendorBalanceDirection(models.TextChoices):
 
     MUSAFIR_OWES = "MUSAFIR_OWES", _("Musafir owes the vendor")
     VENDOR_OWES = "VENDOR_OWES", _("Vendor owes Musafir")
+
+
+# Bootstrap icon per vendor type: the tile beside each name on the vendor list.
+VENDOR_TYPE_ICONS: dict[str, str] = {
+    VendorType.AIRLINE: "airplane",
+    VendorType.CONSOLIDATOR: "diagram-3",
+    VendorType.HOTEL: "building",
+    VendorType.TRANSPORT: "bus-front",
+    VendorType.VISA_PARTNER: "passport",
+    VendorType.HOSPITAL: "hospital",
+    VendorType.UNIVERSITY: "mortarboard",
+    VendorType.UMRAH_AGENT: "moon-stars",
+    VendorType.TOUR_OPERATOR: "map",
+    VendorType.OTHER: "briefcase",
+}

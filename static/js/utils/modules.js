@@ -26,6 +26,7 @@ const KNOWN_MODULES = new Set([
   "file-drop",
   "date-field",
   "chart",
+  "row-link",
 ]);
 
 // Modules that enhance an element type wherever it appears, without a data-module attribute:
