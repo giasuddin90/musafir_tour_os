@@ -580,6 +580,11 @@ a.ven-entry__main {
   order: -1;
 }
 
+/* A costs filter is open: the full costs list comes first, the refunds preview after it. */
+.ven-dues-layout--costs .ven-dues-layout__side {
+  order: 0;
+}
+
 /* ---------- Forms: vendor, payment, settle refund ---------- */
 .ven-form {
   display: flex;

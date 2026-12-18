@@ -9,11 +9,10 @@
 <div class="mf-stack">
   {% include "vendors/_summary.html" %}
   {% if show %}<div class="ven-filter-bar">
-    <a class="btn btn-outline-secondary btn-sm" href="{{ dues_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Show all" %}</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ dues_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear filter" %}</a>
   </div>{% endif %}
-  {# No filter: the first costs and the refunds side by side from 1200px; narrower, the short refunds card comes first. #}
-  <div class="{% if not show %}ven-dues-layout{% else %}mf-stack{% endif %}">
-  {% if show_costs %}
+  {# Both lists always show, side by side from 1200px: the filtered one in full, the other as a preview. Narrower, the open list (or, unfiltered, the short refunds card) comes first. #}
+  <div class="ven-dues-layout{% if costs_open %} ven-dues-layout--costs{% endif %}">
   <section class="card mf-card ven-card" aria-labelledby="dues-h">
     <div class="card-header mf-card__head">
       <div class="ven-head">
@@ -22,12 +21,10 @@
       </div>
       <span class="ven-hint">{% translate "Oldest due first" %}</span>
     </div>
-    {% if dues or not show %}{% include "vendors/_dues_table.html" with show_vendor=True %}{% else %}{% translate "No vendor costs in this view." as empty_text %}{% include "includes/empty_state.html" with icon="check2-circle" text=empty_text action_url=dues_url action_label=_("Show all") %}{% endif %}
-    {% if not show and page_obj.has_other_pages %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=unpaid">{% blocktranslate count n=shown.count %}View all {{ n }} unpaid cost{% plural %}View all {{ n }} unpaid costs{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+    {% if dues or not costs_open %}{% include "vendors/_dues_table.html" with show_vendor=True %}{% else %}{% translate "No vendor costs in this view." as empty_text %}{% include "includes/empty_state.html" with icon="check2-circle" text=empty_text action_url=dues_url action_label=_("Clear filter") %}{% endif %}
+    {% if not costs_open and page_obj.has_other_pages %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=unpaid">{% blocktranslate count n=shown.count %}View all {{ n }} unpaid cost{% plural %}View all {{ n }} unpaid costs{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
     {% elif page_obj.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" %}</div>{% endif %}
   </section>
-  {% endif %}
-  {% if show_refunds %}
   <section class="card mf-card ven-card ven-dues-layout__side" aria-labelledby="refunds-h">
     <div class="card-header mf-card__head">
       <div class="ven-head">
@@ -36,9 +33,8 @@
       </div>
     </div>
     {% include "vendors/_pending.html" with show_vendor=True %}
-    {% if not show and overview.pending_count > pending|length %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=refunds">{% blocktranslate count n=overview.pending_count %}View all {{ n }} refund{% plural %}View all {{ n }} refunds{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>{% endif %}
+    {% if not refunds_open and overview.pending_count > pending|length %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=refunds">{% blocktranslate count n=overview.pending_count %}View all {{ n }} refund{% plural %}View all {{ n }} refunds{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>{% endif %}
   </section>
-  {% endif %}
   </div>
 </div>
 {% endblock %}

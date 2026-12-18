@@ -266,9 +266,9 @@ class DuesView(ModulePermissionRequiredMixin, View):
     """All vendors: unpaid costs oldest due first + pending vendor refunds.
 
     The summary cards filter the page (`?show=upcoming|overdue|soon|refunds`; `unpaid` is every
-    cost, from the "View all" link); a second click on
-    the active card clears it. With no filter the costs (first few, oldest due first) and the
-    refunds sit side by side, with a link to every cost; a filtered list is paginated.
+    cost, from the costs' "View all" link); a second click on the active card clears it. Both
+    lists are always on the page: the one the filter picks is shown in full and paginated, the
+    other stays as a short preview with its own "View all" link.
     """
 
     permission_required = ("vendors.view_vendor", "sales.view_cost_price")
@@ -285,22 +285,26 @@ class DuesView(ModulePermissionRequiredMixin, View):
         today = timezone.localdate()
         show = request.GET.get("show", "")
         show = show if show in self.FILTERS else ""
+        costs_open = show not in ("", "refunds")
+        refunds_open = show == "refunds"
         overview = services.dues_overview(today)
-        rows = services.filter_dues(overview.rows, show, today)
-        per_page = PAGE_SIZE if show else self.PREVIEW_SIZE
-        page = Paginator(rows, per_page).get_page(request.GET.get("page") if show else 1)
+        rows = services.filter_dues(overview.rows, show if costs_open else "", today)
+        per_page = PAGE_SIZE if costs_open else self.PREVIEW_SIZE
+        page = Paginator(rows, per_page).get_page(request.GET.get("page") if costs_open else 1)
         return render(
             request,
             "vendors/dues.html",
             {
                 "overview": overview,
                 "show": show,
-                "show_costs": show != "refunds",
-                "show_refunds": show in ("", "refunds"),
+                "costs_open": costs_open,
+                "refunds_open": refunds_open,
                 "page_obj": page,
                 "dues": page.object_list,
                 "shown": services.dues_summary(rows, today),
-                "pending": pending_vendor_refunds()[: None if show else self.PREVIEW_REFUNDS],
+                "pending": pending_vendor_refunds()[
+                    : None if refunds_open else self.PREVIEW_REFUNDS
+                ],
                 "today": today,
             },
         )

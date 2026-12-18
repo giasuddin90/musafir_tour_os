@@ -197,17 +197,23 @@ def test_dues_cards_filter_the_page(client, make_user, seller, customer, abc, ti
     assert 'id="refunds-h"' in everything and 'aria-current="true"' not in everything
     overdue = page("?show=overdue")
     assert late.number in overdue and soon.number not in overdue and later.number not in overdue
-    assert 'id="refunds-h"' not in overdue and 'aria-current="true"' in overdue
+    # The other list stays on the page as a short preview.
+    assert 'id="refunds-h"' in overdue and 'aria-current="true"' in overdue
     due_soon = page("?show=soon")
     assert soon.number in due_soon and late.number not in due_soon
     assert later.number not in due_soon
     refunds = page("?show=refunds")
-    assert 'id="refunds-h"' in refunds and 'id="dues-h"' not in refunds
+    assert 'id="refunds-h"' in refunds and 'id="dues-h"' in refunds
+    assert all(i.number in refunds for i in (late, soon, later))
     unpaid = page("?show=unpaid")
-    assert all(i.number in unpaid for i in (late, soon, later)) and 'id="refunds-h"' not in unpaid
+    assert all(i.number in unpaid for i in (late, soon, later)) and 'id="refunds-h"' in unpaid
     upcoming = page("?show=upcoming")
     assert late.number not in upcoming and soon.number in upcoming and later.number in upcoming
-    assert 'class="btn btn-outline-secondary btn-sm" href="/vendors/dues/"' in upcoming
+    assert (
+        'href="/vendors/dues/"><i class="bi bi-x-lg" aria-hidden="true"></i> Clear filter'
+        in upcoming
+    )
+    assert "Clear filter" not in everything
     junk = page("?show=junk")
     assert all(i.number in junk for i in (late, soon, later)) and 'id="refunds-h"' in junk
 
@@ -252,6 +258,11 @@ def test_dues_default_view_shows_first_ten_and_links_to_all(
     first = client.get("/vendors/dues/")
     assert len(first.context["dues"]) == 10 and "View all 11 unpaid costs" in first.content.decode()
     assert len(client.get("/vendors/dues/?show=unpaid").context["dues"]) == 11
+    refunds = client.get("/vendors/dues/?show=refunds")
+    assert (
+        len(refunds.context["dues"]) == 10
+        and "View all 11 unpaid costs" in refunds.content.decode()
+    )
 
 
 def test_dues_default_view_caps_refunds(
@@ -279,3 +290,5 @@ def test_dues_default_view_caps_refunds(
     monkeypatch.setattr(DuesView, "PREVIEW_REFUNDS", 0)
     assert "View all 1 refund" in client.get("/vendors/dues/").content.decode()
     assert inv.number in client.get("/vendors/dues/?show=refunds").content.decode()
+    unpaid = client.get("/vendors/dues/?show=unpaid").content.decode()
+    assert "View all 1 refund" in unpaid and "ven-list__meta" not in unpaid

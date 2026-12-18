@@ -205,7 +205,7 @@ def dues_summary(rows: list[DueRow], today: dt.date, soon_days: int = 7) -> Dues
 
 def filter_dues(rows: list[DueRow], show: str, today: dt.date) -> list[DueRow]:
     """Rows behind a dues summary card: `upcoming` (due today or later), `overdue`, `soon` (same
-    window as the card), `refunds` (no costs, only refunds) or anything else (every unpaid cost)."""
+    window as the card) or anything else (every unpaid cost)."""
     if show == "upcoming":
         return [r for r in rows if r.due_date >= today]
     if show == "overdue":
@@ -213,8 +213,6 @@ def filter_dues(rows: list[DueRow], show: str, today: dt.date) -> list[DueRow]:
     if show == "soon":
         until = dues_summary([], today).soon_until
         return [r for r in rows if today <= r.due_date <= until]
-    if show == "refunds":
-        return []
     return rows
 
 

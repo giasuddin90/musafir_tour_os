@@ -115,5 +115,4 @@ def test_filter_dues_by_card():
     assert filter_dues(rows, "upcoming", today) == rows[1:]
     assert filter_dues(rows, "overdue", today) == rows[:1]
     assert filter_dues(rows, "soon", today) == rows[1:3]
-    assert filter_dues(rows, "refunds", today) == []
     assert filter_dues(rows, "junk", today) == rows
