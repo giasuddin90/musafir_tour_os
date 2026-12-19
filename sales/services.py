@@ -1718,3 +1718,34 @@ def search_lines_for_expense(q: str, user: Any) -> Any:
         )
         .select_related("invoice__customer")[:10]
     )
+
+
+def service_sales(item: ServiceItem, user: Any, recent: int = 10) -> dict[str, Any]:
+    """What one service has sold on the confirmed invoices this user may see: invoice count,
+    units, sold value after approved refunds, average price per unit, last sale date and the
+    latest lines (newest first)."""
+    from django.db.models import F, Sum
+
+    invoices = Invoice.objects.visible_to(user).confirmed()
+    lines = InvoiceLine.objects.filter(service_item=item, invoice__in=invoices)
+    totals = lines.with_amounts().aggregate(
+        invoices=Count("invoice", distinct=True),
+        units=Sum("quantity"),
+        sold=Sum(F("current_total") - F("revenue_reversed")),
+        last_sold=Max("invoice__issue_date"),
+    )
+    units = totals["units"] or 0
+    sold = to_money(totals["sold"] or ZERO)
+    latest = (
+        lines.with_amounts()
+        .select_related("invoice__customer")
+        .order_by("-invoice__issue_date", "-pk")[:recent]
+    )
+    return {
+        "invoices": totals["invoices"],
+        "units": units,
+        "sold": sold,
+        "average": to_money(sold / units) if units else None,
+        "last_sold": totals["last_sold"],
+        "lines": list(latest),
+    }

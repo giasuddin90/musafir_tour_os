@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load i18n static money core_tags %}
+{% block title %}{{ item }}{% endblock %}
+{# Shares the vendor page's cards, facts and stacked tables (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
+{% block page_title %}{{ item }}{% if not item.is_active %} {% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}{% endblock %}
+{% block page_meta %}{% if item.name != item.get_service_type_display %}{{ item.get_service_type_display }}{% else %}{% translate "Service" %}{% endif %}{% endblock %}
+{% block page_actions %}{% if perms.sales.change_serviceitem %}<a class="btn btn-primary" href="{% url 'sales:service-edit' item.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit service" %}</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="mf-stack">
+
+  {# What the service fills in on an invoice line, beside its change history. #}
+  <div class="ven-profile">
+    <section class="card mf-card ven-card" aria-labelledby="details-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{% translate "Service details" %}</h2></div>
+      <div class="card-body ven-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
+          <div><dt>{% translate "Default price" %}</dt><dd class="ven-facts__mono">{% if item.default_price is not None %}{{ item.default_price|bdt }}{% else %}<span class="ven-missing">{% translate "None: staff type it each time" %}</span>{% endif %}</dd></div>
+          <div><dt>{% translate "Default vendor" %}</dt><dd>{% if item.default_vendor %}{% if vendor_page %}<a href="{% url 'vendors:detail' item.default_vendor.pk %}">{{ item.default_vendor }}</a>{% else %}{{ item.default_vendor }}{% endif %}{% if not item.default_vendor.is_active %} <span class="ven-missing">({% translate "inactive, not filled in" %})</span>{% endif %}{% else %}<span class="ven-missing">{% translate "None: provided by Musafir" %}</span>{% endif %}</dd></div>
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt>{% translate "Type" %}</dt><dd><i class="bi bi-{{ item.service_type|service_icon }}" aria-hidden="true"></i> {{ item.get_service_type_display }}</dd></div>
+          <div><dt>{% translate "Status" %}</dt><dd class="ven-state">{% if item.is_active %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% else %}{% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</dd></div>
+          <div><dt>{% translate "Order in the picker" %}</dt><dd class="ven-facts__mono">{{ item.sort_order }}</dd></div>
+        </dl>
+      </div>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=item.created_at|date:"d M Y" c=item.updated_at|date:"d M Y" %}Added {{ a }} · last changed {{ c }}{% endblocktranslate %}</div>
+    </section>
+
+    <section class="card mf-card ven-card mf-clamp ven-clamp--fill" data-module="show-more" aria-labelledby="history-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="history-h">{% translate "History" %}</h2></div>
+      <div class="card-body mf-clamp__body" id="history-list">{% include "includes/history_timeline.html" with entries=history %}</div>
+      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="history-list" aria-expanded="false" data-less-label="{% translate 'See less' %}"><span>{% translate "See more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+    </section>
+  </div>
+
+  {% if sales %}
+  {# Confirmed invoices only, and only those this person may see. #}
+  <section class="ven-kpis" aria-label="{% translate 'Sales at a glance' %}">
+    <div class="ven-kpi ven-kpi--info">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Invoices" %}</span>
+        <span class="ven-kpi__value">{{ sales.invoices }}</span>
+        <span class="ven-kpi__note">{% if sales.last_sold %}{% blocktranslate with d=sales.last_sold|date:"d M Y" %}Last sold {{ d }}{% endblocktranslate %}{% else %}{% translate "Not sold yet" %}{% endif %}</span>
+      </span>
+    </div>
+    <div class="ven-kpi ven-kpi--success">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Sold value" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ sales.sold|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=sales.units %}{{ n }} unit, after refunds{% plural %}{{ n }} units, after refunds{% endblocktranslate %}</span>
+      </span>
+    </div>
+    <div class="ven-kpi ven-kpi--accent">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-tag"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Average price" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{% if sales.average is not None %}{{ sales.average|bdt }}{% else %}—{% endif %}</span>
+        <span class="ven-kpi__note">{% if item.default_price is not None %}{% blocktranslate with p=item.default_price|bdt %}Default {{ p }}{% endblocktranslate %}{% else %}{% translate "No default price" %}{% endif %}</span>
+      </span>
+    </div>
+  </section>
+
+  <section class="card mf-card ven-ledger-card" aria-labelledby="sales-h">
+    <div class="card-header mf-card__head">
+      <h2 class="mf-card__title" id="sales-h">{% translate "Latest sales" %}</h2>
+      {% if sales.lines %}<span class="ven-count">{% blocktranslate count n=sales.lines|length %}Last {{ n }}{% plural %}Last {{ n }}{% endblocktranslate %}</span>{% endif %}
+    </div>
+    {% if sales.lines %}
+    <div class="table-responsive mf-table-wrap">
+      <table class="table mf-table align-middle mb-0 ven-stack">
+        <caption class="visually-hidden">{% translate "The latest confirmed invoice lines with this service, newest first." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Invoice" %}</th>
+          <th scope="col">{% translate "Issued" %}</th>
+          <th scope="col" class="num">{% translate "Qty" %}</th>
+          <th scope="col" class="num">{% translate "Amount" %}</th>
+        </tr></thead>
+        <tbody>
+          {% for line in sales.lines %}
+          <tr>
+            <td class="ven-c-date"><div class="ven-entry">
+              <a class="ven-entry__main ven-ref" href="{% url 'sales:invoice-detail' line.invoice.pk %}">{{ line.invoice.number }}</a>
+              <span class="ven-entry__kind">{{ line.invoice.customer }}</span>
+            </div></td>
+            <td class="ven-amount ven-amount--muted ven-c-entry">{{ line.invoice.issue_date|date:"d M Y" }}</td>
+            <td class="num ven-amount ven-c-sub"><span class="ven-cell-label">{% translate "Qty" %}</span>{{ line.quantity }}</td>
+            <td class="num ven-amount ven-c-amount">{{ line.current_total|bdt }}{% if line.revenue_reversed %}<span class="ven-due__state">{% blocktranslate with r=line.revenue_reversed|bdt %}{{ r }} refunded{% endblocktranslate %}</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% translate "No confirmed invoice uses this service yet. Sales show here once one is confirmed." as empty_text %}
+    {% include "includes/empty_state.html" with icon="receipt" text=empty_text %}
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

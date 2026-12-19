@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from django import forms
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import PaymentMethod, ServiceType
@@ -293,7 +294,7 @@ class RejectForm(BootstrapForm):
 
 
 class ServiceItemForm(BootstrapModelForm):
-    """Service list settings."""
+    """A service on the invoice line picker: name, type, defaults, order and status."""
 
     class Meta:
         model = ServiceItem
@@ -305,3 +306,34 @@ class ServiceItemForm(BootstrapModelForm):
             "sort_order",
             "is_active",
         ]
+        labels = {
+            "name": _("Service name"),
+            "service_type": _("Service type"),
+            "default_price": _("Default price (৳)"),
+            "sort_order": _("Order in the picker"),
+            "is_active": _("Active: staff can pick it on new invoice lines"),
+        }
+        help_texts = {
+            "name": _("As staff look for it, e.g. Umrah package 14 nights."),
+            "default_price": _(
+                "Leave blank when the price changes every time, such as air tickets."
+            ),
+            "default_vendor": _("Leave blank for a service Musafir provides itself."),
+            "sort_order": _("Lower numbers show first."),
+        }
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Offer active vendors and a placeholder that says what a blank price means."""
+        super().__init__(*args, **kwargs)
+        # Active vendors only, plus the one already saved so an edit doesn't silently drop it.
+        current = self.instance.default_vendor_id
+        vendors = Vendor.objects.filter(is_active=True)
+        if current:
+            vendors = Vendor.objects.filter(Q(is_active=True) | Q(pk=current))
+        vendor_field = self.fields["default_vendor"]
+        assert isinstance(vendor_field, forms.ModelChoiceField)
+        vendor_field.queryset = vendors.order_by("name")
+        vendor_field.empty_label = _("No default vendor")
+        self.fields["default_price"].widget.attrs.update(
+            {"inputmode": "decimal", "placeholder": _("No default price")}
+        )

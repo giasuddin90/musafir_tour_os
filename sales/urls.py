@@ -10,6 +10,11 @@ urlpatterns = [
     path("settings/services/new/", views_settings.ServiceCreateView.as_view(), name="service-new"),
     path(
         "settings/services/<int:pk>/",
+        views_settings.ServiceDetailView.as_view(),
+        name="service-detail",
+    ),
+    path(
+        "settings/services/<int:pk>/edit/",
         views_settings.ServiceUpdateView.as_view(),
         name="service-edit",
     ),

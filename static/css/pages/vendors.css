@@ -222,6 +222,11 @@
   grid-area: act;
 }
 
+/* An amount in a directory phone card starts under the name; it is right-aligned from 576px. */
+.mf-card .mf-table.ven-directory > tbody > tr > td.num.ven-c-extra {
+  text-align: left;
+}
+
 /* Directory rows on a phone: name and actions on top, then contact, services, terms and status. */
 .mf-card .mf-table.ven-directory > tbody > tr {
   grid-template-areas:
@@ -306,6 +311,15 @@
   --ven-kpi-bg: var(--mf-danger-soft);
   --ven-kpi-line: var(--mf-danger-line);
   --ven-kpi-ink: var(--mf-danger);
+}
+
+/* A plain white card (inactive count): its icon tile needs a muted fill to show. */
+.ven-kpi--neutral {
+  --ven-kpi-ink: var(--mf-ink-2);
+}
+
+.ven-kpi.ven-kpi--neutral .ven-kpi__icon {
+  background: var(--mf-surface-muted);
 }
 
 /* Only a card that links somewhere reacts to the pointer. */
@@ -1090,6 +1104,21 @@ a.ven-entry__main {
   .mf-card .mf-table.ven-directory > tbody > tr > td {
     padding-top: var(--mf-space-3);
     padding-bottom: var(--mf-space-3);
+  }
+
+  .mf-card .mf-table.ven-directory > tbody > tr > td.num.ven-c-extra {
+    text-align: right;
+  }
+
+  /* In a table row the status badge lines up under its left-aligned header (right only on a phone card). */
+  .mf-card .mf-table.ven-stack > tbody > tr > .ven-c-status {
+    text-align: left;
+  }
+
+  /* A right-aligned amount just before the status column gets room, so the two don't touch. */
+  .mf-card .mf-table.ven-directory > tbody > tr > td.num + td,
+  .mf-card .mf-table.ven-directory > thead > tr > th.num + th {
+    padding-left: var(--mf-space-6);
   }
 
   .ven-dues {

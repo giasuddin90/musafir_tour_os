@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% if object %}{% blocktranslate with s=object %}Edit {{ s }}{% endblocktranslate %}{% else %}{{ title }}{% endif %}{% endblock %}
+{# Same form sections as the vendor form (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_meta %}{% if object %}{{ object }}{% if object.name != object.get_service_type_display %} · {{ object.get_service_type_display }}{% endif %}{% else %}{% translate "Service list" %}{% endif %}{% endblock %}
+{% block content %}
+<form method="post" class="ven-form ven-form--narrow">
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-service">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-service">{% translate "Service" %}</h2>
+      <div class="ven-grid ven-grid--name">
+        {% include "includes/form_field.html" with field=form.name %}
+        {% include "includes/form_field.html" with field=form.service_type %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-defaults">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-defaults">{% translate "Invoice line defaults" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <p class="ven-hint mb-0">{% translate "Picked on an invoice line, the service fills in its name, this price and this vendor. Staff can still change them on that line, and a new default never changes old invoices." %}</p>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.default_price %}
+        {% include "includes/form_field.html" with field=form.default_vendor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-picker">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-picker">{% translate "Picker and status" %}</h2>
+      <div class="ven-grid ven-grid--narrow">
+        {% include "includes/form_field.html" with field=form.sort_order %}
+      </div>
+      {% include "includes/form_field.html" with field=form.is_active %}
+      <p class="ven-hint mb-0">{% translate "Turn this off to hide the service from new invoice lines. Invoices that already use it keep it." %}</p>
+    </div>
+  </section>
+
+  <div class="ven-actions">
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {{ submit_label }}</button>
+  </div>
+</form>
+{% endblock %}
