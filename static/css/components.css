@@ -1284,6 +1284,28 @@ textarea.form-control {
   font-weight: 500;
 }
 
+/* A flash message: as wide as its text (capped), with the close button in the row and centred
+   on it. Bootstrap pins the button to the top corner with padding sized for its own taller
+   alert, which leaves the X off-centre with our tighter padding. */
+.alert-dismissible {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-3);
+  width: fit-content;
+  max-width: min(100%, 48rem);
+  padding-right: var(--bs-alert-padding-x);
+}
+
+.alert-dismissible .btn-close {
+  position: static;
+  flex-shrink: 0;
+  width: var(--mf-control-height-sm);
+  height: var(--mf-control-height-sm);
+  margin-block: calc(var(--bs-alert-padding-y) * -1);
+  margin-right: calc(var(--bs-alert-padding-x) * -0.5);
+  padding: 0;
+}
+
 .alert-danger {
   --bs-alert-bg: var(--mf-danger-soft);
   --bs-alert-color: var(--mf-danger);
