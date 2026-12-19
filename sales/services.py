@@ -44,6 +44,7 @@ from sales.models import (
     LineReissue,
     Payment,
     PaymentAllocation,
+    ServiceItem,
 )
 
 SHARE_KINDS: dict[str, Any] = {"i": Invoice, "r": Payment, "n": CustomerRefundPayout}
@@ -1380,6 +1381,18 @@ def vendor_invoice_count(vendor: Any) -> int:
         .distinct()
         .count()
     )
+
+
+def vendor_has_lines(vendor: Any) -> bool:
+    """Whether any invoice line names this vendor (drafts and deleted invoices too)."""
+    return InvoiceLine.objects.filter(vendor=vendor).exists()
+
+
+def clear_default_vendor(vendor: Any) -> None:
+    """Remove the vendor as the default on every service; each change goes in the audit trail."""
+    for item in ServiceItem.objects.filter(default_vendor=vendor):
+        item.default_vendor = None
+        item.save(update_fields=["default_vendor", "updated_at"])
 
 
 def vendor_ids_supplying(service_type: str) -> Any:

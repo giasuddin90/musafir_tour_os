@@ -897,6 +897,36 @@ a.ven-entry__main {
   margin-bottom: 0;
 }
 
+/* Delete vendor: its own card under the form (a form can't sit inside another), asked twice. */
+.ven-delete {
+  max-width: 60rem;
+  margin: var(--mf-space-5) auto 0;
+}
+
+.ven-delete__confirm > summary {
+  list-style: none;
+}
+
+.ven-delete__confirm > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ven-delete__confirm[open] > summary {
+  margin-bottom: var(--mf-space-3);
+}
+
+.ven-delete__ask {
+  padding: var(--mf-space-3);
+  border: 1px solid var(--mf-danger-line);
+  border-radius: var(--mf-radius-md);
+  background: var(--mf-danger-soft);
+  color: var(--mf-ink);
+}
+
+.ven-delete__ask p {
+  margin: 0 0 var(--mf-space-3);
+}
+
 .ven-sec .card-body {
   display: flex;
   flex-direction: column;

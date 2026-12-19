@@ -158,7 +158,11 @@ class VendorEditView(ModulePermissionRequiredMixin, View):
         return render(
             request,
             "vendors/vendor_form.html",
-            {"form": VendorForm(instance=vendor), "vendor": vendor},
+            {
+                "form": VendorForm(instance=vendor),
+                "vendor": vendor,
+                "can_delete": services.can_delete_vendor(vendor),
+            },
         )
 
     def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
@@ -173,7 +177,29 @@ class VendorEditView(ModulePermissionRequiredMixin, View):
                 if request.user.has_perm("sales.view_cost_price")
                 else redirect("vendors:list")
             )
-        return render(request, "vendors/vendor_form.html", {"form": form, "vendor": vendor})
+        return render(
+            request,
+            "vendors/vendor_form.html",
+            {"form": form, "vendor": vendor, "can_delete": services.can_delete_vendor(vendor)},
+        )
+
+
+class VendorDeleteView(ModulePermissionRequiredMixin, View):
+    """Soft-delete a vendor with no history (POST only); the edit page asks first."""
+
+    permission_required = "vendors.delete_vendor"
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Delete, or explain why it can't be."""
+        vendor = get_object_or_404(Vendor, pk=pk)
+        try:
+            services.delete_vendor(vendor, request.user)
+        except DomainError as err:
+            messages.error(request, err.message)
+            return redirect("vendors:edit", pk=vendor.pk)
+        messages.success(request, _("Vendor deleted."))
+        return redirect("vendors:list")
 
 
 class VendorDetailView(ModulePermissionRequiredMixin, View):

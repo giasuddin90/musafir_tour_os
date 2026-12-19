@@ -66,6 +66,37 @@ def create_vendor(
     return vendor
 
 
+def can_delete_vendor(vendor: Vendor) -> bool:
+    """Only a vendor with no history (no invoice lines, payments or opening balance) can go.
+
+    The rest are money records: invoice costs, payments and dues would point at a vendor that is
+    gone, so they are turned off (`is_active`) instead.
+    """
+    from sales.services import vendor_has_lines
+
+    return not (
+        VendorOpeningBalance.objects.filter(vendor=vendor).exists()
+        or VendorPayment.objects.filter(vendor=vendor).exists()
+        or vendor_has_lines(vendor)
+    )
+
+
+@transaction.atomic
+def delete_vendor(vendor: Vendor, by_user: Any) -> None:
+    """Soft-delete a vendor added by mistake; it stops being any service's default vendor."""
+    from sales.services import clear_default_vendor
+
+    vendor = Vendor.objects.select_for_update().get(pk=vendor.pk)
+    if not can_delete_vendor(vendor):
+        raise DomainError(
+            "VENDOR_HAS_HISTORY",
+            "This vendor has invoices or payments, so it can't be deleted. "
+            "To stop using it, turn off Active instead.",
+        )
+    clear_default_vendor(vendor)
+    vendor.soft_delete(by_user)
+
+
 def vendor_ledger_rows(vendor: Vendor) -> list[Any]:
     """All research-R17 rows, date-ordered, with a running balance (positive = Musafir owes)."""
     from sales.services import LedgerRow, vendor_source_rows
@@ -358,8 +389,3 @@ def alert_vendor_dues(today: dt.date | None = None) -> int:
                 notify(user, NotificationKind.VENDOR_DUE, text, "/vendors/dues/", key) is not None
             )
     return count
-
-
-def balances_for(vendors: list[Vendor]) -> dict[Any, VendorBalance]:
-    """Balances for a list of vendors (directory page)."""
-    return {v.pk: vendor_balance(v) for v in vendors}

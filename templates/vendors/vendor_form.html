@@ -70,4 +70,25 @@
     <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if is_new %}{% translate "Add vendor" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
   </div>
 </form>
+
+{% if not is_new and perms.vendors.delete_vendor %}
+<section class="card mf-card ven-sec ven-delete" aria-labelledby="sec-delete">
+  <div class="card-body">
+    <h2 class="ven-sec__title" id="sec-delete">{% translate "Delete vendor" %}</h2>
+    {% if can_delete %}
+    <p class="ven-hint mb-0">{% translate "Only for a vendor added by mistake. It has no invoices or payments yet, so nothing else changes." %}</p>
+    <details class="ven-delete__confirm">
+      <summary class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete vendor" %}</summary>
+      <form class="ven-delete__ask" method="post" action="{% url 'vendors:delete' vendor.pk %}">
+        {% csrf_token %}
+        <p>{% blocktranslate with v=vendor %}Delete “{{ v }}”? It disappears from the vendor list and from every service that used it as the default vendor. The history keeps a record of it.{% endblocktranslate %}</p>
+        <button class="btn btn-danger" type="submit">{% translate "Yes, delete it" %}</button>
+      </form>
+    </details>
+    {% else %}
+    <p class="ven-hint mb-0">{% translate "This vendor has invoices or payments, so it can't be deleted. To stop using it, turn off Active above." %}</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}
