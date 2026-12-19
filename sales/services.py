@@ -1373,6 +1373,15 @@ def vendor_services(vendor_ids: list[Any]) -> dict[Any, list[dict[str, Any]]]:
     return result
 
 
+def vendor_invoice_count(vendor: Any) -> int:
+    """How many confirmed invoices use this vendor on at least one line."""
+    return (
+        Invoice.objects.filter(state=InvoiceState.CONFIRMED, lines__vendor=vendor)
+        .distinct()
+        .count()
+    )
+
+
 def vendor_ids_supplying(service_type: str) -> Any:
     """Ids of the vendors that supplied this service on a confirmed invoice (a subquery)."""
     return (

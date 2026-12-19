@@ -28,10 +28,12 @@ from vendors.models import Vendor, VendorOpeningBalance, VendorPayment, VendorPa
 
 @dataclass(frozen=True)
 class VendorBalance:
-    """What Musafir owes the vendor (sum of ledger rows) and refunds still pending from it."""
+    """What Musafir owes the vendor (sum of ledger rows), refunds still pending from it and
+    everything paid to it so far."""
 
     owed: Decimal
     pending_refunds: Decimal
+    paid: Decimal
 
 
 @dataclass
@@ -97,18 +99,19 @@ def vendor_ledger_rows(vendor: Vendor) -> list[Any]:
     return rows
 
 
-def vendor_ledger(vendor: Vendor, page: Any = 1, per_page: int = 25) -> Page:
-    """Paginated vendor ledger."""
+def vendor_ledger(vendor: Vendor, page: Any = 1, per_page: int = 10) -> Page:
+    """Paginated vendor ledger, ten rows a page so the card stays short."""
     return Paginator(vendor_ledger_rows(vendor), per_page).get_page(page)
 
 
 def vendor_balance(vendor: Vendor) -> VendorBalance:
-    """Balance owed (sum of ledger rows) and pending vendor refunds."""
+    """Balance owed (sum of ledger rows), pending vendor refunds and the total paid."""
     from sales.services import pending_vendor_refunds
 
     owed = sum((r.amount for r in vendor_ledger_rows(vendor)), ZERO)
     pending = pending_vendor_refunds(vendor).aggregate(t=Sum("vendor_refund_amount"))["t"] or ZERO
-    return VendorBalance(owed=owed, pending_refunds=pending)
+    paid = VendorPayment.objects.filter(vendor=vendor).aggregate(t=Sum("amount"))["t"] or ZERO
+    return VendorBalance(owed=owed, pending_refunds=pending, paid=paid)
 
 
 def dues(

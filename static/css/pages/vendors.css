@@ -63,75 +63,39 @@
   font-size: var(--mf-text-xs);
 }
 
-/* ---------- Vendor page: the account in one row of four figures ---------- */
-.ven-balance {
+/* ---------- Vendor page: details card, contact on the left, terms on the right from 768px ---------- */
+.ven-details {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
 }
 
-.ven-balance__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-1);
-  min-width: 0;
-  padding: var(--mf-space-3) var(--mf-space-4);
+.ven-details__side {
+  padding-top: var(--mf-space-4);
   border-top: 1px solid var(--mf-row-line);
 }
 
-.ven-balance__item:nth-child(even) {
-  border-left: 1px solid var(--mf-row-line);
+.ven-meta .bi {
+  margin-right: var(--mf-space-1);
 }
 
-.ven-balance dt {
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+/* ---------- Vendor page: unpaid dues beside refunds to come back from 1200px ---------- */
+.ven-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mf-space-4);
 }
 
-.ven-balance dd {
-  margin: 0;
+/* A clamped card keeps its "See more" button at the bottom when the card is stretched. */
+.ven-pair .mf-clamp__foot,
+.ven-profile .mf-clamp__foot {
+  margin-top: auto;
+  padding-top: var(--mf-space-3);
 }
 
-.ven-balance__value {
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-md);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-}
-
-.ven-balance__note {
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-sm);
-}
-
-.ven-balance__ok {
-  color: var(--mf-success);
-}
-
-.ven-balance__item--owe {
-  background: var(--mf-accent-soft);
-}
-
-.ven-balance__item--owe dt,
-.ven-balance__item--owe .ven-balance__note {
-  color: var(--mf-orange-ink);
-}
-
-.ven-balance__item--credit dt,
-.ven-balance__item--credit .ven-balance__value,
-.ven-balance__item--credit .ven-balance__note {
-  color: var(--mf-info);
-}
-
-.ven-balance__item--danger dt,
-.ven-balance__item--danger .ven-balance__value,
-.ven-balance__item--danger .ven-balance__note {
-  color: var(--mf-danger);
+.ven-pair .mf-card {
+  --bs-card-bg: var(--mf-surface);
+  margin-bottom: 0;
 }
 
 /* ---------- Two columns from 992px: tables left, short lists right ---------- */
@@ -338,7 +302,14 @@
   --ven-kpi-ink: var(--mf-info);
 }
 
-.ven-kpi:hover {
+.ven-kpi--danger {
+  --ven-kpi-bg: var(--mf-danger-soft);
+  --ven-kpi-line: var(--mf-danger-line);
+  --ven-kpi-ink: var(--mf-danger);
+}
+
+/* Only a card that links somewhere reacts to the pointer. */
+a.ven-kpi:hover {
   border-color: var(--ven-kpi-ink);
   color: var(--mf-ink);
 }
@@ -533,10 +504,6 @@
   flex-shrink: 0;
   color: var(--mf-ink-3);
   font-size: var(--mf-text-xs);
-}
-
-.ven-contact__person {
-  font-weight: 500;
 }
 
 .ven-service {
@@ -801,13 +768,6 @@ a.ven-entry__main {
 
 .ven-summary__item--active .mf-stat__label {
   color: var(--mf-orange-ink);
-}
-
-.ven-head__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--mf-control-height-sm);
-  font-weight: 500;
 }
 
 /* Card title with its row count and total underneath on a phone, beside it from 576px. */
@@ -1173,16 +1133,17 @@ a.ven-entry__main {
     padding: var(--mf-space-4);
   }
 
-  .ven-balance {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .ven-details {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--mf-space-5);
   }
 
-  .ven-balance__item + .ven-balance__item {
+  .ven-details__side {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 0;
+    padding-left: var(--mf-space-5);
+    border-top: 0;
     border-left: 1px solid var(--mf-row-line);
-  }
-
-  .ven-balance__value {
-    font-size: var(--mf-text-lg);
   }
 }
 
@@ -1196,9 +1157,26 @@ a.ven-entry__main {
   .ven-profile {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
+
+  /* Services is exactly as tall as the details card: its list adds no height to the row
+     (contain: size) and fills what the details card leaves. */
+  .ven-profile {
+    align-items: stretch;
+  }
+
+  .ven-clamp--fill.mf-clamp--collapsed .mf-clamp__body {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    contain: size;
+  }
 }
 
 @media (min-width: 1200px) {
+  .ven-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   /* Room for the icon tiles once the three cards are wide enough for them and the amount. */
   .ven-kpi .ven-kpi__icon {
     display: inline-flex;

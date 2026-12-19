@@ -1304,6 +1304,24 @@ textarea.form-control {
   margin-block: calc(var(--bs-alert-padding-y) * -1);
   margin-right: calc(var(--bs-alert-padding-x) * -0.5);
   padding: 0;
+  /* A small X in the alert's own tone instead of Bootstrap's large grey one: the glyph is
+     Bootstrap's SVG used as a mask, filled with currentColor; the tap area stays full size. */
+  --bs-btn-close-opacity: 0.7;
+  --bs-btn-close-hover-opacity: 1;
+  --bs-btn-close-focus-shadow: var(--mf-focus);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bs-alert-color);
+  background: none;
+}
+
+.alert-dismissible .btn-close::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  background-color: currentColor;
+  mask: var(--bs-btn-close-bg) center / contain no-repeat;
 }
 
 .alert-danger {

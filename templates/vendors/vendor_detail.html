@@ -14,26 +14,29 @@
   {# Who the vendor is and what Musafir buys from them; the money follows below. #}
   <div class="ven-profile">
     <section class="card mf-card ven-card" aria-labelledby="details-h">
-      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{% translate "Details" %}</h2></div>
-      <div class="card-body">
-        <dl class="ven-facts ven-facts--card">
-          <div><dt>{% translate "Type" %}</dt><dd>{{ vendor.get_vendor_type_display }}</dd></div>
-          <div><dt>{% translate "Status" %}</dt><dd>{% if vendor.is_active %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% else %}{% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</dd></div>
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{% translate "Vendor details" %}</h2></div>
+      <div class="card-body ven-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
           <div><dt>{% translate "Contact person" %}</dt><dd>{{ vendor.contact_person|default:"—" }}</dd></div>
           <div><dt>{% translate "Phone" %}</dt><dd class="ven-facts__mono">{% if vendor.phone %}<a href="tel:{{ vendor.phone|digits }}">{{ vendor.phone }}</a>{% else %}—{% endif %}</dd></div>
           <div><dt>{% translate "Email" %}</dt><dd>{% if vendor.email %}<a href="mailto:{{ vendor.email }}">{{ vendor.email }}</a>{% else %}—{% endif %}</dd></div>
+          <div><dt>{% translate "Address" %}</dt><dd>{{ vendor.address|linebreaksbr|default:"—" }}</dd></div>
+          {% if vendor.notes %}<div><dt>{% translate "Notes" %}</dt><dd>{{ vendor.notes|linebreaksbr }}</dd></div>{% endif %}
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt>{% translate "Type" %}</dt><dd>{{ vendor.get_vendor_type_display }}</dd></div>
+          <div><dt>{% translate "Status" %}</dt><dd>{% if vendor.is_active %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% else %}{% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</dd></div>
           <div><dt>{% translate "Payment terms" %}</dt><dd>{% if vendor.default_payment_days is not None %}{% blocktranslate count n=vendor.default_payment_days %}{{ n }} day after the invoice{% plural %}{{ n }} days after the invoice{% endblocktranslate %}{% else %}{% translate "Not set" %}{% endif %}</dd></div>
-          <div class="ven-facts__full"><dt>{% translate "Address" %}</dt><dd>{{ vendor.address|linebreaksbr|default:"—" }}</dd></div>
-          {% if vendor.notes %}<div class="ven-facts__full"><dt>{% translate "Notes" %}</dt><dd>{{ vendor.notes|linebreaksbr }}</dd></div>{% endif %}
         </dl>
       </div>
-      <div class="card-footer ven-foot ven-meta">{% blocktranslate with d=vendor.created_at|date:"d M Y" %}Added {{ d }}{% endblocktranslate %}</div>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with d=vendor.created_at|date:"d M Y" %}Added {{ d }}{% endblocktranslate %}</div>
     </section>
 
-    <section class="card mf-card ven-card" aria-labelledby="services-h">
+    {# As tall as the details card from 992px; a longer list is cut behind "See more" (show-more.js). #}
+    <section class="card mf-card ven-card mf-clamp ven-clamp--fill" data-module="show-more" aria-labelledby="services-h">
       <div class="card-header mf-card__head"><h2 class="mf-card__title" id="services-h">{% translate "Services supplied" %}</h2></div>
       {% if services %}
-      <ul class="ven-list">
+      <div class="mf-clamp__body" id="services-list"><ul class="ven-list">
         {% for s in services %}
         <li class="ven-list__item">
           <span class="ven-list__main">
@@ -43,83 +46,61 @@
           <span class="ven-list__amount">{% blocktranslate count n=s.invoices %}{{ n }} invoice{% plural %}{{ n }} invoices{% endblocktranslate %}</span>
         </li>
         {% endfor %}
-      </ul>
+      </ul></div>
+      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="services-list" aria-expanded="false" data-less-label="{% translate 'See less' %}"><span>{% translate "See more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
       {% else %}
       <p class="ven-empty">{% translate "Not used on any confirmed invoice yet. Services show here once an invoice with this vendor is confirmed." %}</p>
       {% endif %}
     </section>
   </div>
 
-  {# One line of money; the details are in the lists below. #}
-  <section class="card mf-card ven-card" aria-labelledby="account-h">
-    <div class="card-header mf-card__head"><h2 class="mf-card__title" id="account-h">{% translate "Account" %}</h2></div>
-    <dl class="ven-balance">
-      <div class="ven-balance__item{% if balance.owed > 0 %} ven-balance__item--owe{% elif balance.owed < 0 %} ven-balance__item--credit{% endif %}">
-        <dt>{% if balance.owed < 0 %}{% translate "Vendor owes us" %}{% else %}{% translate "We owe" %}{% endif %}</dt>
-        <dd class="ven-balance__value">{{ balance.owed|bdt|cut:"-" }}</dd>
-        <dd class="ven-balance__note">{% if balance.owed > 0 %}{% if summary.next_due %}{% blocktranslate with d=summary.next_due.due_date|date:"d M Y" %}Next due {{ d }}{% endblocktranslate %}{% else %}{% translate "No upcoming due dates" %}{% endif %}{% elif balance.owed < 0 %}{% translate "Credit for the next bill" %}{% else %}<i class="bi bi-check2-circle ven-balance__ok" aria-hidden="true"></i> {% translate "Settled" %}{% endif %}</dd>
-      </div>
-      <div class="ven-balance__item{% if summary.overdue_count %} ven-balance__item--danger{% endif %}">
-        <dt>{% translate "Overdue" %}</dt>
-        <dd class="ven-balance__value">{{ summary.overdue_total|bdt }}</dd>
-        <dd class="ven-balance__note">{% if summary.overdue_count %}{% blocktranslate count n=summary.overdue_count %}{{ n }} due past its date{% plural %}{{ n }} dues past their date{% endblocktranslate %}{% else %}{% translate "Nothing late" %}{% endif %}</dd>
-      </div>
-      <div class="ven-balance__item">
-        <dt>{% translate "Due in 7 days" %}</dt>
-        <dd class="ven-balance__value">{{ summary.due_soon_total|bdt }}</dd>
-        <dd class="ven-balance__note">{% blocktranslate with d=summary.soon_until|date:"d M Y" %}Up to {{ d }}{% endblocktranslate %}</dd>
-      </div>
-      <div class="ven-balance__item">
-        <dt>{% translate "Refunds to come back" %}</dt>
-        <dd class="ven-balance__value">{{ balance.pending_refunds|bdt }}</dd>
-        <dd class="ven-balance__note">{% blocktranslate count n=pending|length %}{{ n }} refund pending{% plural %}{{ n }} refunds pending{% endblocktranslate %}</dd>
-      </div>
-    </dl>
+  {# Three figures: how much business, what was paid, what is still owed (with a jump to the dues). #}
+  <section class="ven-kpis ven-kpis--vendor" aria-label="{% translate 'Account at a glance' %}">
+    <div class="ven-kpi ven-kpi--info">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Invoices" %}</span>
+        <span class="ven-kpi__value">{{ invoice_count }}</span>
+        <span class="ven-kpi__note">{% translate "Confirmed invoices using this vendor" %}</span>
+      </span>
+    </div>
+    <div class="ven-kpi ven-kpi--success">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Paid to vendor" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ balance.paid|bdt }}</span>
+        <span class="ven-kpi__note">{% if balance.pending_refunds %}{% blocktranslate with t=balance.pending_refunds|bdt %}{{ t }} in refunds to come back{% endblocktranslate %}{% else %}{% translate "No refunds waiting" %}{% endif %}</span>
+      </span>
+    </div>
+    <a class="ven-kpi {% if balance.owed < 0 %}ven-kpi--info{% elif summary.overdue_count %}ven-kpi--danger{% else %}ven-kpi--accent{% endif %}" href="#dues-h">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-{% if summary.overdue_count %}exclamation-circle{% else %}wallet2{% endif %}"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% if balance.owed < 0 %}{% translate "Vendor owes us" %}{% else %}{% translate "We owe" %}{% endif %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ balance.owed|bdt|cut:"-" }}</span>
+        <span class="ven-kpi__note">{% if balance.owed < 0 %}{% translate "Credit for the next bill" %}{% elif summary.overdue_count %}{% blocktranslate count n=summary.overdue_count with t=summary.overdue_total|bdt %}{{ n }} overdue · {{ t }}{% plural %}{{ n }} overdue · {{ t }}{% endblocktranslate %}{% elif balance.owed > 0 and summary.next_due %}{% blocktranslate with d=summary.next_due.due_date|date:"d M Y" %}Next due {{ d }}{% endblocktranslate %}{% elif balance.owed > 0 %}{% translate "No upcoming due dates" %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Settled" %}{% endif %}</span>
+      </span>
+    </a>
   </section>
 
-  <div class="ven-layout">
-    <div class="ven-layout__main">
-      <section class="card mf-card" aria-labelledby="dues-h">
-        <div class="card-header mf-card__head">
-          <h2 class="mf-card__title" id="dues-h">{% translate "Unpaid dues" %}</h2>
-          {% if dues %}<span class="ven-count">{{ summary.count }} · {{ summary.unpaid_total|bdt }}</span>{% endif %}
-        </div>
-        {% include "vendors/_dues_table.html" %}
-      </section>
-    </div>
+  {# Dues and refunds side by side from 1200px, same height; a long one is cut behind "See more". #}
+  <div class="ven-pair">
+    <section class="card mf-card mf-clamp" data-module="show-more" aria-labelledby="dues-h">
+      <div class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="dues-h">{% translate "Unpaid dues" %}</h2>
+        {% if dues %}<span class="ven-count">{{ summary.count }} · {{ summary.unpaid_total|bdt }}</span>{% endif %}
+      </div>
+      <div class="mf-clamp__body" id="dues-list">{% include "vendors/_dues_table.html" %}</div>
+      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="dues-list" aria-expanded="false" data-less-label="{% translate 'See less' %}"><span>{% translate "See more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+    </section>
 
-    <aside class="ven-layout__side">
-      <section class="card mf-card" aria-labelledby="refunds-h">
-        <div class="card-header mf-card__head">
-          <h2 class="mf-card__title" id="refunds-h">{% translate "Refunds to come back" %}</h2>
-          {% if pending %}<span class="ven-count">{{ pending|length }}</span>{% endif %}
-        </div>
-        {% include "vendors/_pending.html" %}
-      </section>
-
-      <section class="card mf-card" aria-labelledby="pay-h">
-        <div class="card-header mf-card__head">
-          <h2 class="mf-card__title" id="pay-h">{% translate "Recent payments" %}</h2>
-          {% if payments %}<a class="ven-hint ven-head__link" href="#ledger-h">{% translate "All in the ledger" %}</a>{% endif %}
-        </div>
-        {% if payments %}
-        <ul class="ven-list">
-          {% for p in payments %}
-          <li class="ven-list__item" id="payment-{{ p.pk }}">
-            <span class="ven-list__main">
-              <span class="mf-id">{{ p.number }}</span>
-              <span class="ven-list__sub">{{ p.paid_on|date:"d M Y" }} · {{ p.get_method_display }}{% if p.reference %} · <span class="ven-ref">{{ p.reference }}</span>{% endif %}</span>
-              <span class="ven-list__sub">{% blocktranslate with a=p.paying_account %}From {{ a }}{% endblocktranslate %}</span>
-            </span>
-            <span class="ven-list__amount">{{ p.amount|bdt }}</span>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p class="ven-empty">{% translate "No payments to this vendor yet." %}</p>
-        {% endif %}
-      </section>
-    </aside>
+    <section class="card mf-card mf-clamp" data-module="show-more" aria-labelledby="refunds-h">
+      <div class="card-header mf-card__head">
+        <h2 class="mf-card__title" id="refunds-h">{% translate "Refunds to come back" %}</h2>
+        {% if pending %}<span class="ven-count">{{ pending|length }} · {{ balance.pending_refunds|bdt }}</span>{% endif %}
+      </div>
+      <div class="mf-clamp__body" id="refunds-list">{% include "vendors/_pending.html" %}</div>
+      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="refunds-list" aria-expanded="false" data-less-label="{% translate 'See less' %}"><span>{% translate "See more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+    </section>
   </div>
 
   <section class="card mf-card ven-ledger-card" aria-labelledby="ledger-h">

@@ -18,7 +18,7 @@ from core.mixins import ModulePermissionRequiredMixin
 from vendors import services
 from vendors.constants import VENDOR_TYPE_ICONS, VendorType
 from vendors.forms import NewVendorForm, SettleRefundForm, VendorForm, VendorPaymentForm
-from vendors.models import Vendor, VendorPayment
+from vendors.models import Vendor
 
 
 class VendorListView(ModulePermissionRequiredMixin, View):
@@ -177,13 +177,13 @@ class VendorEditView(ModulePermissionRequiredMixin, View):
 
 
 class VendorDetailView(ModulePermissionRequiredMixin, View):
-    """Profile and services supplied first; then balance, dues, refunds, payments and ledger."""
+    """Profile and services first, then three figures, dues beside refunds, and the ledger."""
 
     permission_required = ("vendors.view_vendor", "sales.view_cost_price")
 
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Vendor page."""
-        from sales.services import pending_vendor_refunds, vendor_services
+        from sales.services import pending_vendor_refunds, vendor_invoice_count, vendor_services
 
         vendor = get_object_or_404(Vendor, pk=pk)
         today = timezone.localdate()
@@ -192,15 +192,12 @@ class VendorDetailView(ModulePermissionRequiredMixin, View):
             "vendor": vendor,
             "today": today,
             "services": vendor_services([vendor.pk]).get(vendor.pk, []),
+            "invoice_count": vendor_invoice_count(vendor),
             "balance": services.vendor_balance(vendor),
             "dues": vendor_dues,
             "summary": services.dues_summary(vendor_dues, today),
             "pending": pending_vendor_refunds(vendor),
             "page_obj": services.vendor_ledger(vendor, request.GET.get("page")),
-            # The ledger lists every payment; the side card shows only the latest few.
-            "payments": VendorPayment.objects.filter(vendor=vendor).select_related(
-                "paying_account"
-            )[:5],
         }
         return render(request, "vendors/vendor_detail.html", context)
 

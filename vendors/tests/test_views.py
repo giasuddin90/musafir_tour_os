@@ -104,7 +104,7 @@ def test_detail_shows_balance_overdue_and_credit(client, make_user, seller, cust
     assert page.status_code == 200
     assert "vendors/vendor_detail.html" in [t.name for t in page.templates]
     html = page.content.decode()
-    assert "We owe" in html and "Overdue" in html and "14 days" in html
+    assert "We owe" in html and "1 overdue" in html and "14 days" in html
     assert page.context["summary"].overdue_total == Decimal("72000")
 
     credit = VendorFactory(name="Biman", is_active=False)
@@ -248,6 +248,29 @@ def test_detail_shows_profile_services_then_money(client, make_user, seller, cus
     assert f"/vendors/{abc.pk}/edit/" in page
 
 
+def test_detail_puts_figures_between_profile_and_dues(
+    client, make_user, seller, customer, abc, cash
+):
+    from decimal import Decimal
+
+    from vendors.services import record_vendor_payment
+
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    make_invoice(customer, seller, [ticket_line(abc), ticket_line(abc)])
+    make_invoice(customer, seller, [ticket_line(abc)])
+    record_vendor_payment(abc, {"amount": "15000", "paying_account": cash}, [], seller)
+    response = client.get(f"/vendors/{abc.pk}/")
+    page = response.content.decode()
+    assert response.context["invoice_count"] == 2
+    assert response.context["balance"].paid == Decimal("15000")
+    assert "Invoices" in page and "Paid to vendor" in page and "৳15,000.00" in page
+    assert (
+        page.index("Services supplied") < page.index("Paid to vendor") < page.index("Unpaid dues")
+    )
+    assert page.index("Unpaid dues") < page.index("Refunds to come back") < page.index("Ledger")
+    assert "Recent payments" not in page
+
+
 def test_edit_returns_to_vendor_page(client, make_user, abc):
     client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
     form = client.get(f"/vendors/{abc.pk}/edit/").content.decode()
@@ -381,3 +404,15 @@ def test_list_rows_link_to_the_vendor_and_carry_a_row_menu(client, make_user, ab
     assert "data-href" not in html and 'class="mf-menu' not in html
     # Nor any dues: the third card counts inactive vendors instead.
     assert page.context["dues"] is None and "Inactive vendors" in html
+
+
+def test_detail_clamps_long_cards_and_pages_the_ledger_by_ten(
+    client, make_user, seller, customer, abc
+):
+    client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
+    for _ in range(11):
+        make_invoice(customer, seller, [ticket_line(abc)])
+    response = client.get(f"/vendors/{abc.pk}/")
+    page = response.content.decode()
+    assert len(response.context["page_obj"]) == 10 and response.context["page_obj"].has_next()
+    assert page.count('data-module="show-more"') == 3 and "See more" in page

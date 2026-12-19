@@ -102,11 +102,10 @@
                 <span class="ven-entry__kind">{{ v.get_vendor_type_display }}</span>
               </span>
             </div></td>
+            {# One line only: the phone if saved, else the email. The person and the rest are on the detail page. #}
             <td class="ven-c-entry"><div class="ven-entry ven-contact">
-              {% if v.contact_person or v.phone or v.email %}
-              {% if v.contact_person %}<span class="ven-contact__line ven-contact__person"><i class="bi bi-person" aria-hidden="true"></i>{{ v.contact_person }}</span>{% endif %}
-              {% if v.phone %}<span class="ven-contact__line ven-entry__kind ven-ref"><i class="bi bi-telephone" aria-hidden="true"></i><span class="visually-hidden">{% translate "Phone" %}</span>{{ v.phone }}</span>{% endif %}
-              {% if v.email %}<span class="ven-contact__line ven-entry__kind"><i class="bi bi-envelope" aria-hidden="true"></i><span class="visually-hidden">{% translate "Email" %}</span>{{ v.email }}</span>{% endif %}
+              {% if v.phone %}<span class="ven-contact__line ven-ref"><i class="bi bi-telephone" aria-hidden="true"></i><span class="visually-hidden">{% translate "Phone" %}</span>{{ v.phone }}</span>
+              {% elif v.email %}<span class="ven-contact__line"><i class="bi bi-envelope" aria-hidden="true"></i><span class="visually-hidden">{% translate "Email" %}</span>{{ v.email }}</span>
               {% else %}<span class="ven-entry__kind ven-missing">{% translate "No contact saved" %}</span>{% endif %}
             </div></td>
             <td class="ven-c-sub">{% if row.services %}<ul class="ven-services" aria-label="{% translate 'Services supplied' %}">{% for s in row.services %}<li class="mf-chip ven-service" title="{% blocktranslate count n=s.invoices %}{{ n }} invoice{% plural %}{{ n }} invoices{% endblocktranslate %}"><i class="bi bi-{{ s.service_type|service_icon }}" aria-hidden="true"></i>{{ s.label }} <span class="ven-services__n">{{ s.invoices }}</span></li>{% endfor %}</ul>{% else %}<span class="ven-entry__kind ven-missing">{% translate "Not used yet" %}</span>{% endif %}</td>
