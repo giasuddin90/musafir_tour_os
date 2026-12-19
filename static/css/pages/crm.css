@@ -1129,6 +1129,7 @@
 @media (min-width: 992px) {
   .crm-form {
     grid-template-columns: minmax(0, 46rem) minmax(14rem, 18rem);
+    justify-content: center;
   }
 
   .crm-form--narrow {

@@ -512,6 +512,7 @@
 /* ---------- Expense form ---------- */
 .exp-form {
   max-width: 48rem;
+  margin-inline: auto;
 }
 
 .exp-form__sec .card-body > .h6 {

@@ -2600,6 +2600,7 @@ textarea.form-control {
   flex-direction: column;
   gap: var(--mf-space-4);
   max-width: 60rem;
+  margin-inline: auto;
 }
 
 .mf-form-stack > .mf-card {
