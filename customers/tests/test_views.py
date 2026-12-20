@@ -131,3 +131,54 @@ def test_picking_a_customer_swaps_the_profile_in_place(client, staff):
     assert f'data-customer-view="{customer.pk}"' in html
     row = html.split(f'data-customer="{customer.pk}"', 1)[1].split(">", 1)[0]
     assert 'aria-current="page"' in row
+
+
+def test_new_customer_from_invoice_picker_returns_to_invoice(client, make_user):
+    """ "Add as new customer" on the invoice's Bill to step prefills and comes back to the invoice."""
+    from customers.models import Customer
+
+    user = make_user(
+        perms=["customers.add_customer", "customers.view_customer", "sales.add_invoice"],
+        levels={Module.CUSTOMERS: DataLevel.COMPANY, Module.SALES: DataLevel.COMPANY},
+    )
+    client.force_login(user)
+    html = client.get(
+        "/customers/new/", {"then": "invoice", "name": "Karim Uddin"}
+    ).content.decode()
+    assert 'value="Karim Uddin"' in html and 'name="then" value="invoice"' in html
+    assert 'href="/invoices/new/"' in html  # Cancel goes back to the picker
+    phone = client.get("/customers/new/", {"then": "invoice", "phone": "01711000009"})
+    assert 'value="01711000009"' in phone.content.decode()
+    resp = client.post(
+        "/customers/new/",
+        {
+            "name": "Karim Uddin",
+            "customer_type": "INDIVIDUAL",
+            "primary_phone": "01711000009",
+            "then": "invoice",
+        },
+    )
+    customer = Customer.objects.get(name="Karim Uddin")
+    assert resp.status_code == 302
+    assert resp["Location"] == f"/invoices/new/?customer={customer.pk}"
+
+
+def test_new_customer_ignores_then_without_invoice_access(client, staff, make_user):
+    from customers.models import Customer
+
+    user = make_user(
+        perms=["customers.add_customer", "customers.view_customer"],
+        levels={Module.CUSTOMERS: DataLevel.COMPANY},
+    )
+    client.force_login(user)
+    resp = client.post(
+        "/customers/new/",
+        {
+            "name": "Karim Uddin",
+            "customer_type": "INDIVIDUAL",
+            "primary_phone": "01711000009",
+            "then": "invoice",
+        },
+    )
+    customer = Customer.objects.get(name="Karim Uddin")
+    assert resp["Location"] == f"/customers/{customer.pk}/"

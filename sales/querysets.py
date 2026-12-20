@@ -229,6 +229,7 @@ def payment_summary(qs: Any, today: Any) -> dict[str, Any]:
             today=Coalesce(Sum("amount", filter=on_today), ZERO, output_field=DEC),
             today_count=Count("pk", filter=on_today),
             week=Coalesce(Sum("amount", filter=week), ZERO, output_field=DEC),
+            week_count=Count("pk", filter=week),
             month=Coalesce(Sum("amount", filter=month), ZERO, output_field=DEC),
             month_count=Count("pk", filter=month),
         )

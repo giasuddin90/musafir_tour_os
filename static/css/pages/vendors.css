@@ -98,6 +98,12 @@
   margin-bottom: 0;
 }
 
+/* ---------- Service page: history beside the details, scrolling inside its card ---------- */
+.ven-history__body {
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
 /* ---------- Two columns from 992px: tables left, short lists right ---------- */
 .ven-layout {
   display: grid;
@@ -927,6 +933,11 @@ a.ven-entry__main {
   margin: var(--mf-space-5) auto 0;
 }
 
+/* Under a narrow form (service form) the delete card is as wide as the form. */
+.ven-delete--narrow {
+  max-width: 44rem;
+}
+
 .ven-delete__confirm > summary {
   list-style: none;
 }
@@ -1238,6 +1249,14 @@ a.ven-entry__main {
   }
 
   .ven-clamp--fill.mf-clamp--collapsed .mf-clamp__body {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    contain: size;
+  }
+
+  /* The history adds no height to the row (contain: size) and scrolls in what the details leave. */
+  .ven-history__body {
     flex: 1 1 0;
     min-height: 0;
     max-height: none;

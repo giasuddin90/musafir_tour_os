@@ -1749,3 +1749,26 @@ def service_sales(item: ServiceItem, user: Any, recent: int = 10) -> dict[str, A
         "last_sold": totals["last_sold"],
         "lines": list(latest),
     }
+
+
+def can_delete_service(item: ServiceItem) -> bool:
+    """Only a service no invoice line uses (drafts and deleted invoices count) can be deleted;
+    a used one is turned off (`is_active`) instead, so old lines keep pointing at it."""
+    return not InvoiceLine.objects.filter(service_item=item).exists()
+
+
+@transaction.atomic
+def delete_service(item: ServiceItem, by_user: Any) -> None:
+    """Soft-delete a service added by mistake (kept in the database and the audit trail)."""
+    item = ServiceItem.objects.select_for_update().get(pk=item.pk)
+    if not can_delete_service(item):
+        raise DomainError(
+            "SERVICE_IN_USE",
+            str(
+                gettext_lazy(
+                    "This service is used on invoices, so it can't be deleted. "
+                    "To stop using it, turn off Active instead."
+                )
+            ),
+        )
+    item.soft_delete(by_user)

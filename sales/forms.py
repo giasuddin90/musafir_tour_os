@@ -57,7 +57,7 @@ class LineForm(LineDetailsForm):
 
     id = forms.IntegerField(required=False, widget=forms.HiddenInput)
     service_item = forms.ModelChoiceField(
-        label=_("Service"),
+        label=_("Saved service"),
         queryset=ServiceItem.objects.filter(is_active=True),
         required=False,
         empty_label=_("Pick a saved service (optional)"),
@@ -75,7 +75,7 @@ class LineForm(LineDetailsForm):
     )
     quantity = forms.IntegerField(label=_("Qty"), min_value=1, initial=1)
     unit_price = forms.DecimalField(
-        label=_("Price (৳)"), min_value=0, decimal_places=2, required=False
+        label=_("Unit price (৳)"), min_value=0, decimal_places=2, required=False
     )
     discount = forms.DecimalField(
         label=_("Discount (৳)"), min_value=0, decimal_places=2, initial=0, required=False
@@ -235,6 +235,7 @@ class PaymentForm(BootstrapForm):
         label=_("Received into"),
         queryset=MoneyAccount.objects.filter(is_active=True),
         required=False,
+        empty_label=_("Choose an account"),
     )
     reference = forms.CharField(label=_("Reference / transaction ID"), required=False)
     confirm_duplicate = forms.BooleanField(
@@ -353,3 +354,12 @@ class ServiceItemForm(BootstrapModelForm):
         self.fields["default_price"].widget.attrs.update(
             {"inputmode": "decimal", "placeholder": _("No default price")}
         )
+
+    def clean_name(self) -> str:
+        """No two live services share a name; the database constraint can't be checked by the
+        form because it depends on `deleted_at`, which isn't a form field."""
+        name: str = self.cleaned_data["name"]
+        taken = ServiceItem.objects.filter(name=name).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError(_("A service with this name already exists."))
+        return name

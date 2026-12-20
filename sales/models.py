@@ -12,6 +12,7 @@ from typing import Any
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 
 from audit.mixins import AuditedModel
 from core.constants import Module, ServiceType
@@ -20,10 +21,10 @@ from core.querysets import SoftDeleteManager, SoftDeleteQuerySet
 from sales.constants import InvoiceState
 
 
-class ServiceItem(TimeStampedModel, AuditedModel):
-    """The service list (FR-035): pick a line in one or two clicks."""
+class ServiceItem(SoftDeleteModel, AuditedModel):
+    """The service list: pick a line in one or two clicks. Deleted only while unused (soft)."""
 
-    name = models.CharField(max_length=120, unique=True)
+    name = models.CharField(max_length=120)
     service_type = models.CharField(max_length=12, choices=ServiceType.choices)
     default_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     default_vendor = models.ForeignKey(
@@ -42,7 +43,14 @@ class ServiceItem(TimeStampedModel, AuditedModel):
             models.CheckConstraint(
                 condition=Q(default_price__isnull=True) | Q(default_price__gte=0),
                 name="sales_serviceitem_price_not_negative",
-            )
+            ),
+            # A deleted service frees its name for a new one.
+            models.UniqueConstraint(
+                fields=["name"],
+                condition=Q(deleted_at__isnull=True),
+                name="sales_serviceitem_name_unique",
+                violation_error_message=_("A service with this name already exists."),
+            ),
         ]
 
     def __str__(self) -> str:

@@ -3,15 +3,17 @@
 import uuid
 from typing import Any
 
+from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from audit.constants import AuditAction
 from audit.services import history_for
+from core.exceptions import DomainError
 from core.features import is_on
 from core.mixins import ModulePermissionRequiredMixin
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
@@ -109,7 +111,26 @@ class ServiceUpdateView(_ServiceFormMixin, SettingsUpdateView):
         ctx = super().get_context_data(**kwargs)
         ctx["title"] = self.title
         ctx["back_url"] = reverse("sales:service-detail", args=[self.object.pk])
+        ctx["can_delete"] = services.can_delete_service(self.object)
         return ctx
+
+
+class ServiceDeleteView(ModulePermissionRequiredMixin, View):
+    """Soft-delete a service no invoice uses (POST only); the edit page asks first."""
+
+    permission_required = "sales.delete_serviceitem"
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Delete, or explain why it can't be."""
+        item = get_object_or_404(ServiceItem, pk=pk)
+        try:
+            services.delete_service(item, request.user)
+        except DomainError as err:
+            messages.error(request, err.message)
+            return redirect("sales:service-edit", pk=item.pk)
+        messages.success(request, _("Service deleted."))
+        return redirect("sales:service-list")
 
 
 class ServiceDetailView(ModulePermissionRequiredMixin, View):

@@ -13,11 +13,23 @@ def test_new_invoice_has_one_primary_button_and_customer_strip(client, seller, c
     assert "Number given when issued" in html and "inv-strip" not in html
 
 
-def test_item_cells_carry_labels_for_the_stacked_layout(client, seller, customer):
+def test_item_fields_have_visible_labels_and_a_details_toggle(client, seller, customer):
     client.force_login(seller)
     html = client.get(f"/invoices/new/?customer={customer.pk}").content.decode()
-    for label in ('data-label="Qty"', 'data-label="Unit price"', 'data-label="Amount"'):
+    for label in ("Saved service", "Qty", "Unit price (৳)", "Discount (৳)", "Booking details"):
         assert label in html
+    assert "<table" not in html.split("data-lines", 1)[1].split("</section>", 1)[0]
+    item = html.split("data-line>", 1)[1]
+    assert item.index('name="lines-0-vendor"') < item.index("Booking details")
+
+
+def test_bill_to_card_shows_what_the_customer_already_owes(client, seller, customer):
+    from sales.tests.factories import make_invoice, ticket_line
+
+    make_invoice(customer, seller, [ticket_line(None, price="5000")])
+    client.force_login(seller)
+    html = client.get(f"/invoices/new/?customer={customer.pk}").content.decode()
+    assert 'id="sec-bill"' in html and "Already owes" in html and "৳5,000.00" in html
 
 
 def test_new_invoice_ends_with_cancel_save_and_issue(client, seller, customer):
@@ -32,7 +44,7 @@ def test_new_invoice_ends_with_cancel_save_and_issue(client, seller, customer):
 def test_form_sections_and_clear_empty_choices(client, seller, customer):
     client.force_login(seller)
     html = client.get(f"/invoices/new/?customer={customer.pk}").content.decode()
-    for heading in ('id="sec-dates"', 'id="items-h"', 'id="sec-instalments"', 'id="sec-notes"'):
+    for heading in ('id="sec-bill"', 'id="items-h"', 'id="sec-instalments"', 'id="sec-notes"'):
         assert heading in html
     assert "Pick a saved service" in html
     assert "No vendor: direct service" in html

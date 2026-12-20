@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from django.contrib import messages
@@ -16,6 +17,7 @@ from django.views.generic import ListView
 from core.constants import PAGE_SIZE, ServiceType
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
+from core.money import ZERO
 from sales import services
 from sales.constants import InvoiceState, InvoiceStatus
 from sales.forms import (
@@ -33,7 +35,16 @@ from sales.line_details import detail_rows
 from sales.models import Invoice, InvoiceLine
 from sales.querysets import invoice_summary
 
-PICK_LIMIT = 20  # customers shown on the "Bill to" step
+CUSTOMER_CHOICES = 50  # recent customers listed in the invoice's customer dropdown
+
+
+def _is_uuid(value: str) -> bool:
+    """True when `value` is a UUID (customer ids are UUIDs; anything else is not chosen)."""
+    try:
+        uuid.UUID(value)
+    except ValueError:
+        return False
+    return True
 
 
 def scoped_invoice(request: HttpRequest, pk: Any) -> Invoice:
@@ -205,10 +216,17 @@ class InvoiceFormView(ModulePermissionRequiredMixin, View):
     permission_required = "sales.add_invoice"
 
     def _context(self, request: HttpRequest, invoice: Invoice | None) -> dict[str, Any]:
+        """Who the invoice is for.
+
+        A draft and a lead fix the customer. A new invoice takes it from the dropdown
+        (`customer`, also prefilled by `?customer=` from the customer profile); it may be empty
+        until the form is sent, and one outside the user's data level counts as not chosen.
+        """
         from crm.models import Lead
         from customers.models import Customer
 
         lead = None
+        customer = None
         if invoice is not None:
             customer = invoice.customer
             lead = invoice.lead
@@ -220,15 +238,28 @@ class InvoiceFormView(ModulePermissionRequiredMixin, View):
             if lead.customer is None:
                 raise Http404
             customer = lead.customer
-        else:
-            cid = request.GET.get("customer") or request.POST.get("customer")
-            if not cid:
-                raise Http404
-            customer = get_object_or_404(Customer.objects.visible_to(request.user), pk=cid)
+        elif request.method == "POST":
+            cid = request.POST.get("customer", "")
+            if _is_uuid(cid):
+                customer = Customer.objects.visible_to(request.user).filter(pk=cid).first()
+        elif request.GET.get("customer"):
+            customer = get_object_or_404(
+                Customer.objects.visible_to(request.user), pk=request.GET["customer"]
+            )
+        pickable = invoice is None and lead is None
+        choices: list[Any] = []
+        if pickable:
+            choices = list(
+                Customer.objects.visible_to(request.user).order_by("-updated_at")[:CUSTOMER_CHOICES]
+            )
+            if customer is not None and customer not in choices:
+                choices.insert(0, customer)
         return {
             "customer": customer,
             "lead": lead,
             "invoice": invoice,
+            "pickable": pickable,
+            "customer_choices": choices,
             "show_cost": services.can_see_cost(request.user),
         }
 
@@ -263,31 +294,20 @@ class InvoiceFormView(ModulePermissionRequiredMixin, View):
                 "pay_form": pay,
                 "send_form": send,
                 "services_json": services_json,
-                "credit": services.customer_credit(ctx["customer"]),
+                **self._customer_facts(ctx["customer"]),
             },
         )
 
-    def _pick_customer(self, request: HttpRequest) -> HttpResponse:
-        """Bill to: the first step of a new invoice when no customer or lead is given."""
-        from customers.models import Customer
-        from customers.views import search_customers
-
-        q = request.GET.get("q", "").strip()
-        qs = Customer.objects.visible_to(request.user)
-        if q:
-            qs = search_customers(qs, q)
-        else:
-            qs = qs.order_by("-updated_at")  # recently active customers first
-        return render(
-            request,
-            "sales/invoice_pick_customer.html",
-            {"q": q, "customers": list(qs[:PICK_LIMIT])},
-        )
+    @staticmethod
+    def _customer_facts(customer: Any) -> dict[str, Any]:
+        """What the chosen customer already owes, or the credit Musafir holds for them."""
+        if customer is None:
+            return {"owes": ZERO, "credit": ZERO}
+        balance = services.customer_balances([customer])[customer.pk]
+        return {"owes": max(balance, ZERO), "credit": services.customer_credit(customer)}
 
     def get(self, request: HttpRequest, pk: Any = None) -> HttpResponse:
         """Empty screen or the draft."""
-        if pk is None and not (request.GET.get("customer") or request.GET.get("lead")):
-            return self._pick_customer(request)
         invoice = scoped_invoice(request, pk) if pk else None
         if invoice is not None and invoice.state != InvoiceState.DRAFT:
             raise Http404
@@ -344,7 +364,11 @@ class InvoiceFormView(ModulePermissionRequiredMixin, View):
         pay = PaymentPanelForm(request.POST)
         send = SendForm(request.POST)
         action = request.POST.get("action", "draft")
-        if header.is_valid() and formset.is_valid() and pay.is_valid() and send.is_valid():
+        ctx["customer_error"] = (
+            _("Choose the customer this invoice is for.") if ctx["customer"] is None else ""
+        )
+        valid = [f.is_valid() for f in (header, formset, pay, send)]
+        if all(valid) and not ctx["customer_error"]:
             lines = [
                 f.line_data()
                 for f in formset.forms

@@ -178,11 +178,25 @@ class CustomerCreateView(ModulePermissionRequiredMixin, View):
 
     permission_required = "customers.add_customer"
 
+    @staticmethod
+    def _for_invoice(request: HttpRequest) -> bool:
+        """Opened from the invoice's Bill to step (`then=invoice`) by someone who can invoice."""
+        then = request.POST.get("then") or request.GET.get("then")
+        return then == "invoice" and request.user.has_perm("sales.add_invoice")
+
+    def _render(self, request: HttpRequest, form: NewCustomerForm, **extra: Any) -> HttpResponse:
+        """The form page; from the invoice picker, Cancel and Save lead back to the invoice."""
+        ctx = {"form": form, "is_new": True, "for_invoice": self._for_invoice(request), **extra}
+        return render(request, "customers/customer_form.html", ctx)
+
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Form."""
-        return render(
-            request, "customers/customer_form.html", {"form": NewCustomerForm(), "is_new": True}
-        )
+        """Form, prefilled with the name or phone searched on the invoice's Bill to step."""
+        initial = {
+            field: request.GET[key]
+            for key, field in (("name", "name"), ("phone", "primary_phone"))
+            if request.GET.get(key)
+        }
+        return self._render(request, NewCustomerForm(initial=initial))
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Save."""
@@ -193,11 +207,7 @@ class CustomerCreateView(ModulePermissionRequiredMixin, View):
             )
             if result.customer_ids and not request.POST.get("confirm_duplicate"):
                 matches = Customer.objects.filter(pk__in=result.customer_ids)
-                return render(
-                    request,
-                    "customers/customer_form.html",
-                    {"form": form, "is_new": True, "matches": matches},
-                )
+                return self._render(request, form, matches=matches)
             from django.db import transaction
 
             with transaction.atomic():
@@ -216,8 +226,10 @@ class CustomerCreateView(ModulePermissionRequiredMixin, View):
                 if result.customer_ids:
                     services.flag_conflicts(result, customer.pk)
             messages.success(request, _("Customer created."))
+            if self._for_invoice(request):
+                return redirect(f"{reverse('sales:invoice-new')}?customer={customer.pk}")
             return redirect("customers:detail", pk=customer.pk)
-        return render(request, "customers/customer_form.html", {"form": form, "is_new": True})
+        return self._render(request, form)
 
 
 class CustomerDetailView(ModulePermissionRequiredMixin, View):

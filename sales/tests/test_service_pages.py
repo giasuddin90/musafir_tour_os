@@ -142,3 +142,50 @@ def test_form_offers_active_vendors_and_keeps_the_saved_one(ticket, abc):
     abc.is_active = False
     abc.save()
     assert list(ServiceItemForm(instance=ticket).fields["default_vendor"].queryset) == [abc]
+
+
+def test_unused_service_can_be_deleted(client, superadmin, ticket):
+    from sales.models import ServiceItem
+
+    client.force_login(superadmin)
+    html = client.get(f"/settings/services/{ticket.pk}/edit/").content.decode()
+    assert f'action="/settings/services/{ticket.pk}/delete/"' in html
+    response = client.post(f"/settings/services/{ticket.pk}/delete/")
+    assert response.status_code == 302 and response.url == "/settings/services/"
+    assert not ServiceItem.objects.filter(pk=ticket.pk).exists()
+    deleted = ServiceItem.all_objects.get(pk=ticket.pk)
+    assert deleted.is_deleted and deleted.deleted_by == superadmin
+    assert client.get(f"/settings/services/{ticket.pk}/").status_code == 404
+
+
+def test_used_service_cannot_be_deleted(client, superadmin, customer, ticket, abc):
+    from sales.models import ServiceItem
+
+    sell(customer, superadmin, ticket, abc, confirm=False)  # a draft line is enough
+    client.force_login(superadmin)
+    html = client.get(f"/settings/services/{ticket.pk}/edit/").content.decode()
+    assert "/delete/" not in html and "used on invoices" in html
+    response = client.post(f"/settings/services/{ticket.pk}/delete/", follow=True)
+    assert response.redirect_chain[-1][0] == f"/settings/services/{ticket.pk}/edit/"
+    assert "can&#x27;t be deleted" in response.content.decode()
+    assert ServiceItem.objects.filter(pk=ticket.pk).exists()
+
+
+def test_delete_needs_the_delete_permission_and_post(client, make_user, superadmin, ticket):
+    editor = make_user(perms=["sales.view_serviceitem", "sales.change_serviceitem"])
+    client.force_login(editor)
+    html = client.get(f"/settings/services/{ticket.pk}/edit/").content.decode()
+    assert "Delete service" not in html
+    assert client.post(f"/settings/services/{ticket.pk}/delete/").status_code == 404
+    client.force_login(superadmin)
+    assert client.get(f"/settings/services/{ticket.pk}/delete/").status_code == 405
+
+
+def test_deleted_name_can_be_used_again(ticket, superadmin):
+    from sales.forms import ServiceItemForm
+
+    data = {"name": "Air ticket", "service_type": "AIR_TICKET", "sort_order": 0}
+    form = ServiceItemForm(data)
+    assert not form.is_valid() and "already exists" in str(form.errors)
+    ticket.soft_delete(superadmin)
+    assert ServiceItemForm(data).is_valid()

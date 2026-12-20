@@ -3,8 +3,7 @@
 {% block title %}{{ item }}{% endblock %}
 {# Shares the vendor page's cards, facts and stacked tables (vendors.css). #}
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
-{% block page_title %}{{ item }}{% if not item.is_active %} {% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}{% endblock %}
-{% block page_meta %}{% if item.name != item.get_service_type_display %}{{ item.get_service_type_display }}{% else %}{% translate "Service" %}{% endif %}{% endblock %}
+{% block page_title %}{% translate "Service details" %}{% endblock %}
 {% block page_actions %}{% if perms.sales.change_serviceitem %}<a class="btn btn-primary" href="{% url 'sales:service-edit' item.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit service" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
@@ -12,7 +11,7 @@
   {# What the service fills in on an invoice line, beside its change history. #}
   <div class="ven-profile">
     <section class="card mf-card ven-card" aria-labelledby="details-h">
-      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{% translate "Service details" %}</h2></div>
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{{ item }}{% if not item.is_active %} {% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</h2></div>
       <div class="card-body ven-details">
         <dl class="ven-facts ven-facts--card ven-details__main">
           <div><dt>{% translate "Default price" %}</dt><dd class="ven-facts__mono">{% if item.default_price is not None %}{{ item.default_price|bdt }}{% else %}<span class="ven-missing">{% translate "None: staff type it each time" %}</span>{% endif %}</dd></div>
@@ -27,10 +26,10 @@
       <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=item.created_at|date:"d M Y" c=item.updated_at|date:"d M Y" %}Added {{ a }} · last changed {{ c }}{% endblocktranslate %}</div>
     </section>
 
-    <section class="card mf-card ven-card mf-clamp ven-clamp--fill" data-module="show-more" aria-labelledby="history-h">
+    {# From 992px exactly as tall as the details card: a long history scrolls inside, so it never stretches the details. #}
+    <section class="card mf-card ven-card ven-history" aria-labelledby="history-h">
       <div class="card-header mf-card__head"><h2 class="mf-card__title" id="history-h">{% translate "History" %}</h2></div>
-      <div class="card-body mf-clamp__body" id="history-list">{% include "includes/history_timeline.html" with entries=history %}</div>
-      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="history-list" aria-expanded="false" data-less-label="{% translate 'See less' %}"><span>{% translate "See more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+      <div class="card-body ven-history__body" tabindex="0" role="region" aria-labelledby="history-h">{% include "includes/history_timeline.html" with entries=history %}</div>
     </section>
   </div>
 

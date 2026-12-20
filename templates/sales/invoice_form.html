@@ -7,31 +7,43 @@
 {% block page_meta %}{% if invoice %}{{ invoice }}{% else %}{% translate "Draft" %}{% endif %}{% endblock %}
 {% block content %}
 
-<header class="inv-head mb-3">
-  <div class="inv-head__who">
-    <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ customer.name|initials }}</span>
-    <div class="inv-head__name">
-      <span class="inv-head__line"><a class="inv-head__customer" href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a>{% if not invoice and not lead %}<a class="inv-head__change" href="{% url 'sales:invoice-new' %}">{% translate "Change" %}</a>{% endif %}</span>
-      {% if perms.customers.view_customer %}<span class="inv-head__contact">{% if customer.primary_phone %}<span>{{ customer.primary_phone }}</span>{% endif %}{% if customer.email %}<span>{{ customer.email }}</span>{% endif %}</span>{% endif %}
-    </div>
-  </div>
-  <dl class="inv-head__facts">
-    {% if lead %}<div><dt>{% translate "From lead" %}</dt><dd><a href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.get_service_display }}</a></dd></div>{% endif %}
-    {% if credit %}<div><dt>{% translate "Credit held" %}</dt><dd class="pay-owed">{{ credit|bdt }}</dd></div>{% endif %}
-    <div><dt>{% translate "Sales" %}</dt><dd>{% if invoice %}{{ invoice.owner }}{% else %}{{ request.user }}{% endif %}</dd></div>
-  </dl>
-</header>
 
 {{ services_json|json_script:"service-list" }}
-<form method="post" id="inv-form" class="inv-layout" data-module="invoice" data-price-url="{% url 'sales:api-invoice-price' %}" data-customer="{{ customer.pk }}">
+<form method="post" id="inv-form" class="inv-layout" data-module="invoice" data-price-url="{% url 'sales:api-invoice-price' %}" data-customer="{{ customer.pk }}" data-travellers-url="{% url 'customers:api-travellers' '00000000-0000-0000-0000-000000000000' %}">
   {% csrf_token %}
-  <input type="hidden" name="customer" value="{{ customer.pk }}">{% if lead %}<input type="hidden" name="lead" value="{{ lead.pk }}">{% endif %}
+  {% if lead %}<input type="hidden" name="lead" value="{{ lead.pk }}">{% endif %}
 
   <div class="inv-layout__main">
     {% include "includes/form_errors.html" with form=header %}
-    <section class="card mf-card inv-sec" aria-labelledby="sec-dates"><div class="card-body">
-      <h2 class="ven-sec__title" id="sec-dates">{% translate "Invoice details" %}</h2>
-      <div class="inv-grid">
+    {# Bill to: who the invoice is for, what they owe already, and the two dates. #}
+    <section class="card mf-card inv-sec inv-bill" aria-labelledby="sec-bill"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-bill">{% translate "Bill to" %}</h2>
+      {% if pickable %}
+      {# Recent customers without JavaScript; customer-select turns it into a search over everyone. #}
+      <div class="mf-field{% if customer_error %} mf-field--error{% endif %}">
+        <label class="form-label" for="inv-customer">{% translate "Customer" %} <span class="mf-required" aria-hidden="true">*</span></label>
+        <select name="customer" id="inv-customer" class="form-select{% if customer_error %} is-invalid{% endif %}" required aria-describedby="inv-customer-help" data-module="customer-select" data-search-url="{% url 'customers:api-search' %}"{% if perms.customers.add_customer %} data-new-url="{% url 'customers:new' %}?then=invoice"{% endif %} data-placeholder="{% translate 'Type a name, phone, email or passport' %}">
+          <option value="">{% translate "Choose a customer" %}</option>
+          {% for c in customer_choices %}<option value="{{ c.pk }}"{% if c.pk == customer.pk %} selected{% endif %}{% if perms.customers.view_customer %} data-sub="{{ c.primary_phone }}"{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <div class="form-text" id="inv-customer-help">{% translate "Recent customers first. Type to find anyone else, or add a new customer." %}</div>
+        {% if customer_error %}<div class="invalid-feedback d-block">{{ customer_error }}</div>{% endif %}
+      </div>
+      {% else %}
+      <input type="hidden" name="customer" value="{{ customer.pk }}">
+      {% endif %}
+      {# Swapped in place when another customer is picked (invoice.js). #}
+      <dl class="inv-bill__facts" data-bill-facts>
+        {% if customer %}
+        <div><dt>{% translate "Customer" %}</dt><dd><a class="inv-head__customer" href="{% url 'customers:detail' customer.pk %}">{% if pickable %}{% translate "Open profile" %}{% else %}{{ customer }}{% endif %}</a></dd></div>
+        {% if perms.customers.view_customer %}{% if customer.primary_phone %}<div><dt>{% translate "Phone" %}</dt><dd class="mono">{{ customer.primary_phone }}</dd></div>{% endif %}{% if customer.email %}<div><dt>{% translate "Email" %}</dt><dd>{{ customer.email }}</dd></div>{% endif %}{% endif %}
+        {% if owes %}<div><dt>{% translate "Already owes" %}</dt><dd class="inv-bill__owes mono">{{ owes|bdt }}</dd></div>{% endif %}
+        {% if credit %}<div><dt>{% translate "Credit held" %}</dt><dd class="inv-bill__credit mono">{{ credit|bdt }}</dd></div>{% endif %}
+        {% endif %}
+        {% if lead %}<div><dt>{% translate "From lead" %}</dt><dd><a href="{% url 'crm:lead-detail' lead.pk %}">{{ lead.get_service_display }}</a></dd></div>{% endif %}
+        <div><dt>{% translate "Sales" %}</dt><dd>{% if invoice %}{{ invoice.owner }}{% else %}{{ request.user }}{% endif %}</dd></div>
+      </dl>
+      <div class="inv-grid inv-bill__dates">
         {% include "includes/form_field.html" with field=header.issue_date %}
         {% include "includes/form_field.html" with field=header.due_date %}
       </div>
@@ -40,25 +52,16 @@
     <section class="card mf-card inv-items" aria-labelledby="items-h">
       <div class="inv-items__head">
         <h2 class="ven-sec__title" id="items-h">{% translate "Items" %}</h2>
-        <span class="ven-hint">{% translate "Pick a saved service to fill in the description, price and vendor." %}</span>
+        <span class="ven-hint">{% translate "Pick a saved service to fill in the description, price and vendor, or type them yourself." %}</span>
       </div>
       {{ formset.management_form }}
       {% for error in formset.non_form_errors %}<div class="alert alert-danger m-3">{{ error }}</div>{% endfor %}
-      <div class="table-responsive">
-        <table class="table inv-table mb-0" data-lines>
-          <thead><tr>
-            <th scope="col">{% translate "Description" %}</th>
-            <th scope="col" class="num">{% translate "Qty" %}</th>
-            <th scope="col" class="num">{% translate "Unit price" %}</th>
-            <th scope="col" class="num">{% translate "Amount" %}</th>
-            <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
-          </tr></thead>
-          {% for lf in formset %}{% include "sales/_line_form.html" %}{% endfor %}
-        </table>
+      <div class="inv-lines" data-lines>
+        {% for lf in formset %}{% include "sales/_line_form.html" %}{% endfor %}
       </div>
       <template data-line-template>{% with lf=formset.empty_form %}{% include "sales/_line_form.html" %}{% endwith %}</template>
       <div class="inv-items__foot">
-        <button type="button" class="inv-add" data-add-line hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add item" %}</button>
+        <button type="button" class="inv-add" data-add-line hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add another item" %}</button>
         <noscript><p class="small mb-0">{% translate "To add more services without JavaScript, save as draft and edit it." %}</p></noscript>
       </div>
     </section>

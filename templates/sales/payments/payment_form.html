@@ -1,104 +1,104 @@
 {% extends "base.html" %}
-{% load i18n money static core_tags %}
+{% load i18n money static %}
 {% block title %}{% translate "Record payment" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Section titles, hints and the action bar as on the invoice form (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Record payment" %}{% endblock %}
+{% block page_meta %}{{ customer }}{% endblock %}
 {% block content %}
-<form method="post" id="pay-form" class="mf-stack" data-module="invoice" data-mode="payment" data-duplicate-url="{% url 'sales:api-payment-duplicate' %}">
+<form method="post" id="pay-form" class="inv-layout" data-module="invoice" data-mode="payment" data-duplicate-url="{% url 'sales:api-payment-duplicate' %}">
   {% csrf_token %}<input type="hidden" name="customer" value="{{ customer.pk }}">
+  {% if selected_invoice %}<input type="hidden" name="invoice" value="{{ selected_invoice }}">{% endif %}
 
-  <header class="inv-head">
-    <div class="inv-head__who">
-      <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ customer.name|initials }}</span>
-      <div class="inv-head__name">
-        <a class="inv-head__customer" href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a>
-        {% if perms.customers.view_customer and customer.primary_phone %}<span class="inv-head__contact"><span>{{ customer.primary_phone }}</span></span>{% endif %}
+  <div class="inv-layout__main">
+    {% include "includes/form_errors.html" %}
+
+    {# Who is paying and what they owe now. #}
+    <section class="card mf-card inv-sec" aria-labelledby="sec-from"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-from">{% translate "Received from" %}</h2>
+      <dl class="inv-bill__facts">
+        <div><dt>{% translate "Customer" %}</dt><dd><a class="inv-head__customer" href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a></dd></div>
+        {% if perms.customers.view_customer and customer.primary_phone %}<div><dt>{% translate "Phone" %}</dt><dd class="mono">{{ customer.primary_phone }}</dd></div>{% endif %}
+        <div><dt>{% translate "Owes" %}</dt><dd class="inv-bill__owes mono">{{ owed|add:opening_due|bdt }}</dd></div>
+        <div><dt>{% translate "Open invoices" %}</dt><dd class="mono">{{ invoices|length }}</dd></div>
+        {% if credit %}<div><dt>{% translate "Credit held" %}</dt><dd class="inv-bill__credit mono">{{ credit|bdt }}</dd></div>{% endif %}
+      </dl>
+    </div></section>
+
+    <section class="card mf-card inv-sec" aria-labelledby="sec-pay"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-pay">{% translate "Payment" %}</h2>
+      <div class="inv-grid">
+        {% include "includes/form_field.html" with field=form.amount %}
+        {% include "includes/form_field.html" with field=form.received_on %}
       </div>
-    </div>
-    <dl class="inv-head__facts">
-      <div><dt>{% translate "Owes" %}</dt><dd class="pay-owed">{{ owed|add:opening_due|bdt }}</dd></div>
-      <div><dt>{% translate "Open invoices" %}</dt><dd>{{ invoices|length }}</dd></div>
-      <div><dt>{% translate "Credit held" %}</dt><dd class="pay-owed">{{ credit|bdt }}</dd></div>
-    </dl>
-  </header>
-
-  {% include "includes/form_errors.html" %}
-
-  <div class="inv-layout">
-    <div class="inv-layout__main">
-      <section class="card mf-card inv-sec" aria-labelledby="pay-h"><div class="card-body">
-        <h2 class="h6" id="pay-h">{% translate "Payment" %}</h2>
-        <div class="inv-grid">
-          {% include "includes/form_field.html" with field=form.amount %}
-          {% include "includes/form_field.html" with field=form.received_on %}
-        </div>
-        <fieldset class="mf-field{% if form.method.errors %} mf-field--error{% endif %}">
-          <legend class="form-label">{% translate "Method" %} <span class="mf-required" aria-hidden="true">*</span></legend>
-          <div class="inv-methods pay-methods">
-            {% for value, label in form.method.field.choices %}
-            <input type="radio" class="btn-check" name="method" id="pm-{{ value }}" value="{{ value }}"{% if form.method.value == value %} checked{% endif %}>
-            <label class="inv-method" for="pm-{{ value }}">{{ label }}</label>
-            {% endfor %}
-          </div>
-          {% for e in form.method.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
-        </fieldset>
-        <div class="inv-grid">
-          {% include "includes/form_field.html" with field=form.receiving_account %}
-          {% include "includes/form_field.html" with field=form.reference %}
-        </div>
-        <div class="mf-warning-box" data-duplicate-result hidden aria-live="polite"></div>
-        {% if duplicates %}
-        <div class="mf-warning-box" role="alert">
-          <p class="mb-2">{% translate "This reference was already recorded" %}: {% for d in duplicates %}<span class="pay-ref">{{ d.number }}</span> ({{ d.amount|bdt }}, {{ d.date|date:"d M Y" }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
-          {% include "includes/form_field.html" with field=form.confirm_duplicate %}
-        </div>
-        {% endif %}
-      </div></section>
-    </div>
-
-    <aside class="inv-layout__side">
-      <section class="card mf-card" aria-labelledby="apply-h">
-        <div class="card-header mf-card__head">
-          <h2 class="mf-card__title" id="apply-h">{% translate "Apply to" %}</h2>
-          {% if invoices %}<span class="inv-count">{{ invoices|length }}</span>{% endif %}
-        </div>
-        {% if invoices or opening_due %}
-        <ul class="mf-rows" data-allocations>
-          {% for inv in invoices %}
-          <li class="mf-row pay-alloc">
-            <label class="mf-row__main" for="alloc-{{ inv.pk }}">
-              <span class="mf-id">{{ inv.number }}</span>
-              <span class="mf-row__sub">{% blocktranslate with d=inv.balance_due|bdt %}{{ d }} due{% endblocktranslate %}{% if inv.is_overdue %} · <span class="inv-list__late">{% translate "overdue" %}</span>{% endif %}</span>
-            </label>
-            <input class="form-control pay-alloc__input" type="number" min="0" step="0.01" inputmode="decimal" id="alloc-{{ inv.pk }}" name="alloc_{{ inv.pk }}" placeholder="0.00"{% if selected_invoice == inv.pk|stringformat:"s" %} value="{{ inv.balance_due|stringformat:'s' }}"{% endif %}>
-          </li>
+      <fieldset class="mf-field{% if form.method.errors %} mf-field--error{% endif %}">
+        <legend class="form-label">{% translate "Method" %} <span class="mf-required" aria-hidden="true">*</span></legend>
+        <div class="inv-methods pay-methods">
+          {% for value, label in form.method.field.choices %}
+          <input type="radio" class="btn-check" name="method" id="pm-{{ value }}" value="{{ value }}"{% if form.method.value == value %} checked{% endif %}>
+          <label class="inv-method" for="pm-{{ value }}">{{ label }}</label>
           {% endfor %}
-          {% if opening and opening_due %}
-          <li class="mf-row pay-alloc">
-            <label class="mf-row__main" for="alloc-opening">
-              <span class="mf-row__name">{% translate "Opening balance" %}</span>
-              <span class="mf-row__sub">{% blocktranslate with d=opening_due|bdt %}{{ d }} due{% endblocktranslate %}</span>
-            </label>
-            <input class="form-control pay-alloc__input" type="number" min="0" step="0.01" inputmode="decimal" id="alloc-opening" name="alloc_opening" placeholder="0.00">
-          </li>
-          {% endif %}
-        </ul>
-        {% else %}
-        <p class="inv-empty">{% translate "Nothing is owed right now. The whole amount will be kept as customer credit." %}</p>
-        {% endif %}
-        <div class="card-body pay-split">
-          <dl class="inv-sum" aria-live="polite" data-split data-over-label="{% translate 'more than received' %}" hidden>
-            <div class="inv-sum__row"><dt>{% translate "Applied" %}</dt><dd data-applied>—</dd></div>
-            <div class="inv-sum__row"><dt>{% translate "Kept as credit" %}</dt><dd data-left>—</dd></div>
-          </dl>
-          <p class="inv-hint mb-0">{% translate "Anything not applied to an invoice is kept as customer credit." %}</p>
         </div>
-      </section>
-    </aside>
+        {% for e in form.method.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+      </fieldset>
+      <div class="inv-grid">
+        {% include "includes/form_field.html" with field=form.receiving_account %}
+        {% include "includes/form_field.html" with field=form.reference %}
+      </div>
+      <p class="ven-hint mb-0">{% translate "Cash needs no reference. Bank, bKash, Nagad and card payments need the transaction ID, so the same payment is not recorded twice." %}</p>
+      <div class="mf-warning-box" data-duplicate-result hidden aria-live="polite"></div>
+      {% if duplicates %}
+      <div class="mf-warning-box" role="alert">
+        <p class="mb-2">{% translate "This reference was already recorded" %}: {% for d in duplicates %}<span class="pay-ref">{{ d.number }}</span> ({{ d.amount|bdt }}, {{ d.date|date:"d M Y" }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        {% include "includes/form_field.html" with field=form.confirm_duplicate %}
+      </div>
+      {% endif %}
+    </div></section>
   </div>
 
-  <div class="mf-form-foot">
-    <a class="btn btn-outline-secondary" href="{% url 'customers:detail' customer.pk %}">{% translate "Cancel" %}</a>
+  <aside class="inv-layout__side">
+    <section class="card mf-card inv-sec pay-apply" aria-labelledby="apply-h">
+      <div class="card-body pay-apply__head">
+        <h2 class="ven-sec__title" id="apply-h">{% translate "Apply to" %}{% if invoices %} <span class="inv-count">{{ invoices|length }}</span>{% endif %}</h2>
+        <p class="ven-hint mb-0">{% translate "Type how much goes to each invoice. Anything not applied is kept as customer credit." %}</p>
+      </div>
+      {% if alloc_rows or opening_due %}
+      <ul class="mf-rows" data-allocations>
+        {% for r in alloc_rows %}{% with inv=r.invoice %}
+        <li class="mf-row pay-alloc">
+          <label class="mf-row__main" for="alloc-{{ inv.pk }}">
+            <span class="mf-id">{{ inv.number }}</span>
+            <span class="mf-row__sub">{% blocktranslate with d=inv.balance_due|bdt %}{{ d }} due{% endblocktranslate %}{% if inv.is_overdue %} · <span class="inv-list__late">{% translate "overdue" %}</span>{% endif %}</span>
+          </label>
+          <input class="form-control pay-alloc__input" type="number" min="0" step="0.01" inputmode="decimal" id="alloc-{{ inv.pk }}" name="alloc_{{ inv.pk }}" placeholder="0.00"{% if r.value %} value="{{ r.value|stringformat:'s' }}"{% endif %}>
+        </li>
+        {% endwith %}{% endfor %}
+        {% if opening and opening_due %}
+        <li class="mf-row pay-alloc">
+          <label class="mf-row__main" for="alloc-opening">
+            <span class="mf-row__name">{% translate "Opening balance" %}</span>
+            <span class="mf-row__sub">{% blocktranslate with d=opening_due|bdt %}{{ d }} due{% endblocktranslate %}</span>
+          </label>
+          <input class="form-control pay-alloc__input" type="number" min="0" step="0.01" inputmode="decimal" id="alloc-opening" name="alloc_opening" placeholder="0.00"{% if opening_value %} value="{{ opening_value }}"{% endif %}>
+        </li>
+        {% endif %}
+      </ul>
+      {% else %}
+      <p class="inv-empty">{% translate "Nothing is owed right now. The whole amount will be kept as customer credit." %}</p>
+      {% endif %}
+      <div class="card-body pay-split">
+        <dl class="inv-sum" aria-live="polite" data-split data-over-label="{% translate 'more than received' %}" hidden>
+          <div class="inv-sum__row"><dt>{% translate "Applied" %}</dt><dd data-applied>—</dd></div>
+          <div class="inv-sum__row"><dt>{% translate "Kept as credit" %}</dt><dd data-left>—</dd></div>
+        </dl>
+        {% if alloc_rows|length == 1 and not opening_due %}<p class="ven-hint mb-0">{% translate "Left empty, the payment goes to this invoice, up to what is due." %}</p>{% endif %}
+      </div>
+    </section>
+  </aside>
+
+  {# The one place to save: on a phone it stays at the bottom of the screen. #}
+  <div class="ven-actions inv-actions">
+    <a class="btn btn-outline-secondary" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
     <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save payment" %}</button>
   </div>
 </form>

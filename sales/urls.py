@@ -18,6 +18,11 @@ urlpatterns = [
         views_settings.ServiceUpdateView.as_view(),
         name="service-edit",
     ),
+    path(
+        "settings/services/<int:pk>/delete/",
+        views_settings.ServiceDeleteView.as_view(),
+        name="service-delete",
+    ),
     path("invoices/", views.InvoiceListView.as_view(), name="invoice-list"),
     path("invoices/new/", views.InvoiceFormView.as_view(), name="invoice-new"),
     path("invoices/<uuid:pk>/", views.InvoiceDetailView.as_view(), name="invoice-detail"),

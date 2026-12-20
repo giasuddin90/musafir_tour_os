@@ -2,10 +2,10 @@
 {% load i18n %}
 {% block title %}{% if is_new %}{% translate "New customer" %}{% else %}{% blocktranslate with name=customer %}Edit {{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
 {% block page_title %}{% if is_new %}{% translate "New customer" %}{% else %}{{ customer }}{% endif %}{% endblock %}
-{% block page_meta %}{% if not is_new %}{% translate "Edit details" %}{% endif %}{% endblock %}
+{% block page_meta %}{% if not is_new %}{% translate "Edit details" %}{% elif for_invoice %}{% translate "For a new invoice" %}{% endif %}{% endblock %}
 {% block content %}
 <form method="post" class="mf-form-stack" data-module="search" data-duplicate-url="{% url 'customers:api-duplicate-check' %}">
-  {% csrf_token %}
+  {% csrf_token %}{% if for_invoice %}<input type="hidden" name="then" value="invoice">{% endif %}
   {% include "includes/form_errors.html" %}
   {% include "includes/form_error_summary.html" %}
   {% if matches %}
@@ -80,8 +80,8 @@
   {% endif %}
 
   <div class="mf-form-foot mf-form-foot--sticky">
-    <a class="btn btn-outline-secondary" href="{% if customer %}{% url 'customers:detail' customer.pk %}{% else %}{% url 'customers:list' %}{% endif %}">{% translate "Cancel" %}</a>
-    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if is_new %}{% translate "Add customer" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
+    <a class="btn btn-outline-secondary" href="{% if customer %}{% url 'customers:detail' customer.pk %}{% elif for_invoice %}{% url 'sales:invoice-new' %}{% else %}{% url 'customers:list' %}{% endif %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if for_invoice %}{% translate "Add and continue to invoice" %}{% elif is_new %}{% translate "Add customer" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
   </div>
 </form>
 {% endblock %}

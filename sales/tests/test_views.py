@@ -273,23 +273,6 @@ def test_out_of_scope_invoice_404(client, make_user, customer, seller):
     assert client.get("/invoices/").status_code == 200
 
 
-def test_new_invoice_without_customer_shows_bill_to_step(client, seller, customer):
-    """Prototype flow: New invoice opens on a "Bill to" customer picker."""
-    client.force_login(seller)
-    resp = client.get("/invoices/new/")
-    assert resp.status_code == 200
-    assert b"Bill to" in resp.content
-    assert f"?customer={customer.pk}".encode() in resp.content
-
-
-def test_bill_to_search_filters_customers(client, seller, customer):
-    client.force_login(seller)
-    hit = client.get("/invoices/new/", {"q": customer.name[:4]})
-    assert f"?customer={customer.pk}".encode() in hit.content
-    miss = client.get("/invoices/new/", {"q": "zzzz-no-such-customer"})
-    assert f"?customer={customer.pk}".encode() not in miss.content
-
-
 def test_invoice_list_has_new_invoice_button(client, seller):
     client.force_login(seller)
     resp = client.get("/invoices/")
@@ -297,11 +280,11 @@ def test_invoice_list_has_new_invoice_button(client, seller):
 
 
 def test_invoice_screen_follows_prototype_layout(client, seller, customer):
-    """Invoice details, Items, Margin, Summary and payment-method buttons (prototype "New invoice")."""
+    """Bill to, Items, Margin, Summary and payment-method buttons (prototype "New invoice")."""
     client.force_login(seller)
     page = client.get(f"/invoices/new/?customer={customer.pk}").content.decode()
     for heading in (
-        "Invoice details",
+        "Bill to",
         "Items",
         "Margin on this invoice",
         "Summary",
@@ -322,3 +305,53 @@ def test_missing_visa_details_show_beside_the_fields(client, seller, customer):
     assert response.status_code == 200 and not Invoice.objects.exists()
     assert "Enter the country." in html and "Enter the visa type." in html
     assert "visa_type:" not in html and "required for this service" not in html
+
+
+def test_new_invoice_opens_the_form_with_a_customer_dropdown(client, seller, customer):
+    """New invoice goes straight to the form; the customer is picked in a dropdown there."""
+    client.force_login(seller)
+    html = client.get("/invoices/new/").content.decode()
+    assert 'data-module="invoice"' in html
+    assert '<select name="customer"' in html and 'data-module="customer-select"' in html
+    assert f'<option value="{customer.pk}"' in html
+    assert "/api/customers/search/" in html
+
+
+def test_customer_in_the_link_is_preselected(client, seller, customer):
+    client.force_login(seller)
+    html = client.get(f"/invoices/new/?customer={customer.pk}").content.decode()
+    assert f'<option value="{customer.pk}" selected' in html
+    assert "data-bill-facts" in html
+
+
+def test_saving_without_a_customer_says_what_to_do(client, seller, customer):
+    client.force_login(seller)
+    resp = post_invoice(client, customer, "draft", {"customer": ""})
+    assert resp.status_code == 200
+    assert "Choose the customer this invoice is for." in resp.content.decode()
+    assert not Invoice.objects.exists()
+
+
+def test_customer_outside_your_scope_cannot_be_billed(client, make_user, customer):
+    from sales.tests.conftest import SELLER_PERMS
+
+    own = make_user(
+        perms=SELLER_PERMS,
+        levels={Module.SALES: DataLevel.OWN, Module.CUSTOMERS: DataLevel.OWN},
+    )
+    client.force_login(own)
+    assert f'<option value="{customer.pk}"' not in client.get("/invoices/new/").content.decode()
+    resp = post_invoice(client, customer, "draft")
+    assert resp.status_code == 200 and not Invoice.objects.exists()
+
+
+def test_lead_invoice_keeps_its_customer_fixed(client, seller, customer):
+    from crm.models import Lead
+
+    lead = Lead.objects.create(
+        contact_name="Rahim", source_id="PHONE", service="VISA", owner=seller, customer=customer
+    )
+    client.force_login(seller)
+    html = client.get(f"/invoices/new/?lead={lead.pk}").content.decode()
+    assert '<select name="customer"' not in html
+    assert f'<input type="hidden" name="customer" value="{customer.pk}">' in html

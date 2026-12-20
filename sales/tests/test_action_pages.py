@@ -15,14 +15,6 @@ def _primary_count(html):
     return html.count("btn btn-primary") + html.count("btn btn-danger")
 
 
-def test_pick_customer_rows_link_without_a_button_each(client, seller, customer):
-    client.force_login(seller)
-    html = client.get("/invoices/new/").content.decode()
-    assert f'href="/invoices/new/?customer={customer.pk}"' in html
-    assert "Bill to this customer" not in html
-    assert _primary_count(html) <= 1
-
-
 @pytest.mark.parametrize("suffix", ["refund/", "reissue/", "vendor-cost/"])
 def test_line_action_pages_show_the_line_in_context(client, seller, customer, abc, suffix):
     seller.user_permissions.add(
@@ -84,16 +76,6 @@ def test_payment_rows_are_whole_row_links(client, seller, customer, cash):
     for url in (f"/invoices/{inv.pk}/", f"/payments/{payment.pk}/"):
         html = client.get(url).content.decode()
         assert 'class="mf-id inv-pay__no stretched-link"' in html
-
-
-def test_bill_to_picker_uses_filter_bar_and_panel(client, seller, customer):
-    client.force_login(seller)
-    html = client.get("/invoices/new/").content.decode()
-    assert "ven-filterbar" in html and "ven-panel__head" in html
-    assert "Recent customers" in html and "btn-soft-primary" not in html
-    searched = client.get("/invoices/new/", {"q": customer.name[:4]}).content.decode()
-    assert 'class="btn btn-soft-primary" href="/invoices/new/"' in searched
-    assert f"?customer={customer.pk}" in searched
 
 
 def test_cancel_page_uses_form_sections_and_action_bar(client, seller, customer, abc):

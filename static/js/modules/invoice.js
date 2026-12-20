@@ -1,7 +1,7 @@
 // Invoice screen (prototype "New invoice"): item rows added from a <template>, a details row per item
 // showing only its type's fields, defaults from the service list, live totals, margin and balance
 // via invoice-price, and the payment method picker. Payment form: duplicate check.
-import { fetchJSON } from "../utils/api.js";
+import { fetchHTML, fetchJSON } from "../utils/api.js";
 import { debounce, formatBDT } from "../utils/dom.js";
 
 // Record payment: live "applied / kept as credit" split under the invoice list.
@@ -211,7 +211,10 @@ export function init(root) {
     line.addEventListener("change", reprice);
   }
 
-  list.querySelectorAll("[data-line]").forEach((line) => wire(line));
+  // A new item opens with its booking details showing; a saved draft's items start folded.
+  list.querySelectorAll("[data-line]").forEach((line) => {
+    wire(line, { open: !line.querySelector("[name$=-id]")?.value });
+  });
   if (template && total && addButton) {
     addButton.hidden = false;
     addButton.addEventListener("click", () => {
@@ -220,11 +223,44 @@ export function init(root) {
       list.insertAdjacentHTML("beforeend", html);
       total.value = String(index + 1);
       const line = list.lastElementChild;
-      wire(line);
+      wire(line, { open: true });
       renumber();
       line.querySelector("select")?.focus();
     });
   }
+
+  // Another customer picked in the Bill to dropdown: their travellers fill every item's
+  // Travellers list, their balance replaces the facts under the dropdown, totals are recalculated.
+  async function switchCustomer(customerId) {
+    root.dataset.customer = customerId;
+    const url = customerId ? `${window.location.pathname}?customer=${customerId}` : window.location.pathname;
+    window.history.replaceState(null, "", url);
+    let travellers = [];
+    if (customerId && root.dataset.travellersUrl) {
+      try {
+        const data = await fetchJSON(root.dataset.travellersUrl.replace(/[0-9a-f-]{36}/, customerId));
+        travellers = data.travellers;
+      } catch {
+        travellers = [];
+      }
+    }
+    const fill = (select) => select.replaceChildren(...travellers.map((t) => new Option(t.name, t.id)));
+    root.querySelectorAll("select[name$=travellers]").forEach(fill);
+    template?.content.querySelectorAll("select[name$=travellers]").forEach(fill);
+    const facts = root.querySelector("[data-bill-facts]");
+    if (facts) {
+      try {
+        const doc = new DOMParser().parseFromString(await fetchHTML(url), "text/html");
+        const fresh = doc.querySelector("[data-bill-facts]");
+        if (fresh) facts.replaceWith(fresh);
+      } catch {
+        // The facts are a convenience; the invoice still saves without them.
+      }
+    }
+    reprice();
+  }
+  const customerSelect = root.querySelector("select[name=customer]");
+  customerSelect?.addEventListener("change", () => switchCustomer(customerSelect.value));
 
   root.querySelectorAll("[name=pay_method]").forEach((radio) =>
     radio.addEventListener("change", () => {

@@ -531,168 +531,6 @@
   border-bottom: 1px solid var(--mf-border);
 }
 
-.inv-table {
-  min-width: 40rem;
-  --bs-table-bg: transparent;
-}
-
-.inv-table thead th {
-  background: var(--mf-surface-muted);
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0.5625rem 0.75rem;
-  border-bottom: 0;
-  white-space: nowrap;
-}
-
-.inv-table thead th:first-child {
-  padding-left: 1.125rem;
-}
-
-.inv-table .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.inv-item + .inv-item,
-.inv-item {
-  border-top: 1px solid var(--mf-row-line);
-}
-
-.inv-table .inv-item td {
-  border-bottom: 0;
-  vertical-align: top;
-  padding: 0.6875rem 0.75rem;
-}
-
-.inv-table .inv-item__main td:first-child {
-  padding-left: 1.125rem;
-}
-
-.inv-item--error {
-  box-shadow: inset 3px 0 0 var(--mf-danger);
-}
-
-.inv-item__desc {
-  min-width: 16rem;
-}
-
-.inv-item__pick {
-  margin-bottom: var(--mf-space-2);
-}
-
-.inv-item__qty {
-  width: 5rem;
-}
-
-.inv-item__price {
-  width: 10.5rem;
-}
-
-.inv-item__qty .form-control,
-.inv-item__price .form-control {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.inv-item__qty .form-control,
-.inv-item__price .form-control {
-  appearance: textfield;
-  -moz-appearance: textfield;
-  padding-right: var(--mf-space-2);
-}
-
-.inv-item__qty .form-control::-webkit-inner-spin-button,
-.inv-item__price .form-control::-webkit-inner-spin-button {
-  appearance: none;
-  margin: 0;
-}
-
-.inv-item__amount {
-  width: 8.5rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.inv-table .inv-item td.inv-item__amount {
-  padding-top: 1.25rem;
-}
-
-.inv-item__actions {
-  width: 5.5rem;
-  white-space: nowrap;
-  text-align: right;
-}
-
-.inv-icon-btn,
-.inv-remove label {
-  width: 2.25rem;
-  height: 2.25rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--mf-border);
-  border-radius: var(--mf-radius);
-  background: var(--mf-surface);
-  color: var(--mf-ink-2);
-  cursor: pointer;
-}
-
-.inv-icon-btn:hover,
-.inv-remove label:hover {
-  color: var(--mf-ink);
-  background: var(--mf-surface-alt);
-}
-
-.inv-icon-btn[aria-expanded="false"] .bi {
-  transform: rotate(-90deg);
-}
-
-.inv-remove input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.inv-remove input:focus-visible + label {
-  outline: 2px solid var(--mf-accent);
-  outline-offset: 2px;
-}
-
-.inv-remove input:checked + label {
-  color: var(--mf-danger);
-  border-color: var(--mf-danger-line);
-  background: var(--mf-danger-soft);
-}
-
-.inv-item--removed .inv-item__main td:not(.inv-item__actions) {
-  opacity: 0.45;
-  text-decoration: line-through;
-}
-
-.inv-table .inv-item__details > td {
-  background: var(--mf-surface-alt);
-  padding: var(--mf-space-3) 1.125rem var(--mf-space-4);
-}
-
-.inv-item__details[hidden],
-.inv-item [data-detail-for][hidden] {
-  display: none;
-}
-
-.inv-item__details .mf-field {
-  margin-bottom: 0;
-}
-
-.inv-item__profit {
-  color: var(--mf-success);
-  font-weight: 600;
-  padding-bottom: 0.625rem;
-}
-
 .inv-items__foot {
   padding: 0.6875rem 1.125rem;
   border-top: 1px solid var(--mf-border);
@@ -1036,27 +874,6 @@
   font-size: var(--mf-text-xs);
 }
 
-/* The receipt amount: the one figure the page is about. */
-.pay-hero {
-  padding: var(--mf-space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-3);
-}
-
-.pay-hero .mf-stat__label {
-  margin: 0;
-}
-
-.pay-hero__amount {
-  margin: 0;
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-3xl);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: var(--mf-leading-tight);
-}
-
 .pay-methods {
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
 }
@@ -1087,33 +904,58 @@
   gap: var(--mf-space-3);
 }
 
-@media (max-width: 991.98px) {
-  .inv-list--pay tr {
-    grid-template-areas:
-      "no no amt"
-      "cust cust cust"
-      "date method ref";
-  }
-
-  .inv-list--pay .pay-list__date { grid-area: date; }
-
-  .inv-list--pay .pay-list__method { grid-area: method; }
-
-  .inv-list--pay .pay-list__ref { grid-area: ref; }
-
-  .inv-list--pay .pay-list__amount {
-    grid-area: amt;
-    font-weight: 600;
-  }
+/* Payment list: figure cards, filter bar and directory rows come from vendors.css. On a phone a
+   row is a card: receipt and menu, customer and amount, date and reference. */
+.mf-card .mf-table.ven-directory.pay-directory > tbody > tr {
+  grid-template-areas:
+    "date act"
+    "entry amount"
+    "sub status";
 }
 
-@media (min-width: 576px) {
-  .pay-hero {
-    padding: var(--mf-space-5) 1.25rem;
-  }
+.pay-dir__credit {
+  display: block;
+  color: var(--mf-orange-ink);
+  font-size: var(--mf-text-xs);
+  font-weight: 600;
+}
 
-  .pay-hero__amount {
-    font-size: var(--mf-text-4xl);
+.pay-dir__none {
+  color: var(--mf-ink-3);
+}
+
+/* A transaction ID reads as one word in the list; the column takes its width. */
+.pay-directory .pay-ref {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+/* Payment page */
+.pay-method-icon {
+  color: var(--mf-ink-2);
+}
+
+.pay-total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  font-weight: 700;
+}
+
+.pay-total__amount {
+  font-family: var(--mf-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Record payment: the "Apply to" card's title and hint sit above the invoice rows. */
+.pay-apply .pay-apply__head {
+  gap: var(--mf-space-2);
+}
+
+@media (max-width: 575.98px) {
+  /* A phone card leaves out the reference row when there is none. */
+  .mf-card .mf-table.pay-directory > tbody > tr > td.pay-c-ref:has(.pay-dir__none) {
+    display: none;
   }
 }
 
@@ -1216,94 +1058,318 @@
   font-weight: 500;
 }
 
-/* Item rows: a grid instead of a wide table, so nothing scrolls or clips in the narrow main column. */
-.inv-items .table-responsive {
-  overflow: visible;
+/* Bill to: the customer dropdown, what that customer owes already, and the invoice dates. */
+.inv-bill__owes {
+  color: var(--mf-warning);
+  font-weight: 600;
 }
 
-.inv-table {
-  min-width: 0;
+.inv-bill__credit {
+  color: var(--mf-success);
+  font-weight: 600;
 }
 
-.inv-table thead {
+.inv-bill__facts .inv-head__customer {
+  font-size: inherit;
+  font-weight: 500;
+}
+
+/* customer-select: the search box over the hidden <select>, with its list floating below. */
+.inv-combo {
+  position: relative;
+}
+
+.inv-combo__list {
+  position: absolute;
+  inset: calc(100% + var(--mf-space-1)) 0 auto;
+  z-index: var(--mf-z-sticky);
+  max-height: 20rem;
+  margin: 0;
+  padding: var(--mf-space-1);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius-md);
+  box-shadow: var(--mf-shadow-pop);
+}
+
+.inv-combo__list[hidden] {
   display: none;
 }
 
-.inv-table,
-.inv-table .inv-item,
-.inv-table .inv-item > tr,
-.inv-table .inv-item td {
-  display: block;
-}
-
-.inv-table .inv-item > tr.inv-item__main {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas:
-    "desc desc desc"
-    "qty price amount"
-    "actions actions actions";
-  gap: var(--mf-space-2) var(--mf-space-3);
-  padding: var(--mf-space-3) 1.125rem;
-}
-
-.inv-table .inv-item .inv-item__main > td {
-  padding: 0;
-  width: auto;
-  min-width: 0;
-}
-
-.inv-table .inv-item__main > td.inv-item__desc { grid-area: desc; }
-.inv-table .inv-item__main > td.inv-item__qty { grid-area: qty; }
-.inv-table .inv-item__main > td.inv-item__price { grid-area: price; }
-.inv-table .inv-item__main > td.inv-item__amount { grid-area: amount; padding-top: 0; }
-
-.inv-table .inv-item__main > td.inv-item__actions {
-  grid-area: actions;
+.inv-combo__option {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--mf-space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mf-space-3);
+  min-height: var(--mf-control-height);
+  padding: var(--mf-space-2) var(--mf-space-3);
+  border-radius: var(--mf-radius);
+  cursor: pointer;
 }
 
-.inv-table .inv-item__main > td[data-label]::before {
-  content: attr(data-label);
-  display: block;
-  margin-bottom: var(--mf-space-1);
-  color: var(--mf-ink-3);
-  font-family: var(--mf-font);
+.inv-combo__option[aria-selected="true"] {
+  background: var(--mf-accent-soft);
+}
+
+.inv-combo__name {
+  font-weight: 600;
+}
+
+.inv-combo__sub {
+  color: var(--mf-ink-2);
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+}
+
+.inv-combo__group,
+.inv-combo__status {
+  padding: var(--mf-space-2) var(--mf-space-3) var(--mf-space-1);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+}
+
+.inv-combo__group {
   font-size: var(--mf-text-2xs);
   font-weight: 600;
   letter-spacing: 0.06em;
-  text-align: left;
   text-transform: uppercase;
 }
 
-.inv-table .inv-item__amount [data-line-total] {
+.inv-combo__option--new {
+  align-items: center;
+  margin-top: var(--mf-space-1);
+  color: var(--mf-accent-ink);
+  font-weight: 600;
+  border-top: 1px solid var(--mf-row-line);
+  border-radius: 0 0 var(--mf-radius) var(--mf-radius);
+}
+
+.inv-bill__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mf-space-2) var(--mf-space-5);
+  margin: 0;
+}
+
+.inv-bill__facts dt {
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inv-bill__facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* Items: one block per item, fields in a grid with visible labels. */
+.inv-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  padding: var(--mf-space-4) 1.125rem;
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.inv-item:first-child {
+  border-top: 0;
+}
+
+.inv-item--error {
+  box-shadow: inset 3px 0 0 var(--mf-danger);
+}
+
+.inv-item .mf-field {
+  margin-bottom: 0;
+}
+
+.inv-item__top {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  min-height: var(--mf-control-height);
-  font-family: var(--mf-font-mono);
+  gap: var(--mf-space-3);
 }
 
-.inv-icon-btn,
-.inv-remove label,
-.inv-add {
+.inv-item__no {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inv-item__amount {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-md);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inv-item__grid {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  grid-template-areas:
+    "type type"
+    "pick pick"
+    "desc desc"
+    "qty price"
+    "disc disc"
+    "vendor vendor"
+    "cost cost";
+  gap: var(--mf-space-3);
+}
+
+.inv-item__type { grid-area: type; }
+.inv-item__pick { grid-area: pick; }
+.inv-item__desc { grid-area: desc; }
+.inv-item__qty { grid-area: qty; }
+.inv-item__price { grid-area: price; }
+.inv-item__disc { grid-area: disc; }
+.inv-item__vendor { grid-area: vendor; }
+.inv-item__cost { grid-area: cost; }
+
+@media (min-width: 576px) {
+  .inv-item__grid {
+    grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "type type pick"
+      "desc desc desc"
+      "qty price disc"
+      "vendor vendor cost";
+  }
+
+  .inv-item__vendor--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.inv-item__qty .form-control,
+.inv-item__price .form-control,
+.inv-item__disc .form-control,
+.inv-item__cost .form-control {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  text-align: right;
+  font-family: var(--mf-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-item__qty .form-control::-webkit-inner-spin-button,
+.inv-item__price .form-control::-webkit-inner-spin-button,
+.inv-item__disc .form-control::-webkit-inner-spin-button,
+.inv-item__cost .form-control::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.inv-item__toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0 var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  padding: 0;
+  color: var(--mf-accent-ink);
+  font-size: var(--mf-text-sm);
+  font-weight: 600;
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+.inv-item__toggle[hidden] {
+  display: none;
+}
+
+.inv-item__toggle .bi {
+  transition: transform var(--mf-duration-fast) var(--mf-ease);
+}
+
+.inv-item__toggle[aria-expanded="false"] .bi {
+  transform: rotate(-90deg);
+}
+
+.inv-item__toggle-hint {
+  color: var(--mf-ink-2);
+  font-weight: 400;
+}
+
+.inv-item__details {
+  padding: var(--mf-space-3);
+  background: var(--mf-surface-alt);
+  border: 1px solid var(--mf-row-line);
+  border-radius: var(--mf-radius);
+}
+
+.inv-item__details[hidden],
+.inv-item [data-detail-for][hidden] {
+  display: none;
+}
+
+.inv-item__profit {
+  color: var(--mf-success);
+  font-weight: 600;
+}
+
+.inv-item__profit:empty {
+  display: none;
+}
+
+.inv-remove label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: var(--mf-control-height);
   height: var(--mf-control-height);
+  color: var(--mf-ink-2);
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-border);
+  border-radius: var(--mf-radius);
+  cursor: pointer;
 }
 
-@media (min-width: 768px) {
-  .inv-table .inv-item > tr.inv-item__main {
-    grid-template-columns: 5rem minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-areas:
-      "desc desc desc desc"
-      "qty price amount actions";
-  }
+.inv-remove label:hover {
+  color: var(--mf-ink);
+  background: var(--mf-surface-alt);
+}
 
-  .inv-table .inv-item__main > td.inv-item__actions {
-    align-self: end;
-  }
+.inv-remove input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inv-remove input:focus-visible + label {
+  outline: 2px solid var(--mf-accent);
+  outline-offset: 2px;
+}
+
+.inv-remove input:checked + label {
+  color: var(--mf-danger);
+  border-color: var(--mf-danger-line);
+  background: var(--mf-danger-soft);
+}
+
+.inv-item--removed .inv-item__grid,
+.inv-item--removed .inv-item__details,
+.inv-item--removed .inv-item__toggle,
+.inv-item--removed .inv-item__amount {
+  opacity: 0.45;
+}
+
+.inv-item--removed .inv-item__amount {
+  text-decoration: line-through;
+}
+
+.inv-add {
+  width: 100%;
+  height: var(--mf-control-height);
 }
 
 /* ---------- Action pages (refund, reissue, cancel, vendor cost) ---------- */
@@ -1364,27 +1430,6 @@
 
 .rf-line .mf-field {
   margin-bottom: 0;
-}
-
-/* Pick customer: the whole row is the link. */
-.inv-pick__row {
-  position: relative;
-  align-items: center;
-  min-height: 3.5rem;
-}
-
-.inv-pick__row:hover {
-  background: var(--mf-surface-alt);
-}
-
-.inv-pick__row .mf-row__name {
-  color: var(--mf-ink);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.inv-pick__go {
-  color: var(--mf-ink-3);
 }
 
 /* ---------- Bookings on the customer profile ---------- */

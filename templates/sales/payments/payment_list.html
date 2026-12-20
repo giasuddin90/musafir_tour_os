@@ -1,78 +1,142 @@
 {% extends "base.html" %}
 {% load i18n money static %}
 {% block title %}{% translate "Payments" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Figure cards, filter bar and directory rows as on the invoice list (vendors.css); invoice.css adds the payment columns. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Payments received" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=page_obj.paginator.count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}{% endblock %}
 {% block content %}
+{% url 'sales:payment-list' as list_url %}
+{% with t=today|date:'Y-m-d' %}
 <div class="mf-stack">
+  {# Each card shows the payments of its days; a second click on the card that is on shows every payment again. #}
+  <nav class="ven-kpis" aria-label="{% translate 'Payments at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent" data-kpi="today" href="{% if range_on == 'today' %}{{ list_url }}{% else %}?date_from={{ t }}&amp;date_to={{ t }}{% endif %}"{% if range_on == 'today' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-coin"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Received today" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ summary.today|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=summary.today_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--success" data-kpi="week" href="{% if range_on == 'week' %}{{ list_url }}{% else %}?date_from={{ week_start|date:'Y-m-d' }}&amp;date_to={{ t }}{% endif %}"{% if range_on == 'week' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-week"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Last 7 days" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ summary.week|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=summary.week_count %}{{ n }} payment, including today{% plural %}{{ n }} payments, including today{% endblocktranslate %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--info" data-kpi="month" href="{% if range_on == 'month' %}{{ list_url }}{% else %}?date_from={{ month_start|date:'Y-m-d' }}&amp;date_to={{ t }}{% endif %}"{% if range_on == 'month' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar3"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% blocktranslate with m=today|date:"F" %}Received in {{ m }}{% endblocktranslate %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ summary.month|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=summary.month_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+      </span>
+    </a>
+  </nav>
 
-  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Received today" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.today|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=summary.today_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
-    </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Last 7 days" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.week|bdt }}</span>
-      <span class="mf-summary__note">{% translate "Including today" %}</span>
-    </div>
-    <div class="mf-stat mf-summary__item mf-summary__item--wide">
-      <span class="mf-stat__label">{% now "F" as month %}{% blocktranslate %}Received in {{ month }}{% endblocktranslate %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.month|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=summary.month_count %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
-    </div>
-  </section>
-
-  <div class="mf-toolbar">
-    {% with m=request.GET.method %}
-    <nav class="mf-tabs" aria-label="{% translate 'Payment method' %}">
-      <div class="mf-seg">
-        <a class="mf-seg__item" href="{% querystring method=None page=None %}"{% if not m %} aria-current="page"{% endif %}>{% translate "All" %}</a>
-        {% for value, label in methods %}<a class="mf-seg__item" href="{% querystring method=value page=None %}"{% if m == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
-      </div>
-    </nav>
-    <form class="mf-filter" method="get" role="search">
-      {% if m %}<input type="hidden" name="method" value="{{ m }}">{% endif %}
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter payments' %}">
+    <div class="mf-filter ven-panel__filters inv-filters">
       <div class="mf-search mf-filter__search">
-        <label class="visually-hidden" for="q">{% translate "Receipt, customer or reference" %}</label>
+        <label class="visually-hidden" for="f-q">{% translate "Search by receipt, customer or reference" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
-        <input class="form-control" type="search" id="q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Receipt, customer or reference' %}">
+        <input class="form-control" type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Receipt, customer or reference' %}">
       </div>
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-      {% if filtered %}<a class="btn btn-soft-primary" href="{% url 'sales:payment-list' %}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
-    </form>
-    {% endwith %}
-  </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="f-method">{% translate "Method" %}</label>
+        <select class="form-select" id="f-method" name="method"><option value="">{% translate "Any method" %}</option>{% for v, l in methods %}<option value="{{ v }}"{% if request.GET.method == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="f-account">{% translate "Received into" %}</label>
+        <select class="form-select" id="f-account" name="account"><option value="">{% translate "Any account" %}</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if request.GET.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+      </div>
+      <div class="mf-field inv-filter__date">
+        <label class="visually-hidden" for="f-from">{% translate "Received from" %}</label>
+        <input class="form-control" type="date" id="f-from" name="date_from" value="{{ request.GET.date_from }}" title="{% translate 'Received from' %}" placeholder="{% translate 'Received from' %}">
+      </div>
+      <div class="mf-field inv-filter__date">
+        <label class="visually-hidden" for="f-to">{% translate "Received to" %}</label>
+        <input class="form-control" type="date" id="f-to" name="date_to" value="{{ request.GET.date_to }}" title="{% translate 'Received to' %}" placeholder="{% translate 'Received to' %}">
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
+    </div>
+  </form>
 
-  {% if page_obj %}
-  <div class="table-responsive mf-table-wrap">
-    <table class="table mf-table table-hover align-middle mb-0 inv-list inv-list--pay">
-      <caption class="visually-hidden">{% translate "Payments received" %}</caption>
-      <thead><tr><th scope="col">{% translate "Receipt" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Method" %}</th><th scope="col">{% translate "Reference" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
-      <tbody>
-      {% for p in page_obj %}
-        <tr>
-          <td class="inv-list__no"><a class="mf-id stretched-link" href="{% url 'sales:payment-detail' p.pk %}">{{ p.number }}</a></td>
-          <td class="inv-list__cust"><span class="inv-list__name">{{ p.customer }}</span>{% if p.receiving_account %}<span class="inv-list__sub">{{ p.receiving_account }}</span>{% endif %}</td>
-          <td class="pay-list__date text-nowrap" data-label="{% translate 'Date' %}">{{ p.received_on|date:"d M Y" }}</td>
-          <td class="pay-list__method" data-label="{% translate 'Method' %}"><span class="mf-chip">{{ p.get_method_display }}</span></td>
-          <td class="pay-list__ref" data-label="{% translate 'Reference' %}">{% if p.reference %}<span class="pay-ref">{{ p.reference }}</span>{% else %}<span class="inv-list__zero">—</span>{% endif %}</td>
-          <td class="num pay-list__amount">{{ p.amount|bdt }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% include "includes/pagination.html" %}
-  {% else %}
-  <div class="mf-table-wrap">
-    {% if filtered %}
-      {% include "includes/empty_state.html" with icon="search" text=_("No payments match. Try another receipt number, customer or reference, or clear the search.") %}
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="payments-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="payments-h">{% translate "Customer payments" %}</h2>
+        <p class="ven-panel__sub">{% translate "Money received from customers, the invoices it paid and what was kept as credit" %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=page_obj.paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
+    {% if rows %}
+    <div class="table-responsive mf-table-wrap ven-directory-wrap">
+      <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links pay-directory">
+        <caption class="visually-hidden">{% translate "Payments, newest first, with the customer, date received, reference and amount." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Receipt" %}</th>
+          <th scope="col">{% translate "Customer" %}</th>
+          <th scope="col">{% translate "Received" %}</th>
+          <th scope="col">{% translate "Reference" %}</th>
+          <th scope="col" class="num">{% translate "Amount" %}</th>
+          <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+        </tr></thead>
+        <tbody data-module="row-link">
+          {% for row in rows %}{% with p=row.payment %}{% url 'sales:payment-detail' p.pk as pay_url %}
+          <tr data-href="{{ pay_url }}">
+            <td class="ven-c-date"><div class="ven-who">
+              <span class="ven-who__icon" aria-hidden="true"><i class="bi bi-{{ row.icon }}"></i></span>
+              <span class="ven-entry">
+                <span class="ven-name"><a class="ven-entry__main ven-ref" href="{{ pay_url }}">{{ p.number }}</a></span>
+                <span class="ven-entry__kind">{{ p.get_method_display }}{% if p.receiving_account %} · {{ p.receiving_account }}{% endif %}</span>
+              </span>
+            </div></td>
+            <td class="ven-c-entry"><div class="ven-entry">
+              <span class="inv-dir__customer">{{ p.customer }}</span>
+              {% if perms.customers.view_customer and p.customer.primary_phone %}<span class="ven-entry__kind ven-ref inv-dir__phone">{{ p.customer.primary_phone }}</span>{% endif %}
+            </div></td>
+            <td class="ven-c-sub"><span class="ven-cell-label">{% translate "Received" %}</span><span class="ven-date">{{ p.received_on|date:"d M Y" }}</span></td>
+            <td class="ven-c-status pay-c-ref">{% if p.reference %}<span class="pay-ref">{{ p.reference }}</span>{% else %}<span class="pay-dir__none">—</span>{% endif %}</td>
+            <td class="num ven-amount ven-c-amount"><span class="ven-cell-label">{% translate "Amount" %}</span>{{ p.amount|bdt }}
+              {% if p.method == "CUSTOMER_CREDIT" %}<span class="inv-dir__of">{% translate "Paid from credit" %}</span>
+              {% elif row.invoices|length == 1 %}<span class="inv-dir__of">{% blocktranslate with n=row.invoices.0.number %}To {{ n }}{% endblocktranslate %}</span>
+              {% elif row.invoices %}<span class="inv-dir__of">{% blocktranslate count n=row.invoices|length %}To {{ n }} invoice{% plural %}To {{ n }} invoices{% endblocktranslate %}</span>
+              {% elif row.opening %}<span class="inv-dir__of">{% translate "To opening balance" %}</span>{% endif %}
+              {% if row.unapplied %}<span class="pay-dir__credit">{% blocktranslate with a=row.unapplied|bdt %}{{ a }} kept as credit{% endblocktranslate %}</span>{% endif %}
+            </td>
+            <td class="text-end ven-c-act">
+              <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=p.number %}Actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                <div class="mf-menu__list">
+                  <a class="mf-menu__item" href="{{ pay_url }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open receipt" %}</a>
+                  <a class="mf-menu__item" href="{% url 'sales:receipt-print' p.pk %}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print receipt" %}</a>
+                  {% if row.invoices|length == 1 %}<a class="mf-menu__item" href="{% url 'sales:invoice-detail' row.invoices.0.pk %}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Open invoice" %}</a>{% endif %}
+                  {% if perms.customers.view_customer %}<a class="mf-menu__item" href="{% url 'customers:detail' p.customer_id %}"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Open customer" %}</a>{% endif %}
+                </div>
+              </details>
+            </td>
+          </tr>
+          {% endwith %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer ven-foot ven-list-foot">
+      <span class="ven-meta">{% blocktranslate count n=page_obj.paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} payment{% plural %}Showing {{ a }}–{{ b }} of {{ n }} payments{% endblocktranslate %}</span>
+      {% include "includes/pagination.html" %}
+    </div>
+    {% elif filtered %}
+    {% translate "No payments match these filters. Change them or clear them all above." as empty_text %}
+    {% include "includes/empty_state.html" with icon="search" text=empty_text %}
     {% else %}
-      {% include "includes/empty_state.html" with icon="cash-coin" text=_("No payments recorded yet. Record one from an invoice with a balance due.") %}
+    {% translate "No payments recorded yet. Record one from an invoice with a balance due." as empty_text %}
+    {% include "includes/empty_state.html" with icon="cash-coin" text=empty_text %}
     {% endif %}
-  </div>
-  {% endif %}
+  </section>
 </div>
+{% endwith %}
 {% endblock %}

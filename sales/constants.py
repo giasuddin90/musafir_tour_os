@@ -70,4 +70,15 @@ class CustomerPaymentMethod(models.TextChoices):
     CUSTOMER_CREDIT = "CUSTOMER_CREDIT", _("Customer credit")
 
 
+# Bootstrap Icons for each way a customer pays (payment list and receipt tiles).
+CUSTOMER_METHOD_ICONS: dict[str, str] = {
+    CustomerPaymentMethod.CASH: "cash-stack",
+    CustomerPaymentMethod.BANK_TRANSFER: "bank",
+    CustomerPaymentMethod.BKASH: "phone",
+    CustomerPaymentMethod.NAGAD: "phone",
+    CustomerPaymentMethod.CARD: "credit-card",
+    CustomerPaymentMethod.CUSTOMER_CREDIT: "wallet2",
+}
+
+
 REFERENCE_REQUIRED = {"BANK_TRANSFER", "BKASH", "NAGAD", "CARD"}

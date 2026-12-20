@@ -18,6 +18,7 @@ const KNOWN_MODULES = new Set([
   "role-matrix",
   "lead-split",
   "customer-split",
+  "customer-select",
   "followup-when",
   "show-more",
   "option-filter",

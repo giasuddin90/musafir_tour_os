@@ -1,46 +1,86 @@
 {% extends "base.html" %}
-{% load i18n money static core_tags %}
+{% load i18n money static %}
 {% block title %}{{ payment.number }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Details, history and figure cards as on the invoice page (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}<span class="inv-docno">{{ payment.number }}</span>{% endblock %}
-{% block page_meta %}{% translate "Receipt" %}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'sales:receipt-print' payment.pk %}" aria-label="{% translate 'Print' %}"><i class="bi bi-printer" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Print" %}</span></a>{% endblock %}
+{% block page_meta %}{% translate "Receipt" %} · {{ payment.customer }}{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary" href="{% url 'sales:receipt-print' payment.pk %}" aria-label="{% translate 'Print' %}"><i class="bi bi-printer" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Print" %}</span></a>
+{% endblock %}
 {% block content %}
 <div class="mf-stack">
 
-  <header class="inv-head">
-    <div class="inv-head__who">
-      <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ payment.customer.name|initials }}</span>
-      <div class="inv-head__name">
-        <a class="inv-head__customer" href="{% url 'customers:detail' payment.customer.pk %}">{{ payment.customer }}</a>
-        {% if perms.customers.view_customer %}<span class="inv-head__contact">{% if payment.customer.primary_phone %}<span>{{ payment.customer.primary_phone }}</span>{% endif %}{% if payment.customer.email %}<span>{{ payment.customer.email }}</span>{% endif %}</span>{% endif %}
+  {# Who paid, how and when beside what happened to the receipt; where the money went follows below. #}
+  <div class="ven-profile">
+    <section class="card mf-card ven-card" aria-labelledby="details-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{% translate "Payment details" %}</h2></div>
+      <div class="card-body ven-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
+          <div class="ven-facts__full"><dt>{% translate "Customer" %}</dt><dd><a href="{% url 'customers:detail' payment.customer.pk %}">{{ payment.customer }}</a>{% if perms.customers.view_customer %}{% if payment.customer.primary_phone or payment.customer.email %}<span class="inv-facts__sub">{% if payment.customer.primary_phone %}<span class="ven-facts__mono">{{ payment.customer.primary_phone }}</span>{% endif %}{% if payment.customer.email %}<span>{{ payment.customer.email }}</span>{% endif %}</span>{% endif %}{% endif %}</dd></div>
+          <div><dt>{% translate "Method" %}</dt><dd><i class="bi bi-{{ icon }} pay-method-icon" aria-hidden="true"></i> {{ payment.get_method_display }}</dd></div>
+          <div><dt>{% translate "Received into" %}</dt><dd>{% if payment.receiving_account %}{{ payment.receiving_account }}{% else %}<span class="ven-missing">{% translate "Credit already held" %}</span>{% endif %}</dd></div>
+          <div class="ven-facts__full"><dt>{% translate "Reference" %}</dt><dd>{% if payment.reference %}<span class="pay-ref">{{ payment.reference }}</span>{% else %}<span class="ven-missing">{% translate "No reference" %}</span>{% endif %}</dd></div>
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt>{% translate "Received" %}</dt><dd class="ven-facts__mono">{{ payment.received_on|date:"d M Y" }}</dd></div>
+          <div><dt>{% translate "Received by" %}</dt><dd>{{ payment.received_by }}</dd></div>
+          <div><dt>{% translate "Receipt link" %}</dt><dd>{% if payment.share_token_issued_at %}{% blocktranslate with d=payment.share_token_issued_at|date:"d M Y" %}Sent {{ d }}{% endblocktranslate %}{% else %}<span class="ven-missing">{% translate "Not sent yet" %}</span>{% endif %}</dd></div>
+        </dl>
       </div>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=payment.created_at|date:"d M Y, H:i" %}Recorded {{ a }}{% endblocktranslate %}</div>
+    </section>
+
+    {# From 992px exactly as tall as the details card: a long history scrolls inside. #}
+    <section class="card mf-card ven-card inv-history" aria-labelledby="history-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="history-h">{% translate "History" %}</h2></div>
+      <div class="card-body inv-history__body" tabindex="0" role="region" aria-labelledby="history-h">{% include "includes/history_timeline.html" with entries=history %}</div>
+    </section>
+  </div>
+
+  {# Received, applied to invoices and kept as credit. #}
+  <section class="ven-kpis" aria-label="{% translate 'Payment at a glance' %}">
+    <div class="ven-kpi ven-kpi--info" data-kpi="amount">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% if payment.method == "CUSTOMER_CREDIT" %}{% translate "Paid from credit" %}{% else %}{% translate "Amount received" %}{% endif %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ payment.amount|bdt }}</span>
+        <span class="ven-kpi__note">{{ payment.received_on|date:"d M Y" }} · {{ payment.get_method_display }}</span>
+      </span>
     </div>
-    <dl class="inv-head__facts">
-      <div><dt>{% translate "Received" %}</dt><dd>{{ payment.received_on|date:"d M Y" }}</dd></div>
-      <div><dt>{% translate "By" %}</dt><dd>{{ payment.received_by }}</dd></div>
-    </dl>
-  </header>
+    <div class="ven-kpi ven-kpi--success" data-kpi="applied">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Applied" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ applied|bdt }}</span>
+        <span class="ven-kpi__note">{% if invoices %}{% blocktranslate count n=invoices|length %}To {{ n }} invoice{% plural %}To {{ n }} invoices{% endblocktranslate %}{% if opening %} · {% translate "opening balance" %}{% endif %}{% elif opening %}{% translate "To the opening balance" %}{% else %}{% translate "Not applied to an invoice" %}{% endif %}</span>
+      </span>
+    </div>
+    <div class="ven-kpi {% if unapplied %}ven-kpi--accent{% else %}ven-kpi--neutral{% endif %}" data-kpi="credit">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Kept as credit" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ unapplied|bdt }}</span>
+        <span class="ven-kpi__note">{% if unapplied %}{% translate "Can be used on a later invoice" %}{% else %}{% translate "Nothing kept as credit" %}{% endif %}</span>
+      </span>
+    </div>
+  </section>
 
   <div class="inv-layout">
     <div class="inv-layout__main">
-      <section class="card mf-card pay-hero" aria-labelledby="amt-h">
-        <p class="mf-stat__label" id="amt-h">{% translate "Amount received" %}</p>
-        <p class="pay-hero__amount">{{ payment.amount|bdt }}</p>
-        <dl class="inv-line__facts">
-          <div><dt>{% translate "Method" %}</dt><dd>{{ payment.get_method_display }}</dd></div>
-          <div><dt>{% translate "Received into" %}</dt><dd>{{ payment.receiving_account|default:"—" }}</dd></div>
-          <div><dt>{% translate "Reference" %}</dt><dd>{% if payment.reference %}<span class="pay-ref">{{ payment.reference }}</span>{% else %}—{% endif %}</dd></div>
-        </dl>
-      </section>
-
-      <section class="card mf-card" aria-labelledby="alloc-h">
-        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="alloc-h">{% translate "Applied to" %}</h2></div>
+      <section class="card mf-card ven-card ven-panel" aria-labelledby="alloc-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-diagram-2"></i></span>
+          <div class="ven-panel__title">
+            <h2 class="mf-card__title" id="alloc-h">{% translate "Applied to" %}</h2>
+            <p class="ven-panel__sub">{% translate "Where this payment went: invoices, the opening balance and customer credit" %}</p>
+          </div>
+        </div>
         <ul class="mf-rows">
           {% for a in allocations %}
           <li class="mf-row inv-pay">
             <span class="mf-row__main">
-              {% if a.invoice %}<a class="mf-id inv-pay__no stretched-link" href="{% url 'sales:invoice-detail' a.invoice.pk %}">{{ a.invoice.number }}</a><span class="mf-row__sub">{% translate "Invoice" %}</span>{% else %}<span class="mf-row__name">{% translate "Opening balance" %}</span><span class="mf-row__sub">{% translate "Owed before this system" %}</span>{% endif %}
+              {% if a.invoice %}<a class="mf-id inv-pay__no stretched-link" href="{% url 'sales:invoice-detail' a.invoice.pk %}">{{ a.invoice.number }}</a><span class="mf-row__sub">{% blocktranslate with d=a.invoice.issue_date|date:"d M Y" %}Invoice issued {{ d }}{% endblocktranslate %}</span>{% else %}<span class="mf-row__name">{% translate "Opening balance" %}</span><span class="mf-row__sub">{% translate "Owed before this system" %}</span>{% endif %}
             </span>
             <span class="inv-pay__amount">{{ a.amount|bdt }}</span>
           </li>
@@ -52,6 +92,7 @@
           </li>
           {% endif %}
         </ul>
+        <div class="card-footer ven-foot pay-total"><span>{% translate "Total" %}</span><span class="pay-total__amount">{{ payment.amount|bdt }}</span></div>
       </section>
     </div>
 
@@ -62,11 +103,11 @@
           <p class="inv-hint">{% blocktranslate with c=payment.customer %}Sends {{ c }} a private link to this receipt.{% endblocktranslate %}</p>
           <form method="post" class="inv-send">
             {% csrf_token %}
-            <div class="inv-channels">
+            <fieldset class="inv-channels"><legend class="visually-hidden">{% translate "Send by" %}</legend>
               <div class="form-check"><input class="form-check-input" type="checkbox" id="sh-wa" name="whatsapp" value="1" checked><label class="form-check-label" for="sh-wa">{% translate "WhatsApp" %}</label></div>
               <div class="form-check"><input class="form-check-input" type="checkbox" id="sh-sms" name="sms" value="1"><label class="form-check-label" for="sh-sms">{% translate "SMS" %}</label></div>
               <div class="form-check"><input class="form-check-input" type="checkbox" id="sh-em" name="email" value="1"><label class="form-check-label" for="sh-em">{% translate "Email" %}</label></div>
-            </div>
+            </fieldset>
             <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send link" %}</button>
           </form>
         </div>
