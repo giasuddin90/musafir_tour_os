@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% load i18n money static core_tags %}
+{% load i18n money static core_tags features %}
 {% block title %}{{ invoice }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Details, history and figure cards share the vendor page's styles (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}<span class="inv-docno">{{ invoice }}</span> {% if totals.is_overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status=totals.status %}{% endif %}{% endblock %}
-{% block page_meta %}{% translate "Invoice" %}{% endblock %}
+{% block page_meta %}{{ invoice.customer }}{% endblock %}
 {% block page_actions %}
 {% if invoice.is_draft %}
   {% if perms.sales.change_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-edit' invoice.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit draft" %}</a>{% endif %}
@@ -37,45 +38,70 @@
   <div class="mf-warning-box" role="status"><strong>{% translate "Cancelled" %}</strong> {{ invoice.cancelled_at|date:"d M Y" }} · {{ invoice.cancelled_by }}{% if invoice.cancel_reason %}: {{ invoice.cancel_reason }}{% endif %}</div>
   {% endif %}
 
-  <header class="inv-head">
-    <div class="inv-head__who">
-      <span class="mf-avatar mf-avatar--muted mf-avatar--lg" aria-hidden="true">{{ invoice.customer.name|initials }}</span>
-      <div class="inv-head__name">
-        <a class="inv-head__customer" href="{% url 'customers:detail' invoice.customer.pk %}">{{ invoice.customer }}</a>
-        {% if perms.customers.view_customer %}<span class="inv-head__contact">{% if invoice.customer.primary_phone %}<span>{{ invoice.customer.primary_phone }}</span>{% endif %}{% if invoice.customer.email %}<span>{{ invoice.customer.email }}</span>{% endif %}</span>{% endif %}
+  {# Who it is for and its dates beside what happened to it; the money follows below. #}
+  <div class="ven-profile">
+    <section class="card mf-card ven-card" aria-labelledby="details-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{% translate "Invoice details" %}</h2></div>
+      <div class="card-body ven-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
+          <div class="ven-facts__full"><dt>{% translate "Customer" %}</dt><dd><a href="{% url 'customers:detail' invoice.customer.pk %}">{{ invoice.customer }}</a>{% if perms.customers.view_customer %}{% if invoice.customer.primary_phone or invoice.customer.email %}<span class="inv-facts__sub">{% if invoice.customer.primary_phone %}<span class="ven-facts__mono">{{ invoice.customer.primary_phone }}</span>{% endif %}{% if invoice.customer.email %}<span>{{ invoice.customer.email }}</span>{% endif %}</span>{% endif %}{% endif %}</dd></div>
+          {% if invoice.lead %}<div><dt>{% translate "From lead" %}</dt><dd>{% if "crm:lead-list"|feature_on %}<a href="{% url 'crm:lead-detail' invoice.lead.pk %}">{{ invoice.lead.get_service_display }}</a>{% else %}{{ invoice.lead.get_service_display }}{% endif %}</dd></div>{% endif %}
+          <div class="ven-facts__full"><dt>{% translate "Notes (printed)" %}</dt><dd>{% if invoice.notes %}{{ invoice.notes|linebreaksbr }}{% else %}<span class="ven-missing">{% translate "No notes" %}</span>{% endif %}</dd></div>
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt>{% translate "Issued" %}</dt><dd class="ven-facts__mono">{{ invoice.issue_date|date:"d M Y" }}</dd></div>
+          <div><dt>{% translate "Due" %}</dt><dd class="ven-facts__mono{% if totals.is_overdue %} inv-facts__late{% endif %}">{{ invoice.due_date|date:"d M Y" }}</dd></div>
+          <div><dt>{% translate "Sales person" %}</dt><dd>{{ invoice.owner }}</dd></div>
+          <div><dt>{% translate "Confirmed" %}</dt><dd>{% if invoice.confirmed_at %}{{ invoice.confirmed_at|date:"d M Y" }}{% if invoice.confirmed_by %} · {{ invoice.confirmed_by }}{% endif %}{% else %}<span class="ven-missing">{% translate "Not issued yet" %}</span>{% endif %}</dd></div>
+        </dl>
       </div>
-    </div>
-    <dl class="inv-head__facts">
-      <div><dt>{% translate "Issued" %}</dt><dd>{{ invoice.issue_date|date:"d M Y" }}</dd></div>
-      <div><dt>{% translate "Due" %}</dt><dd{% if totals.is_overdue %} class="text-danger"{% endif %}>{{ invoice.due_date|date:"d M Y" }}</dd></div>
-      <div><dt>{% translate "Sales" %}</dt><dd>{{ invoice.owner }}</dd></div>
-    </dl>
-  </header>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=invoice.created_at|date:"d M Y" c=invoice.updated_at|date:"d M Y" %}Added {{ a }} · last changed {{ c }}{% endblocktranslate %}</div>
+    </section>
 
-  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Total" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ totals.total|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=cards|length %}{{ n }} service{% plural %}{{ n }} services{% endblocktranslate %}</span>
-    </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Paid" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ totals.amount_settled|bdt }}</span>
-      <span class="inv-kpi__progress">
-        <progress class="mf-bar mf-bar--accent inv-kpi__bar" max="100" value="{{ paid_percent }}" aria-label="{% translate 'Paid' %}">{{ paid_percent }}%</progress>
-        <span class="mf-summary__note">{{ paid_percent }}%</span>
+    {# From 992px exactly as tall as the details card: a long history scrolls inside. #}
+    <section class="card mf-card ven-card inv-history" aria-labelledby="history-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="history-h">{% translate "History" %}</h2></div>
+      <div class="card-body inv-history__body" tabindex="0" role="region" aria-labelledby="history-h">{% include "includes/history_timeline.html" with entries=history %}</div>
+    </section>
+  </div>
+
+  {# Total, paid, still due and (for cost viewers) profit. #}
+  <section class="ven-kpis{% if show_cost %} ven-kpis--four{% endif %}" aria-label="{% translate 'Invoice at a glance' %}">
+    <div class="ven-kpi ven-kpi--info" data-kpi="total">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Total" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ totals.total|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=cards|length %}{{ n }} service{% plural %}{{ n }} services{% endblocktranslate %}</span>
       </span>
     </div>
-    <div class="mf-stat mf-summary__item inv-kpi--balance{% if totals.balance_due %} mf-summary__item--due{% endif %}">
-      <span class="mf-stat__label">{% translate "Balance due" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ totals.balance_due|bdt }}</span>
-      <span class="mf-summary__note">{% if invoice.is_draft %}{% translate "Not issued yet" %}{% elif totals.is_overdue %}{% blocktranslate with d=invoice.due_date|timesince:today %}Overdue by {{ d }}{% endblocktranslate %}{% elif totals.balance_due %}{% blocktranslate with d=invoice.due_date|date:"d M Y" %}Due {{ d }}{% endblocktranslate %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Nothing outstanding" %}{% endif %}</span>
+    <div class="ven-kpi ven-kpi--success" data-kpi="paid">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Paid" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ totals.amount_settled|bdt }}</span>
+        <span class="ven-kpi__note inv-kpi__progress">
+          <progress class="mf-bar mf-bar--accent inv-kpi__bar" max="100" value="{{ paid_percent }}" aria-label="{% translate 'Paid' %}">{{ paid_percent }}%</progress>
+          <span>{{ paid_percent }}%</span>
+        </span>
+      </span>
+    </div>
+    <div class="ven-kpi {% if invoice.is_draft %}ven-kpi--neutral{% elif totals.is_overdue %}ven-kpi--danger{% elif totals.balance_due %}ven-kpi--accent{% else %}ven-kpi--success{% endif %}" data-kpi="balance">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-{% if totals.is_overdue %}exclamation-circle{% elif totals.balance_due %}wallet2{% else %}check2-circle{% endif %}"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Balance due" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ totals.balance_due|bdt }}</span>
+        <span class="ven-kpi__note">{% if invoice.is_draft %}{% translate "Not issued yet" %}{% elif totals.is_overdue %}{% blocktranslate with d=invoice.due_date|timesince:today %}Overdue by {{ d }}{% endblocktranslate %}{% elif totals.balance_due %}{% blocktranslate with d=invoice.due_date|date:"d M Y" %}Due {{ d }}{% endblocktranslate %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Nothing outstanding" %}{% endif %}</span>
+      </span>
     </div>
     {% if show_cost %}
-    <div class="mf-stat mf-summary__item inv-kpi--profit">
-      <span class="mf-stat__label">{% translate "Profit" %}</span>
-      <span class="mf-stat__value mf-summary__value">{% include "includes/money.html" with amount=totals.profit %}</span>
-      <span class="mf-summary__note">{% if margin is not None %}{% blocktranslate with m=margin %}{{ m }}% margin{% endblocktranslate %}{% else %}—{% endif %}</span>
+    <div class="ven-kpi ven-kpi--neutral" data-kpi="profit">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Profit" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{% include "includes/money.html" with amount=totals.profit %}</span>
+        <span class="ven-kpi__note">{% if margin is not None %}{% blocktranslate with m=margin %}{{ m }}% margin{% endblocktranslate %}{% else %}—{% endif %}</span>
+      </span>
     </div>
     {% endif %}
   </section>

@@ -94,21 +94,35 @@
   height: 0.375rem;
 }
 
-.inv-kpi--balance,
-.inv-kpi--profit {
-  grid-column: 1 / -1;
+/* The paid card's bar fills the note line under the amount. */
+.ven-kpi__note.inv-kpi__progress {
+  display: flex;
+  width: 100%;
 }
 
-.inv-kpi--balance {
-  order: -1;
+.inv-kpi__progress .inv-kpi__bar {
+  flex: 1 1 auto;
+  min-width: 3rem;
 }
 
-.inv-kpi--balance .mf-summary__value {
-  font-size: var(--mf-text-2xl);
+/* Details card: phone and email under the customer, the due date red once it is late. */
+.inv-facts__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mf-space-3);
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  font-weight: 400;
 }
 
-.inv-kpi--balance .mf-summary__note .bi {
-  color: var(--mf-success);
+.inv-facts__late {
+  color: var(--mf-danger);
+}
+
+/* History beside the details: scrolls inside its card (see 992px). */
+.inv-history__body {
+  max-height: 24rem;
+  overflow-y: auto;
 }
 
 .inv-section-label {
@@ -286,10 +300,6 @@
     grid-template-columns: repeat(4, auto);
   }
 
-  .inv-kpi--profit {
-    grid-column: auto;
-  }
-
   .inv-line {
     padding: var(--mf-space-4) 1.25rem;
   }
@@ -304,9 +314,12 @@
 }
 
 @media (min-width: 992px) {
-  .inv-kpi--balance {
-    grid-column: auto;
-    order: 0;
+  /* As tall as the details card: the history adds no height to the row (contain: size). */
+  .inv-history__body {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    contain: size;
   }
 }
 

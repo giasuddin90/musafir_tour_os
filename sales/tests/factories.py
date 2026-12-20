@@ -59,7 +59,7 @@ def make_invoice(customer, user, lines, confirm=True, **kwargs):
             **{
                 k: v
                 for k, v in kwargs.items()
-                if k in ("issue_date", "due_date", "lead", "instalments")
+                if k in ("issue_date", "due_date", "lead", "instalments", "notes")
             },
         },
         user,

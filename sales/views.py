@@ -506,8 +506,49 @@ class InvoiceDetailView(ModulePermissionRequiredMixin, View):
             "send_form": SendForm(),
             "today": timezone.localdate(),
             "instalments": invoice.instalments.all(),
+            "history": invoice_history(invoice),
         }
         return render(request, "sales/invoice_detail.html", context)
+
+
+# Fields whose change is its own history entry, not a plain "Draft edited".
+SHARE_FIELDS = {"share_token_issued_at"}
+
+
+def invoice_history(invoice: Invoice) -> list[dict[str, Any]]:
+    """The invoice's own audit entries, newest first: created, edited, confirmed, cancelled.
+
+    Changes to each service (reissues, refunds) are in that service's card; payments are in the
+    payments card.
+    """
+    from audit.constants import AuditAction
+    from audit.services import history_for
+
+    labels = {f.name: f.verbose_name for f in Invoice._meta.get_fields() if f.concrete}
+    entries = []
+    for entry in history_for(invoice)[:20]:
+        changes = entry.changes or {}
+        title, text = _("Draft edited"), ""
+        if entry.action == AuditAction.CREATE:
+            title = _("Draft created")
+        elif entry.action == AuditAction.DELETE:
+            title = _("Deleted")
+        elif "state" in changes:
+            new_state = (changes["state"] or [None, None])[-1]
+            if new_state == InvoiceState.CONFIRMED:
+                title, text = _("Confirmed"), str(changes.get("number", ["", ""])[-1] or "")
+            else:
+                title, text = _("Cancelled"), invoice.cancel_reason
+        elif set(changes) <= SHARE_FIELDS:
+            title = _("Link sent to the customer")
+        else:
+            text = ", ".join(
+                str(labels[name]).capitalize()
+                for name in changes
+                if name in labels and name not in SHARE_FIELDS and name != "updated_at"
+            )
+        entries.append({"at": entry.created_at, "title": title, "text": text, "user": entry.actor})
+    return entries
 
 
 class InvoicePrintView(ModulePermissionRequiredMixin, View):

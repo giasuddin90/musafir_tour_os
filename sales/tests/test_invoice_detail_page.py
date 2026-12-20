@@ -116,3 +116,63 @@ def test_margin_hidden_without_cost_permission(client, make_user, customer, sell
     html = response.content.decode()
     assert response.context["margin"] is None
     assert "Profit" not in html and "margin" not in html.lower()
+
+
+def test_details_card_shows_customer_dates_notes_and_sales_person(client, seller, customer):
+    inv = make_invoice(customer, seller, [visa_line()], notes="Pay by the 20th please")
+    html = _page(client, seller, inv).content.decode()
+    assert "Invoice details" in html
+    assert "Pay by the 20th please" in html
+    assert f'href="/customers/{customer.pk}/"' in html
+    assert str(seller) in html
+    assert "Confirmed" in html
+
+
+def test_history_lists_creation_and_confirmation(client, seller, customer):
+    inv = make_invoice(customer, seller, [visa_line()])
+    response = _page(client, seller, inv)
+    titles = [e["title"] for e in response.context["history"]]
+    assert "Confirmed" in titles and "Draft created" in titles
+    assert 'id="history-h"' in response.content.decode()
+
+
+def test_draft_history_names_the_edited_fields(client, seller, customer):
+    from sales.services import save_draft
+
+    inv = make_invoice(customer, seller, [visa_line()], confirm=False)
+    save_draft(
+        {
+            "customer": customer,
+            "lines": [visa_line()],
+            "issue_date": inv.issue_date,
+            "due_date": inv.due_date,
+            "notes": "New note",
+        },
+        seller,
+        inv,
+    )
+    history = _page(client, seller, inv).context["history"]
+    edited = [e for e in history if e["title"] == "Draft edited"]
+    assert edited and "Notes" in edited[0]["text"]
+
+
+def test_figure_cards_four_with_profit_three_without(client, make_user, seller, customer, abc):
+    from core.constants import DataLevel, Module
+
+    inv = make_invoice(customer, seller, [ticket_line(abc)])
+    assert "ven-kpis ven-kpis--four" in _page(client, seller, inv).content.decode()
+    viewer = make_user(perms=["sales.view_invoice"], levels={Module.SALES: DataLevel.COMPANY})
+    html = _page(client, viewer, inv).content.decode()
+    assert 'class="ven-kpis"' in html and "ven-kpis--four" not in html
+
+
+def test_overdue_balance_card_is_red(client, seller, customer):
+    inv = make_invoice(
+        customer,
+        seller,
+        [visa_line()],
+        issue_date=dt.date(2026, 1, 1),
+        due_date=dt.date(2026, 1, 10),
+    )
+    html = _page(client, seller, inv).content.decode()
+    assert 'ven-kpi ven-kpi--danger" data-kpi="balance"' in html
