@@ -15,6 +15,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
 
+from audit.constants import AuditAction
+from audit.services import history_for
 from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
 from core.mixins import ModulePermissionRequiredMixin
@@ -23,6 +25,32 @@ from investments import services
 from investments.constants import RUN_TONE, InvestmentStatus, LoanDirection, LoanStatus, RunStatus
 from investments.forms import DistributionForm, InvestmentForm, InvestorForm, LoanForm, PaidForm
 from investments.models import DistributionRun, Investment, Investor, Loan, LoanInstalment
+
+
+def _history(record: Any) -> list[dict[str, Any]]:
+    """Audit entries shaped for `includes/history_timeline.html`, newest first.
+
+    Only edits list their field changes; a create entry repeats the whole record (with raw ids),
+    which the page above already shows.
+    """
+    entries = []
+    for entry in history_for(record)[:30]:
+        changes = ""
+        if entry.action == AuditAction.UPDATE:
+            changes = "; ".join(
+                f"{field.replace('_', ' ').capitalize()}: {pair[0] or '—'} → {pair[1] or '—'}"
+                for field, pair in (entry.changes or {}).items()
+            )
+        entries.append(
+            {
+                "at": entry.created_at,
+                "title": entry.get_action_display(),
+                "text": changes,
+                "user": entry.actor or _("System"),
+            }
+        )
+    return entries
+
 
 # --------------------------------------------------------------------------- investors
 
@@ -124,6 +152,7 @@ class InvestorDetailView(ModulePermissionRequiredMixin, View):
             {
                 "investor": investor,
                 "overview": services.investor_overview(investor),
+                "history": _history(investor),
                 "form": InvestmentForm(),
                 "add_open": request.GET.get("add") == "1",
                 "tones": RUN_TONE,
@@ -226,6 +255,7 @@ class DistributionDetailView(ModulePermissionRequiredMixin, View):
             "investments/distribution_detail.html",
             {
                 "run": run,
+                "history": _history(run),
                 "rows": run.distributions.select_related("investor", "investment"),
                 "total": run.total(),
                 "paid_form": PaidForm(),
@@ -319,7 +349,10 @@ class LoanListView(ModulePermissionRequiredMixin, View):
         """List."""
         direction = request.GET.get("direction", "")
         status = request.GET.get("status", LoanStatus.ACTIVE)
+        query = request.GET.get("q", "").strip()
         loans = Loan.objects.select_related("account")
+        if query:
+            loans = loans.filter(Q(counterparty__icontains=query) | Q(number__icontains=query))
         if direction in LoanDirection.values:
             loans = loans.filter(direction=direction)
         if status:
@@ -340,6 +373,8 @@ class LoanListView(ModulePermissionRequiredMixin, View):
                 "page_obj": page,
                 "direction": direction,
                 "status": status,
+                "query": query,
+                "filtered": bool(query or direction or status != LoanStatus.ACTIVE),
                 "owed": owed,
                 "receivable": due,
                 "overdue": overdue,
@@ -380,16 +415,19 @@ class LoanDetailView(ModulePermissionRequiredMixin, View):
 
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render."""
-        loan = get_object_or_404(Loan.objects.select_related("account"), pk=pk)
+        loan = get_object_or_404(Loan.objects.select_related("account", "created_by"), pk=pk)
         schedule = loan.schedule.select_related("paid_account", "interest_expense")
+        nxt = services.next_due(loan)
         return render(
             request,
             "investments/loan_detail.html",
             {
                 "loan": loan,
+                "history": _history(loan),
                 "schedule": schedule,
                 "outstanding": services.outstanding(loan),
-                "next": services.next_due(loan),
+                "next": nxt,
+                "overdue": bool(nxt and nxt.due_date < timezone.localdate()),
                 "paid_interest": sum((i.interest_part for i in schedule if i.is_paid), ZERO),
                 "form": PaidForm(
                     initial={"paid_on": timezone.localdate(), "account": loan.account_id}

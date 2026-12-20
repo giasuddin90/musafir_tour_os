@@ -1,74 +1,118 @@
 {% extends "base.html" %}
 {% load i18n static money %}
 {% block title %}{{ loan.number }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
-{% block page_title %}<span class="ivs-mono">{{ loan.number }}</span> {% if loan.status == "CLOSED" %}{% include "includes/status_badge.html" with status="PAID" label=_("Repaid") %}{% elif next and next.due_date < today %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% endif %}{% endblock %}
-{% block page_meta %}{{ loan.get_direction_display }}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'investments:loan-list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span class="d-none d-sm-inline">{% translate "Loans" %}</span><span class="visually-hidden d-sm-none">{% translate "Back to loans" %}</span></a>{% endblock %}
+{# Details card beside its history, figures, then the schedule beside the next instalment, as on the expense page (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
+{% block page_title %}{% translate "Loan details" %}{% endblock %}
+{% block page_actions %}{% if next and perms.investments.change_loaninstalment %}<a class="btn btn-primary" href="#pay-h"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Record instalment" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
-  <dl class="ivs-facts">
-    <div><dt>{% if loan.direction == "TAKEN" %}{% translate "Lender" %}{% else %}{% translate "Borrower" %}{% endif %}</dt><dd>{{ loan.counterparty }}</dd></div>
-    <div><dt>{% translate "Loan date" %}</dt><dd>{{ loan.start_date|date:"j M Y" }}</dd></div>
-    <div><dt>{% translate "Terms" %}</dt><dd>{% if loan.annual_interest_percent %}{% blocktranslate with r=loan.annual_interest_percent|floatformat:"-2" n=loan.instalments %}{{ r }}% a year, {{ n }} months{% endblocktranslate %}{% else %}{% blocktranslate with n=loan.instalments %}No interest, {{ n }} months{% endblocktranslate %}{% endif %}</dd></div>
-    <div><dt>{% translate "Account" %}</dt><dd>{{ loan.account }}</dd></div>
-  </dl>
+  <div class="ven-profile">
+    <section class="card mf-card ven-card" aria-labelledby="details-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-bank2"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="details-h"><span class="ven-ref">{{ loan.number }}</span> {% if loan.status == "CLOSED" %}{% include "includes/status_badge.html" with status="PAID" label=_("Repaid") %}{% elif overdue %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% else %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% endif %}</h2>
+          <p class="ven-panel__sub">{{ loan.get_direction_display }} · {{ loan.counterparty }}</p>
+        </div>
+      </div>
+      {# Same two fact columns as the expense page; values coloured by kind (ivs-val--*). #}
+      <div class="card-body ven-details ivs-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
+          <div><dt><i class="bi bi-cash-stack ivs-val--accent" aria-hidden="true"></i> {% translate "Principal" %}</dt><dd class="ivs-val ivs-val--accent ivs-val--money">{{ loan.principal|bdt }}</dd></div>
+          <div><dt><i class="bi bi-person ivs-val--accent" aria-hidden="true"></i> {% if loan.direction == "TAKEN" %}{% translate "Lender" %}{% else %}{% translate "Borrower" %}{% endif %}</dt><dd class="ivs-val ivs-val--accent">{{ loan.counterparty }}</dd></div>
+          <div><dt><i class="bi bi-percent ivs-val--info" aria-hidden="true"></i> {% translate "Terms" %}</dt><dd class="ivs-val ivs-val--info">{% if loan.annual_interest_percent %}{% blocktranslate with r=loan.annual_interest_percent|floatformat:"-2" n=loan.instalments %}{{ r }}% a year, {{ n }} months{% endblocktranslate %}{% else %}{% blocktranslate with n=loan.instalments %}No interest, {{ n }} months{% endblocktranslate %}{% endif %}</dd></div>
+          <div class="ven-facts__full"><dt><i class="bi bi-journal-text" aria-hidden="true"></i> {% translate "Note" %}</dt><dd>{% if loan.note %}{{ loan.note|linebreaksbr }}{% else %}<span class="ven-missing">{% translate "No note" %}</span>{% endif %}</dd></div>
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt><i class="bi bi-calendar3 ivs-val--info" aria-hidden="true"></i> {% translate "Loan date" %}</dt><dd class="ven-facts__mono ivs-val ivs-val--info">{{ loan.start_date|date:"d M Y" }}</dd></div>
+          <div><dt><i class="bi bi-calendar-check ivs-val--info" aria-hidden="true"></i> {% translate "First instalment due" %}</dt><dd class="ven-facts__mono ivs-val ivs-val--info">{{ loan.first_due_date|date:"d M Y" }}</dd></div>
+          <div><dt><i class="bi bi-bank ivs-val--info" aria-hidden="true"></i> {% if loan.direction == "TAKEN" %}{% translate "Received into" %}{% else %}{% translate "Paid from" %}{% endif %}</dt><dd class="ivs-val ivs-val--info">{{ loan.account }}</dd></div>
+          <div><dt><i class="bi bi-person" aria-hidden="true"></i> {% translate "Recorded by" %}</dt><dd>{{ loan.created_by|default:"—" }}</dd></div>
+        </dl>
+      </div>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=loan.created_at|date:"d M Y" c=loan.updated_at|date:"d M Y" %}Added {{ a }} · last changed {{ c }}{% endblocktranslate %}</div>
+    </section>
 
-  <section class="mf-summary ivs-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item ivs-focal">
-      <span class="mf-stat__label">{% if loan.direction == "TAKEN" %}{% translate "We still owe" %}{% else %}{% translate "Still owed to us" %}{% endif %}</span>
-      <span class="mf-summary__value ivs-focal__value">{{ outstanding|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate with a=loan.principal|bdt %}Principal of {{ a }}{% endblocktranslate %}</span>
+    <section class="card mf-card ven-card ven-history" aria-labelledby="history-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="history-h">{% translate "History" %}</h2></div>
+      <div class="card-body ven-history__body" tabindex="0" role="region" aria-labelledby="history-h">{% include "includes/history_timeline.html" with entries=history %}</div>
+    </section>
+  </div>
+
+  <section class="ven-kpis" aria-label="{% translate 'Loan at a glance' %}">
+    <div class="ven-kpi ven-kpi--accent">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% if loan.direction == "TAKEN" %}{% translate "We still owe" %}{% else %}{% translate "Still owed to us" %}{% endif %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ outstanding|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate with a=loan.principal|bdt %}Principal of {{ a }}{% endblocktranslate %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item{% if next and next.due_date < today %} mf-summary__item--due{% endif %}">
-      <span class="mf-stat__label">{% translate "Next instalment" %}</span>
-      <span class="mf-summary__value">{% if next %}{{ next.amount|bdt }}{% else %}—{% endif %}</span>
-      <span class="mf-summary__note">{% if not next %}{% translate "Fully repaid" %}{% elif next.due_date < today %}{% blocktranslate with d=next.due_date|date:"j M Y" %}Overdue since {{ d }}{% endblocktranslate %}{% else %}{% blocktranslate with d=next.due_date|date:"j M Y" %}Due {{ d }}{% endblocktranslate %}{% endif %}</span>
+    <div class="ven-kpi {% if overdue %}ven-kpi--danger{% elif next %}ven-kpi--info{% else %}ven-kpi--success{% endif %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-{% if overdue %}exclamation-circle{% elif next %}calendar-event{% else %}check2-circle{% endif %}"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Next instalment" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{% if next %}{{ next.amount|bdt }}{% else %}—{% endif %}</span>
+        <span class="ven-kpi__note">{% if not next %}{% translate "Fully repaid" %}{% elif overdue %}{% blocktranslate with d=next.due_date|date:"d M Y" %}Overdue since {{ d }}{% endblocktranslate %}{% else %}{% blocktranslate with d=next.due_date|date:"d M Y" %}Due {{ d }}{% endblocktranslate %}{% endif %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% if loan.direction == "TAKEN" %}{% translate "Interest paid" %}{% else %}{% translate "Interest received" %}{% endif %}</span>
-      <span class="mf-summary__value">{{ paid_interest|bdt }}</span>
-      <span class="mf-summary__note">{% if loan.direction == "TAKEN" %}{% translate "Booked as expenses" %}{% else %}{% translate "Not part of the profit & loss" %}{% endif %}</span>
+    <div class="ven-kpi ven-kpi--neutral">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-percent"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% if loan.direction == "TAKEN" %}{% translate "Interest paid" %}{% else %}{% translate "Interest received" %}{% endif %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ paid_interest|bdt }}</span>
+        <span class="ven-kpi__note">{% if loan.direction == "TAKEN" %}{% translate "Booked as expenses" %}{% else %}{% translate "Not part of the profit & loss" %}{% endif %}</span>
+      </span>
     </div>
   </section>
 
-  <div class="mf-split mf-split--top">
-    <section class="card mf-card mf-split__main" aria-labelledby="sc-h">
-      <header class="card-header mf-card__head"><h2 id="sc-h" class="mf-card__title">{% translate "Repayment schedule" %}</h2><span class="ivs-count">{% blocktranslate count n=schedule|length %}{{ n }} instalment{% plural %}{{ n }} instalments{% endblocktranslate %}</span></header>
-      <div class="table-responsive"><table class="table mf-table mf-list-cards ivs-schedule align-middle mb-0">
+  <div class="ven-layout">
+    <section class="card mf-card ven-card ven-panel" aria-labelledby="sc-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-calendar3"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="sc-h">{% translate "Repayment schedule" %}</h2>
+          <p class="ven-panel__sub">{% translate "Monthly instalments; the next one due is tinted" %}</p>
+        </div>
+        <span class="ven-count">{% blocktranslate count n=schedule|length %}{{ n }} instalment{% plural %}{{ n }} instalments{% endblocktranslate %}</span>
+      </div>
+      <div class="table-responsive mf-table-wrap"><table class="table mf-table mf-list-cards ivs-schedule align-middle mb-0">
+        <caption class="visually-hidden">{% translate "Instalments in order, with the principal, interest, amount and when each was settled." %}</caption>
         <thead><tr><th scope="col">{% translate "Due" %}</th><th scope="col" class="num">{% translate "Principal" %}</th><th scope="col" class="num">{% translate "Interest" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col">{% if loan.direction == "TAKEN" %}{% translate "Paid on" %}{% else %}{% translate "Received on" %}{% endif %}</th></tr></thead>
         <tbody>{% for i in schedule %}<tr class="{% if i.is_paid %}inv-schedule-row--paid{% elif next and i.pk == next.pk %}inv-schedule-row--due{% endif %}">
-          <td class="ivs-schedule__no"><span class="mf-cell__main">#{{ i.number }}</span><span class="mf-cell__sub ivs-mono">{% blocktranslate with d=i.due_date|date:"j M Y" %}Due {{ d }}{% endblocktranslate %}</span></td>
+          <td class="ivs-schedule__no"><span class="mf-cell__main">#{{ i.number }}</span><span class="mf-cell__sub ivs-mono">{{ i.due_date|date:"d M Y" }}</span></td>
           <td class="num ivs-schedule__p" data-label="{% translate 'Principal' %}">{{ i.principal_part|bdt }}</td>
           <td class="num ivs-schedule__i" data-label="{% translate 'Interest' %}">{{ i.interest_part|bdt }}</td>
           <td class="num ivs-schedule__amount" data-label="{% translate 'Amount' %}">{{ i.amount|bdt }}</td>
-          <td class="ivs-schedule__state">{% if i.is_paid %}<span class="mf-cell__main ivs-paid"><i class="bi bi-check2" aria-hidden="true"></i> {{ i.paid_on|date:"j M Y" }}</span>{% if i.interest_expense %}<a class="ivs-link ivs-mono" href="{% url 'finance:expense-detail' i.interest_expense.pk %}">{{ i.interest_expense.number }}</a>{% endif %}{% elif i.due_date < today %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% elif next and i.pk == next.pk %}<span class="ivs-next-tag">{% translate "Next" %}</span>{% else %}<span class="ivs-muted">{% translate "Upcoming" %}</span>{% endif %}</td>
+          <td class="ivs-schedule__state">{% if i.is_paid %}<span class="mf-cell__main ivs-paid"><i class="bi bi-check2" aria-hidden="true"></i> {{ i.paid_on|date:"d M Y" }}</span>{% if i.interest_expense %}<a class="ivs-link ivs-mono" href="{% url 'finance:expense-detail' i.interest_expense.pk %}">{{ i.interest_expense.number }}</a>{% endif %}{% elif i.due_date < today %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% elif next and i.pk == next.pk %}<span class="ivs-next-tag">{% translate "Next" %}</span>{% else %}<span class="ven-missing">{% translate "Upcoming" %}</span>{% endif %}</td>
         </tr>{% endfor %}</tbody>
       </table></div>
     </section>
-    <div class="mf-split__side">
-      {% if next and perms.investments.change_loaninstalment %}
-      <section class="card mf-card ivs-next" aria-labelledby="pay-h"><div class="card-body">
-        <h2 id="pay-h" class="mf-card__title">{% if loan.direction == "TAKEN" %}{% blocktranslate with n=next.number %}Pay instalment #{{ n }}{% endblocktranslate %}{% else %}{% blocktranslate with n=next.number %}Receive instalment #{{ n }}{% endblocktranslate %}{% endif %}</h2>
+
+    {% if next and perms.investments.change_loaninstalment %}
+    <section class="card mf-card ven-card ivs-next" aria-labelledby="pay-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-cash-coin"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="pay-h">{% if loan.direction == "TAKEN" %}{% blocktranslate with n=next.number %}Pay instalment #{{ n }}{% endblocktranslate %}{% else %}{% blocktranslate with n=next.number %}Receive instalment #{{ n }}{% endblocktranslate %}{% endif %}</h2>
+          <p class="ven-panel__sub">{% if overdue %}{% blocktranslate with d=next.due_date|date:"d M Y" %}Overdue since {{ d }}{% endblocktranslate %}{% else %}{% blocktranslate with d=next.due_date|date:"d M Y" %}Due {{ d }}{% endblocktranslate %}{% endif %}</p>
+        </div>
+      </div>
+      <div class="card-body">
         <p class="ivs-next__amount">{{ next.amount|bdt }}</p>
-        <p class="ivs-next__hint">{% if next.due_date < today %}{% blocktranslate with d=next.due_date|date:"j M Y" %}Overdue since {{ d }}.{% endblocktranslate %}{% else %}{% blocktranslate with d=next.due_date|date:"j M Y" %}Due {{ d }}.{% endblocktranslate %}{% endif %}{% if loan.direction == "TAKEN" and next.interest_part %} {% blocktranslate with i=next.interest_part|bdt %}{{ i }} of it is interest and becomes a “Loan interest” expense.{% endblocktranslate %}{% endif %}</p>
+        {% if loan.direction == "TAKEN" and next.interest_part %}<p class="ivs-next__hint">{% blocktranslate with i=next.interest_part|bdt %}{{ i }} of it is interest and becomes a “Loan interest” expense.{% endblocktranslate %}</p>{% endif %}
         <form method="post" class="ivs-next__form">{% csrf_token %}<input type="hidden" name="instalment" value="{{ next.pk }}">
           {% include "includes/form_field.html" with field=form.paid_on %}
           {% include "includes/form_field.html" with field=form.account %}
           {% include "includes/form_field.html" with field=form.reference %}
-          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Record instalment" %}</button>
+          <button type="submit" class="btn btn-soft-primary w-100"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Record instalment" %}</button>
         </form>
-      </div></section>
-      {% elif not next %}
-      <div class="mf-note">{% translate "Every instalment is recorded. This loan is closed." %}</div>
-      {% endif %}
-      {% if loan.note %}
-      <section class="card mf-card" aria-labelledby="ln-note"><div class="card-body ivs-about">
-        <h2 id="ln-note" class="mf-card__title">{% translate "Note" %}</h2>
-        <p class="ivs-about__text">{{ loan.note|linebreaksbr }}</p>
-      </div></section>
-      {% endif %}
-    </div>
+      </div>
+    </section>
+    {% elif not next %}
+    <div class="mf-note">{% translate "Every instalment is recorded. This loan is closed." %}</div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

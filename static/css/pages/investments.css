@@ -455,100 +455,51 @@
 }
 
 /* Staff */
-/* Investors, loans and profit distribution pages (staff side). Prefix `ivs-`. */
+/* Investors, loans and profit distribution pages (staff side), in the expense page style: figure
+   cards, filter bar, directory, details card beside history and form sections all come from
+   vendors.css. Here only what those pages add. Prefix `ivs-`. */
 
 .ivs-mono {
   font-family: var(--mf-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-.ivs-muted {
-  color: var(--mf-ink-2);
-}
-
 .ivs-warn {
   color: var(--mf-warning);
 }
 
-/* Key facts under the page title: two across on a phone, one row from 992px. */
-.ivs-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--mf-space-3) var(--mf-space-5);
-  margin: 0;
+.ivs-overdue,
+.ivs-loss {
+  color: var(--mf-danger);
 }
 
-.ivs-facts dt {
-  margin: 0;
-  color: var(--mf-ink-3);
-  font-size: var(--mf-text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.ivs-facts dd {
-  margin: 0;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-/* Summary strip: the focal tile spans the row on a phone, 2fr from 768px. */
-.ivs-focal {
-  grid-column: 1 / -1;
-}
-
-.ivs-focal__value {
-  font-size: var(--mf-text-2xl);
-}
-
-.ivs-summary .mf-summary__value {
-  font-variant-numeric: tabular-nums;
+/* A run name in a figure slot (last distribution): body font, wraps rather than being cut. */
+.ven-kpi__value.ivs-kpi__text {
+  font-size: var(--mf-text-xl);
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.ivs-note-line {
-  display: block;
+/* ---------- Directories (investors, loans, distributions, investments) ----------
+   Rows come from vendors.css (ven-directory). On a phone a row is a card: name with the menu,
+   second column and amount, then the third column and the status. */
+.mf-card .mf-table.ven-directory.ivs-directory > tbody > tr {
+  grid-template-areas:
+    "date act"
+    "entry amount"
+    "sub status";
 }
 
-.ivs-count {
-  color: var(--mf-ink-2);
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-sm);
-}
-
-.ivs-head-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--mf-control-height-sm);
-  font-size: var(--mf-text-sm);
-}
-
-/* Investments table: withdrawn rows step back. */
-.ivs-investments .num {
-  font-variant-numeric: tabular-nums;
-}
-
-.ivs-investments__amount {
-  font-family: var(--mf-font-mono);
+.ivs-dir__who {
   font-weight: 600;
+}
+
+.ivs-account {
+  color: var(--mf-ink-2);
   white-space: nowrap;
 }
 
-.ivs-investments .mf-status {
-  vertical-align: middle;
-}
-
-.ivs-investments__act {
-  width: 1%;
-  text-align: right;
-}
-
-.ivs-row--off td {
-  color: var(--mf-ink-2);
-}
-
+/* Withdrawn investments step back; the amount is struck through. */
 .ivs-row--off .ivs-investments__amount {
   font-weight: 400;
   text-decoration: line-through;
@@ -568,9 +519,49 @@
   white-space: normal;
 }
 
-/* Record an investment: a disclosure under the table. */
+/* ---------- Details cards: values coloured by kind ----------
+   As on the expense page (finance.css exp-val). Only text-safe inks (4.5:1 or more on white);
+   the label still says what each value is. */
+.ivs-details dt .bi {
+  margin-right: var(--mf-space-1);
+  font-size: var(--mf-text-xs);
+}
+
+.ivs-val {
+  font-weight: 600;
+}
+
+.ven-facts a.ivs-val:hover {
+  text-decoration: underline;
+}
+
+.ivs-val--accent {
+  color: var(--mf-orange-ink);
+}
+
+.ivs-val--info,
+.ven-facts a.ivs-val--info {
+  color: var(--mf-info);
+}
+
+.ivs-val--success {
+  color: var(--mf-success);
+}
+
+.ivs-val--danger {
+  color: var(--mf-danger);
+}
+
+.ivs-val--money {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Record an investment / calculate a distribution: a disclosure ---------- */
 .ivs-add {
-  border-top: 1px solid var(--mf-border);
+  border-top: 1px solid var(--mf-row-line);
 }
 
 .ivs-add__toggle {
@@ -593,7 +584,8 @@
   background: var(--mf-surface-alt);
 }
 
-.ivs-add[open] .ivs-add__toggle {
+.ivs-add[open] .ivs-add__toggle,
+.ivs-calc[open] .ivs-add__toggle {
   color: var(--mf-ink);
 }
 
@@ -604,55 +596,34 @@
   padding: 0 var(--mf-space-4) var(--mf-space-4);
 }
 
-.ivs-add__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--mf-space-3) var(--mf-space-4);
-}
-
-.ivs-add__grid .mf-field {
+.ivs-add__form .mf-field {
   margin-bottom: 0;
 }
 
-.ivs-add__grid .form-check {
+.ivs-add__actions {
   display: flex;
-  align-items: center;
-  gap: var(--mf-space-2);
-  min-height: var(--mf-control-height);
-  padding-left: 0;
+  justify-content: flex-end;
 }
 
-.ivs-add__grid .form-check .form-check-input {
-  margin: 0;
+.ivs-calc {
+  --bs-card-bg: var(--mf-surface);
+  margin-bottom: 0;
 }
 
-.ivs-investments__line,
-.ivs-investments__note {
-  display: block;
-  max-width: 48ch;
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-sm);
+.ivs-calc .ivs-add__toggle {
+  border-radius: var(--mf-radius-lg);
 }
 
-.ivs-investments__note {
-  color: var(--mf-ink);
+.ivs-calc[open] .ivs-add__toggle {
+  border-bottom: 1px solid var(--mf-row-line);
+  border-radius: var(--mf-radius-lg) var(--mf-radius-lg) 0 0;
 }
 
-/* Profit shares: one compact row per run, newest first. */
-.ivs-shares {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.ivs-calc .ivs-add__form {
+  padding-top: var(--mf-space-4);
 }
 
-.ivs-share {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--mf-space-3);
-  padding: var(--mf-space-3) var(--mf-space-4);
-}
-
+/* ---------- Profit shares: the whole row opens the statement ---------- */
 .ivs-share {
   position: relative;
 }
@@ -661,62 +632,53 @@
   background: var(--mf-surface-alt);
 }
 
-.ivs-share + .ivs-share {
-  border-top: 1px solid var(--mf-row-line);
+/* A short text link padded to a full tap target. */
+.ivs-tap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mf-space-1);
+  min-height: var(--mf-control-height);
 }
 
-.ivs-share__what,
-.ivs-share__money {
+/* ---------- Next step card (record instalment, approve, mark paid) ---------- */
+.ivs-next .card-body,
+.ivs-next__form {
   display: flex;
   flex-direction: column;
-  gap: var(--mf-space-1);
-  min-width: 0;
+  gap: var(--mf-space-3);
 }
 
-.ivs-share__money {
-  align-items: flex-end;
-  flex-shrink: 0;
+.ivs-next .mf-field {
+  margin-bottom: 0;
 }
 
-.ivs-share__name {
+.ivs-next__amount {
+  margin: 0;
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-2xl);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
-.ivs-share__meta {
+.ivs-next__hint {
+  max-width: 75ch;
+  margin: 0;
   color: var(--mf-ink-2);
   font-size: var(--mf-text-sm);
 }
 
-.ivs-share__amount {
+/* ---------- Loan schedule and distribution shares ---------- */
+.ivs-schedule .num,
+.ivs-dist .num {
   font-family: var(--mf-font-mono);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
   white-space: nowrap;
 }
 
-.ivs-share__amount--loss {
-  color: var(--mf-danger);
-}
-
-.ivs-about {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-2);
-}
-
-.ivs-about__text {
-  max-width: 75ch;
-  margin: 0;
-  color: var(--mf-ink-2);
-}
-
-.ivs-summary__text {
-  font-family: var(--mf-font);
-}
-
-.ivs-overdue,
-.ivs-loss {
-  color: var(--mf-danger);
+.ivs-schedule__amount,
+.ivs-dist__amount {
+  font-weight: 600;
 }
 
 .ivs-link {
@@ -754,73 +716,13 @@
   white-space: nowrap;
 }
 
-/* A short text link padded to a full tap target. */
-.ivs-tap {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--mf-control-height);
+/* Paid rows step back, the next one due is tinted. */
+.inv-schedule-row--paid td {
+  color: var(--mf-ink-3);
 }
 
-/* List footer: where you are, then the pager. */
-.ivs-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mf-space-2) var(--mf-space-3);
-  padding: var(--mf-space-3) var(--mf-space-4);
-  border-top: 1px solid var(--mf-border);
-}
-
-/* Search and filters inside the list card. */
-.ivs-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--mf-space-2) var(--mf-space-3);
-  padding: var(--mf-space-3) var(--mf-space-4);
-  border-bottom: 1px solid var(--mf-border);
-}
-
-.ivs-search .mf-search {
-  flex: 1 1 14rem;
-  max-width: 28rem;
-}
-
-.ivs-search--filters .mf-tabs {
-  flex: 1 1 100%;
-}
-
-.ivs-search__field {
-  flex: 1 1 10rem;
-  max-width: 14rem;
-}
-
-.ivs-search__field .form-label {
-  margin-bottom: var(--mf-space-1);
-}
-
-/* Lists: money columns in mono, inactive rows step back. */
-.ivs-investors .num,
-.ivs-loans .num,
-.ivs-runs .num,
-.ivs-schedule .num,
-.ivs-dist .num {
-  font-family: var(--mf-font-mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.ivs-loans__left,
-.ivs-schedule__amount,
-.ivs-dist__amount,
-.ivs-investors__capital {
-  font-weight: 600;
-}
-
-.ivs-loans .mf-cell__sub,
-.ivs-investors .mf-cell__sub {
-  max-width: 48ch;
+.inv-schedule-row--due td {
+  background: var(--mf-accent-soft);
 }
 
 .ivs-dist__total th,
@@ -836,169 +738,7 @@
   text-align: right;
 }
 
-/* Next step card: the one orange button of the page. */
-.ivs-next .card-body,
-.ivs-next__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-3);
-}
-
-.ivs-next .mf-field {
-  margin-bottom: 0;
-}
-
-.ivs-next__amount {
-  margin: 0;
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-2xl);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-
-.ivs-next__hint,
-.ivs-calc__hint {
-  max-width: 75ch;
-  margin: 0;
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-sm);
-}
-
-.ivs-calc .ivs-add__toggle {
-  border-radius: var(--mf-radius-lg);
-}
-
-.ivs-calc[open] .ivs-add__toggle {
-  border-bottom: 1px solid var(--mf-border);
-  border-radius: var(--mf-radius-lg) var(--mf-radius-lg) 0 0;
-}
-
-.ivs-calc .ivs-add__form {
-  padding-top: var(--mf-space-4);
-}
-
-/* Distribution totals: net profit, then the amount to investors as the strongest figure. */
-.ivs-totals {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-3);
-}
-
-.ivs-totals__list {
-  margin: 0;
-}
-
-.ivs-totals__list > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--mf-space-3);
-  padding: var(--mf-space-2) 0;
-}
-
-.ivs-totals__list dt {
-  color: var(--mf-ink-2);
-  font-weight: 500;
-}
-
-.ivs-totals__list dd {
-  margin: 0;
-  font-family: var(--mf-font-mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.ivs-totals__main {
-  border-top: 2px solid var(--mf-ink);
-}
-
-.ivs-totals__main dt {
-  color: var(--mf-ink);
-  font-weight: 700;
-}
-
-.ivs-totals__main dd {
-  font-size: var(--mf-text-lg);
-  font-weight: 700;
-}
-
-/* Loan schedule: paid rows step back, the next one due is tinted. */
-.inv-schedule-row--paid td {
-  color: var(--mf-ink-3);
-}
-
-.inv-schedule-row--due td {
-  background: var(--mf-accent-soft);
-}
-
 @media (max-width: 767.98px) {
-  .ivs-investments tr {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "ref act"
-      "share amount";
-  }
-
-  .ivs-investments__ref {
-    grid-area: ref;
-  }
-
-  .ivs-investments__act {
-    grid-area: act;
-    width: auto;
-  }
-
-  .ivs-investments__share {
-    grid-area: share;
-  }
-
-  .mf-list-cards.mf-table > tbody > tr > td.ivs-investments__share {
-    text-align: left;
-  }
-
-  .ivs-investments__amount {
-    grid-area: amount;
-    align-self: end;
-    font-size: var(--mf-text-md);
-  }
-}
-
-@media (max-width: 767.98px) {
-  /* Phone cards: the name across the top, figures two by two underneath. */
-  .ivs-investors tr,
-  .ivs-loans tr,
-  .ivs-runs tr,
-  .ivs-dist tr {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .ivs-investors__name,
-  .ivs-loans__who,
-  .ivs-runs__name,
-  .ivs-dist__who {
-    grid-column: 1 / -1;
-  }
-
-  .ivs-investors__portal,
-  .ivs-runs__status {
-    grid-column: 1 / -1;
-  }
-
-  .ivs-runs__status .mf-cell__sub {
-    display: inline;
-    margin-left: var(--mf-space-2);
-  }
-
-  .mf-list-cards.mf-table > tbody > tr > td.ivs-loans__next {
-    grid-column: 1 / -1;
-  }
-
-  .ivs-loans__next .mf-cell__main,
-  .ivs-loans__next .mf-cell__sub {
-    display: inline;
-    margin-right: var(--mf-space-2);
-  }
-
   .ivs-schedule tr {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -1040,6 +780,20 @@
     text-align: left;
   }
 
+  /* Distribution shares: the investor across the top, figures underneath. */
+  .ivs-dist tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ivs-dist__who {
+    grid-column: 1 / -1;
+  }
+
+  .ivs-dist tfoot {
+    display: block;
+    border-top: 2px solid var(--mf-ink);
+  }
+
   .ivs-dist tfoot tr {
     display: flex;
     justify-content: space-between;
@@ -1051,56 +805,21 @@
     padding: 0;
     border: 0;
   }
-
-  .ivs-dist tfoot {
-    display: block;
-    border-top: 2px solid var(--mf-ink);
-  }
-
-  .ivs-search .btn {
-    min-height: var(--mf-control-height);
-  }
-
-  .ivs-pager .page-link {
-    display: flex;
-    align-items: center;
-    min-height: var(--mf-control-height);
-  }
-}
-
-@media (min-width: 576px) {
-  .ivs-add__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .ivs-add__wide {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (min-width: 768px) {
-  .ivs-summary {
-    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
-  }
-
-  .ivs-summary--even {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   /* Five columns with three money figures fit the main column beside the payment card. */
   .mf-card .ivs-schedule.table > :not(caption) > * > *,
   .mf-card .ivs-schedule.table thead th {
     padding-inline: var(--mf-space-2);
   }
-
-  .ivs-focal {
-    grid-column: auto;
-  }
 }
 
-@media (min-width: 992px) {
-  .ivs-facts {
-    grid-template-columns: repeat(5, minmax(0, auto));
-    justify-content: start;
+/* Loan and investor lists: with the sidebar open (992–1199px) six columns still don't fit, so the
+   least needed one (next instalment amount, active investment count) stays hidden until 1200px. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .mf-card .mf-table.ven-stack.ivs-directory > tbody > tr > td.ven-col-wide,
+  .mf-table.ven-stack.ivs-directory .ven-col-wide {
+    display: none;
   }
 }

@@ -1,43 +1,48 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% if investor %}{% blocktranslate with n=investor %}Edit {{ n }}{% endblocktranslate %}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
-{% block page_title %}{% if investor %}{{ investor.name }}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
-{% block page_meta %}{% if investor %}{% translate "Edit investor" %}{% else %}{% translate "Investors" %}{% endif %}{% endblock %}
+{# Same form sections and sticky actions as the expense form (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
+{% block page_title %}{% if investor %}{% translate "Edit investor" %}{% else %}{% translate "Add investor" %}{% endif %}{% endblock %}
+{% block page_meta %}{% if investor %}{{ investor.name }} · <span class="mono">{{ investor.code }}</span>{% else %}{% translate "Investors" %}{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-settings-form mf-settings-form--help">
-  <form method="post" class="mf-form-stack">
-    {% csrf_token %}
-    {% include "includes/form_errors.html" %}
-    {% include "includes/form_error_summary.html" %}
-    <section class="card mf-card mf-form-sec" aria-labelledby="sec-who"><div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-who">{% translate "Investor" %}</h2>
+<form method="post" class="ven-form ven-form--narrow">
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-who">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-who">{% translate "Investor" %}</h2>
+      {% if not investor %}<p class="ven-hint mb-0">{% translate "The code (IVR-…) is given automatically when you save." %}</p>{% endif %}
       {% include "includes/form_field.html" with field=form.name %}
-      <div class="mf-form-grid">
+      <div class="ven-grid">
         {% include "includes/form_field.html" with field=form.phone %}
         {% include "includes/form_field.html" with field=form.email %}
       </div>
       {% include "includes/form_field.html" with field=form.address %}
       {% include "includes/form_field.html" with field=form.is_active %}
-    </div></section>
-    <section class="card mf-card mf-form-sec" aria-labelledby="sec-portal"><div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-portal">{% translate "Investor portal" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
-      {% include "includes/form_field.html" with field=form.user %}
-    </div></section>
-    <section class="card mf-card mf-form-sec" aria-labelledby="sec-notes"><div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-notes">{% translate "Notes" %} <span class="mf-optional">{% translate "optional" %}</span></h2>
-      {% include "includes/form_field.html" with field=form.notes %}
-    </div></section>
-    <div class="mf-form-foot mf-form-foot--sticky">
-      <a class="btn btn-outline-secondary" href="{% if investor %}{% url 'investments:investor-detail' investor.pk %}{% else %}{% url 'investments:investor-list' %}{% endif %}">{% translate "Cancel" %}</a>
-      <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% if investor %}{% translate "Save changes" %}{% else %}{% translate "Add investor" %}{% endif %}</button>
     </div>
-  </form>
-  <aside class="mf-note" aria-label="{% translate 'About the investor portal' %}">
-    <ul class="mf-settings-help">
-      <li>{% translate "The code (IVR-…) is given automatically when you save." %}</li>
-      <li>{% translate "A portal sign-in opens only this investor's own read-only page: their investments, profit payments and statements." %}</li>
-      <li>{% translate "The sign-in must not have any staff role. The super admin creates it under Staff and sets the password." %}</li>
-    </ul>
-  </aside>
-</div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-portal">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-portal">{% translate "Investor portal" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <p class="ven-hint mb-0">{% translate "A portal sign-in opens only this investor's own read-only page: their investments, profit payments and statements. The sign-in must not have any staff role. The super admin creates it under Staff and sets the password." %}</p>
+      {% include "includes/form_field.html" with field=form.user %}
+    </div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-notes">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-notes">{% translate "Notes" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      {% include "includes/form_field.html" with field=form.notes %}
+    </div>
+  </section>
+
+  <div class="ven-actions">
+    <a class="btn btn-outline-secondary" href="{% if investor %}{% url 'investments:investor-detail' investor.pk %}{% else %}{% url 'investments:investor-list' %}{% endif %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% if investor %}{% translate "Save investor" %}{% else %}{% translate "Add investor" %}{% endif %}</button>
+  </div>
+</form>
 {% endblock %}

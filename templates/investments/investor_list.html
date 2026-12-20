@@ -1,67 +1,127 @@
 {% extends "base.html" %}
 {% load i18n static money %}
 {% block title %}{% translate "Investors" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
+{# Figure cards, filter bar and directory as on the expense list (vendors.css); investments.css sets the phone card layout. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
 {% block page_title %}{% translate "Investors" %}{% endblock %}
 {% block page_meta %}{% blocktranslate count n=page_obj.paginator.count %}{{ n }} investor{% plural %}{{ n }} investors{% endblocktranslate %}{% endblock %}
 {% block page_actions %}
-<a class="btn btn-outline-secondary" href="{% url 'investments:distribution-list' %}"><i class="bi bi-pie-chart" aria-hidden="true"></i> {% translate "Profit distribution" %}</a>
+<a class="btn btn-outline-secondary" href="{% url 'investments:distribution-list' %}" aria-label="{% translate 'Profit distribution' %}"><i class="bi bi-pie-chart" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Profit distribution" %}</span></a>
 {% if perms.investments.add_investor %}<a class="btn btn-primary" href="{% url 'investments:investor-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add investor" %}</a>{% endif %}
 {% endblock %}
 {% block content %}
+{% url 'investments:investor-list' as list_url %}
 <div class="mf-stack">
-  <section class="mf-summary ivs-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item ivs-focal">
-      <span class="mf-stat__label">{% translate "Capital in the business" %}</span>
-      <span class="mf-summary__value ivs-focal__value">{{ capital|bdt }}</span>
-      <span class="mf-summary__note">{% translate "Active investments of active investors" %}</span>
+  <section class="ven-kpis" aria-label="{% translate 'Investors at a glance' %}">
+    <div class="ven-kpi ven-kpi--accent">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-piggy-bank"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Capital in the business" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ capital|bdt }}</span>
+        <span class="ven-kpi__note">{% translate "Active investments of active investors" %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Profit paid to date" %}</span>
-      <span class="mf-summary__value">{{ paid_total|bdt }}</span>
-      <span class="mf-summary__note">{% translate "Paid out of profit, not an expense" %}</span>
+    <div class="ven-kpi ven-kpi--success">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-coin"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Profit paid to date" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ paid_total|bdt }}</span>
+        <span class="ven-kpi__note">{% translate "Paid out of profit, not an expense" %}</span>
+      </span>
     </div>
     {% if runs %}{% with last=runs.0 %}
-    <a class="mf-stat mf-summary__item mf-summary__item--link{% if last.status != 'PAID' %} mf-summary__item--due{% endif %}" href="{% url 'investments:distribution-detail' last.pk %}">
-      <span class="mf-stat__label">{% translate "Last distribution" %}</span>
-      <span class="mf-summary__value ivs-summary__text">{{ last.label }}</span>
-      <span class="mf-summary__note">{% if last.status == "DRAFT" %}{% translate "Draft: approve it to publish statements" %}{% elif last.status == "APPROVED" %}{% translate "Approved: not paid yet" %}{% else %}{% blocktranslate with d=last.paid_on|date:"j M Y" %}Paid {{ d }}{% endblocktranslate %}{% endif %}</span>
+    <a class="ven-kpi {% if last.status == 'PAID' %}ven-kpi--info{% else %}ven-kpi--danger{% endif %}" data-kpi="distribution" href="{% url 'investments:distribution-detail' last.pk %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-pie-chart"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Last distribution" %}</span>
+        <span class="ven-kpi__value ivs-kpi__text">{{ last.label }}</span>
+        <span class="ven-kpi__note">{% if last.status == "DRAFT" %}{% translate "Draft: approve it to publish statements" %}{% elif last.status == "APPROVED" %}{% translate "Approved: not paid yet" %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% blocktranslate with d=last.paid_on|date:"d M Y" %}Paid {{ d }}{% endblocktranslate %}{% endif %}</span>
+      </span>
     </a>
     {% endwith %}{% else %}
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Last distribution" %}</span>
-      <span class="mf-summary__value ivs-summary__text">—</span>
-      <span class="mf-summary__note">{% translate "None calculated yet" %}</span>
+    <div class="ven-kpi ven-kpi--neutral">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-pie-chart"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Last distribution" %}</span>
+        <span class="ven-kpi__value ivs-kpi__text">—</span>
+        <span class="ven-kpi__note">{% translate "None calculated yet" %}</span>
+      </span>
     </div>
     {% endif %}
   </section>
 
-  <section class="card mf-card" aria-label="{% translate 'Investors' %}">
-    <form method="get" class="ivs-search" role="search">
-      <label class="visually-hidden" for="iv-q">{% translate "Search investors" %}</label>
-      <div class="mf-search">
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Search investors' %}">
+    <div class="mf-filter ven-panel__filters">
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="iv-q">{% translate "Search investors" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
         <input class="form-control" type="search" id="iv-q" name="q" value="{{ query }}" placeholder="{% translate 'Name or code' %}">
       </div>
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-      {% if query %}<a class="btn btn-link" href="{% url 'investments:investor-list' %}">{% translate "Clear" %}</a>{% endif %}
-    </form>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-search" aria-hidden="true"></i> {% translate "Search" %}</button>
+      {% if query %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
+    </div>
+  </form>
+
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="investors-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-piggy-bank"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="investors-h">{% translate "Investors and their capital" %}</h2>
+        <p class="ven-panel__sub">{% if query %}{% blocktranslate with q=query %}Matching “{{ q }}”{% endblocktranslate %}{% else %}{% translate "Capital, profit paid and portal sign-in" %}{% endif %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=page_obj.paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
     {% if rows %}
-    <div class="table-responsive"><table class="table mf-table mf-list-cards table-hover ivs-investors align-middle mb-0">
-      <thead><tr><th scope="col">{% translate "Investor" %}</th><th scope="col" class="num">{% translate "Active investments" %}</th><th scope="col" class="num">{% translate "Capital" %}</th><th scope="col" class="num">{% translate "Profit paid" %}</th><th scope="col">{% translate "Portal" %}</th></tr></thead>
-      <tbody>{% for i, paid in rows %}<tr class="{% if not i.is_active %}ivs-row--off{% endif %}">
-        <td class="ivs-investors__name"><a class="mf-cell__main stretched-link" href="{% url 'investments:investor-detail' i.pk %}">{{ i.name }}</a><span class="mf-cell__sub"><span class="ivs-mono">{{ i.code }}</span>{% if not i.is_active %} · {% translate "Inactive" %}{% endif %}</span></td>
-        <td class="num ivs-investors__n" data-label="{% translate 'Investments' %}">{{ i.n }}</td>
-        <td class="num ivs-investors__capital" data-label="{% translate 'Capital' %}">{{ i.capital|default:0|bdt }}</td>
-        <td class="num ivs-investors__paid" data-label="{% translate 'Profit paid' %}">{{ paid|bdt }}</td>
-        <td class="ivs-investors__portal">{% if i.user %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Sign-in linked") %}{% else %}<span class="ivs-muted">{% translate "No sign-in" %}</span>{% endif %}</td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-    {% if page_obj.has_other_pages %}<div class="ivs-pager"><span class="ivs-count">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=page_obj.paginator.count %}Showing {{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>{% include "includes/pagination.html" %}</div>{% endif %}
+    <div class="table-responsive mf-table-wrap ven-directory-wrap">
+      <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links ivs-directory">
+        <caption class="visually-hidden">{% translate "Investors by name, with active investments, capital, profit paid and portal sign-in." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Investor" %}</th>
+          <th scope="col">{% translate "Portal" %}</th>
+          <th scope="col" class="ven-col-wide">{% translate "Active investments" %}</th>
+          <th scope="col" class="num">{% translate "Profit paid" %}</th>
+          <th scope="col" class="num">{% translate "Capital" %}</th>
+          <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+        </tr></thead>
+        <tbody data-module="row-link">
+          {% for i, paid in rows %}{% url 'investments:investor-detail' i.pk as iv_url %}
+          <tr data-href="{{ iv_url }}"{% if not i.is_active %} class="ven-row--inactive"{% endif %}>
+            <td class="ven-c-date"><div class="ven-who">
+              <span class="ven-who__icon" aria-hidden="true"><i class="bi bi-person"></i></span>
+              <span class="ven-entry">
+                <span class="ven-name"><a class="ven-entry__main" href="{{ iv_url }}">{{ i.name }}</a></span>
+                <span class="ven-entry__kind"><span class="ven-ref">{{ i.code }}</span>{% if not i.is_active %} · {% translate "Inactive" %}{% endif %}</span>
+              </span>
+            </div></td>
+            <td class="ven-c-entry">{% if i.user %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Sign-in linked") %}{% else %}<span class="ven-missing">{% translate "No sign-in" %}</span>{% endif %}</td>
+            <td class="ven-c-sub ven-col-wide"><span class="ven-cell-label">{% translate "Active investments" %}</span>{{ i.n }}</td>
+            <td class="num ven-c-status"><span class="ven-cell-label">{% translate "Profit paid" %}</span><span class="ivs-mono">{{ paid|bdt }}</span></td>
+            <td class="num ven-amount ven-c-amount"><span class="ven-cell-label">{% translate "Capital" %}</span>{{ i.capital|default:0|bdt }}</td>
+            <td class="text-end ven-c-act">
+              <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=i.name %}Actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                <div class="mf-menu__list">
+                  <a class="mf-menu__item" href="{{ iv_url }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open investor" %}</a>
+                  {% if perms.investments.change_investor %}<a class="mf-menu__item" href="{% url 'investments:investor-edit' i.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit investor" %}</a>{% endif %}
+                  {% if perms.investments.add_investment %}<a class="mf-menu__item" href="{{ iv_url }}?add=1#add"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Record investment" %}</a>{% endif %}
+                </div>
+              </details>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer ven-foot ven-list-foot">
+      <span class="ven-meta">{% blocktranslate count n=page_obj.paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} investor{% plural %}Showing {{ a }}–{{ b }} of {{ n }} investors{% endblocktranslate %}</span>
+      {% include "includes/pagination.html" %}
+    </div>
     {% elif query %}
-    <div class="card-body">{% blocktranslate asvar no_match with q=query %}No investor matches “{{ q }}”. Check the spelling or search by code.{% endblocktranslate %}{% include "includes/empty_state.html" with icon="search" text=no_match %}<p class="text-center mb-0"><a class="ivs-tap" href="{% url 'investments:investor-list' %}">{% translate "Clear the search" %}</a></p></div>
+    <div>{% blocktranslate asvar no_match with q=query %}No investor matches “{{ q }}”. Check the spelling or search by code.{% endblocktranslate %}{% include "includes/empty_state.html" with icon="search" text=no_match %}</div>
+    {% elif perms.investments.add_investor %}
+    <div>{% url 'investments:investor-new' as new_url %}{% translate "Add the first investor" as new_label %}{% include "includes/empty_state.html" with icon="piggy-bank" text=_("No investors yet. Add the first one to record their capital.") action_url=new_url action_label=new_label %}</div>
     {% else %}
-    <div class="card-body">{% include "includes/empty_state.html" with icon="piggy-bank" text=_("No investors yet. Add the first one to record their capital.") %}</div>
+    <div>{% include "includes/empty_state.html" with icon="piggy-bank" text=_("No investors yet. Add the first one to record their capital.") %}</div>
     {% endif %}
   </section>
 </div>

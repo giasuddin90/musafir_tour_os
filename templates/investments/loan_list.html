@@ -1,63 +1,132 @@
 {% extends "base.html" %}
 {% load i18n static money %}
 {% block title %}{% translate "Loans" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
+{# Figure cards, filter bar and directory as on the expense list (vendors.css); investments.css sets the phone card layout. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
 {% block page_title %}{% translate "Loans" %}{% endblock %}
 {% block page_meta %}{% translate "Taken and given" %}{% endblock %}
 {% block page_actions %}{% if perms.investments.add_loan %}<a class="btn btn-primary" href="{% url 'investments:loan-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Record loan" %}</a>{% endif %}{% endblock %}
 {% block content %}
+{% url 'investments:loan-list' as list_url %}
 <div class="mf-stack">
-  <section class="mf-summary ivs-summary ivs-summary--even" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "We owe (loans taken)" %}</span>
-      <span class="mf-summary__value">{{ owed|bdt }}</span>
-      <span class="mf-summary__note">{% translate "Principal still to repay" %}</span>
+  {# The two balance cards filter the list by direction; a second click shows every loan again. #}
+  <nav class="ven-kpis" aria-label="{% translate 'Loans at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent" data-kpi="taken" href="{% if direction == 'TAKEN' %}{{ list_url }}{% else %}?direction=TAKEN{% endif %}"{% if direction == "TAKEN" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-box-arrow-in-down"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "We owe (loans taken)" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ owed|bdt }}</span>
+        <span class="ven-kpi__note">{% translate "Principal still to repay" %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--info" data-kpi="given" href="{% if direction == 'GIVEN' %}{{ list_url }}{% else %}?direction=GIVEN{% endif %}"{% if direction == "GIVEN" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-box-arrow-up"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Owed to us (loans given)" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ receivable|bdt }}</span>
+        <span class="ven-kpi__note">{% translate "Principal still to collect" %}</span>
+      </span>
+    </a>
+    <div class="ven-kpi {% if overdue %}ven-kpi--danger{% else %}ven-kpi--success{% endif %}" data-kpi="overdue">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-{% if overdue %}exclamation-circle{% else %}check2-circle{% endif %}"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Overdue instalments" %}</span>
+        <span class="ven-kpi__value">{{ overdue }}</span>
+        <span class="ven-kpi__note">{% if overdue %}{% translate "Open the loan to record them" %}{% else %}{% translate "All instalments on time" %}{% endif %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Owed to us (loans given)" %}</span>
-      <span class="mf-summary__value">{{ receivable|bdt }}</span>
-      <span class="mf-summary__note">{% translate "Principal still to collect" %}</span>
-    </div>
-    <div class="mf-stat mf-summary__item{% if overdue %} mf-summary__item--due{% endif %}">
-      <span class="mf-stat__label">{% translate "Overdue instalments" %}</span>
-      <span class="mf-summary__value">{{ overdue }}</span>
-      <span class="mf-summary__note">{% if overdue %}{% translate "Open the loan to record them" %}{% else %}{% translate "All instalments on time" %}{% endif %}</span>
-    </div>
-  </section>
+  </nav>
 
-  <section class="card mf-card" aria-label="{% translate 'Loans' %}">
-    <form method="get" class="ivs-search ivs-search--filters">
-      <nav class="mf-tabs" aria-label="{% translate 'Loan type' %}"><div class="mf-seg">
-        <a class="mf-seg__item" href="{% querystring direction=None %}"{% if not direction %} aria-current="page"{% endif %}>{% translate "All" %}</a>
-        <a class="mf-seg__item" href="{% querystring direction='TAKEN' %}"{% if direction == "TAKEN" %} aria-current="page"{% endif %}>{% translate "Taken" %}</a>
-        <a class="mf-seg__item" href="{% querystring direction='GIVEN' %}"{% if direction == "GIVEN" %} aria-current="page"{% endif %}>{% translate "Given" %}</a>
-      </div></nav>
-      {% if direction %}<input type="hidden" name="direction" value="{{ direction }}">{% endif %}
-      <div class="ivs-search__field">
-        <label class="form-label" for="ln-s">{% translate "Status" %}</label>
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter loans' %}">
+    <div class="mf-filter ven-panel__filters">
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="ln-q">{% translate "Search by number, lender or borrower" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="ln-q" name="q" value="{{ query }}" placeholder="{% translate 'Number, lender or borrower' %}">
+      </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="ln-d">{% translate "Loan type" %}</label>
+        <select class="form-select" id="ln-d" name="direction">
+          <option value="">{% translate "Taken and given" %}</option>
+          <option value="TAKEN"{% if direction == "TAKEN" %} selected{% endif %}>{% translate "Taken (we borrowed)" %}</option>
+          <option value="GIVEN"{% if direction == "GIVEN" %} selected{% endif %}>{% translate "Given (we lent)" %}</option>
+        </select>
+      </div>
+      <div class="mf-field ven-filter__status">
+        <label class="visually-hidden" for="ln-s">{% translate "Status" %}</label>
         <select class="form-select" id="ln-s" name="status">
           <option value="ACTIVE"{% if status == "ACTIVE" %} selected{% endif %}>{% translate "Active" %}</option>
           <option value="CLOSED"{% if status == "CLOSED" %} selected{% endif %}>{% translate "Repaid" %}</option>
-          <option value=""{% if not status %} selected{% endif %}>{% translate "All" %}</option>
+          <option value=""{% if not status %} selected{% endif %}>{% translate "Any status" %}</option>
         </select>
       </div>
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
-    </form>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
+    </div>
+  </form>
+
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="loans-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-bank2"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="loans-h">{% if status == "CLOSED" %}{% translate "Repaid loans" %}{% elif status %}{% translate "Active loans" %}{% else %}{% translate "All loans" %}{% endif %}</h2>
+        <p class="ven-panel__sub">{% translate "Outstanding principal and the next instalment" %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=page_obj.paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
     {% if rows %}
-    <div class="table-responsive"><table class="table mf-table mf-list-cards table-hover ivs-loans align-middle mb-0">
-      <thead><tr><th scope="col">{% translate "Loan" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num">{% translate "Outstanding" %}</th><th scope="col">{% translate "Next instalment" %}</th></tr></thead>
-      <tbody>{% for row in rows %}{% with loan=row.loan nxt=row.next_due %}<tr>
-        <td class="ivs-loans__who"><a class="mf-cell__main stretched-link" href="{% url 'investments:loan-detail' loan.pk %}">{{ loan.counterparty }}</a><span class="mf-cell__sub"><span class="ivs-mono">{{ loan.number }}</span> · {% if loan.direction == "TAKEN" %}{% translate "We borrowed" %}{% else %}{% translate "We lent" %}{% endif %}{% if loan.annual_interest_percent %} · {% blocktranslate with r=loan.annual_interest_percent|floatformat:"-2" %}{{ r }}% a year{% endblocktranslate %}{% else %} · {% translate "No interest" %}{% endif %}</span></td>
-        <td class="num ivs-loans__amount" data-label="{% translate 'Amount' %}">{{ loan.principal|bdt }}</td>
-        <td class="num ivs-loans__left" data-label="{% translate 'Outstanding' %}">{{ row.outstanding|bdt }}</td>
-        <td class="ivs-loans__next" data-label="{% translate 'Next instalment' %}">{% if nxt %}<span class="mf-cell__main ivs-mono">{{ nxt.amount|bdt }}</span><span class="mf-cell__sub{% if nxt.due_date < today %} ivs-overdue{% endif %}">{% if nxt.due_date < today %}{% blocktranslate with d=nxt.due_date|date:"j M Y" %}Overdue since {{ d }}{% endblocktranslate %}{% else %}{% blocktranslate with d=nxt.due_date|date:"j M Y" %}Due {{ d }}{% endblocktranslate %}{% endif %}</span>{% else %}{% include "includes/status_badge.html" with status="PAID" label=_("Repaid") %}{% endif %}</td>
-      </tr>{% endwith %}{% endfor %}</tbody>
-    </table></div>
-    {% if page_obj.has_other_pages %}<div class="ivs-pager"><span class="ivs-count">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=page_obj.paginator.count %}Showing {{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>{% include "includes/pagination.html" %}</div>{% endif %}
-    {% elif direction or status != "ACTIVE" %}
-    <div class="card-body">{% include "includes/empty_state.html" with icon="funnel" text=_("No loans match these filters.") %}<p class="text-center mb-0"><a class="ivs-tap" href="{% url 'investments:loan-list' %}">{% translate "Show active loans" %}</a></p></div>
+    <div class="table-responsive mf-table-wrap ven-directory-wrap">
+      <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links ivs-directory">
+        <caption class="visually-hidden">{% translate "Loans, newest first, with the lender or borrower, terms, next instalment and outstanding principal." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Loan" %}</th>
+          <th scope="col">{% translate "Lender or borrower" %}</th>
+          <th scope="col" class="ven-col-wide">{% translate "Next instalment" %}</th>
+          <th scope="col">{% translate "Due" %}</th>
+          <th scope="col" class="num">{% translate "Outstanding" %}</th>
+          <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+        </tr></thead>
+        <tbody data-module="row-link">
+          {% for row in rows %}{% with loan=row.loan nxt=row.next_due %}{% url 'investments:loan-detail' loan.pk as loan_url %}
+          <tr data-href="{{ loan_url }}"{% if not nxt %} class="ven-row--inactive"{% endif %}>
+            <td class="ven-c-date"><div class="ven-who">
+              <span class="ven-who__icon" aria-hidden="true"><i class="bi bi-{% if loan.direction == 'TAKEN' %}box-arrow-in-down{% else %}box-arrow-up{% endif %}"></i></span>
+              <span class="ven-entry">
+                <span class="ven-name"><a class="ven-entry__main ven-ref" href="{{ loan_url }}">{{ loan.number }}</a></span>
+                <span class="ven-entry__kind">{% if loan.direction == "TAKEN" %}{% translate "We borrowed" %}{% else %}{% translate "We lent" %}{% endif %}</span>
+              </span>
+            </div></td>
+            <td class="ven-c-entry"><div class="ven-entry">
+              <span class="ivs-dir__who">{{ loan.counterparty }}</span>
+              <span class="ven-entry__kind">{% blocktranslate with a=loan.principal|bdt %}{{ a }} principal{% endblocktranslate %} · {% if loan.annual_interest_percent %}{% blocktranslate with r=loan.annual_interest_percent|floatformat:"-2" %}{{ r }}% a year{% endblocktranslate %}{% else %}{% translate "No interest" %}{% endif %}</span>
+            </div></td>
+            <td class="ven-c-status ven-col-wide">{% if nxt %}<span class="ivs-mono">{{ nxt.amount|bdt }}</span>{% else %}{% include "includes/status_badge.html" with status="PAID" label=_("Repaid") %}{% endif %}</td>
+            <td class="ven-c-sub"><span class="ven-cell-label">{% translate "Due" %}</span>{% if nxt %}{% if nxt.due_date < today %}<span class="ivs-overdue">{% blocktranslate with d=nxt.due_date|date:"d M Y" %}Overdue since {{ d }}{% endblocktranslate %}</span>{% else %}<span class="ven-date">{{ nxt.due_date|date:"d M Y" }}</span>{% endif %}{% else %}<span class="ven-missing">{% translate "Nothing due" %}</span>{% endif %}</td>
+            <td class="num ven-amount ven-c-amount"><span class="ven-cell-label">{% translate "Outstanding" %}</span>{{ row.outstanding|bdt }}</td>
+            <td class="text-end ven-c-act">
+              <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=loan.number %}Actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                <div class="mf-menu__list">
+                  <a class="mf-menu__item" href="{{ loan_url }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open loan" %}</a>
+                  {% if nxt and perms.investments.change_loaninstalment %}<a class="mf-menu__item" href="{{ loan_url }}#pay-h"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Record instalment" %}</a>{% endif %}
+                </div>
+              </details>
+            </td>
+          </tr>
+          {% endwith %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer ven-foot ven-list-foot">
+      <span class="ven-meta">{% blocktranslate count n=page_obj.paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} loan{% plural %}Showing {{ a }}–{{ b }} of {{ n }} loans{% endblocktranslate %}</span>
+      {% include "includes/pagination.html" %}
+    </div>
+    {% elif filtered %}
+    <div>{% include "includes/empty_state.html" with icon="search" text=_("No loans match these filters. Change them or clear them all above.") %}</div>
+    {% elif perms.investments.add_loan %}
+    <div>{% url 'investments:loan-new' as new_url %}{% translate "Record a loan" as new_label %}{% include "includes/empty_state.html" with icon="bank2" text=_("No active loans. Record a loan to build its repayment schedule.") action_url=new_url action_label=new_label %}</div>
     {% else %}
-    <div class="card-body">{% include "includes/empty_state.html" with icon="bank2" text=_("No active loans. Record a loan to build its repayment schedule.") %}</div>
+    <div>{% include "includes/empty_state.html" with icon="bank2" text=_("No active loans. Record a loan to build its repayment schedule.") %}</div>
     {% endif %}
   </section>
 </div>

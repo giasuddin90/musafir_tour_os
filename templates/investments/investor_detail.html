@@ -1,118 +1,173 @@
 {% extends "base.html" %}
-{% load i18n static money %}
+{% load i18n static money core_tags %}
 {% block title %}{{ investor }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
-{% block page_title %}{{ investor.name }} {% include "includes/active_badge.html" with active=investor.is_active %}{% endblock %}
-{% block page_meta %}{% translate "Investor" %}{% endblock %}
+{# Details card beside its history, figures, then investments and profit shares, as on the expense and vendor pages (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/investments.css' %}">{% endblock %}
+{% block page_title %}{% translate "Investor details" %}{% endblock %}
 {% block page_actions %}
-<a class="btn btn-outline-secondary" href="{% url 'investments:investor-list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span class="d-none d-sm-inline">{% translate "Investors" %}</span><span class="visually-hidden d-sm-none">{% translate "Back to investors" %}</span></a>
-{% if perms.investments.change_investor %}<a class="btn btn-outline-secondary" href="{% url 'investments:investor-edit' investor.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}</a>{% endif %}
+{% if perms.investments.change_investor %}<a class="btn btn-outline-secondary" href="{% url 'investments:investor-edit' investor.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit investor" %}</a>{% endif %}
 {% if perms.investments.add_investment %}<a class="btn btn-primary" href="?add=1#add"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Record investment" %}</a>{% endif %}
 {% endblock %}
 {% block content %}
 <div class="mf-stack">
+  {# Who the investor is, beside the record's change history. #}
+  <div class="ven-profile">
+    <section class="card mf-card ven-card" aria-labelledby="details-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-person"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="details-h">{{ investor.name }}{% if not investor.is_active %} {% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</h2>
+          <p class="ven-panel__sub"><span class="ven-ref">{{ investor.code }}</span> · {% translate "Investor" %}</p>
+        </div>
+      </div>
+      {# Same two fact columns as the expense page; values coloured by kind (ivs-val--*). #}
+      <div class="card-body ven-details ivs-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
+          <div><dt><i class="bi bi-telephone ivs-val--info" aria-hidden="true"></i> {% translate "Phone" %}</dt><dd class="ven-facts__mono">{% if investor.phone %}<a class="ivs-val ivs-val--info" href="tel:{{ investor.phone|digits }}">{{ investor.phone }}</a>{% else %}<span class="ven-missing">{% translate "Not recorded" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-envelope ivs-val--info" aria-hidden="true"></i> {% translate "Email" %}</dt><dd>{% if investor.email %}<a class="ivs-val ivs-val--info" href="mailto:{{ investor.email }}">{{ investor.email }}</a>{% else %}<span class="ven-missing">{% translate "Not recorded" %}</span>{% endif %}</dd></div>
+          <div class="ven-facts__full"><dt><i class="bi bi-geo-alt" aria-hidden="true"></i> {% translate "Address" %}</dt><dd>{% if investor.address %}{{ investor.address|linebreaksbr }}{% else %}<span class="ven-missing">{% translate "Not recorded" %}</span>{% endif %}</dd></div>
+          <div class="ven-facts__full"><dt><i class="bi bi-journal-text" aria-hidden="true"></i> {% translate "Notes" %}</dt><dd>{% if investor.notes %}{{ investor.notes|linebreaksbr }}{% else %}<span class="ven-missing">{% translate "No notes" %}</span>{% endif %}</dd></div>
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt><i class="bi bi-hash ivs-val--accent" aria-hidden="true"></i> {% translate "Code" %}</dt><dd class="ven-facts__mono ivs-val ivs-val--accent">{{ investor.code }}</dd></div>
+          <div><dt><i class="bi bi-calendar3 ivs-val--info" aria-hidden="true"></i> {% translate "Investor since" %}</dt><dd>{% if overview.investments %}<span class="ven-facts__mono ivs-val ivs-val--info">{{ overview.investments.0.invested_on|date:"d M Y" }}</span>{% else %}<span class="ven-missing">{% translate "No investment yet" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-box-arrow-in-right {% if investor.user %}ivs-val--success{% endif %}" aria-hidden="true"></i> {% translate "Portal sign-in" %}</dt><dd>{% if investor.user %}<span class="ivs-val ivs-val--success">{{ investor.user.email }}</span>{% else %}<span class="ven-missing">{% translate "Not linked" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-toggle-on" aria-hidden="true"></i> {% translate "Status" %}</dt><dd>{% if investor.is_active %}{% include "includes/status_badge.html" with status="ACTIVE" label=_("Active") %}{% else %}{% include "includes/status_badge.html" with status="INACTIVE" label=_("Inactive") %}{% endif %}</dd></div>
+        </dl>
+      </div>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=investor.created_at|date:"d M Y" c=investor.updated_at|date:"d M Y" %}Added {{ a }} · last changed {{ c }}{% endblocktranslate %}</div>
+    </section>
 
-  <dl class="ivs-facts">
-    <div><dt>{% translate "Code" %}</dt><dd class="ivs-mono">{{ investor.code }}</dd></div>
-    <div><dt>{% translate "Investor since" %}</dt><dd>{% if overview.investments %}{{ overview.investments.0.invested_on|date:"j M Y" }}{% else %}<span class="ivs-muted">{% translate "No investment yet" %}</span>{% endif %}</dd></div>
-    <div><dt>{% translate "Portal sign-in" %}</dt><dd>{% if investor.user %}{{ investor.user.email }}{% else %}<span class="ivs-muted">{% translate "Not linked" %}</span>{% endif %}</dd></div>
-    <div><dt>{% translate "Phone" %}</dt><dd>{{ investor.phone|default:"—" }}</dd></div>
-    <div><dt>{% translate "Email" %}</dt><dd>{{ investor.email|default:"—" }}</dd></div>
-  </dl>
+    {# From 992px exactly as tall as the details card: a long history scrolls inside. #}
+    <section class="card mf-card ven-card ven-history" aria-labelledby="history-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="history-h">{% translate "History" %}</h2></div>
+      <div class="card-body ven-history__body" tabindex="0" role="region" aria-labelledby="history-h">{% include "includes/history_timeline.html" with entries=history %}</div>
+    </section>
+  </div>
 
-  <section class="mf-summary ivs-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item ivs-focal">
-      <span class="mf-stat__label">{% translate "Capital in the business" %}</span>
-      <span class="mf-summary__value ivs-focal__value">{{ overview.capital|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=overview.active_count %}{{ n }} active investment{% plural %}{{ n }} active investments{% endblocktranslate %}{% if overview.withdrawn %}<span class="ivs-note-line">{% blocktranslate with a=overview.withdrawn|bdt %}{{ a }} withdrawn{% endblocktranslate %}</span>{% endif %}</span>
+  <section class="ven-kpis" aria-label="{% translate 'Investor at a glance' %}">
+    <div class="ven-kpi ven-kpi--accent">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-piggy-bank"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Capital in the business" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ overview.capital|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=overview.active_count %}{{ n }} active investment{% plural %}{{ n }} active investments{% endblocktranslate %}{% if overview.withdrawn %} · {% blocktranslate with a=overview.withdrawn|bdt %}{{ a }} withdrawn{% endblocktranslate %}{% endif %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Profit paid" %}</span>
-      <span class="mf-summary__value">{{ overview.profit_paid|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=overview.payments %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+    <div class="ven-kpi ven-kpi--success">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-coin"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Profit paid" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ overview.profit_paid|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=overview.payments %}{{ n }} payment{% plural %}{{ n }} payments{% endblocktranslate %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item{% if overview.pending %} mf-summary__item--due{% endif %}">
-      <span class="mf-stat__label">{% translate "Approved, not paid yet" %}</span>
-      <span class="mf-summary__value">{{ overview.pending|bdt }}</span>
-      <span class="mf-summary__note">{% if overview.draft %}{% blocktranslate with a=overview.draft|bdt %}{{ a }} more in draft{% endblocktranslate %}{% elif overview.pending %}{% translate "Pay it from the distribution" %}{% else %}{% translate "Nothing waiting" %}{% endif %}</span>
+    <div class="ven-kpi {% if overview.pending %}ven-kpi--danger{% else %}ven-kpi--neutral{% endif %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Approved, not paid yet" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ overview.pending|bdt }}</span>
+        <span class="ven-kpi__note">{% if overview.draft %}{% blocktranslate with a=overview.draft|bdt %}{{ a }} more in draft{% endblocktranslate %}{% elif overview.pending %}{% translate "Pay it from the distribution" %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Nothing waiting" %}{% endif %}</span>
+      </span>
     </div>
   </section>
 
-  <div class="mf-split mf-split--top">
-    <section class="card mf-card mf-split__main" aria-labelledby="iv-h">
-      <header class="card-header mf-card__head"><h2 id="iv-h" class="mf-card__title">{% translate "Investments" %}</h2><span class="ivs-count">{{ overview.investments|length }}</span></header>
+  <div class="ven-layout">
+    <section class="card mf-card ven-card ven-panel" aria-labelledby="iv-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-safe"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="iv-h">{% translate "Investments" %}</h2>
+          <p class="ven-panel__sub">{% translate "Capital put in, with its profit share" %}</p>
+        </div>
+        <span class="ven-count">{{ overview.investments|length }}</span>
+      </div>
       {% if overview.investments %}
-      <div class="table-responsive"><table class="table mf-table mf-list-cards ivs-investments align-middle mb-0">
-        <thead><tr><th scope="col">{% translate "Investment" %}</th><th scope="col" class="num">{% translate "Profit share" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th></tr></thead>
-        <tbody>{% for i in overview.investments %}<tr class="{% if i.status == 'WITHDRAWN' %}ivs-row--off{% endif %}">
-          <td class="ivs-investments__ref">
-            <span class="mf-cell__main"><span class="ivs-mono">{{ i.number }}</span> {% include "includes/status_badge.html" with status=i.status label=i.get_status_display %}</span>
-            <span class="ivs-investments__line">{% blocktranslate with d=i.invested_on|date:"j M Y" %}Invested {{ d }}{% endblocktranslate %}{% if i.received_into %}, {{ i.received_into }}{% endif %}{% if i.withdrawn_on %}<span class="ivs-note-line">{% blocktranslate with d=i.withdrawn_on|date:"j M Y" %}Withdrawn {{ d }}{% endblocktranslate %}</span>{% endif %}</span>
-            {% if i.note %}<span class="ivs-investments__note">{{ i.note }}</span>{% endif %}
-          </td>
-          <td class="num ivs-investments__share" data-label="{% translate 'Profit share' %}"><span class="mf-cell__main">{{ i.profit_share_percent|floatformat:"-2" }}%</span>{% if i.shares_losses %}<span class="mf-cell__sub ivs-warn">{% translate "Shares losses" %}</span>{% endif %}</td>
-          <td class="num ivs-investments__amount" data-label="{% translate 'Amount' %}">{{ i.amount|bdt }}</td>
-          <td class="ivs-investments__act">{% if i.status == "ACTIVE" and perms.investments.change_investment %}
-            <details class="mf-menu ivs-withdraw" data-module="menu">
-              <summary class="mf-icon-btn" aria-label="{% blocktranslate with n=i.number %}More actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
-              <div class="mf-menu__list">
-                <p class="ivs-withdraw__text">{% blocktranslate with n=i.number a=i.amount|bdt %}Withdraw {{ n }} ({{ a }})? It stops sharing profit from today. This can't be undone.{% endblocktranslate %}</p>
-                <form method="post" action="{% url 'investments:investment-action' investor.pk 'withdraw' %}">{% csrf_token %}<input type="hidden" name="investment" value="{{ i.pk }}"><button type="submit" class="mf-menu__item mf-menu__item--danger"><i class="bi bi-box-arrow-left" aria-hidden="true"></i> {% translate "Withdraw today" %}</button></form>
-              </div>
-            </details>{% endif %}</td>
-        </tr>{% endfor %}</tbody>
-      </table></div>
+      <div class="table-responsive mf-table-wrap ven-directory-wrap">
+        <table class="table mf-table align-middle mb-0 ven-stack ven-directory ivs-directory ivs-investments">
+          <caption class="visually-hidden">{% translate "Investments, oldest first, with the date, account, profit share and amount." %}</caption>
+          <thead><tr>
+            <th scope="col">{% translate "Investment" %}</th>
+            <th scope="col">{% translate "Received into" %}</th>
+            <th scope="col">{% translate "Profit share" %}</th>
+            <th scope="col">{% translate "Status" %}</th>
+            <th scope="col" class="num">{% translate "Amount" %}</th>
+            <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+          </tr></thead>
+          <tbody>
+            {% for i in overview.investments %}
+            <tr{% if i.status == "WITHDRAWN" %} class="ven-row--inactive ivs-row--off"{% endif %}>
+              <td class="ven-c-date"><span class="ven-entry">
+                <span class="ven-entry__main ven-ref">{{ i.number }}</span>
+                <span class="ven-entry__kind">{% blocktranslate with d=i.invested_on|date:"d M Y" %}Invested {{ d }}{% endblocktranslate %}{% if i.withdrawn_on %} · {% blocktranslate with d=i.withdrawn_on|date:"d M Y" %}withdrawn {{ d }}{% endblocktranslate %}{% endif %}</span>
+                {% if i.note %}<span class="ven-entry__kind" title="{{ i.note }}">{{ i.note|truncatechars:60 }}</span>{% endif %}
+              </span></td>
+              <td class="ven-c-entry">{% if i.received_into %}<span class="ivs-account"><i class="bi bi-bank" aria-hidden="true"></i> {{ i.received_into }}</span>{% else %}<span class="ven-missing">{% translate "Not recorded" %}</span>{% endif %}</td>
+              <td class="ven-c-sub"><span class="ven-cell-label">{% translate "Profit share" %}</span><span class="ivs-mono">{{ i.profit_share_percent|floatformat:"-2" }}%</span>{% if i.shares_losses %} <span class="ivs-warn">{% translate "Shares losses" %}</span>{% endif %}</td>
+              <td class="ven-c-status">{% include "includes/status_badge.html" with status=i.status label=i.get_status_display %}</td>
+              <td class="num ven-amount ven-c-amount ivs-investments__amount"><span class="ven-cell-label">{% translate "Amount" %}</span>{{ i.amount|bdt }}</td>
+              <td class="text-end ven-c-act">{% if i.status == "ACTIVE" and perms.investments.change_investment %}
+                <details class="mf-menu ivs-withdraw{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                  <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=i.number %}Actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                  <div class="mf-menu__list">
+                    <p class="ivs-withdraw__text">{% blocktranslate with n=i.number a=i.amount|bdt %}Withdraw {{ n }} ({{ a }})? It stops sharing profit from today. This can't be undone.{% endblocktranslate %}</p>
+                    <form method="post" action="{% url 'investments:investment-action' investor.pk 'withdraw' %}">{% csrf_token %}<input type="hidden" name="investment" value="{{ i.pk }}"><button type="submit" class="mf-menu__item mf-menu__item--danger"><i class="bi bi-box-arrow-left" aria-hidden="true"></i> {% translate "Withdraw today" %}</button></form>
+                  </div>
+                </details>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
       {% else %}
-      <div class="card-body">{% include "includes/empty_state.html" with icon="piggy-bank" text=_("No investments yet. Record the first one below.") %}</div>
+      <p class="ven-empty">{% translate "No investments yet. Record the first one below." %}</p>
       {% endif %}
       {% if perms.investments.add_investment %}
       <details class="ivs-add" id="add"{% if add_open or form.errors %} open{% endif %}>
         <summary class="ivs-add__toggle"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Record an investment" %}</summary>
         <form method="post" action="{% url 'investments:investment-action' investor.pk 'add' %}" class="ivs-add__form">{% csrf_token %}
-          <div class="ivs-add__grid">
+          <div class="ven-grid">
             {% include "includes/form_field.html" with field=form.invested_on %}
             {% include "includes/form_field.html" with field=form.amount %}
             {% include "includes/form_field.html" with field=form.profit_share_percent %}
             {% include "includes/form_field.html" with field=form.received_into %}
-            <div class="ivs-add__wide">{% include "includes/form_field.html" with field=form.note %}</div>
-            <div class="ivs-add__wide">{% include "includes/form_field.html" with field=form.shares_losses %}</div>
           </div>
-          <div class="mf-form-foot"><button type="submit" class="btn btn-primary">{% translate "Save investment" %}</button></div>
+          {% include "includes/form_field.html" with field=form.note %}
+          {% include "includes/form_field.html" with field=form.shares_losses %}
+          <div class="ivs-add__actions"><button type="submit" class="btn btn-soft-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save investment" %}</button></div>
         </form>
       </details>
       {% endif %}
     </section>
 
-    <div class="mf-split__side">
-      <section class="card mf-card" aria-labelledby="ps-h">
-        <header class="card-header mf-card__head"><h2 id="ps-h" class="mf-card__title">{% translate "Profit shares" %}</h2><a class="ivs-head-link" href="{% url 'investments:distribution-list' %}">{% translate "All distributions" %}</a></header>
-        {% if overview.shares %}
-        <ul class="ivs-shares">
-          {% for run, amount in overview.shares %}
-          <li class="ivs-share">
-            <span class="ivs-share__what">
-              {% if run.status == "DRAFT" %}<a class="ivs-share__name stretched-link" href="{% url 'investments:distribution-detail' run.pk %}">{{ run.label }}</a>{% else %}<a class="ivs-share__name stretched-link" href="{% url 'investments:statement' investor.pk run.pk %}">{{ run.label }}</a>{% endif %}
-              <span class="ivs-share__meta">{% if run.status == "DRAFT" %}{% translate "Not visible to the investor yet" %}{% elif run.paid_on %}{% blocktranslate with d=run.paid_on|date:"j M Y" %}Paid {{ d }}{% endblocktranslate %}{% else %}{% translate "Statement published" %}{% endif %}</span>
-            </span>
-            <span class="ivs-share__money">
-              <span class="ivs-share__amount{% if amount < 0 %} ivs-share__amount--loss{% endif %}">{% if amount < 0 %}<span class="visually-hidden">{% translate "Loss" %} </span>{% endif %}{{ amount|bdt }}</span>
-              {% include "includes/status_badge.html" with status=run.status label=run.get_status_display %}
-            </span>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <div class="card-body"><p class="ivs-muted mb-0">{% translate "No profit shares yet. They appear here once a distribution is calculated." %}</p></div>
-        {% endif %}
-      </section>
-      {% if investor.address or investor.notes %}
-      <section class="card mf-card" aria-labelledby="nt-h"><div class="card-body ivs-about">
-        <h2 id="nt-h" class="mf-card__title">{% translate "Address and notes" %}</h2>
-        {% if investor.address %}<p class="ivs-about__text">{{ investor.address|linebreaksbr }}</p>{% endif %}
-        {% if investor.notes %}<p class="ivs-about__text">{{ investor.notes|linebreaksbr }}</p>{% endif %}
-      </div></section>
+    <section class="card mf-card ven-card ven-panel" aria-labelledby="ps-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-pie-chart"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="ps-h">{% translate "Profit shares" %}</h2>
+          <p class="ven-panel__sub">{% translate "Newest first; open one for its statement" %}</p>
+        </div>
+      </div>
+      {% if overview.shares %}
+      <ul class="ven-list">
+        {% for run, amount in overview.shares %}
+        <li class="ven-list__item ivs-share">
+          <span class="ven-list__main">
+            {% if run.status == "DRAFT" %}<a class="ven-entry__main stretched-link" href="{% url 'investments:distribution-detail' run.pk %}">{{ run.label }}</a>{% else %}<a class="ven-entry__main stretched-link" href="{% url 'investments:statement' investor.pk run.pk %}">{{ run.label }}</a>{% endif %}
+            <span class="ven-list__sub">{% if run.status == "DRAFT" %}{% translate "Not visible to the investor yet" %}{% elif run.paid_on %}{% blocktranslate with d=run.paid_on|date:"d M Y" %}Paid {{ d }}{% endblocktranslate %}{% else %}{% translate "Statement published" %}{% endif %}</span>
+          </span>
+          <span class="ven-list__end">
+            <span class="ven-list__amount{% if amount < 0 %} ivs-loss{% endif %}">{% if amount < 0 %}<span class="visually-hidden">{% translate "Loss" %} </span>{% endif %}{{ amount|bdt }}</span>
+            {% include "includes/status_badge.html" with status=run.status label=run.get_status_display %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="ven-empty">{% translate "No profit shares yet. They appear here once a distribution is calculated." %}</p>
       {% endif %}
-    </div>
+      <div class="card-footer ven-foot"><a class="ivs-tap" href="{% url 'investments:distribution-list' %}"><i class="bi bi-pie-chart" aria-hidden="true"></i> {% translate "All distributions" %}</a></div>
+    </section>
   </div>
 </div>
 {% endblock %}
