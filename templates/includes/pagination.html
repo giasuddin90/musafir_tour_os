@@ -1,8 +1,9 @@
 {% load i18n core_tags %}{% comment %}
 Previous / Page n of m / Next. Optional: `param` (default "page") when a page has more than one
-paginated list, and `anchor` (an element id) so the link lands back on that list.
+paginated list, and `anchor` (an element id) so the link lands back on that list without
+JavaScript. With it, the pagination module keeps the pager at the same spot on screen.
 {% endcomment %}{% if page_obj.has_other_pages %}{% firstof param "page" as page_param %}
-<nav class="mf-pagination" aria-label="{% translate 'Pages' %}">
+<nav class="mf-pagination" aria-label="{% translate 'Pages' %}" data-module="pagination" data-page-param="{{ page_param }}">
   <ul class="pagination pagination-sm mb-0">
     {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="{% page_query page_param page_obj.previous_page_number %}{% if anchor %}#{{ anchor }}{% endif %}">{% translate "Previous" %}</a></li>{% endif %}
     <li class="page-item disabled"><span class="page-link">{% blocktranslate with n=page_obj.number total=page_obj.paginator.num_pages %}Page {{ n }} of {{ total }}{% endblocktranslate %}</span></li>

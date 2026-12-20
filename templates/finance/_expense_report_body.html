@@ -41,7 +41,7 @@
   </section>{% endif %}
 </div>
 
-<section aria-labelledby="exp-rows-h">
+<section id="expenses" aria-labelledby="exp-rows-h">
   <h2 class="h6 mb-2" id="exp-rows-h">{% translate "Expenses in the period" %}</h2>
   {% translate "Expenses in the period" as rows_caption %}{% translate "No expenses match this period and these filters." as rows_empty %}
   {% include "finance/_expense_table.html" with rows=page_obj caption=rows_caption empty_text=rows_empty %}

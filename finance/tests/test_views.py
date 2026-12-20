@@ -101,7 +101,8 @@ def test_report_rows_page_by_ten_on_screen(client, accountant, cats, bank):
     client.force_login(accountant)
     screen = client.get("/accounts/expense-report/")
     assert len(screen.context["page_obj"]) == 10 and screen.context["page_obj"].has_next()
-    assert b"?page=2" in screen.content
+    # The pager lands back on the expenses table, not the top of the page.
+    assert b'id="expenses"' in screen.content and b"?page=2#expenses" in screen.content
     # The print view keeps fifty a page, so one sheet holds more.
     assert len(client.get("/accounts/expense-report/print/").context["page_obj"]) == 11
     rows = client.get(f"/accounts/profit-loss/rows/?figure=expenses&key={cats['Office rent'].pk}")

@@ -28,6 +28,7 @@ const KNOWN_MODULES = new Set([
   "date-field",
   "chart",
   "row-link",
+  "pagination",
 ]);
 
 // Modules that enhance an element type wherever it appears, without a data-module attribute:

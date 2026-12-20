@@ -40,6 +40,6 @@
   {% translate "Filter the expense report" as filter_label %}{% translate "Spent from" as from_label %}{% translate "Spent to" as to_label %}{% include "finance/_report_filterbar.html" with start=report.start end=report.end label=filter_label from_label=from_label to_label=to_label %}
 
   {% include "finance/_expense_report_body.html" %}
-  {% include "includes/pagination.html" %}
+  {% include "includes/pagination.html" with anchor="expenses" %}
 </div>
 {% endblock %}
