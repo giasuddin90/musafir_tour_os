@@ -185,3 +185,30 @@ def test_expense_detail_and_edit_in_service_page_style(client, accountant, cats,
     delete_expense(e, accountant)
     body = client.get(f"/accounts/expenses/{e.pk}/").content.decode()
     assert "Restore expense" in body and f"/accounts/expenses/{e.pk}/edit/" not in body
+
+
+def test_expense_print_page(client, accountant, make_user, cats, bank):
+    """The expense page links to a voucher print page in the invoice print layout."""
+    from finance.services import delete_expense, record_expense
+
+    e = record_expense(
+        {"category": cats["Office rent"], "amount": "6000", "paid_from": bank, "payee": "Landlord"},
+        None,
+        accountant,
+    )
+    client.force_login(accountant)
+    url = f"/accounts/expenses/{e.pk}/print/"
+    assert f'href="{url}"' in client.get(f"/accounts/expenses/{e.pk}/").content.decode()
+    resp = client.get(url)
+    assert resp.status_code == 200
+    assert "finance/print/expense.html" in [t.name for t in resp.templates]
+    body = resp.content.decode()
+    assert "Expense voucher" in body and e.number in body and "Landlord" in body
+    assert "print-body" in body and 'data-module="print"' in body
+    assert f'href="/accounts/expenses/{e.pk}/"' in body  # back to the expense
+
+    delete_expense(e, accountant)
+    assert "Deleted on" in client.get(url).content.decode()
+
+    client.force_login(make_user(perms=["sales.view_invoice"]))
+    assert client.get(url).status_code == 404

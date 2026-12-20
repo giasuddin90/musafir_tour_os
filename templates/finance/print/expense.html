@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load i18n static money %}
+{% block title %}{{ expense.number }}{% endblock %}
+{# The expense as a voucher on A4, in the invoice print layout (print.css): header, parties, the amount, details. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/print.css' %}">{% endblock %}
+{% block body_class %}print-body{% endblock %}
+{% block shell %}<main id="main" class="print-page">
+  {% url 'finance:expense-detail' expense.pk as back_url %}{% include "sales/print/_toolbar.html" with back_label=_("Back to expense") %}
+  {% include "includes/company_header.html" with doc_title=_("Expense voucher") doc_number=expense.number %}
+  <section class="doc-parties">
+    <div class="doc-party">
+      <h2 class="doc-label">{% translate "Paid to" %}</h2>
+      <p class="doc-party__name">{% if expense.payee %}{{ expense.payee }}{% else %}{% translate "Not recorded" %}{% endif %}</p>
+      <p class="doc-party__line">{{ expense.category }}</p>
+    </div>
+    <dl class="doc-facts">
+      <div><dt>{% translate "Spent on" %}</dt><dd class="doc-num">{{ expense.spent_on|date:"d M Y" }}</dd></div>
+      <div><dt>{% translate "Paid from" %}</dt><dd>{{ expense.paid_from }}</dd></div>
+      {% if expense.is_deleted %}<div><dt>{% translate "Status" %}</dt><dd>{% blocktranslate with d=expense.deleted_at|date:"d M Y" %}Deleted on {{ d }}{% endblocktranslate %}</dd></div>{% endif %}
+      {% if expense.invoice_line %}<div><dt>{% translate "Booking" %}</dt><dd class="doc-num">{{ expense.invoice_line.invoice }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  <div class="doc-amount">
+    <span class="doc-label">{% translate "Amount paid" %}</span>
+    <strong class="doc-amount__value">{{ expense.amount|bdt }}</strong>
+  </div>
+  <table class="print-table doc-lines">
+    <caption class="doc-label">{% translate "Details" %}</caption>
+    <tbody>
+      <tr><th scope="row">{% translate "Category" %}</th><td>{{ expense.category }}</td></tr>
+      {% if expense.invoice_line %}<tr><th scope="row">{% translate "Booking line" %}</th><td>{{ expense.invoice_line.description }}</td></tr>{% endif %}
+      <tr><th scope="row">{% translate "Receipt" %}</th><td>{% if expense.receipt %}{% translate "Attached in the system" %}{% else %}{% translate "No receipt attached" %}{% endif %}</td></tr>
+      <tr><th scope="row">{% translate "Recorded by" %}</th><td>{{ expense.owner }}, {{ expense.created_at|date:"d M Y" }}</td></tr>
+      {% if expense.note %}<tr><th scope="row">{% translate "Note" %}</th><td>{{ expense.note|linebreaksbr }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% now "d M Y, g:i a" as printed %}<p class="doc-thanks">{% blocktranslate %}Printed {{ printed }}{% endblocktranslate %}</p>
+</main>{% endblock %}

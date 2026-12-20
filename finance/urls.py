@@ -41,6 +41,9 @@ urlpatterns = [
     path("accounts/expenses/<uuid:pk>/", views.ExpenseDetailView.as_view(), name="expense-detail"),
     path("accounts/expenses/<uuid:pk>/edit/", views.ExpenseEditView.as_view(), name="expense-edit"),
     path(
+        "accounts/expenses/<uuid:pk>/print/", views.ExpensePrintView.as_view(), name="expense-print"
+    ),
+    path(
         "accounts/expenses/<uuid:pk>/delete/",
         views.ExpenseDeleteView.as_view(),
         name="expense-delete",

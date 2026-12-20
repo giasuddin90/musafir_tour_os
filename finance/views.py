@@ -189,6 +189,17 @@ class ExpenseDetailView(ModulePermissionRequiredMixin, View):
         )
 
 
+class ExpensePrintView(ModulePermissionRequiredMixin, View):
+    """The expense as a printable voucher (A4, greyscale-safe), like the invoice print page."""
+
+    permission_required = "finance.view_expense"
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Print page (deleted expenses too; the page says so)."""
+        expense = scoped_expense(request, pk, include_deleted=True)
+        return render(request, "finance/print/expense.html", {"expense": expense})
+
+
 class ExpenseEditView(ModulePermissionRequiredMixin, View):
     """Edit (audited)."""
 
