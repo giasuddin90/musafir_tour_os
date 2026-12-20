@@ -8,11 +8,12 @@
 {% block page_actions %}
 {% if invoice.is_draft %}
   {% if perms.sales.change_invoice %}<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-edit' invoice.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit draft" %}</a>{% endif %}
-  {% if perms.sales.delete_invoice %}
+  {% if perms.sales.delete_invoice and perms.sales.change_invoice %}
   <details class="mf-menu" data-module="menu">
     <summary class="btn btn-outline-secondary" aria-label="{% translate 'More actions' %}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
     <div class="mf-menu__list">
-      <form method="post" action="{% url 'sales:invoice-delete' invoice.pk %}">{% csrf_token %}<button class="mf-menu__item mf-menu__item--danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete draft" %}</button></form>
+      {# Deleting asks twice, on the edit page. #}
+      <a class="mf-menu__item mf-menu__item--danger" href="{% url 'sales:invoice-edit' invoice.pk %}#sec-delete"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete draft" %}</a>
     </div>
   </details>
   {% endif %}

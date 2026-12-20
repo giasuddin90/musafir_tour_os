@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% load i18n static money core_tags %}
 {% block title %}{% if invoice %}{% translate "Edit draft" %}{% else %}{% translate "New invoice" %}{% endif %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Section titles, hints, the action bar and the delete card come from the vendor form (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% if invoice %}{% translate "Edit draft" %}{% else %}{% translate "New invoice" %}{% endif %}{% endblock %}
 {% block page_meta %}{% if invoice %}{{ invoice }}{% else %}{% translate "Draft" %}{% endif %}{% endblock %}
-{% block page_actions %}<button class="btn btn-outline-secondary" type="submit" form="inv-form" name="action" value="draft">{% translate "Save draft" %}</button>
-<button class="btn btn-primary" type="submit" form="inv-form" name="action" value="send"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Issue & send" %}</button>{% endblock %}
 {% block content %}
 
 <header class="inv-head mb-3">
@@ -29,22 +28,19 @@
   <input type="hidden" name="customer" value="{{ customer.pk }}">{% if lead %}<input type="hidden" name="lead" value="{{ lead.pk }}">{% endif %}
 
   <div class="inv-layout__main">
-    <section class="card mf-card inv-sec" aria-labelledby="bill-h"><div class="card-body">
-      <h2 class="h6" id="bill-h">{% translate "Invoice details" %}</h2>
+    {% include "includes/form_errors.html" with form=header %}
+    <section class="card mf-card inv-sec" aria-labelledby="sec-dates"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-dates">{% translate "Invoice details" %}</h2>
       <div class="inv-grid">
         {% include "includes/form_field.html" with field=header.issue_date %}
         {% include "includes/form_field.html" with field=header.due_date %}
       </div>
-      {% include "includes/form_field.html" with field=header.notes %}
-      <details class="inv-more"><summary>{% translate "Instalment schedule (optional)" %}</summary>
-        <div class="row g-2 mt-1">{% for f in header %}{% if f.name|slice:":4" == "inst" %}<div class="col-6 col-md-4">{% include "includes/form_field.html" with field=f %}</div>{% endif %}{% endfor %}</div>
-      </details>
     </div></section>
 
     <section class="card mf-card inv-items" aria-labelledby="items-h">
       <div class="inv-items__head">
-        <h2 class="h6" id="items-h">{% translate "Items" %}</h2>
-        <span class="small text-body-secondary">{% translate "Pick a service to fill in the price and vendor." %}</span>
+        <h2 class="ven-sec__title" id="items-h">{% translate "Items" %}</h2>
+        <span class="ven-hint">{% translate "Pick a saved service to fill in the description, price and vendor." %}</span>
       </div>
       {{ formset.management_form }}
       {% for error in formset.non_form_errors %}<div class="alert alert-danger m-3">{{ error }}</div>{% endfor %}
@@ -67,10 +63,30 @@
       </div>
     </section>
 
+    {# Optional: split the total into up to three dated payments. Open when a row is filled or has an error. #}
+    <section class="card mf-card inv-sec" aria-labelledby="sec-instalments"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-instalments">{% translate "Instalments" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <details class="inv-more"{% if header.inst1_date.value or header.inst1_amount.value or header.errors %} open{% endif %}>
+        <summary>{% translate "Split the total into dated payments" %}</summary>
+        <p class="ven-hint">{% translate "Up to three. Each date is when the customer should pay that amount; the due date above is the last one." %}</p>
+        <div class="inv-inst">
+          <div class="inv-grid">{% include "includes/form_field.html" with field=header.inst1_date %}{% include "includes/form_field.html" with field=header.inst1_amount %}</div>
+          <div class="inv-grid">{% include "includes/form_field.html" with field=header.inst2_date %}{% include "includes/form_field.html" with field=header.inst2_amount %}</div>
+          <div class="inv-grid">{% include "includes/form_field.html" with field=header.inst3_date %}{% include "includes/form_field.html" with field=header.inst3_amount %}</div>
+        </div>
+      </details>
+    </div></section>
+
+    <section class="card mf-card inv-sec" aria-labelledby="sec-notes"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-notes">{% translate "Notes" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <p class="ven-hint mb-0">{% translate "Printed at the bottom of the invoice, for the customer to read." %}</p>
+      {% include "includes/form_field.html" with field=header.notes %}
+    </div></section>
+
     {% if show_cost %}
     <section class="card mf-card inv-margin" aria-labelledby="margin-h"><div class="card-body">
       <div class="inv-margin__intro">
-        <h2 class="h6" id="margin-h">{% translate "Margin on this invoice" %}</h2>
+        <h2 class="ven-sec__title" id="margin-h">{% translate "Margin on this invoice" %}</h2>
         <span>{% translate "Only people who can see vendor cost see this. Vendor costs are in BDT." %}</span>
       </div>
       <div class="inv-stat"><span>{% translate "Vendor cost" %}</span><strong data-margin="cost">—</strong></div>
@@ -82,7 +98,7 @@
 
   <aside class="inv-layout__side">
     <section class="card mf-card inv-sec" aria-labelledby="sum-h"><div class="card-body">
-      <h2 class="h6" id="sum-h">{% translate "Summary" %}</h2>
+      <h2 class="ven-sec__title" id="sum-h">{% translate "Summary" %}</h2>
       {% if not invoice %}<p class="inv-hint mb-0">{% translate "Number given when issued" %}.</p>{% endif %}
       <dl class="inv-sum" data-totals aria-live="polite">
         <div class="inv-sum__row"><dt>{% translate "Subtotal" %}</dt><dd data-total="subtotal">—</dd></div>
@@ -100,7 +116,7 @@
     </div></section>
 
     <section class="card mf-card inv-sec" aria-labelledby="pay-h"><div class="card-body">
-      <h2 class="h6" id="pay-h">{% translate "Record a payment" %}</h2>
+      <h2 class="ven-sec__title" id="pay-h">{% translate "Record a payment" %}</h2>
       {% with current=pay_form.pay_method.value|default:"CASH" %}
       <fieldset class="mf-field">
         <legend class="form-label">{% translate "Method" %}</legend>
@@ -120,10 +136,34 @@
     </div></section>
 
     <section class="card mf-card inv-sec" aria-labelledby="send-h"><div class="card-body">
-      <h2 class="h6" id="send-h">{% translate "Send to customer" %}</h2>
+      <h2 class="ven-sec__title" id="send-h">{% translate "Send to customer" %}</h2>
       <fieldset class="inv-channels"><legend class="visually-hidden">{% translate "Send by" %}</legend>{% for f in send_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}</fieldset>
-      <p class="small text-body-secondary mb-0">{% translate "“Issue & send” confirms the invoice and sends it on the channels ticked here." %}</p>
+      <p class="ven-hint mb-0">{% translate "“Issue & send” confirms the invoice and sends it on the channels ticked here." %}</p>
     </div></section>
   </aside>
+
+  {# The one place to save: on a phone it stays at the bottom of the screen. #}
+  <div class="ven-actions inv-actions">
+    <a class="btn btn-outline-secondary" href="{% if invoice %}{% url 'sales:invoice-detail' invoice.pk %}{% else %}{% url 'sales:invoice-list' %}{% endif %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-outline-secondary" type="submit" name="action" value="draft">{% translate "Save draft" %}</button>
+    <button class="btn btn-primary" type="submit" name="action" value="send"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Issue & send" %}</button>
+  </div>
 </form>
+
+{% if invoice and perms.sales.delete_invoice %}
+<section class="card mf-card ven-sec ven-delete inv-delete" aria-labelledby="sec-delete">
+  <div class="card-body">
+    <h2 class="ven-sec__title" id="sec-delete">{% translate "Delete draft" %}</h2>
+    <p class="ven-hint mb-0">{% translate "Only for a draft made by mistake or no longer needed. It was never issued, so it has no number, payments or vendor costs." %}</p>
+    <details class="ven-delete__confirm">
+      <summary class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete draft" %}</summary>
+      <form class="ven-delete__ask" method="post" action="{% url 'sales:invoice-delete' invoice.pk %}">
+        {% csrf_token %}
+        <p>{% blocktranslate with c=customer %}Delete this draft for {{ c }}? It disappears from the invoice list. The history keeps a record of it.{% endblocktranslate %}</p>
+        <button class="btn btn-danger" type="submit">{% translate "Yes, delete it" %}</button>
+      </form>
+    </details>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

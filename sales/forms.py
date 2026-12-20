@@ -57,7 +57,10 @@ class LineForm(LineDetailsForm):
 
     id = forms.IntegerField(required=False, widget=forms.HiddenInput)
     service_item = forms.ModelChoiceField(
-        label=_("Service"), queryset=ServiceItem.objects.filter(is_active=True), required=False
+        label=_("Service"),
+        queryset=ServiceItem.objects.filter(is_active=True),
+        required=False,
+        empty_label=_("Pick a saved service (optional)"),
     )
     service_type = forms.ChoiceField(label=_("Type"), choices=ServiceType.choices)
     description = forms.CharField(
@@ -78,9 +81,10 @@ class LineForm(LineDetailsForm):
         label=_("Discount (৳)"), min_value=0, decimal_places=2, initial=0, required=False
     )
     vendor = forms.ModelChoiceField(
-        label=_("Vendor (blank = direct service)"),
+        label=_("Vendor"),
         queryset=Vendor.objects.filter(is_active=True),
         required=False,
+        empty_label=_("No vendor: direct service"),
     )
     vendor_cost = forms.DecimalField(
         label=_("Vendor cost (৳)"), min_value=0, decimal_places=2, required=False
@@ -184,6 +188,7 @@ class PaymentPanelForm(BootstrapForm):
         label=_("Received into"),
         queryset=MoneyAccount.objects.filter(is_active=True),
         required=False,
+        empty_label=_("Choose an account"),
     )
     pay_reference = forms.CharField(label=_("Reference / transaction ID"), required=False)
 
