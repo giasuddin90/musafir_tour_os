@@ -152,11 +152,11 @@ def test_tasks_page_groups_tasks_by_due_day(client, now, officer):
         )
     html = client.get(reverse("operations:tasks")).content.decode()
     order = [
-        'ops-group__title--overdue">Overdue',
+        'ops-group__title--overdue"',
         "Late one",
-        'ops-group__title--today">Today',
+        'ops-group__title--today"',
         "Today one",
-        'ops-group__title--later">Later',
+        'ops-group__title--later"',
         "Next week",
     ]
     assert [html.index(text) for text in order] == sorted(html.index(text) for text in order)
@@ -165,8 +165,4 @@ def test_tasks_page_groups_tasks_by_due_day(client, now, officer):
     done = Task.objects.get(title="Late one")
     client.post(reverse("operations:task-done", args=[done.pk]))
     html = client.get(reverse("operations:tasks") + "?done=1").content.decode()
-    assert (
-        html.index("Next week")
-        < html.index('ops-group__title--done">Done')
-        < html.index("Late one")
-    )
+    assert html.index("Next week") < html.index('ops-group__title--done"') < html.index("Late one")

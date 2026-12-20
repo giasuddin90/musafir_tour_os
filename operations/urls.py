@@ -14,6 +14,7 @@ urlpatterns = [
     ),
     path("cases/", views.CaseListView.as_view(), name="case-list"),
     path("cases/<uuid:pk>/", views.CaseDetailView.as_view(), name="case-detail"),
+    path("cases/<uuid:pk>/edit/", views.CaseEditView.as_view(), name="case-edit"),
     path("cases/<uuid:pk>/voucher/", views.CaseVoucherView.as_view(), name="case-voucher"),
     path(
         "cases/<uuid:pk>/voucher/share/",

@@ -630,6 +630,63 @@ def case_summary(user: Any, service: str = "") -> dict[str, int]:
     )
 
 
+CASE_WHEN = ("waiting", "appointments", "travelling")
+
+
+def cases_when(qs: Any, when: str) -> Any:
+    """Narrow cases to one figure card of `case_summary`, with the same rule as its count.
+
+    `waiting`: a mandatory document not verified; `appointments` / `travelling`: in the next 7
+    days. Any other value leaves the queryset as it is.
+    """
+    now = timezone.now()
+    today = timezone.localdate()
+    week = dt.timedelta(days=7)
+    if when == "waiting":
+        unverified = CaseDocument.objects.filter(case=OuterRef("pk"), is_mandatory=True).exclude(
+            status=DocStatus.VERIFIED
+        )
+        return qs.filter(Exists(unverified))
+    if when == "appointments":
+        return qs.filter(appointment_at__gte=now, appointment_at__lt=now + week)
+    if when == "travelling":
+        return qs.filter(travel_date__gte=today, travel_date__lte=today + week)
+    return qs
+
+
+def task_summary(user: Any, scope: str, now: dt.datetime) -> dict[str, int]:
+    """Figures for the task list cards over the tasks in `scope`, calculated (never stored).
+
+    `due_today` leaves out what is already overdue, as the list's "Today" group does; `done_week`
+    counts tasks finished in the last 7 days.
+    """
+    today = timezone.localdate()
+    tz = timezone.get_current_timezone()
+    day_end = dt.datetime.combine(today, dt.time.max, tzinfo=tz)
+    qs = tasks_for(user, scope).order_by()
+    return qs.aggregate(
+        open=Count("pk", filter=Q(status=TaskStatus.OPEN)),
+        overdue=Count("pk", filter=Q(status=TaskStatus.OPEN, due_at__lt=now)),
+        due_today=Count(
+            "pk", filter=Q(status=TaskStatus.OPEN, due_at__gte=now, due_at__lte=day_end)
+        ),
+        done_week=Count(
+            "pk", filter=Q(status=TaskStatus.DONE, done_at__gte=now - dt.timedelta(days=7))
+        ),
+    )
+
+
+def tasks_due(qs: Any, due: str, now: dt.datetime) -> Any:
+    """Open tasks that are overdue (`overdue`) or due later today (`today`); else unchanged."""
+    if due == "overdue":
+        return qs.filter(status=TaskStatus.OPEN, due_at__lt=now)
+    if due == "today":
+        tz = timezone.get_current_timezone()
+        day_end = dt.datetime.combine(timezone.localdate(), dt.time.max, tzinfo=tz)
+        return qs.filter(status=TaskStatus.OPEN, due_at__gte=now, due_at__lte=day_end)
+    return qs
+
+
 def tasks_for(user: Any, scope: str = "mine") -> Any:
     """Open tasks first: mine, my team's, or all (with the case permission at company level)."""
     from users.services import team_user_ids

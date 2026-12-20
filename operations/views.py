@@ -19,13 +19,13 @@ from django.views import View
 
 from core.constants import PAGE_SIZE, ServiceType
 from core.exceptions import DomainError
-from core.filters import filter_chips
 from core.mixins import ModulePermissionRequiredMixin
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
 from operations import services
 from operations.constants import (
     BOOKING_GROUPS,
     BOOKING_TONE,
+    SERVICE_ICONS,
     STAGES,
     VOUCHER_TITLES,
     BookingStatus,
@@ -206,6 +206,12 @@ class BookingsView(ModulePermissionRequiredMixin, View):
             "stats": self._stats(request, rows),
             "can_change": request.user.has_perm("operations.change_servicecase"),
             "can_cost": request.user.has_perm("sales.view_cost_price"),
+            # Air tickets and every status are the defaults, so only a change from them is a filter.
+            "filtered": bool(
+                (g.get("q") or "").strip()
+                or current_filter != "all"
+                or service != ServiceType.AIR_TICKET
+            ),
         }
         if selected is not None and selected["case"].service_type == ServiceType.AIR_TICKET:
             case = selected["case"]
@@ -260,7 +266,8 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                     if expiring
                     else (_("Issue before the time limit") if holds else _("Nothing waiting"))
                 ),
-                "tone": "warning" if holds else "success",
+                "tone": "danger" if expiring else ("accent" if holds else "success"),
+                "icon": "hourglass-split",
                 "filter": "hold",
                 "due": bool(expiring),
             },
@@ -270,6 +277,7 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                 "note": _("%(amount)s sold")
                 % {"amount": _bdt(sum((r["fare"] for r in issued), ZERO))},
                 "tone": "success",
+                "icon": "ticket-perforated",
                 "filter": "issued",
             },
             {
@@ -277,6 +285,7 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                 "value": len(changes),
                 "note": _("Needs a manager") if changes else _("None waiting"),
                 "tone": "info" if changes else "neutral",
+                "icon": "arrow-counterclockwise",
                 "filter": "changes",
                 "due": bool(changes),
             },
@@ -297,6 +306,7 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                     "value": _bdt(owed),
                     "note": note,
                     "tone": "danger" if owed else "success",
+                    "icon": "building",
                     "url": (
                         reverse("vendors:dues")
                         if request.user.has_perm("vendors.view_vendor")
@@ -322,6 +332,7 @@ class BookingsView(ModulePermissionRequiredMixin, View):
                     ),
                     "note": _("Issued and on hold"),
                     "tone": "info",
+                    "icon": "airplane",
                 }
             )
         return stats
@@ -406,7 +417,10 @@ class BookingActionView(ModulePermissionRequiredMixin, View):
 
 
 class CaseListView(ModulePermissionRequiredMixin, View):
-    """Service cases; Visa by default (the "Visa cases" menu)."""
+    """Service cases; Visa by default (the "Visa cases" menu).
+
+    Figure cards that filter, the filter bar (as on the expense list) and the case rows.
+    """
 
     permission_required = "operations.view_servicecase"
 
@@ -415,9 +429,12 @@ class CaseListView(ModulePermissionRequiredMixin, View):
         g = request.GET
         service = g.get("service", ServiceType.VISA)
         status = g.get("status", CaseStatus.OPEN)
+        when = g.get("when", "")
+        if when not in services.CASE_WHEN:
+            when = ""
         qs = (
             ServiceCase.objects.visible_to(request.user)
-            .select_related("customer", "assigned_to", "traveller")
+            .select_related("customer", "assigned_to", "traveller", "invoice_line")
             .annotate(
                 doc_total=Count("documents", filter=Q(documents__is_mandatory=True), distinct=True),
                 doc_ok=Count(
@@ -435,6 +452,7 @@ class CaseListView(ModulePermissionRequiredMixin, View):
             qs = qs.filter(stage=g["stage"])
         if g.get("mine"):
             qs = qs.filter(assigned_to=request.user)
+        qs = services.cases_when(qs, when)
         q = (g.get("q") or "").strip()
         if q:
             qs = qs.filter(
@@ -446,9 +464,11 @@ class CaseListView(ModulePermissionRequiredMixin, View):
             )
         qs = qs.order_by("appointment_at", "travel_date", "-created_at")
         page = Paginator(qs, PAGE_SIZE).get_page(g.get("page"))
+        page.object_list = list(page.object_list)
+        for case in page.object_list:
+            case.link = _case_url(case)
+            case.icon = SERVICE_ICONS.get(case.service_type, "folder2")
         service_choices = [(code, label) for code, label in ServiceType.choices if code in STAGES]
-        stages = STAGES.get(service, [])
-        labels = _case_filter_labels(g, service_choices, stages)
         return render(
             request,
             "operations/case_list.html",
@@ -457,32 +477,22 @@ class CaseListView(ModulePermissionRequiredMixin, View):
                 "paginator": page.paginator,
                 "service": service,
                 "status": status,
+                "when": when,
                 "service_choices": service_choices,
-                "stages": stages,
+                "stages": STAGES.get(service, []),
                 "summary": services.case_summary(request.user, service),
-                "active_filters": filter_chips(request, labels),
-                "more_filters": sum(1 for _label, key in labels if key != "q"),
+                # Visa and open cases are the defaults, so only a change from them is a filter.
+                "filtered": bool(
+                    q
+                    or g.get("stage")
+                    or g.get("mine")
+                    or when
+                    or service != ServiceType.VISA
+                    or status != CaseStatus.OPEN
+                ),
                 "now": timezone.now(),
             },
         )
-
-
-def _case_filter_labels(
-    params: Any, service_choices: list[tuple[str, Any]], stages: list[tuple[str, str]]
-) -> list[tuple[str, str]]:
-    """(label, query parameter) for each case-list filter in use, shown as removable chips."""
-    labels: list[tuple[str, str]] = []
-    if params.get("q"):
-        labels.append((f"“{params['q'].strip()}”", "q"))
-    if params.get("service") and params["service"] != ServiceType.VISA:  # Visa is the default
-        labels.append(
-            (str(dict(service_choices).get(params["service"], params["service"])), "service")
-        )
-    if params.get("stage"):
-        labels.append((str(dict(stages).get(params["stage"], params["stage"])), "stage"))
-    if params.get("mine"):
-        labels.append((_("Assigned to me"), "mine"))
-    return labels
 
 
 class CaseDetailView(ModulePermissionRequiredMixin, View):
@@ -532,6 +542,7 @@ class CaseDetailView(ModulePermissionRequiredMixin, View):
             "operations/case_detail.html",
             {
                 "case": case,
+                "icon": SERVICE_ICONS.get(case.service_type, "folder2"),
                 "line": case.invoice_line,
                 "steps": steps,
                 "documents": documents,
@@ -598,6 +609,41 @@ def _advance_label(case: ServiceCase) -> str:
     if index >= len(codes) - 1:
         return _("Close case")
     return _("Move to %(stage)s") % {"stage": dict(case.stages)[codes[index + 1]].lower()}
+
+
+class CaseEditView(ModulePermissionRequiredMixin, View):
+    """Edit who handles a case, its dates and references, in the expense form style."""
+
+    permission_required = "operations.change_servicecase"
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """The form, filled from the case."""
+        case = scoped_case(request, pk)
+        return self._render(request, case, CaseDetailsForm(instance=case))
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Save and go back to the case, or show the form again with its errors."""
+        case = scoped_case(request, pk)
+        # A fresh copy for the form, so a failed save doesn't change the case shown in the header.
+        form = CaseDetailsForm(request.POST, instance=ServiceCase.objects.get(pk=case.pk))
+        if not form.is_valid():
+            return self._render(request, case, form)
+        services.update_case(case, form.cleaned_data, request.user)
+        messages.success(request, _("Case details saved."))
+        return redirect(_case_url(case))
+
+    def _render(self, request: HttpRequest, case: ServiceCase, form: Any) -> HttpResponse:
+        return render(
+            request,
+            "operations/case_form.html",
+            {"case": case, "form": form, "back_url": _case_url(case)},
+        )
+
+
+def _case_url(case: ServiceCase) -> str:
+    """The case page; air tickets need `?case=1`, or they open on the bookings page."""
+    url = reverse("operations:case-detail", args=[case.pk])
+    return f"{url}?case=1" if case.service_type == ServiceType.AIR_TICKET else url
 
 
 class CaseActionView(ModulePermissionRequiredMixin, View):
@@ -713,21 +759,31 @@ class DocumentFileView(ModulePermissionRequiredMixin, View):
 
 
 class TaskListView(ModulePermissionRequiredMixin, View):
-    """My tasks / my team's tasks, with a quick add form."""
+    """My tasks / my team's tasks: figure cards that filter, the filter bar and a quick add form."""
 
     permission_required = "operations.view_task"
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """List."""
-        scope = request.GET.get("scope", "mine")
-        if scope == "all" and not request.user.has_perm("operations.change_task"):
+        g = request.GET
+        scope = g.get("scope", "mine")
+        if scope not in ("mine", "team", "all") or (
+            scope == "all" and not request.user.has_perm("operations.change_task")
+        ):
             scope = "mine"
+        due = g.get("due", "")
+        if due not in ("overdue", "today"):
+            due = ""
         now = timezone.now()
         qs = services.tasks_for(request.user, scope)
-        overdue = qs.filter(status=TaskStatus.OPEN, due_at__lt=now).count()
-        if not request.GET.get("done"):
+        summary = services.task_summary(request.user, scope, now)
+        if not g.get("done"):
             qs = qs.filter(status=TaskStatus.OPEN)
-        page = Paginator(qs, PAGE_SIZE).get_page(request.GET.get("page"))
+        qs = services.tasks_due(qs, due, now)
+        q = (g.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(title__icontains=q) | Q(case__number__icontains=q))
+        page = Paginator(qs, PAGE_SIZE).get_page(g.get("page"))
         today = timezone.localdate()
         rows = [(task, _task_bucket(task, now, today)) for task in page.object_list]
         return render(
@@ -738,8 +794,12 @@ class TaskListView(ModulePermissionRequiredMixin, View):
                 "paginator": page.paginator,
                 "rows": rows,
                 "scope": scope,
+                "due": due,
                 "now": now,
-                "overdue_count": overdue,
+                "summary": summary,
+                "overdue_count": summary["overdue"],
+                # "Mine" and open tasks are the defaults, so only a change from them is a filter.
+                "filtered": bool(q or due or g.get("done") or scope != "mine"),
                 "form": TaskForm(initial={"assigned_to": request.user.pk}),
             },
         )
@@ -810,8 +870,15 @@ class CalendarView(ModulePermissionRequiredMixin, View):
         days = 14
         end = start + dt.timedelta(days=days - 1)
         entries = services.calendar_entries(request.user, start, end)
-        grouped: dict[dt.date, list[Any]] = {}
+        counts = {key: 0 for key in CALENDAR_KINDS}
         for entry in entries:
+            counts[_calendar_kind(entry.kind)] += 1
+        kind = request.GET.get("kind", "")
+        if kind not in CALENDAR_KINDS:
+            kind = ""
+        shown = [e for e in entries if not kind or _calendar_kind(e.kind) == kind]
+        grouped: dict[dt.date, list[Any]] = {}
+        for entry in shown:
             grouped.setdefault(entry.day, []).append(entry)
         return render(
             request,
@@ -823,9 +890,23 @@ class CalendarView(ModulePermissionRequiredMixin, View):
                 "today": today,
                 "prev": start - dt.timedelta(days=days),
                 "next": start + dt.timedelta(days=days),
-                "count": len(entries),
+                "count": len(shown),
+                "counts": counts,
+                "kind": kind,
+                "filtered": bool(kind or request.GET.get("start")),
             },
         )
+
+
+# Figure cards and the kind filter of the calendar: departures and travel days are one card.
+CALENDAR_KINDS = ("travel", "appointment", "limit", "task")
+
+
+def _calendar_kind(label: str) -> str:
+    """The card a calendar entry counts under, from its kind ("Departure", "Time limit", …)."""
+    return {"Appointment": "appointment", "Time limit": "limit", "Task": "task"}.get(
+        label, "travel"
+    )
 
 
 # --------------------------------------------------------------------------- settings

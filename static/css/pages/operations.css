@@ -1,4 +1,6 @@
-/* Operations: bookings list + ticket panel, service cases, tasks and the travel calendar. */
+/* Operations: bookings list + ticket panel, service cases, tasks and the travel calendar.
+   Figure cards, filter bar, panels, directory rows, details card beside the history and form
+   sections come from vendors.css (as on the expense pages). Here only what these pages add. */
 
 .ops-split {
   display: flex;
@@ -27,6 +29,8 @@
   margin-bottom: 0;
 }
 
+/* The booking whose panel is open: tinted, on a phone card (grid row) as well as a table row. */
+.mf-card .mf-table > tbody > tr.ops-row--selected,
 .table > tbody > tr.ops-row--selected > * {
   --bs-table-bg-state: var(--mf-accent-soft);
   background-color: var(--mf-accent-soft);
@@ -55,24 +59,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--mf-space-2);
-}
-
-.ops-panel__section:first-child {
-  border-top: 0;
-}
-
-.ops-panel__title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--mf-space-3);
-}
-
-.ops-panel__title h2 {
-  margin: 0;
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-xl);
-  font-weight: 700;
 }
 
 .ops-limit {
@@ -227,62 +213,11 @@
 }
 
 /* ---------- Case detail ---------- */
-
-.ops-docno {
-  font-family: var(--mf-font-mono);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.ops-mono {
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-sm);
-}
-
 .ops-money {
   font-family: var(--mf-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-.ops-muted {
-  color: var(--mf-ink-2);
-  font-weight: 400;
-}
-
-/* Who the case is for and its key dates: plain, on the page background. */
-.ops-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-4);
-}
-
-.ops-head__who {
-  min-width: 0;
-}
-
-.ops-head__name {
-  margin: 0;
-  font-size: var(--mf-text-2xl);
-  font-weight: 700;
-  line-height: var(--mf-leading-tight);
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-
-.ops-head__title {
-  margin: var(--mf-space-1) 0 0;
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-md);
-}
-
-.ops-head__facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--mf-space-3) var(--mf-space-5);
-  margin: 0;
-}
-
-.ops-head__facts dt,
 .ops-eyebrow {
   margin: 0;
   color: var(--mf-ink-3);
@@ -290,29 +225,6 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.ops-head__facts dd {
-  margin: 0;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.ops-head__link {
-  /* A short text link, padded to a full tap target (44px on phones). */
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--mf-control-height);
-  color: var(--mf-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--mf-border-strong);
-  text-underline-offset: 0.2em;
-}
-
-.ops-head__link:hover,
-.ops-head__link:focus-visible {
-  color: var(--mf-accent-ink);
-  text-decoration-color: currentColor;
 }
 
 /* Stepper: a vertical list on phones, a horizontal track from 768px. */
@@ -482,7 +394,13 @@
   color: var(--mf-ink);
 }
 
-.ops-next--blocked .ops-next__hint .bi {
+/* The step's icon: the panel icon tint, warning tint while documents hold the case back. */
+.ops-next__icon {
+  align-self: flex-start;
+}
+
+.ops-next--blocked .ops-next__icon {
+  background: var(--mf-warning-soft);
   color: var(--mf-warning);
 }
 
@@ -502,6 +420,14 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .ops-next__icon {
+    align-self: center;
+  }
+
+  .ops-next__text {
+    flex: 1 1 auto;
   }
 
   .ops-next__actions {
@@ -529,18 +455,6 @@
   margin-bottom: var(--mf-space-1);
 }
 
-.ops-count {
-  margin-left: var(--mf-space-1);
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-sm);
-  font-weight: 500;
-  color: var(--mf-ink-2);
-}
-
-.mf-section > .ops-eyebrow {
-  margin-bottom: var(--mf-space-2);
-}
-
 .ops-invoice {
   display: flex;
   flex-wrap: wrap;
@@ -552,10 +466,6 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--mf-control-height);
-}
-
-.mf-dl:has(.ops-invoice) {
-  align-items: center;
 }
 
 /* Disclosure for rare forms (add a document, edit details, add a task). */
@@ -582,10 +492,12 @@
   color: var(--mf-ink);
 }
 
+/* Add a note: a row under the activity card's head, above the log that scrolls. */
 .ops-note-form {
   display: flex;
   gap: var(--mf-space-2);
-  margin-bottom: var(--mf-space-3);
+  padding: var(--mf-space-3) var(--mf-space-4);
+  border-bottom: 1px solid var(--mf-row-line);
 }
 
 .ops-note-form .form-control {
@@ -602,6 +514,15 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* In the checklist head the progress sits on the right, and wraps under the title on a phone. */
+.ven-panel__head:has(.ops-progress) {
+  flex-wrap: wrap;
+}
+
+.ven-panel__head .ops-progress {
+  margin-left: auto;
 }
 
 .ops-progress progress {
@@ -760,30 +681,12 @@
 }
 
 @media (min-width: 576px) {
-  .ops-head__facts {
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  }
-
   .ops-doc__side {
     padding-left: 0;
   }
 }
 
 /* ---------- Travel calendar ---------- */
-.ops-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mf-space-2);
-  margin: 0;
-}
-
-.ops-legend__label {
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-sm);
-  font-weight: 500;
-}
-
 .ops-day + .ops-day {
   border-top: 1px solid var(--mf-border);
 }
@@ -825,13 +728,13 @@
   padding: 0;
 }
 
-/* Phone: time on the left, the kind and what stacked beside it. */
+/* Phone: time on the left, the kind and what stacked beside it, a chevron on the right. */
 .ops-day__item {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr);
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
   grid-template-areas:
-    "time kind"
-    "time what";
+    "time kind go"
+    "time what go";
   gap: var(--mf-space-1) var(--mf-space-3);
   align-items: start;
   padding: var(--mf-space-3) var(--mf-space-4);
@@ -848,12 +751,22 @@
 
 .ops-day__item .ops-time { grid-area: time; }
 .ops-day__kind { grid-area: kind; }
-.ops-day__what { grid-area: what; min-width: 0; }
+.ops-day__what { grid-area: what; min-width: 0; display: flex; flex-direction: column; }
+
+.ops-day__go {
+  grid-area: go;
+  align-self: center;
+  color: var(--mf-ink-3);
+}
+
+.ops-day__item:hover .ops-day__go {
+  color: var(--mf-accent-ink);
+}
 
 @media (min-width: 576px) {
   .ops-day__item {
-    grid-template-columns: 4rem 9rem minmax(0, 1fr);
-    grid-template-areas: "time kind what";
+    grid-template-columns: 4rem 9rem minmax(0, 1fr) auto;
+    grid-template-areas: "time kind what go";
     align-items: center;
   }
 }
@@ -877,12 +790,7 @@
   background: var(--mf-success);
 }
 
-/* ---------- Case list ---------- */
-.ops-cases .mf-id {
-  font-size: var(--mf-text-sm);
-  white-space: nowrap;
-}
-
+/* ---------- Case list: verified documents bar ---------- */
 .ops-docbar {
   display: inline-flex;
   align-items: center;
@@ -901,60 +809,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 767.98px) {
-  .ops-cases tr {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "no stage"
-      "who who"
-      "what what"
-      "date docs"
-      "owner owner";
-  }
-
-  .ops-cases__no { grid-area: no; }
-  .ops-cases__stage { grid-area: stage; text-align: right; }
-  .ops-cases__who { grid-area: who; }
-  .ops-cases__what { grid-area: what; }
-  .ops-cases__date { grid-area: date; }
-  .ops-cases__docs { grid-area: docs; text-align: right; }
-  .ops-cases__owner { grid-area: owner; }
-}
-
 /* ---------- Bookings ---------- */
-.ops-seg-count {
-  margin-left: var(--mf-space-1);
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-xs);
-  color: var(--mf-ink-2);
-}
-
-.ops-filter-select {
-  flex: 0 1 12rem;
-  min-width: 9rem;
-}
-
-.ops-bookings .ops-pnr {
-  font-size: var(--mf-text-sm);
-}
-
-.ops-bookings__fare {
-  font-weight: 600;
-}
-
-.ops-panel__who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--mf-space-3);
-  margin: 0;
-  font-size: var(--mf-text-sm);
-  color: var(--mf-ink-2);
-}
-
-.ops-panel__who .fw-semibold {
-  color: var(--mf-ink);
-}
-
 .ops-panel__links {
   margin-top: var(--mf-space-2);
   align-items: center;
@@ -998,23 +853,6 @@
   font-weight: 700;
 }
 
-@media (max-width: 767.98px) {
-  .ops-bookings tr {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "pnr status"
-      "pax fare"
-      "route date";
-  }
-
-  .ops-bookings__pnr { grid-area: pnr; }
-  .ops-bookings__status { grid-area: status; text-align: right; }
-  .ops-bookings__pax { grid-area: pax; }
-  .ops-bookings__fare { grid-area: fare; }
-  .ops-bookings__route { grid-area: route; }
-  .ops-bookings__date { grid-area: date; text-align: right; }
-}
-
 .ops-panel__back {
   display: inline-flex;
   align-items: center;
@@ -1024,15 +862,18 @@
 }
 
 /* ---------- Tasks ---------- */
-.ops-task-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mf-space-2) var(--mf-space-3);
+/* Due-day headings inside the task table: a full-width row, on a phone card list as well. */
+.mf-card .mf-table > tbody > tr.ops-group-row > th.ops-group__title {
+  display: block;
+  grid-column: 1 / -1;
+  padding: var(--mf-space-3) var(--mf-space-4) var(--mf-space-1);
+  border-bottom: 0;
+  background: var(--mf-surface-alt);
 }
 
-.ops-tasks {
-  padding: 0 var(--mf-space-4) var(--mf-space-2);
+.mf-card .mf-table.ven-stack > tbody > tr.ops-group-row {
+  display: block;
+  padding: 0;
 }
 
 .ops-group__title {
@@ -1047,15 +888,6 @@
 
 .ops-group__title--overdue {
   color: var(--mf-danger);
-}
-
-.ops-group__title + .mf-task {
-  border-top: 0;
-}
-
-.ops-task--done .mf-task__title {
-  color: var(--mf-ink-2);
-  font-weight: 500;
 }
 
 .ops-task__done {
@@ -1073,4 +905,165 @@
   align-items: center;
   min-height: var(--mf-control-height-sm);
   font-size: var(--mf-text-xs);
+}
+
+/* ---------- Directories (cases, bookings, tasks) ----------
+   Rows come from vendors.css (ven-directory). On a phone each row is a card; the areas say what
+   goes where. From 576px they are normal table rows. */
+.ops-dir__who {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ops-dir__note {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+}
+
+.ops-dir__owner {
+  color: var(--mf-ink-2);
+}
+
+/* Case: number with the menu, traveller, next date and stage, documents and who handles it. */
+.mf-card .mf-table.ven-directory.ops-case-dir > tbody > tr {
+  grid-template-areas:
+    "date act"
+    "entry entry"
+    "sub status"
+    "extra owner";
+}
+
+.ops-c-owner {
+  grid-area: owner;
+}
+
+.mf-card .mf-table.ven-stack.ops-case-dir > tbody > tr > .ops-c-owner {
+  text-align: right;
+}
+
+/* The documents bar starts at the left of the card, under the date. */
+.mf-card .mf-table.ven-stack.ops-case-dir > tbody > tr > .ops-c-docs {
+  text-align: left;
+}
+
+/* Booking: PNR and passenger with the fare, route, departure and status. */
+.mf-card .mf-table.ven-directory.ops-booking-dir > tbody > tr {
+  grid-template-areas:
+    "date amount"
+    "entry entry"
+    "sub status";
+}
+
+/* Task: title and case with the done button, then the due time and the person. */
+.mf-card .mf-table.ven-directory.ops-task-dir > tbody > tr {
+  grid-template-areas:
+    "date act"
+    "sub status";
+}
+
+.ops-task__title {
+  font-weight: 600;
+}
+
+.ops-task--done .ops-task__title {
+  color: var(--mf-ink-2);
+  font-weight: 500;
+}
+
+/* ---------- Case page: details card values coloured by kind ----------
+   As on the expense page (finance.css exp-val). Only text-safe inks (4.5:1 or more on white);
+   the label still says what each value is. */
+.ops-details dt .bi {
+  margin-right: var(--mf-space-1);
+  font-size: var(--mf-text-xs);
+}
+
+.ops-val {
+  font-weight: 600;
+}
+
+.ven-facts a.ops-val:hover {
+  text-decoration: underline;
+}
+
+.ops-val--accent,
+.ven-facts a.ops-val--accent {
+  color: var(--mf-orange-ink);
+}
+
+.ops-val--info {
+  color: var(--mf-info);
+}
+
+.ops-val--success {
+  color: var(--mf-success);
+}
+
+.ops-val--danger {
+  color: var(--mf-danger);
+}
+
+.ops-val--money {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A second line under a value (visa type, passport expiry), as inv-facts__sub on the invoice page. */
+.ops-facts__sub {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-sm);
+  font-weight: 400;
+}
+
+/* ---------- Rare forms at the foot of a card (add a document, task, voucher link) ---------- */
+.ops-add {
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.ops-add__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  padding: 0 var(--mf-space-4);
+  color: var(--mf-accent-ink);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ops-add__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.ops-add__toggle:hover {
+  background: var(--mf-surface-alt);
+}
+
+.ops-add[open] > .ops-add__toggle {
+  color: var(--mf-ink);
+}
+
+.ops-add__form {
+  padding: 0 var(--mf-space-4) var(--mf-space-4);
+}
+
+.ops-case-tasks .mf-task:first-child {
+  border-top: 0;
+}
+
+/* ---------- Tasks page: the new task card ---------- */
+.ops-new-task__form .mf-field {
+  margin-bottom: var(--mf-space-3);
+}
+
+/* ---------- Bookings: the ticket panel under its card head ----------
+   Each section draws the line above it, so the head draws none (no double line when the
+   phone-only "Back to the list" section is hidden). */
+.ops-panel > .card-header {
+  border-bottom: 0;
 }

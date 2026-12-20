@@ -1,65 +1,142 @@
 {% extends "base.html" %}
 {% load i18n static %}
 {% block title %}{% translate "Tasks" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
+{# Figure cards, filter bar, panel and directory rows as on the expense list (vendors.css, invoice.css); operations.css keeps the task rows. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}"><link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
 {% block page_title %}{% translate "Tasks" %}{% endblock %}
-{% block page_meta %}{% if request.GET.done %}{% blocktranslate count n=paginator.count %}{{ n }} task{% plural %}{{ n }} tasks{% endblocktranslate %}{% else %}{% blocktranslate count n=paginator.count %}{{ n }} open{% plural %}{{ n }} open{% endblocktranslate %}{% endif %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=summary.open %}{{ n }} open{% plural %}{{ n }} open{% endblocktranslate %}{% endblock %}
+{% block page_actions %}{% if perms.operations.add_task %}<a class="btn btn-primary" href="#nt-h"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "New task" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<div class="mf-split mf-split--top">
-  <section class="card mf-card mf-split__main" aria-labelledby="tl-h">
-    <header class="card-header mf-card__head">
-      <div class="ops-card-row mb-0">
-        <h2 id="tl-h" class="mf-card__title">{% if scope == "team" %}{% translate "My team's tasks" %}{% elif scope == "all" %}{% translate "All tasks" %}{% else %}{% translate "My tasks" %}{% endif %}</h2>
-        {% if overdue_count %}<span class="mf-chip mf-chip--danger">{% blocktranslate count n=overdue_count %}{{ n }} overdue{% plural %}{{ n }} overdue{% endblocktranslate %}</span>{% endif %}
+{% url 'operations:tasks' as list_url %}
+<div class="mf-stack">
+  {# Each card filters the tasks of the chosen people; a second click on the card that is on shows every open task again. #}
+  <nav class="ven-kpis ven-kpis--four" aria-label="{% translate 'Tasks at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent" data-kpi="open" href="{% querystring due=None done=None page=None %}"{% if not due and not request.GET.done %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-list-check"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Open tasks" %}</span>
+        <span class="ven-kpi__value">{{ summary.open }}</span>
+        <span class="ven-kpi__note">{% if scope == "team" %}{% translate "For your team" %}{% elif scope == "all" %}{% translate "For everyone" %}{% else %}{% translate "Assigned to you" %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi {% if summary.overdue %}ven-kpi--danger{% else %}ven-kpi--success{% endif %}" data-kpi="overdue" href="{% if due == 'overdue' %}{% querystring due=None done=None page=None %}{% else %}{% querystring due='overdue' done=None page=None %}{% endif %}"{% if due == "overdue" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-alarm"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Overdue" %}</span>
+        <span class="ven-kpi__value">{{ summary.overdue }}</span>
+        <span class="ven-kpi__note">{% if summary.overdue %}{% translate "Past their due time" %}{% else %}{% translate "Nothing overdue" %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--info" data-kpi="today" href="{% if due == 'today' %}{% querystring due=None done=None page=None %}{% else %}{% querystring due='today' done=None page=None %}{% endif %}"{% if due == "today" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-event"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Due today" %}</span>
+        <span class="ven-kpi__value">{{ summary.due_today }}</span>
+        <span class="ven-kpi__note">{% translate "Later today" %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--neutral" data-kpi="done" href="{% if request.GET.done %}{% querystring due=None done=None page=None %}{% else %}{% querystring due=None done=1 page=None %}{% endif %}"{% if request.GET.done and not due %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-check2-square"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Done" %}</span>
+        <span class="ven-kpi__value">{{ summary.done_week }}</span>
+        <span class="ven-kpi__note">{% translate "In the last 7 days" %}</span>
+      </span>
+    </a>
+  </nav>
+
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter tasks' %}">
+    {% if due %}<input type="hidden" name="due" value="{{ due }}">{% endif %}
+    <div class="mf-filter ven-panel__filters inv-filters">
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="t-q">{% translate "Search by task or case number" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="t-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Task or case number' %}">
       </div>
-      <div class="ops-task-tools">
-        <nav class="mf-seg" aria-label="{% translate 'Whose tasks' %}">
-          <a class="mf-seg__item" href="{% querystring scope='mine' page=None %}"{% if scope == "mine" %} aria-current="page"{% endif %}>{% translate "Mine" %}</a>
-          <a class="mf-seg__item" href="{% querystring scope='team' page=None %}"{% if scope == "team" %} aria-current="page"{% endif %}>{% translate "Team" %}</a>
-          {% if perms.operations.change_task %}<a class="mf-seg__item" href="{% querystring scope='all' page=None %}"{% if scope == "all" %} aria-current="page"{% endif %}>{% translate "All" %}</a>{% endif %}
-        </nav>
-        {% if request.GET.done %}<a class="ops-more__toggle" href="{% querystring done=None page=None %}"><i class="bi bi-eye-slash" aria-hidden="true"></i> {% translate "Hide done" %}</a>{% else %}<a class="ops-more__toggle" href="{% querystring done=1 page=None %}"><i class="bi bi-eye" aria-hidden="true"></i> {% translate "Show done" %}</a>{% endif %}
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="t-scope">{% translate "Whose tasks" %}</label>
+        <select class="form-select" id="t-scope" name="scope"><option value="mine"{% if scope == "mine" %} selected{% endif %}>{% translate "My tasks" %}</option><option value="team"{% if scope == "team" %} selected{% endif %}>{% translate "My team's tasks" %}</option>{% if perms.operations.change_task %}<option value="all"{% if scope == "all" %} selected{% endif %}>{% translate "All tasks" %}</option>{% endif %}</select>
       </div>
-    </header>
-    {% if rows %}
-    <div class="ops-tasks">
-      {% for t, bucket in rows %}
-      {% ifchanged bucket %}<h3 class="ops-group__title ops-group__title--{{ bucket }}">{% if bucket == "overdue" %}{% translate "Overdue" %}{% elif bucket == "today" %}{% translate "Today" %}{% elif bucket == "tomorrow" %}{% translate "Tomorrow" %}{% elif bucket == "later" %}{% translate "Later" %}{% else %}{% translate "Done" %}{% endif %}</h3>{% endifchanged %}
-      <div class="mf-task ops-task{% if t.status == 'DONE' %} ops-task--done{% endif %}">
-        {% if t.status == "OPEN" and perms.operations.change_task %}<form method="post" action="{% url 'operations:task-done' t.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="mf-icon-btn flex-shrink-0" title="{% translate 'Mark done' %}"><i class="bi bi-check2" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with n=t.title %}Mark “{{ n }}” done{% endblocktranslate %}</span></button></form>{% elif t.status == "DONE" %}<span class="ops-task__done" aria-hidden="true"><i class="bi bi-check2"></i></span>{% endif %}
-        <span class="mf-task__body">
-          <span class="mf-task__title">{% if t.status == "DONE" %}<s>{{ t.title }}</s><span class="visually-hidden"> ({% translate "done" %})</span>{% else %}{{ t.title }}{% endif %}</span>
-          <span class="mf-task__meta">
-            <span class="mf-task__time{% if bucket == 'overdue' %} ops-overdue{% endif %}">{% if bucket == "today" or bucket == "tomorrow" %}{{ t.due_at|time:"H:i" }}{% else %}{{ t.due_at|date:"j M Y, H:i" }}{% endif %}</span>
-            {% if scope != "mine" %}<span>{{ t.assigned_to }}</span>{% endif %}
-            {% if t.case %}<a class="mf-id ops-task__case" href="{% url 'operations:case-detail' t.case.pk %}?case=1">{{ t.case.number }}</a>{% endif %}
-          </span>
-        </span>
-      </div>
-      {% endfor %}
+      <div class="form-check inv-filter__check"><input class="form-check-input" type="checkbox" id="t-done" name="done" value="1"{% if request.GET.done %} checked{% endif %}><label class="form-check-label" for="t-done">{% translate "Show done" %}</label></div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
     </div>
-    {% if paginator.num_pages > 1 %}<div class="card-body border-top">{% include "includes/pagination.html" %}</div>{% endif %}
-    {% else %}
-    <div class="card-body">
-      {% if scope == "mine" %}
-        {% include "includes/empty_state.html" with icon="check2-square" text=_("No open tasks for you. Tasks added here or on a case appear in this list.") %}
+  </form>
+
+  <div class="ven-layout">
+    <section class="card mf-card ven-card ven-panel" id="tasks" aria-labelledby="tl-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-check2-square"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="tl-h">{% if scope == "team" %}{% translate "My team's tasks" %}{% elif scope == "all" %}{% translate "All tasks" %}{% else %}{% translate "My tasks" %}{% endif %}</h2>
+          <p class="ven-panel__sub">{% if overdue_count %}<span class="ops-overdue">{% blocktranslate count n=overdue_count %}{{ n }} overdue{% plural %}{{ n }} overdue{% endblocktranslate %}</span> · {% endif %}{% translate "Soonest due first" %}</p>
+        </div>
+        <span class="ven-count">{% blocktranslate count n=paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+      </div>
+      {% if rows %}
+      {# Directory rows (vendors.css) under a heading for each due day; operations.css sets the phone card layout. #}
+      <div class="table-responsive mf-table-wrap ven-directory-wrap">
+        <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links ops-directory ops-task-dir">
+          <caption class="visually-hidden">{% translate "Tasks by due day, with the due time, who it is for and its case." %}</caption>
+          <thead><tr>
+            <th scope="col">{% translate "Task" %}</th>
+            <th scope="col">{% translate "Due" %}</th>
+            <th scope="col">{% translate "Assigned to" %}</th>
+            <th scope="col"><span class="visually-hidden">{% translate "Mark done" %}</span></th>
+          </tr></thead>
+          <tbody data-module="row-link">
+          {% for t, bucket in rows %}
+          {% ifchanged bucket %}<tr class="ops-group-row"><th class="ops-group__title ops-group__title--{{ bucket }}" colspan="4" scope="colgroup">{% if bucket == "overdue" %}{% translate "Overdue" %}{% elif bucket == "today" %}{% translate "Today" %}{% elif bucket == "tomorrow" %}{% translate "Tomorrow" %}{% elif bucket == "later" %}{% translate "Later" %}{% else %}{% translate "Done" %}{% endif %}</th></tr>{% endifchanged %}
+            <tr{% if t.case %} data-href="{% url 'operations:case-detail' t.case.pk %}?case=1"{% endif %}{% if t.status == "DONE" %} class="ven-row--inactive ops-task--done"{% endif %}>
+              <td class="ven-c-date"><div class="ven-who">
+                <span class="ven-who__icon" aria-hidden="true"><i class="bi bi-{% if t.status == 'DONE' %}check2-circle{% elif bucket == 'overdue' %}alarm{% else %}circle{% endif %}"></i></span>
+                <span class="ven-entry">
+                  <span class="ven-name ops-task__title">{% if t.status == "DONE" %}<s>{{ t.title }}</s><span class="visually-hidden"> ({% translate "done" %})</span>{% else %}{{ t.title }}{% endif %}</span>
+                  <span class="ven-entry__kind">{% if t.case %}<a class="ven-ref ops-task__case" href="{% url 'operations:case-detail' t.case.pk %}?case=1">{{ t.case.number }}</a>{% else %}{% translate "No case" %}{% endif %}</span>
+                </span>
+              </div></td>
+              <td class="ven-c-sub"><span class="ven-cell-label">{% translate "Due" %}</span><span class="ven-date{% if bucket == 'overdue' %} ops-overdue{% endif %}">{% if bucket == "today" or bucket == "tomorrow" %}{{ t.due_at|time:"H:i" }}{% else %}{{ t.due_at|date:"d M Y, H:i" }}{% endif %}</span></td>
+              <td class="ven-c-status"><span class="ops-dir__owner">{{ t.assigned_to }}</span></td>
+              <td class="text-end ven-c-act">{% if t.status == "OPEN" and perms.operations.change_task %}<form method="post" action="{% url 'operations:task-done' t.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="mf-icon-btn ops-task__tick" title="{% translate 'Mark done' %}"><i class="bi bi-check2" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with n=t.title %}Mark “{{ n }}” done{% endblocktranslate %}</span></button></form>{% elif t.status == "DONE" %}<span class="ops-task__done" title="{% translate 'Done' %}"><i class="bi bi-check2" aria-hidden="true"></i></span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer ven-foot ven-list-foot">
+        <span class="ven-meta">{% blocktranslate count n=paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} task{% plural %}Showing {{ a }}–{{ b }} of {{ n }} tasks{% endblocktranslate %}</span>
+        {% include "includes/pagination.html" with anchor="tasks" %}
+      </div>
       {% else %}
-        {% include "includes/empty_state.html" with icon="check2-square" text=_("No open tasks here. Tasks added here or on a case appear in this list.") %}
+      <div>
+        {% if request.GET.q or due %}
+          {% include "includes/empty_state.html" with icon="search" text=_("No tasks match these filters. Change them or clear them all above.") %}
+        {% elif scope == "mine" %}
+          {% include "includes/empty_state.html" with icon="check2-square" text=_("No open tasks for you. Tasks added here or on a case appear in this list.") %}
+        {% else %}
+          {% include "includes/empty_state.html" with icon="check2-square" text=_("No open tasks here. Tasks added here or on a case appear in this list.") %}
+        {% endif %}
+      </div>
       {% endif %}
-    </div>
+    </section>
+
+    {% if perms.operations.add_task %}
+    <section class="card mf-card ven-card ops-new-task" aria-labelledby="nt-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="nt-h">{% translate "New task" %}</h2>
+          <p class="ven-panel__sub">{% translate "Not done by its due time, it goes to the person's manager" %}</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <form method="post" class="ops-new-task__form">{% csrf_token %}
+          {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
+          <button type="submit" class="btn btn-soft-primary w-100"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add task" %}</button>
+        </form>
+      </div>
+    </section>
     {% endif %}
-  </section>
-  {% if perms.operations.add_task %}
-  <div class="mf-split__side">
-    <section class="card mf-card" aria-labelledby="nt-h"><div class="card-body">
-      <h2 id="nt-h" class="mf-card__title mb-3">{% translate "New task" %}</h2>
-      <form method="post">{% csrf_token %}
-        {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
-        <button type="submit" class="btn btn-primary">{% translate "Add task" %}</button>
-      </form>
-      <p class="ops-card-sub mt-3">{% translate "A task not done by its due time is escalated to the person's manager." %}</p>
-    </div></section>
   </div>
-  {% endif %}
 </div>
 {% endblock %}

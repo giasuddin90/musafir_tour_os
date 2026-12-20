@@ -1,34 +1,102 @@
 {% extends "base.html" %}
 {% load i18n static %}
 {% block title %}{% translate "Travel calendar" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
+{# Figure cards, filter bar and panel as on the expense list (vendors.css, invoice.css); operations.css keeps the agenda. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}"><link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
 {% block page_title %}{% translate "Travel calendar" %}{% endblock %}
 {% block page_meta %}{{ start|date:"j M" }} – {{ end|date:"j M Y" }}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="?start={{ prev|date:'Y-m-d' }}" aria-label="{% translate 'Previous two weeks' %}" title="{% translate 'Previous two weeks' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>{% if start != today %}<a class="btn btn-outline-secondary" href="?">{% translate "Today" %}</a>{% endif %}<a class="btn btn-outline-secondary" href="?start={{ next|date:'Y-m-d' }}" aria-label="{% translate 'Next two weeks' %}" title="{% translate 'Next two weeks' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% querystring start=prev %}" aria-label="{% translate 'Previous two weeks' %}" title="{% translate 'Previous two weeks' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>{% if start != today %}<a class="btn btn-outline-secondary" href="{% querystring start=None %}">{% translate "Today" %}</a>{% endif %}<a class="btn btn-outline-secondary" href="{% querystring start=next %}" aria-label="{% translate 'Next two weeks' %}" title="{% translate 'Next two weeks' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endblock %}
 {% block content %}
+{% url 'operations:calendar' as list_url %}
 <div class="mf-stack">
-  <p class="ops-legend"><span class="ops-legend__label">{% translate "Key" %}</span>
-    <span class="mf-chip mf-chip--info">{% translate "Departure / travel" %}</span>
-    <span class="mf-chip mf-chip--warning">{% translate "Appointment" %}</span>
-    <span class="mf-chip mf-chip--danger">{% translate "Ticket time limit" %}</span>
-    <span class="mf-chip">{% translate "Task" %}</span>
-  </p>
-  <section class="card mf-card" aria-label="{% translate 'Agenda' %}">
+  {# Each card shows only that kind of date in these two weeks; a second click shows every kind again. #}
+  <nav class="ven-kpis ven-kpis--four" aria-label="{% translate 'These two weeks at a glance' %}">
+    <a class="ven-kpi ven-kpi--info" data-kpi="travel" href="{% if kind == 'travel' %}{% querystring kind=None %}{% else %}{% querystring kind='travel' %}{% endif %}"{% if kind == "travel" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-airplane"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Departures and travel" %}</span>
+        <span class="ven-kpi__value">{{ counts.travel }}</span>
+        <span class="ven-kpi__note">{% translate "Flights and trips starting" %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--accent" data-kpi="appointment" href="{% if kind == 'appointment' %}{% querystring kind=None %}{% else %}{% querystring kind='appointment' %}{% endif %}"{% if kind == "appointment" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-event"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Appointments" %}</span>
+        <span class="ven-kpi__value">{{ counts.appointment }}</span>
+        <span class="ven-kpi__note">{% translate "Visa submissions and interviews" %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi {% if counts.limit %}ven-kpi--danger{% else %}ven-kpi--success{% endif %}" data-kpi="limit" href="{% if kind == 'limit' %}{% querystring kind=None %}{% else %}{% querystring kind='limit' %}{% endif %}"{% if kind == "limit" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Ticket time limits" %}</span>
+        <span class="ven-kpi__value">{{ counts.limit }}</span>
+        <span class="ven-kpi__note">{% if counts.limit %}{% translate "Issue before the hold is lost" %}{% else %}{% translate "No holds running out" %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--neutral" data-kpi="task" href="{% if kind == 'task' %}{% querystring kind=None %}{% else %}{% querystring kind='task' %}{% endif %}"{% if kind == "task" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-check2-square"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Tasks due" %}</span>
+        <span class="ven-kpi__value">{{ counts.task }}</span>
+        <span class="ven-kpi__note">{% translate "Open tasks of your team" %}</span>
+      </span>
+    </a>
+  </nav>
+
+  <form class="card mf-card ven-filterbar" method="get" aria-label="{% translate 'Filter the calendar' %}">
+    <div class="mf-filter ven-panel__filters inv-filters">
+      <div class="mf-field inv-filter__date">
+        <label class="visually-hidden" for="cal-start">{% translate "Two weeks from" %}</label>
+        <input class="form-control" type="date" id="cal-start" name="start" value="{{ start|date:'Y-m-d' }}" title="{% translate 'Two weeks from' %}">
+      </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="cal-kind">{% translate "Kind" %}</label>
+        <select class="form-select" id="cal-kind" name="kind">
+          <option value=""{% if not kind %} selected{% endif %}>{% translate "Every kind" %}</option>
+          <option value="travel"{% if kind == "travel" %} selected{% endif %}>{% translate "Departures and travel" %}</option>
+          <option value="appointment"{% if kind == "appointment" %} selected{% endif %}>{% translate "Appointments" %}</option>
+          <option value="limit"{% if kind == "limit" %} selected{% endif %}>{% translate "Ticket time limits" %}</option>
+          <option value="task"{% if kind == "task" %} selected{% endif %}>{% translate "Tasks due" %}</option>
+        </select>
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
+    </div>
+  </form>
+
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="agenda-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-calendar3"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="agenda-h">{% translate "Agenda" %}</h2>
+        <p class="ven-panel__sub">{% blocktranslate with a=start|date:"d M" b=end|date:"d M Y" %}{{ a }} to {{ b }}, day by day{% endblocktranslate %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=count %}{{ n }} item{% plural %}{{ n }} items{% endblocktranslate %}</span>
+    </div>
     {% for day, entries in days %}
     <div class="ops-day{% if day == today %} ops-day--today{% endif %}">
-      <h2 class="ops-day__head">{{ day|date:"l, j F" }}{% if day == today %}<span class="ops-day__today">{% translate "Today" %}</span>{% endif %}<span class="ops-day__count">{% blocktranslate count n=entries|length %}{{ n }} item{% plural %}{{ n }} items{% endblocktranslate %}</span></h2>
+      <h3 class="ops-day__head">{{ day|date:"l, j F" }}{% if day == today %}<span class="ops-day__today">{% translate "Today" %}</span>{% endif %}<span class="ops-day__count">{% blocktranslate count n=entries|length %}{{ n }} item{% plural %}{{ n }} items{% endblocktranslate %}</span></h3>
       <ul class="ops-day__list">
         {% for e in entries %}
         <li><a class="ops-day__item" href="{{ e.url }}">
           <span class="ops-time">{% if e.has_time %}{{ e.at|time:"H:i" }}{% else %}{% translate "All day" %}{% endif %}</span>
           <span class="ops-day__kind"><span class="mf-chip mf-chip--{{ e.tone }}">{{ e.kind }}</span></span>
-          <span class="ops-day__what"><span class="mf-cell__main">{{ e.title }}</span><span class="mf-cell__sub" title="{{ e.detail }}">{{ e.detail }}</span></span>
+          <span class="ops-day__what"><span class="ops-dir__who">{{ e.title }}</span><span class="ven-entry__kind" title="{{ e.detail }}">{{ e.detail }}</span></span>
+          <i class="bi bi-chevron-right ops-day__go" aria-hidden="true"></i>
         </a></li>
         {% endfor %}
       </ul>
     </div>
     {% empty %}
-    <div class="card-body">{% include "includes/empty_state.html" with icon="calendar3" text=_("Nothing scheduled in these two weeks. Use the arrows to look at the next two.") %}</div>
+    <div>
+      {% if kind %}
+        {% include "includes/empty_state.html" with icon="search" text=_("Nothing of this kind in these two weeks. Pick another kind or clear the filter.") %}
+      {% else %}
+        {% include "includes/empty_state.html" with icon="calendar3" text=_("Nothing scheduled in these two weeks. Use the arrows to look at the next two.") %}
+      {% endif %}
+    </div>
     {% endfor %}
   </section>
 </div>

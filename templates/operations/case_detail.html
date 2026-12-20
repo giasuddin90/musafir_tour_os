@@ -1,28 +1,64 @@
 {% extends "base.html" %}
 {% load i18n static money core_tags %}
 {% block title %}{{ case.number }}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
-{% block page_title %}<span class="ops-docno">{{ case.number }}</span> {% include "operations/_case_stage.html" with c=case %}{% endblock %}
-{% block page_meta %}{% if case.service_type == "VISA" %}{% translate "Visa case" %}{% else %}{% blocktranslate with s=case.get_service_type_display %}{{ s }} case{% endblocktranslate %}{% endif %}{% endblock %}
+{# Details card beside the activity, then the stepper, next step, checklist, tasks and voucher, as on the expense and loan pages (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
+{% block page_title %}{% if case.service_type == "VISA" %}{% translate "Visa case" %}{% else %}{% blocktranslate with s=case.get_service_type_display %}{{ s }} case{% endblocktranslate %}{% endif %}{% endblock %}
 {% block page_actions %}
-<a class="btn btn-outline-secondary" href="{% url 'operations:case-list' %}?service={{ case.service_type }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span class="d-none d-sm-inline">{% if case.service_type == "VISA" %}{% translate "Visa cases" %}{% else %}{% translate "Service cases" %}{% endif %}</span><span class="visually-hidden d-sm-none">{% translate "Back to cases" %}</span></a>
-{% if can_change and case.customer.primary_phone or can_change and case.customer.email %}<form method="post" action="{% url 'operations:case-action' case.pk 'update' %}">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary"><i class="bi bi-whatsapp" aria-hidden="true"></i> {% translate "Send status update" %}</button></form>{% endif %}
+<a class="btn btn-outline-secondary" href="{% url 'operations:case-list' %}?service={{ case.service_type }}" aria-label="{% translate 'Back to cases' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% if case.service_type == "VISA" %}{% translate "Visa cases" %}{% else %}{% translate "Service cases" %}{% endif %}</span></a>
+{% if can_change and case.customer.primary_phone or can_change and case.customer.email %}<form method="post" action="{% url 'operations:case-action' case.pk 'update' %}">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary" aria-label="{% translate 'Send status update' %}"><i class="bi bi-whatsapp" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Send status update" %}</span></button></form>{% endif %}
+{% if can_change %}<a class="btn btn-outline-secondary" href="{% url 'operations:case-edit' case.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit case" %}</a>{% endif %}
 {% endblock %}
 {% block content %}
 <div class="mf-stack">
-  <header class="ops-head">
-    <div class="ops-head__who">
-      <h2 class="ops-head__name">{% if case.traveller %}{{ case.traveller.full_name }}{% else %}{{ case.customer }}{% endif %}</h2>
-      <p class="ops-head__title">{{ case.title }}</p>
-    </div>
-    <dl class="ops-head__facts">
-      <div><dt>{% translate "Customer" %}</dt><dd><a class="ops-head__link" href="{% url 'customers:detail' case.customer.pk %}">{{ case.customer }}</a></dd></div>
-      {% if case.country %}<div><dt>{% translate "Destination" %}</dt><dd>{{ case.country }}{% if case.visa_type %}<span class="ops-sub">{{ case.visa_type }}</span>{% endif %}</dd></div>{% endif %}
-      <div><dt>{% translate "Travels" %}</dt><dd>{{ case.travel_date|date:"j M Y"|default:"—" }}</dd></div>
-      <div><dt>{% translate "Appointment" %}</dt><dd>{% if case.appointment_at %}{{ case.appointment_at|date:"j M Y, H:i" }}{% else %}—{% endif %}</dd></div>
-      <div><dt>{% translate "Handled by" %}</dt><dd>{% if case.assigned_to %}{{ case.assigned_to }}{% else %}<span class="ops-muted">{% translate "Not assigned yet" %}</span>{% endif %}</dd></div>
-    </dl>
-  </header>
+  {# Who and what the case is for, beside its activity log. #}
+  <div class="ven-profile">
+    <section class="card mf-card ven-card" aria-labelledby="details-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="details-h"><span class="ven-ref">{{ case.number }}</span> {% include "operations/_case_stage.html" with c=case %}</h2>
+          <p class="ven-panel__sub">{% if case.traveller %}{{ case.traveller.full_name }}{% else %}{{ case.customer }}{% endif %} · {{ case.title }}</p>
+        </div>
+      </div>
+      {# Same two fact columns as the expense page; values coloured by kind (ops-val--*). #}
+      <div class="card-body ven-details ops-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
+          <div><dt><i class="bi bi-person ops-val--accent" aria-hidden="true"></i> {% translate "Customer" %}</dt><dd><a class="ops-val ops-val--accent" href="{% url 'customers:detail' case.customer.pk %}">{{ case.customer }}</a></dd></div>
+          <div><dt><i class="bi bi-person-badge ops-val--accent" aria-hidden="true"></i> {% translate "Traveller" %}</dt><dd>{% if case.traveller %}<span class="ops-val ops-val--accent">{{ case.traveller.full_name }}</span>{% else %}<span class="ven-missing">{% translate "The customer" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-geo-alt ops-val--info" aria-hidden="true"></i> {% translate "Destination" %}</dt><dd>{% if case.country %}<span class="ops-val ops-val--info">{{ case.country }}</span>{% if case.visa_type %}<span class="ops-facts__sub">{{ case.visa_type }}</span>{% endif %}{% else %}<span class="ven-missing">{% translate "Not recorded" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-cash-stack ops-val--accent" aria-hidden="true"></i> {% translate "Service price" %}</dt><dd class="ops-val ops-val--accent ops-val--money">{{ line.amounts.current_total|bdt }}</dd></div>
+          <div><dt><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Invoice" %}</dt><dd class="ops-invoice"><a class="ven-ref ops-val ops-val--accent" href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice.number }}</a> {% with st=line.invoice.totals.status %}{% include "includes/status_badge.html" with status=st %}{% endwith %}</dd></div>
+          {% if case.traveller %}<div><dt><i class="bi bi-passport" aria-hidden="true"></i> {% translate "Passport" %}</dt><dd><span class="ven-facts__mono">{{ case.traveller.passport_number|masked:show_ids|default:"—" }}</span>{% if case.traveller.passport_expiry_date %}<span class="ops-facts__sub">{% blocktranslate with d=case.traveller.passport_expiry_date|date:"d M Y" %}Expires {{ d }}{% endblocktranslate %}</span>{% endif %}</dd></div>{% endif %}
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt><i class="bi bi-airplane ops-val--info" aria-hidden="true"></i> {% translate "Travels" %}</dt><dd>{% if case.travel_date %}<span class="ven-facts__mono ops-val ops-val--info">{{ case.travel_date|date:"d M Y" }}</span>{% else %}<span class="ven-missing">{% translate "No date yet" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-calendar-event {% if case.is_open and case.appointment_at and case.appointment_at < now %}ops-val--danger{% else %}ops-val--info{% endif %}" aria-hidden="true"></i> {% translate "Appointment" %}</dt><dd>{% if case.appointment_at %}<span class="ven-facts__mono ops-val {% if case.is_open and case.appointment_at < now %}ops-val--danger{% else %}ops-val--info{% endif %}">{{ case.appointment_at|date:"d M Y, H:i" }}</span>{% if case.is_open and case.appointment_at < now %}<span class="ops-facts__sub">{% translate "Appointment passed" %}</span>{% endif %}{% else %}<span class="ven-missing">{% translate "Not booked" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-building" aria-hidden="true"></i> {% translate "Submit at" %}</dt><dd>{% if case.submit_at %}{{ case.submit_at }}{% else %}<span class="ven-missing">{% translate "Not recorded" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-hash" aria-hidden="true"></i> {% translate "Reference" %}</dt><dd>{% if case.reference %}<span class="ven-facts__mono">{{ case.reference }}</span>{% else %}<span class="ven-missing">{% translate "Not recorded" %}</span>{% endif %}</dd></div>
+          <div><dt><i class="bi bi-person-check {% if case.assigned_to %}ops-val--success{% else %}ops-val--danger{% endif %}" aria-hidden="true"></i> {% translate "Handled by" %}</dt><dd>{% if case.assigned_to %}<span class="ops-val ops-val--success">{{ case.assigned_to }}</span>{% else %}<span class="ops-val ops-val--danger">{% translate "Not assigned yet" %}</span>{% endif %}</dd></div>
+        </dl>
+      </div>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=case.created_at|date:"d M Y" c=case.updated_at|date:"d M Y" s=case.owner %}Opened {{ a }} · sold by {{ s }} · last changed {{ c }}{% endblocktranslate %}</div>
+    </section>
+
+    {# From 992px exactly as tall as the details card: a long log scrolls inside, so it never stretches the details. #}
+    <section class="card mf-card ven-card ven-history" aria-labelledby="log-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="log-h">{% translate "Activity" %}</h2></div>
+      {% if can_change %}
+      <form method="post" action="{% url 'operations:case-action' case.pk 'note' %}" class="ops-note-form">{% csrf_token %}
+        <label class="visually-hidden" for="note">{% translate "Add a note" %}</label>
+        <input class="form-control" id="note" name="text" maxlength="255" placeholder="{% translate 'Add a note for the team' %}">
+        <button type="submit" class="btn btn-soft">{% translate "Add" %}</button>
+      </form>{% endif %}
+      <div class="card-body ven-history__body" tabindex="0" role="region" aria-labelledby="log-h">
+        <ol class="mf-timeline">
+          {% for e in events %}<li class="mf-timeline__item"><time class="mf-timeline__time" datetime="{{ e.created_at|date:'c' }}" title="{{ e.created_at|date:'j M Y, H:i' }}">{{ e.created_at|date:"j M, H:i" }}</time><div class="mf-timeline__body">{{ e.text }}<span class="ops-sub">{{ e.by|default:_("System") }}</span></div></li>
+          {% empty %}<li class="ops-card-sub">{% translate "Nothing recorded yet." %}</li>{% endfor %}
+        </ol>
+      </div>
+    </section>
+  </div>
 
   <section aria-label="{% translate 'Case progress' %}">
     <ol class="ops-steps">
@@ -35,180 +71,145 @@
     </ol>
   </section>
 
-  <div class="ops-split">
-    <div class="ops-split__main">
-      <section class="card mf-card ops-next{% if blocked %} ops-next--blocked{% endif %}" aria-labelledby="next-h">
-        <div class="card-body ops-next__body">
-          <div class="ops-next__text">
-            <h2 id="next-h" class="ops-eyebrow">{% translate "Next step" %}</h2>
-            <p class="ops-next__hint" id="next-hint">{% if blocked %}<i class="bi bi-exclamation-circle" aria-hidden="true"></i> {% endif %}{{ next_hint }}</p>
-          </div>
-          {% if can_change %}
-            {% if is_decision %}
-            <form method="post" action="{% url 'operations:case-action' case.pk 'decide' %}" class="ops-next__actions">{% csrf_token %}
-              <button type="submit" name="decision" value="reject" class="btn btn-outline-danger">{% translate "Mark rejected" %}</button>
-              <button type="submit" name="decision" value="approve" class="btn btn-primary">{% translate "Mark approved" %}</button>
-            </form>
-            {% elif case.is_open %}
-            <form method="post" action="{% url 'operations:case-action' case.pk 'advance' %}" class="ops-next__actions">{% csrf_token %}
-              <button type="submit" class="btn btn-primary"{% if blocked %} disabled aria-disabled="true" aria-describedby="next-hint"{% endif %}>{{ advance_label }}</button>
-            </form>
-            {% elif case.stage != "RELEASED" %}
-            <form method="post" action="{% url 'operations:case-action' case.pk 'reopen' %}" class="ops-next__actions">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">{% translate "Reopen case" %}</button></form>
-            {% endif %}
-          {% endif %}
-        </div>
-      </section>
-
-      <section class="card mf-card" aria-labelledby="docs-h">
-        <header class="card-header mf-card__head">
-          <div>
-            <h2 id="docs-h" class="mf-card__title">{% translate "Document checklist" %}</h2>
-            <p class="ops-card-sub">{% translate "Tick each document once you have checked the original." %}</p>
-          </div>
-          {% if doc_total %}<div class="ops-progress"><progress class="mf-bar{% if doc_ok == doc_total %} ops-bar--done{% endif %}" value="{{ doc_ok }}" max="{{ doc_total }}" aria-label="{% translate 'Mandatory documents verified' %}">{{ doc_percent }}%</progress><span>{% blocktranslate with ok=doc_ok total=doc_total %}{{ ok }} of {{ total }} verified{% endblocktranslate %}</span></div>{% endif %}
-        </header>
-        <ul class="ops-docs">
-          {% for d in documents %}
-          <li class="ops-doc{% if d.status == 'VERIFIED' %} ops-doc--done{% endif %}">
-            <div class="ops-doc__main">
-              {% if can_change and perms.operations.change_casedocument and not locked %}
-              <form method="post" action="{% url 'operations:document-action' case.pk d.pk 'verify' %}" class="ops-doc__check">{% csrf_token %}
-                <input type="hidden" name="verified" value="{% if d.status == 'VERIFIED' %}0{% else %}1{% endif %}">
-                <button type="submit" class="ops-tick{% if d.status == 'VERIFIED' %} ops-tick--on{% endif %}" aria-pressed="{% if d.status == 'VERIFIED' %}true{% else %}false{% endif %}" aria-label="{% if d.status == 'VERIFIED' %}{% blocktranslate with n=d.name %}Untick {{ n }}{% endblocktranslate %}{% else %}{% blocktranslate with n=d.name %}Mark {{ n }} verified{% endblocktranslate %}{% endif %}"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
-              </form>
-              {% else %}
-              <span class="ops-doc__check"><span class="ops-tick ops-tick--static{% if d.status == 'VERIFIED' %} ops-tick--on{% endif %}" aria-hidden="true"><i class="bi bi-check-lg"></i></span></span>
-              {% endif %}
-              <span class="ops-doc__text">
-                <span class="ops-doc__name">{{ d.name }}{% if not d.is_mandatory %} <span class="mf-chip">{% translate "Optional" %}</span>{% endif %}</span>
-                {% if d.rule %}<span class="ops-doc__rule">{{ d.rule }}</span>{% endif %}
-                {% if d.verified_by %}<span class="ops-sub">{% blocktranslate with by=d.verified_by when=d.verified_at|date:"j M Y" %}Verified by {{ by }}, {{ when }}{% endblocktranslate %}</span>{% endif %}
-              </span>
-            </div>
-            <div class="ops-doc__side">
-              {% if d.file %}<a class="ops-doc__file" href="{% url 'operations:document-file' case.pk d.pk %}" title="{{ d.original_name|default:_('file') }}"><i class="bi bi-paperclip" aria-hidden="true"></i> <span>{{ d.original_name|default:_("file") }}</span></a>{% endif %}
-              {% if not d.file and d.status == 'MISSING' and can_change and perms.operations.change_casedocument and not locked %}
-              <form method="post" enctype="multipart/form-data" action="{% url 'operations:document-action' case.pk d.pk 'upload' %}" class="ops-upload">{% csrf_token %}
-                <label class="visually-hidden" for="up-{{ d.pk }}">{% blocktranslate with n=d.name %}File for {{ n }}{% endblocktranslate %}</label>
-                <input class="form-control form-control-sm" type="file" id="up-{{ d.pk }}" name="file" accept="image/jpeg,image/png,application/pdf" required>
-                <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Upload" %}</button>
-              </form>
-              {% endif %}
-              <span class="mf-chip mf-chip--{% if d.status == 'VERIFIED' %}success{% elif d.status == 'RECEIVED' %}info{% else %}warning{% endif %}">{{ d.get_status_display }}</span>
-            </div>
-          </li>
-          {% empty %}
-          <li class="ops-doc ops-doc--empty">
-            <p class="mb-0">{% translate "No checklist on this case yet. Attach one to list the documents the customer must bring." %}</p>
-            {% if can_change and templates %}
-            <form method="post" action="{% url 'operations:case-action' case.pk 'checklist' %}" class="ops-inline-form">{% csrf_token %}
-              <div class="mf-field"><label class="form-label" for="tpl">{% translate "Checklist" %}</label>
-              <select class="form-select" id="tpl" name="template">{% for t in templates %}<option value="{{ t.pk }}">{{ t }}</option>{% endfor %}</select></div>
-              <button type="submit" class="btn btn-outline-secondary">{% translate "Attach checklist" %}</button>
-            </form>{% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-        {% if can_change and not locked %}
-        <div class="card-body border-top">
-          <details class="ops-more"><summary class="ops-more__toggle"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add a document to this checklist" %}</summary>
-            <form method="post" action="{% url 'operations:case-action' case.pk 'add-document' %}" class="ops-inline-form mt-2">{% csrf_token %}
-              {% for field in add_doc_form %}{% if field.name == "is_mandatory" %}<div class="mf-field form-check ops-inline-form__check">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>{% else %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endif %}{% endfor %}
-              <button type="submit" class="btn btn-outline-secondary">{% translate "Add document" %}</button>
-            </form>
-          </details>
-        </div>
+  <section class="card mf-card ven-card ops-next{% if blocked %} ops-next--blocked{% endif %}" aria-labelledby="next-h">
+    <div class="card-body ops-next__body">
+      <span class="ven-panel__icon ops-next__icon" aria-hidden="true"><i class="bi bi-{% if blocked %}exclamation-circle{% elif case.is_open %}signpost-2{% else %}check2-circle{% endif %}"></i></span>
+      <div class="ops-next__text">
+        <h2 id="next-h" class="ops-eyebrow">{% translate "Next step" %}</h2>
+        <p class="ops-next__hint" id="next-hint">{{ next_hint }}</p>
+      </div>
+      {% if can_change %}
+        {% if is_decision %}
+        <form method="post" action="{% url 'operations:case-action' case.pk 'decide' %}" class="ops-next__actions">{% csrf_token %}
+          <button type="submit" name="decision" value="reject" class="btn btn-outline-danger">{% translate "Mark rejected" %}</button>
+          <button type="submit" name="decision" value="approve" class="btn btn-primary">{% translate "Mark approved" %}</button>
+        </form>
+        {% elif case.is_open %}
+        <form method="post" action="{% url 'operations:case-action' case.pk 'advance' %}" class="ops-next__actions">{% csrf_token %}
+          <button type="submit" class="btn btn-primary"{% if blocked %} disabled aria-disabled="true" aria-describedby="next-hint"{% endif %}>{{ advance_label }}</button>
+        </form>
+        {% elif case.stage != "RELEASED" %}
+        <form method="post" action="{% url 'operations:case-action' case.pk 'reopen' %}" class="ops-next__actions">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">{% translate "Reopen case" %}</button></form>
         {% endif %}
-      </section>
-    </div>
-
-    <div class="ops-split__side">
-      <section class="card mf-card" aria-labelledby="case-h"><div class="card-body">
-        <h2 id="case-h" class="mf-card__title mb-3">{% translate "Case details" %}</h2>
-        {% if case.traveller %}
-        <div class="mf-section">
-          <h3 class="ops-eyebrow">{% translate "Traveller" %}</h3>
-          <dl class="mf-dl">
-            <dt>{% translate "Passport" %}</dt><dd class="ops-mono">{{ case.traveller.passport_number|masked:show_ids|default:"—" }}</dd>
-            <dt>{% translate "Passport expires" %}</dt><dd>{{ case.traveller.passport_expiry_date|date:"j M Y"|default:"—" }}</dd>
-          </dl>
-        </div>
-        {% endif %}
-        <div class="mf-section">
-          <h3 class="ops-eyebrow">{% translate "Submission" %}</h3>
-          <dl class="mf-dl">
-            <dt>{% translate "Submit at" %}</dt><dd>{{ case.submit_at|default:"—" }}</dd>
-            <dt>{% translate "Appointment" %}</dt><dd>{% if case.appointment_at %}{{ case.appointment_at|date:"j M Y, H:i" }}{% else %}—{% endif %}</dd>
-            <dt>{% translate "Reference" %}</dt><dd class="ops-mono">{{ case.reference|default:"—" }}</dd>
-          </dl>
-        </div>
-        <div class="mf-section">
-          <h3 class="ops-eyebrow">{% translate "Billing" %}</h3>
-          <dl class="mf-dl">
-            <dt>{% translate "Service price" %}</dt><dd class="ops-money">{{ line.amounts.current_total|bdt }}</dd>
-            <dt>{% translate "Invoice" %}</dt><dd class="ops-invoice"><a class="mf-id" href="{% url 'sales:invoice-detail' line.invoice_id %}">{{ line.invoice.number }}</a> {% with st=line.invoice.totals.status %}{% include "includes/status_badge.html" with status=st %}{% endwith %}</dd>
-          </dl>
-        </div>
-        {% if can_change %}
-        <details class="ops-more mt-3"><summary class="ops-more__toggle"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit details" %}</summary>
-          <form method="post" action="{% url 'operations:case-action' case.pk 'details' %}" class="mt-2">{% csrf_token %}
-            {% for field in details_form %}{% include "includes/form_field.html" %}{% endfor %}
-            <button type="submit" class="btn btn-outline-secondary">{% translate "Save details" %}</button>
-          </form>
-        </details>
-        {% endif %}
-      </div></section>
-
-      {% if voucher_title %}
-      <section class="card mf-card" aria-labelledby="voucher-h"><div class="card-body">
-        <div class="ops-card-row">
-          <h2 id="voucher-h" class="mf-card__title">{{ voucher_title }}</h2>
-          <a class="btn btn-outline-secondary btn-sm" href="{% url 'operations:case-voucher' case.pk %}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>
-        </div>
-        <p class="ops-card-sub mb-2">{% translate "For the customer to show at the hotel or on the trip. No prices are shown." %}</p>
-        <details class="ops-more"><summary class="ops-more__toggle"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send the voucher link" %}</summary>
-          <form method="post" action="{% url 'operations:case-voucher-share' case.pk %}" class="mt-2">{% csrf_token %}
-            {% for f in send_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}
-            <button type="submit" class="btn btn-outline-secondary">{% translate "Send voucher link" %}</button>
-          </form>
-        </details>
-      </div></section>
       {% endif %}
+    </div>
+  </section>
 
-      <section class="card mf-card" aria-labelledby="task-h"><div class="card-body">
-        <h2 id="task-h" class="mf-card__title mb-1">{% translate "Tasks" %}{% if tasks %} <span class="ops-count">{{ tasks|length }}</span>{% endif %}</h2>
-        {% for t in tasks %}
-        <div class="mf-task">
-          {% if t.status == "OPEN" and perms.operations.change_task %}<form method="post" action="{% url 'operations:task-done' t.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="mf-icon-btn flex-shrink-0" title="{% translate 'Mark done' %}"><i class="bi bi-check2" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with n=t.title %}Mark “{{ n }}” done{% endblocktranslate %}</span></button></form>{% endif %}
-          <span class="mf-task__body">
-            <span class="mf-task__title">{% if t.status == "DONE" %}<s>{{ t.title }}</s><span class="visually-hidden"> ({% translate "done" %})</span>{% else %}{{ t.title }}{% endif %}</span>
-            <span class="mf-task__meta"><span class="mf-task__time{% if t.status == 'OPEN' and t.due_at < now %} ops-overdue{% endif %}">{{ t.due_at|date:"j M, H:i" }}</span><span>{{ t.assigned_to }}</span>{% if t.status == "OPEN" and t.due_at < now %}<span class="mf-chip mf-chip--danger">{% translate "Overdue" %}</span>{% endif %}</span>
-          </span>
+  <div class="ven-layout">
+    <section class="card mf-card ven-card ven-panel" id="docs" aria-labelledby="docs-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-file-earmark-check"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="docs-h">{% translate "Document checklist" %}</h2>
+          <p class="ven-panel__sub">{% translate "Tick each document once you have checked the original" %}</p>
         </div>
-        {% empty %}<p class="ops-card-sub mb-0">{% translate "No tasks on this case yet." %}</p>{% endfor %}
+        {% if doc_total %}<div class="ops-progress"><progress class="mf-bar{% if doc_ok == doc_total %} ops-bar--done{% endif %}" value="{{ doc_ok }}" max="{{ doc_total }}" aria-label="{% translate 'Mandatory documents verified' %}">{{ doc_percent }}%</progress><span>{% blocktranslate with ok=doc_ok total=doc_total %}{{ ok }} of {{ total }} verified{% endblocktranslate %}</span></div>{% endif %}
+      </div>
+      <ul class="ops-docs">
+        {% for d in documents %}
+        <li class="ops-doc{% if d.status == 'VERIFIED' %} ops-doc--done{% endif %}">
+          <div class="ops-doc__main">
+            {% if can_change and perms.operations.change_casedocument and not locked %}
+            <form method="post" action="{% url 'operations:document-action' case.pk d.pk 'verify' %}" class="ops-doc__check">{% csrf_token %}
+              <input type="hidden" name="verified" value="{% if d.status == 'VERIFIED' %}0{% else %}1{% endif %}">
+              <button type="submit" class="ops-tick{% if d.status == 'VERIFIED' %} ops-tick--on{% endif %}" aria-pressed="{% if d.status == 'VERIFIED' %}true{% else %}false{% endif %}" aria-label="{% if d.status == 'VERIFIED' %}{% blocktranslate with n=d.name %}Untick {{ n }}{% endblocktranslate %}{% else %}{% blocktranslate with n=d.name %}Mark {{ n }} verified{% endblocktranslate %}{% endif %}"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+            </form>
+            {% else %}
+            <span class="ops-doc__check"><span class="ops-tick ops-tick--static{% if d.status == 'VERIFIED' %} ops-tick--on{% endif %}" aria-hidden="true"><i class="bi bi-check-lg"></i></span></span>
+            {% endif %}
+            <span class="ops-doc__text">
+              <span class="ops-doc__name">{{ d.name }}{% if not d.is_mandatory %} <span class="mf-chip">{% translate "Optional" %}</span>{% endif %}</span>
+              {% if d.rule %}<span class="ops-doc__rule">{{ d.rule }}</span>{% endif %}
+              {% if d.verified_by %}<span class="ops-sub">{% blocktranslate with by=d.verified_by when=d.verified_at|date:"j M Y" %}Verified by {{ by }}, {{ when }}{% endblocktranslate %}</span>{% endif %}
+            </span>
+          </div>
+          <div class="ops-doc__side">
+            {% if d.file %}<a class="ops-doc__file" href="{% url 'operations:document-file' case.pk d.pk %}" title="{{ d.original_name|default:_('file') }}"><i class="bi bi-paperclip" aria-hidden="true"></i> <span>{{ d.original_name|default:_("file") }}</span></a>{% endif %}
+            {% if not d.file and d.status == 'MISSING' and can_change and perms.operations.change_casedocument and not locked %}
+            <form method="post" enctype="multipart/form-data" action="{% url 'operations:document-action' case.pk d.pk 'upload' %}" class="ops-upload">{% csrf_token %}
+              <label class="visually-hidden" for="up-{{ d.pk }}">{% blocktranslate with n=d.name %}File for {{ n }}{% endblocktranslate %}</label>
+              <input class="form-control form-control-sm" type="file" id="up-{{ d.pk }}" name="file" accept="image/jpeg,image/png,application/pdf" required>
+              <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Upload" %}</button>
+            </form>
+            {% endif %}
+            <span class="mf-chip mf-chip--{% if d.status == 'VERIFIED' %}success{% elif d.status == 'RECEIVED' %}info{% else %}warning{% endif %}">{{ d.get_status_display }}</span>
+          </div>
+        </li>
+        {% empty %}
+        <li class="ops-doc ops-doc--empty">
+          <p class="mb-0">{% translate "No checklist on this case yet. Attach one to list the documents the customer must bring." %}</p>
+          {% if can_change and templates %}
+          <form method="post" action="{% url 'operations:case-action' case.pk 'checklist' %}" class="ops-inline-form">{% csrf_token %}
+            <div class="mf-field"><label class="form-label" for="tpl">{% translate "Checklist" %}</label>
+            <select class="form-select" id="tpl" name="template">{% for t in templates %}<option value="{{ t.pk }}">{{ t }}</option>{% endfor %}</select></div>
+            <button type="submit" class="btn btn-outline-secondary">{% translate "Attach checklist" %}</button>
+          </form>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if can_change and not locked %}
+      <details class="ops-add">
+        <summary class="ops-add__toggle"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add a document to this checklist" %}</summary>
+        <form method="post" action="{% url 'operations:case-action' case.pk 'add-document' %}" class="ops-inline-form ops-add__form">{% csrf_token %}
+          {% for field in add_doc_form %}{% if field.name == "is_mandatory" %}<div class="mf-field form-check ops-inline-form__check">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>{% else %}<div class="mf-field">{{ field.label_tag }}{{ field }}</div>{% endif %}{% endfor %}
+          <button type="submit" class="btn btn-soft">{% translate "Add document" %}</button>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
+    <div class="ven-layout__side">
+      <section class="card mf-card ven-card" aria-labelledby="task-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-check2-square"></i></span>
+          <div class="ven-panel__title">
+            <h2 class="mf-card__title" id="task-h">{% translate "Tasks" %}</h2>
+            <p class="ven-panel__sub">{% translate "Open first, soonest due first" %}</p>
+          </div>
+          {% if tasks %}<span class="ven-count">{{ tasks|length }}</span>{% endif %}
+        </div>
+        <div class="card-body ops-case-tasks">
+          {% for t in tasks %}
+          <div class="mf-task">
+            {% if t.status == "OPEN" and perms.operations.change_task %}<form method="post" action="{% url 'operations:task-done' t.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="mf-icon-btn flex-shrink-0" title="{% translate 'Mark done' %}"><i class="bi bi-check2" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with n=t.title %}Mark “{{ n }}” done{% endblocktranslate %}</span></button></form>{% elif t.status == "DONE" %}<span class="ops-task__done" aria-hidden="true"><i class="bi bi-check2"></i></span>{% endif %}
+            <span class="mf-task__body">
+              <span class="mf-task__title">{% if t.status == "DONE" %}<s>{{ t.title }}</s><span class="visually-hidden"> ({% translate "done" %})</span>{% else %}{{ t.title }}{% endif %}</span>
+              <span class="mf-task__meta"><span class="mf-task__time{% if t.status == 'OPEN' and t.due_at < now %} ops-overdue{% endif %}">{{ t.due_at|date:"j M, H:i" }}</span><span>{{ t.assigned_to }}</span>{% if t.status == "OPEN" and t.due_at < now %}<span class="mf-chip mf-chip--danger">{% translate "Overdue" %}</span>{% endif %}</span>
+            </span>
+          </div>
+          {% empty %}<p class="ops-card-sub mb-0">{% translate "No tasks on this case yet." %}</p>{% endfor %}
+        </div>
         {% if perms.operations.add_task and case.is_open %}
-        <details class="ops-more mt-2"><summary class="ops-more__toggle"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add a task" %}</summary>
-          <form method="post" action="{% url 'operations:case-action' case.pk 'task' %}" class="mt-2">{% csrf_token %}
+        <details class="ops-add">
+          <summary class="ops-add__toggle"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add a task" %}</summary>
+          <form method="post" action="{% url 'operations:case-action' case.pk 'task' %}" class="ops-add__form">{% csrf_token %}
             {% for field in task_form %}{% include "includes/form_field.html" %}{% endfor %}
-            <button type="submit" class="btn btn-outline-secondary">{% translate "Add task" %}</button>
+            <button type="submit" class="btn btn-soft">{% translate "Add task" %}</button>
           </form>
         </details>{% endif %}
-      </div></section>
+      </section>
 
-      <section class="card mf-card" aria-labelledby="log-h"><div class="card-body">
-        <h2 id="log-h" class="mf-card__title mb-2">{% translate "Activity" %}</h2>
-        {% if can_change %}
-        <form method="post" action="{% url 'operations:case-action' case.pk 'note' %}" class="ops-note-form">{% csrf_token %}
-          <label class="visually-hidden" for="note">{% translate "Add a note" %}</label>
-          <input class="form-control" id="note" name="text" maxlength="255" placeholder="{% translate 'Add a note for the team' %}">
-          <button type="submit" class="btn btn-outline-secondary">{% translate "Add" %}</button>
-        </form>{% endif %}
-        <ol class="mf-timeline">
-          {% for e in events %}<li class="mf-timeline__item"><time class="mf-timeline__time" datetime="{{ e.created_at|date:'c' }}" title="{{ e.created_at|date:'j M Y, H:i' }}">{{ e.created_at|date:"j M, H:i" }}</time><div class="mf-timeline__body">{{ e.text }}<span class="ops-sub">{{ e.by|default:_("System") }}</span></div></li>
-          {% empty %}<li class="ops-card-sub">{% translate "Nothing recorded yet." %}</li>{% endfor %}
-        </ol>
-      </div></section>
+      {% if voucher_title %}
+      <section class="card mf-card ven-card" aria-labelledby="voucher-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-ticket-detailed"></i></span>
+          <div class="ven-panel__title">
+            <h2 class="mf-card__title" id="voucher-h">{{ voucher_title }}</h2>
+            <p class="ven-panel__sub">{% translate "For the customer to show at the hotel or on the trip. No prices are shown." %}</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <a class="btn btn-outline-secondary" href="{% url 'operations:case-voucher' case.pk %}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>
+        </div>
+        <details class="ops-add">
+          <summary class="ops-add__toggle"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send the voucher link" %}</summary>
+          <form method="post" action="{% url 'operations:case-voucher-share' case.pk %}" class="ops-add__form">{% csrf_token %}
+            {% for f in send_form %}{% include "includes/form_field.html" with field=f %}{% endfor %}
+            <button type="submit" class="btn btn-soft">{% translate "Send voucher link" %}</button>
+          </form>
+        </details>
+      </section>
+      {% endif %}
     </div>
   </div>
 </div>

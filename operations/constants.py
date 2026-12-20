@@ -137,3 +137,14 @@ VOUCHER_TITLES: dict[str, Any] = {
     ServiceType.TOUR: _("Tour voucher"),
     ServiceType.HAJJ_UMRAH: _("Umrah voucher"),
 }
+
+# Bootstrap icon of each service, for the case rows and the case page's card heads.
+SERVICE_ICONS: dict[str, str] = {
+    ServiceType.AIR_TICKET: "airplane",
+    ServiceType.VISA: "passport",
+    ServiceType.TOUR: "suitcase2",
+    ServiceType.HOTEL: "building",
+    ServiceType.HAJJ_UMRAH: "moon-stars",
+    ServiceType.MEDICAL: "heart-pulse",
+    ServiceType.STUDY: "mortarboard",
+}

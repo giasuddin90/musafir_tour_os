@@ -1,102 +1,149 @@
 {% extends "base.html" %}
 {% load i18n static %}
 {% block title %}{% if service == "VISA" %}{% translate "Visa cases" %}{% else %}{% translate "Service cases" %}{% endif %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
+{# Figure cards, filter bar, panel and directory rows as on the expense list (vendors.css, invoice.css); operations.css keeps the case rows. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}"><link rel="stylesheet" href="{% static 'css/pages/operations.css' %}">{% endblock %}
 {% block page_title %}{% if service == "VISA" %}{% translate "Visa cases" %}{% else %}{% translate "Service cases" %}{% endif %}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'operations:calendar' %}"><i class="bi bi-calendar3" aria-hidden="true"></i> {% translate "Travel calendar" %}</a>{% endblock %}
+{% block page_meta %}{% blocktranslate count n=summary.open %}{{ n }} open case{% plural %}{{ n }} open cases{% endblocktranslate %}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'operations:calendar' %}" aria-label="{% translate 'Travel calendar' %}"><i class="bi bi-calendar3" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Travel calendar" %}</span></a>{% endblock %}
 {% block content %}
+{% url 'operations:case-list' as base_url %}
 <div class="mf-stack">
-
-  <section class="mf-summary ops-summary" aria-label="{% translate 'Summary' %}">
-    <a class="mf-stat mf-summary__item mf-summary__item--link" href="{% querystring status='OPEN' page=None %}">
-      <span class="mf-stat__label">{% translate "Open cases" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.open }}</span>
-      <span class="mf-summary__note">{% translate "Still being worked on" %}</span>
+  {# Each card filters the open cases of this service; a second click on the card that is on shows them all again. #}
+  <nav class="ven-kpis ven-kpis--four" aria-label="{% translate 'Cases at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent" data-kpi="open" href="?service={{ service }}"{% if status == "OPEN" and not when and not filtered %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-folder2-open"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Open cases" %}</span>
+        <span class="ven-kpi__value">{{ summary.open }}</span>
+        <span class="ven-kpi__note">{% translate "Still being worked on" %}</span>
+      </span>
     </a>
-    <div class="mf-stat mf-summary__item{% if summary.waiting %} mf-summary__item--due{% endif %}">
-      <span class="mf-stat__label">{% translate "Waiting on documents" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.waiting }}</span>
-      <span class="mf-summary__note">{% if summary.waiting %}{% translate "A mandatory document is not verified" %}{% else %}{% translate "Every document verified" %}{% endif %}</span>
-    </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Appointments" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.appointments }}</span>
-      <span class="mf-summary__note">{% translate "In the next 7 days" %}</span>
-    </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Travelling" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.travelling }}</span>
-      <span class="mf-summary__note">{% translate "In the next 7 days" %}</span>
-    </div>
-  </section>
+    <a class="ven-kpi {% if summary.waiting %}ven-kpi--danger{% else %}ven-kpi--success{% endif %}" data-kpi="waiting" href="?service={{ service }}{% if when != 'waiting' %}&amp;when=waiting{% endif %}"{% if when == "waiting" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Waiting on documents" %}</span>
+        <span class="ven-kpi__value">{{ summary.waiting }}</span>
+        <span class="ven-kpi__note">{% if summary.waiting %}{% translate "A mandatory document is not verified" %}{% else %}{% translate "Every document verified" %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--info" data-kpi="appointments" href="?service={{ service }}{% if when != 'appointments' %}&amp;when=appointments{% endif %}"{% if when == "appointments" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-event"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Appointments" %}</span>
+        <span class="ven-kpi__value">{{ summary.appointments }}</span>
+        <span class="ven-kpi__note">{% translate "In the next 7 days" %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--neutral" data-kpi="travelling" href="?service={{ service }}{% if when != 'travelling' %}&amp;when=travelling{% endif %}"{% if when == "travelling" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-airplane"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Travelling" %}</span>
+        <span class="ven-kpi__value">{{ summary.travelling }}</span>
+        <span class="ven-kpi__note">{% translate "In the next 7 days" %}</span>
+      </span>
+    </a>
+  </nav>
 
-  <div class="mf-toolbar">
-    <nav class="mf-tabs" aria-label="{% translate 'Case status' %}">
-      <div class="mf-seg">
-        <a class="mf-seg__item" href="{% querystring status='OPEN' page=None %}"{% if status == "OPEN" %} aria-current="page"{% endif %}>{% translate "Open" %}</a>
-        <a class="mf-seg__item" href="{% querystring status='CLOSED' page=None %}"{% if status == "CLOSED" %} aria-current="page"{% endif %}>{% translate "Closed" %}</a>
-        <a class="mf-seg__item" href="{% querystring status='' page=None %}"{% if not status %} aria-current="page"{% endif %}>{% translate "All" %}</a>
-      </div>
-    </nav>
-
-    <form class="mf-filter" method="get" role="search">
-      <input type="hidden" name="status" value="{{ status }}">
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter cases' %}">
+    {% if when %}<input type="hidden" name="when" value="{{ when }}">{% endif %}
+    <div class="mf-filter ven-panel__filters inv-filters">
       <div class="mf-search mf-filter__search">
-        <label class="visually-hidden" for="c-q">{% translate "Case, customer, country or reference" %}</label>
+        <label class="visually-hidden" for="c-q">{% translate "Search by case, customer, country or reference" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
         <input class="form-control" type="search" id="c-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Case, customer, country or reference' %}">
       </div>
-      <details class="mf-filter__more" data-module="menu">
-        <summary class="btn btn-outline-secondary"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Filters" %}{% if more_filters %} <span class="mf-filter__count">{{ more_filters }}</span>{% endif %}</summary>
-        <div class="mf-filter__panel">
-          <div class="mf-field"><label class="form-label" for="c-sv">{% translate "Service" %}</label><select class="form-select" id="c-sv" name="service"><option value=""{% if not service %} selected{% endif %}>{% translate "All services" %}</option>{% for v, l in service_choices %}<option value="{{ v }}"{% if v == service %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-          {% if stages %}<div class="mf-field"><label class="form-label" for="c-st">{% translate "Stage" %}</label><select class="form-select" id="c-st" name="stage"><option value="">{% translate "Any stage" %}</option>{% for v, l in stages %}<option value="{{ v }}"{% if request.GET.stage == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>{% endif %}
-          <div class="form-check mf-filter__check"><input class="form-check-input" type="checkbox" id="c-m" name="mine" value="1"{% if request.GET.mine %} checked{% endif %}><label class="form-check-label" for="c-m">{% translate "Assigned to me" %}</label></div>
-          <div class="mf-filter__apply"><button class="btn btn-outline-secondary" type="submit">{% translate "Apply filters" %}</button></div>
-        </div>
-      </details>
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-    </form>
-
-    {% if active_filters %}
-    <div class="mf-chips" aria-label="{% translate 'Filters in use' %}">
-      {% for label, url in active_filters %}<a class="mf-chips__item" href="{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
-      <a class="mf-chips__clear" href="{% url 'operations:case-list' %}">{% translate "Clear all" %}</a>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="c-sv">{% translate "Service" %}</label>
+        <select class="form-select" id="c-sv" name="service"><option value=""{% if not service %} selected{% endif %}>{% translate "All services" %}</option>{% for v, l in service_choices %}<option value="{{ v }}"{% if v == service %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      {% if stages %}
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="c-st">{% translate "Stage" %}</label>
+        <select class="form-select" id="c-st" name="stage"><option value="">{% translate "Any stage" %}</option>{% for v, l in stages %}<option value="{{ v }}"{% if request.GET.stage == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      {% endif %}
+      <div class="mf-field ven-filter__status">
+        <label class="visually-hidden" for="c-status">{% translate "Status" %}</label>
+        <select class="form-select" id="c-status" name="status"><option value="OPEN"{% if status == "OPEN" %} selected{% endif %}>{% translate "Open cases" %}</option><option value="CLOSED"{% if status == "CLOSED" %} selected{% endif %}>{% translate "Closed cases" %}</option><option value=""{% if not status %} selected{% endif %}>{% translate "Any status" %}</option></select>
+      </div>
+      <div class="form-check inv-filter__check"><input class="form-check-input" type="checkbox" id="c-m" name="mine" value="1"{% if request.GET.mine %} checked{% endif %}><label class="form-check-label" for="c-m">{% translate "Assigned to me" %}</label></div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ base_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
     </div>
-    {% endif %}
-  </div>
+  </form>
 
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="cases-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-passport"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="cases-h">{% if status == "CLOSED" %}{% translate "Closed cases" %}{% elif status %}{% translate "Open cases" %}{% else %}{% translate "All cases" %}{% endif %}</h2>
+        <p class="ven-panel__sub">{% translate "Soonest appointment or travel date first" %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=page_obj.paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
   {% if page_obj %}
-  <div class="table-responsive mf-table-wrap">
-    <table class="table mf-table table-hover align-middle mb-0 mf-list-cards ops-cases">
-      <caption class="visually-hidden">{% if service == "VISA" %}{% translate "Visa cases" %}{% else %}{% translate "Service cases" %}{% endif %}</caption>
-      <thead><tr><th scope="col">{% translate "Case" %}</th><th scope="col">{% translate "Traveller" %}</th><th scope="col">{% translate "Service" %}</th><th scope="col">{% translate "Stage" %}</th><th scope="col">{% translate "Documents" %}</th><th scope="col">{% translate "Next date" %}</th><th scope="col">{% translate "Handled by" %}</th></tr></thead>
-      <tbody>
+  {# Directory rows as on the expense list (vendors.css); operations.css sets the phone card layout. #}
+  <div class="table-responsive mf-table-wrap ven-directory-wrap">
+    <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links ops-directory ops-case-dir">
+      <caption class="visually-hidden">{% translate "Cases, soonest date first, with the traveller, verified documents, next date, stage and who handles each." %}</caption>
+      <thead><tr>
+        <th scope="col">{% translate "Case" %}</th>
+        <th scope="col">{% translate "Traveller" %}</th>
+        <th scope="col">{% translate "Documents" %}</th>
+        <th scope="col">{% translate "Next date" %}</th>
+        <th scope="col">{% translate "Stage" %}</th>
+        <th scope="col" class="ven-col-wide">{% translate "Handled by" %}</th>
+        <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+      </tr></thead>
+      <tbody data-module="row-link">
       {% for c in page_obj %}
-        <tr>
-          <td class="ops-cases__no"><a class="mf-id stretched-link" href="{% url 'operations:case-detail' c.pk %}{% if c.service_type == 'AIR_TICKET' %}?case=1{% endif %}">{{ c.number }}</a></td>
-          <td class="ops-cases__who"><span class="mf-cell__main">{% if c.traveller %}{{ c.traveller.full_name }}{% else %}{{ c.customer }}{% endif %}</span>{% if c.traveller and c.traveller.full_name != c.customer.name %}<span class="mf-cell__sub" title="{{ c.customer }}">{{ c.customer }}</span>{% endif %}</td>
-          <td class="ops-cases__what"><span class="mf-cell__main">{{ c.title }}</span>{% if c.country %}<span class="mf-cell__sub">{{ c.country }}{% if c.visa_type %} · {{ c.visa_type }}{% endif %}</span>{% endif %}</td>
-          <td class="ops-cases__stage">{% include "operations/_case_stage.html" %}</td>
-          <td class="ops-cases__docs" data-label="{% translate 'Documents' %}">{% if c.doc_total %}<span class="ops-docbar"><progress class="mf-bar{% if c.doc_ok == c.doc_total %} ops-bar--done{% endif %}" value="{{ c.doc_ok }}" max="{{ c.doc_total }}" aria-hidden="true"></progress><span class="ops-docbar__n">{{ c.doc_ok }}<span aria-hidden="true">/</span><span class="visually-hidden"> {% translate "of" %} </span>{{ c.doc_total }}</span>{% if c.doc_ok == c.doc_total %}<span class="visually-hidden"> {% translate "verified" %}</span>{% endif %}</span>{% else %}<span class="ops-muted">{% translate "No checklist" %}</span>{% endif %}</td>
-          <td class="ops-cases__date" data-label="{% translate 'Next date' %}">{% if c.appointment_at %}<span class="mf-cell__main text-nowrap">{{ c.appointment_at|date:"j M Y, H:i" }}</span><span class="mf-cell__sub">{% if c.is_open and c.appointment_at < now %}<span class="ops-overdue">{% translate "Appointment passed" %}</span>{% else %}{% translate "Appointment" %}{% endif %}</span>{% elif c.travel_date %}<span class="mf-cell__main text-nowrap">{{ c.travel_date|date:"j M Y" }}</span><span class="mf-cell__sub">{% translate "Travels" %}</span>{% else %}<span class="ops-muted">{% translate "No date yet" %}</span>{% endif %}</td>
-          <td class="ops-cases__owner" data-label="{% translate 'Handled by' %}">{% if c.assigned_to %}{{ c.assigned_to }}{% else %}<span class="ops-muted">{% translate "Not assigned" %}</span>{% endif %}</td>
+        <tr data-href="{{ c.link }}"{% if not c.is_open %} class="ven-row--inactive"{% endif %}>
+          <td class="ven-c-date"><div class="ven-who">
+            <span class="ven-who__icon" aria-hidden="true"><i class="bi bi-{{ c.icon }}"></i></span>
+            <span class="ven-entry">
+              <span class="ven-name"><a class="ven-entry__main ven-ref" href="{{ c.link }}">{{ c.number }}</a></span>
+              <span class="ven-entry__kind" title="{{ c.title }}">{{ c.title }}</span>
+            </span>
+          </div></td>
+          <td class="ven-c-entry"><div class="ven-entry">
+            <span class="ops-dir__who">{% if c.traveller %}{{ c.traveller.full_name }}{% else %}{{ c.customer }}{% endif %}</span>
+            {% if c.traveller and c.traveller.full_name != c.customer.name %}<span class="ven-entry__kind" title="{{ c.customer }}">{{ c.customer }}</span>{% elif c.visa_type %}<span class="ven-entry__kind">{{ c.visa_type }}</span>{% endif %}
+          </div></td>
+          <td class="ven-c-extra ops-c-docs"><span class="ven-cell-label">{% translate "Documents" %}</span>{% if c.doc_total %}<span class="ops-docbar"><progress class="mf-bar{% if c.doc_ok == c.doc_total %} ops-bar--done{% endif %}" value="{{ c.doc_ok }}" max="{{ c.doc_total }}" aria-hidden="true"></progress><span class="ops-docbar__n">{{ c.doc_ok }}<span aria-hidden="true">/</span><span class="visually-hidden"> {% translate "of" %} </span>{{ c.doc_total }}</span>{% if c.doc_ok == c.doc_total %}<span class="visually-hidden"> {% translate "verified" %}</span>{% endif %}</span>{% else %}<span class="ven-missing">{% translate "No checklist" %}</span>{% endif %}</td>
+          <td class="ven-c-sub"><span class="ven-cell-label">{% translate "Next date" %}</span>{% if c.appointment_at %}<span class="ven-date">{{ c.appointment_at|date:"d M Y, H:i" }}</span><span class="ops-dir__note">{% if c.is_open and c.appointment_at < now %}<span class="ops-overdue">{% translate "Appointment passed" %}</span>{% else %}{% translate "Appointment" %}{% endif %}</span>{% elif c.travel_date %}<span class="ven-date">{{ c.travel_date|date:"d M Y" }}</span><span class="ops-dir__note">{% translate "Travels" %}</span>{% else %}<span class="ven-missing">{% translate "No date yet" %}</span>{% endif %}</td>
+          <td class="ven-c-status">{% include "operations/_case_stage.html" %}</td>
+          <td class="ven-col-wide ops-c-owner"><span class="ven-cell-label">{% translate "Handled by" %}</span>{% if c.assigned_to %}<span class="ops-dir__owner">{{ c.assigned_to }}</span>{% else %}<span class="ven-missing">{% translate "Not assigned" %}</span>{% endif %}</td>
+          <td class="text-end ven-c-act">
+            <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+              <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=c.number %}Actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+              <div class="mf-menu__list">
+                <a class="mf-menu__item" href="{{ c.link }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open case" %}</a>
+                {% if perms.operations.change_servicecase %}<a class="mf-menu__item" href="{% url 'operations:case-edit' c.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit case" %}</a>{% endif %}
+                {% if perms.sales.view_invoice %}<a class="mf-menu__item" href="{% url 'sales:invoice-detail' c.invoice_line.invoice_id %}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Open invoice" %}</a>{% endif %}
+              </div>
+            </details>
+          </td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  {% include "includes/pagination.html" %}
+  <div class="card-footer ven-foot ven-list-foot">
+    <span class="ven-meta">{% blocktranslate count n=page_obj.paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} case{% plural %}Showing {{ a }}–{{ b }} of {{ n }} cases{% endblocktranslate %}</span>
+    {% include "includes/pagination.html" %}
+  </div>
   {% else %}
-  <div class="mf-table-wrap">
-    {% if active_filters %}
-      {% include "includes/empty_state.html" with icon="search" text=_("No cases match these filters. Remove one above, or clear them all.") %}
-    {% elif status == "CLOSED" %}
+  <div>
+    {% if status == "CLOSED" and not request.GET.q and not request.GET.stage and not request.GET.mine and not when %}
       {% include "includes/empty_state.html" with icon="passport" text=_("No closed cases yet. A case moves here when its last stage is done.") %}
+    {% elif filtered %}
+      {% include "includes/empty_state.html" with icon="search" text=_("No cases match these filters. Change them or clear them all above.") %}
     {% else %}
       {% include "includes/empty_state.html" with icon="passport" text=_("No open cases. A case opens automatically when an invoice with this service is confirmed.") %}
     {% endif %}
   </div>
   {% endif %}
+  </section>
 </div>
 {% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% blocktranslate with n=case.number %}Edit {{ n }}{% endblocktranslate %}{% endblock %}
+{# Same form sections and sticky actions as the expense and service forms (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
+{% block page_title %}{% translate "Edit case" %}{% endblock %}
+{% block page_meta %}<span class="mono">{{ case.number }}</span> · {{ case.title }}{% endblock %}
+{% block content %}
+<form method="post" class="ven-form ven-form--narrow">
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-who">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-who">{% translate "Who handles it" %}</h2>
+      <p class="ven-hint">{% translate "The person is told when a case is given to them." %}</p>
+      {% include "includes/form_field.html" with field=form.assigned_to %}
+    </div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-dates">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-dates">{% translate "Dates" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.travel_date %}
+        {% include "includes/form_field.html" with field=form.appointment_at %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card mf-card ven-sec" aria-labelledby="sec-submit">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-submit">{% translate "Submission" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.submit_at %}
+        {% include "includes/form_field.html" with field=form.reference %}
+      </div>
+    </div>
+  </section>
+
+  <div class="ven-actions">
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save case" %}</button>
+  </div>
+</form>
+{% endblock %}
