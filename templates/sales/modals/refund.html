@@ -1,40 +1,40 @@
 {% extends "base.html" %}
 {% load i18n money static %}
 {% block title %}{% translate "Refund" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Section titles, hints and the action bar as on the invoice and payment forms (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Request a refund" %}{% endblock %}
 {% block page_meta %}{{ line.invoice }}{% endblock %}
 {% block content %}
 <div class="mf-stack" data-module="line-actions" data-kind="refund" data-preview-url="{% url 'sales:api-refund-preview' line.invoice_id line.pk %}">
   {% include "sales/includes/invoice_context.html" with invoice=line.invoice line=line %}
-  <form method="post" class="mf-stack">
+  <form method="post" class="inv-layout">
     {% csrf_token %}
-    <div class="inv-layout">
-      <div class="inv-layout__main">
-        <section class="card mf-card inv-sec" aria-labelledby="rf-h"><div class="card-body">
-          <h2 class="h6" id="rf-h">{% translate "Refund details" %}</h2>
-          {% include "includes/form_fields.html" %}
-          <p class="inv-hint mb-0">{% if not line.vendor %}{% translate "Direct service: only the customer side is refunded." %} {% endif %}{% translate "A user with refund approval rights approves it before any money moves." %}</p>
-        </div></section>
-      </div>
-      <aside class="inv-layout__side">
-        <section class="card mf-card inv-sec" aria-labelledby="pv-h"><div class="card-body">
-          <h2 class="h6" id="pv-h">{% translate "What happens" %}</h2>
-          <dl class="inv-sum" data-preview aria-live="polite">
-            <div class="inv-sum__row"><dt>{% translate "Service total" %}</dt><dd data-key="line_current_total">—</dd></div>
-            <div class="inv-sum__row"><dt>{% translate "Paid for this service" %}</dt><dd data-key="paid_for_line">—</dd></div>
-            <div class="inv-sum__row inv-sum__total"><dt>{% translate "Back to customer" %}</dt><dd data-key="customer_refund">—</dd></div>
-            <div class="inv-sum__row"><dt>{% translate "Customer still owes" %}</dt><dd data-key="customer_still_owes">—</dd></div>
-            {% if show_cost %}<div class="inv-sum__row"><dt>{% translate "Vendor penalty" %}</dt><dd data-key="vendor_penalty">—</dd></div>
-            <div class="inv-sum__row"><dt>{% translate "Profit after" %}</dt><dd data-key="line_profit_after">—</dd></div>{% endif %}
-          </dl>
-          <p class="small text-danger js-error mb-0" hidden></p>
-        </div></section>
-      </aside>
+    <div class="inv-layout__main">
+      <section class="card mf-card inv-sec" aria-labelledby="rf-h"><div class="card-body">
+        <h2 class="ven-sec__title" id="rf-h">{% translate "Refund details" %}</h2>
+        {% include "includes/form_fields.html" %}
+        <p class="ven-hint mb-0">{% if not line.vendor %}{% translate "Direct service: only the customer side is refunded." %} {% endif %}{% translate "A user with refund approval rights approves it before any money moves." %}</p>
+      </div></section>
     </div>
-    <div class="mf-form-foot">
-      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Back" %}</a>
-      <button class="btn btn-primary" type="submit">{% translate "Request refund" %}</button>
+    <aside class="inv-layout__side">
+      <section class="card mf-card inv-sec" aria-labelledby="pv-h"><div class="card-body">
+        <h2 class="ven-sec__title" id="pv-h">{% translate "What happens" %}</h2>
+        <dl class="inv-sum" data-preview aria-live="polite">
+          <div class="inv-sum__row"><dt>{% translate "Service total" %}</dt><dd data-key="line_current_total">—</dd></div>
+          <div class="inv-sum__row"><dt>{% translate "Paid for this service" %}</dt><dd data-key="paid_for_line">—</dd></div>
+          <div class="inv-sum__row inv-sum__total"><dt>{% translate "Back to customer" %}</dt><dd data-key="customer_refund">—</dd></div>
+          <div class="inv-sum__row"><dt>{% translate "Customer still owes" %}</dt><dd data-key="customer_still_owes">—</dd></div>
+          {% if show_cost %}<div class="inv-sum__row"><dt>{% translate "Vendor penalty" %}</dt><dd data-key="vendor_penalty">—</dd></div>
+          <div class="inv-sum__row"><dt>{% translate "Profit after" %}</dt><dd data-key="line_profit_after">—</dd></div>{% endif %}
+        </dl>
+        <p class="small text-danger js-error mb-0" hidden></p>
+      </div></section>
+    </aside>
+    {# The one place to save: on a phone it stays at the bottom of the screen. #}
+    <div class="ven-actions inv-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' line.invoice_id %}">{% translate "Cancel" %}</a>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {% translate "Request refund" %}</button>
     </div>
   </form>
 </div>

@@ -959,417 +959,46 @@
   }
 }
 
-/* ---------- Refunds ---------- */
-
-.mf-tabs .inv-count {
-  margin-left: var(--mf-space-1);
-}
-
-.rf-list__what .mf-id {
-  display: block;
-}
-
-.rf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mf-space-2);
-}
-
-.rf-actions:empty {
-  display: none;
-}
-
-.rf-actions form {
-  margin: 0;
-}
-
-.rf-reject {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-2);
-  padding: var(--mf-space-3);
-}
-
-.rf-reject .form-label {
-  margin: 0;
-}
-
-.rf-reject .mf-menu__item--danger {
-  margin-top: 0;
-  border-top: 0;
-  border-radius: var(--mf-radius);
-  justify-content: center;
-  border: 1px solid var(--mf-danger-line);
-}
-
-/* Inside a scrolling table a floating panel would be clipped, so the reject form opens in place. */
-.rf-actions .mf-menu[open] {
-  flex: 1 1 100%;
-}
-
-.rf-actions .rf-reject {
-  position: static;
-  min-width: 0;
-  margin-top: var(--mf-space-2);
-  box-shadow: none;
-}
-
-@media (min-width: 992px) {
-  .inv-list--refund .rf-list__act {
-    min-width: 12.5rem;
-  }
-}
-
-@media (max-width: 991.98px) {
-  .inv-list--refund tr {
-    grid-template-areas:
-      "no no status"
-      "cust cust cust"
-      "charge back vendor"
-      "act act act";
-  }
-
-  .inv-list--refund .rf-list__charge { grid-area: charge; }
-
-  .inv-list--refund .rf-list__back { grid-area: back; }
-
-  .inv-list--refund .rf-list__vendor { grid-area: vendor; }
-
-  .inv-list--refund .rf-list__act { grid-area: act; }
-
-  .inv-list--refund .rf-list__act:has(.rf-actions:empty) { display: none; }
-
-  .inv-list--refund.mf-table > tbody > tr > td.num {
-    text-align: left;
-  }
-}
-
-/* ---------- Invoice form ---------- */
-
-.inv-head__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--mf-space-1) var(--mf-space-3);
-}
-
-.inv-head__change {
-  font-size: var(--mf-text-base);
-  font-weight: 500;
-}
-
-/* Bill to: the customer dropdown, what that customer owes already, and the invoice dates. */
-.inv-bill__owes {
-  color: var(--mf-warning);
-  font-weight: 600;
-}
-
-.inv-bill__credit {
-  color: var(--mf-success);
-  font-weight: 600;
-}
-
-.inv-bill__facts .inv-head__customer {
-  font-size: inherit;
-  font-weight: 500;
-}
-
-/* customer-select: the search box over the hidden <select>, with its list floating below. */
-.inv-combo {
-  position: relative;
-}
-
-.inv-combo__list {
-  position: absolute;
-  inset: calc(100% + var(--mf-space-1)) 0 auto;
-  z-index: var(--mf-z-sticky);
-  max-height: 20rem;
-  margin: 0;
-  padding: var(--mf-space-1);
-  overflow-y: auto;
-  list-style: none;
-  background: var(--mf-surface);
-  border: 1px solid var(--mf-border);
-  border-radius: var(--mf-radius-md);
-  box-shadow: var(--mf-shadow-pop);
-}
-
-.inv-combo__list[hidden] {
-  display: none;
-}
-
-.inv-combo__option {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--mf-space-3);
-  min-height: var(--mf-control-height);
-  padding: var(--mf-space-2) var(--mf-space-3);
-  border-radius: var(--mf-radius);
-  cursor: pointer;
-}
-
-.inv-combo__option[aria-selected="true"] {
-  background: var(--mf-accent-soft);
-}
-
-.inv-combo__name {
-  font-weight: 600;
-}
-
-.inv-combo__sub {
-  color: var(--mf-ink-2);
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-sm);
-}
-
-.inv-combo__group,
-.inv-combo__status {
-  padding: var(--mf-space-2) var(--mf-space-3) var(--mf-space-1);
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-sm);
-}
-
-.inv-combo__group {
-  font-size: var(--mf-text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.inv-combo__option--new {
-  align-items: center;
-  margin-top: var(--mf-space-1);
-  color: var(--mf-accent-ink);
-  font-weight: 600;
-  border-top: 1px solid var(--mf-row-line);
-  border-radius: 0 0 var(--mf-radius) var(--mf-radius);
-}
-
-.inv-bill__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mf-space-2) var(--mf-space-5);
-  margin: 0;
-}
-
-.inv-bill__facts dt {
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.inv-bill__facts dd {
-  margin: 0;
-  font-weight: 500;
-}
-
-/* Items: one block per item, fields in a grid with visible labels. */
-.inv-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-3);
-  padding: var(--mf-space-4) 1.125rem;
-  border-top: 1px solid var(--mf-row-line);
-}
-
-.inv-item:first-child {
-  border-top: 0;
-}
-
-.inv-item--error {
-  box-shadow: inset 3px 0 0 var(--mf-danger);
-}
-
-.inv-item .mf-field {
-  margin-bottom: 0;
-}
-
-.inv-item__top {
-  display: flex;
-  align-items: center;
-  gap: var(--mf-space-3);
-}
-
-.inv-item__no {
-  flex: 1 1 auto;
-  margin: 0;
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.inv-item__amount {
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-md);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.inv-item__grid {
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
+/* ---------- Refunds ----------
+   Figure cards, filter bar and directory rows come from vendors.css, as on the payment list. On a
+   phone a row is a card: invoice and service with the menu, customer and status, date and amount. */
+.mf-card .mf-table.ven-directory.rf-directory > tbody > tr {
   grid-template-areas:
-    "type type"
-    "pick pick"
-    "desc desc"
-    "qty price"
-    "disc disc"
-    "vendor vendor"
-    "cost cost";
-  gap: var(--mf-space-3);
+    "date act"
+    "entry status"
+    "sub amount";
 }
 
-.inv-item__type { grid-area: type; }
-.inv-item__pick { grid-area: pick; }
-.inv-item__desc { grid-area: desc; }
-.inv-item__qty { grid-area: qty; }
-.inv-item__price { grid-area: price; }
-.inv-item__disc { grid-area: disc; }
-.inv-item__vendor { grid-area: vendor; }
-.inv-item__cost { grid-area: cost; }
+/* The charge and vendor lines under the amount wrap, so the column stays as wide as the amount. */
+.rf-directory .ven-c-amount .inv-dir__of,
+.rf-directory .ven-c-amount .pay-dir__credit {
+  white-space: normal;
+}
 
-@media (min-width: 576px) {
-  .inv-item__grid {
-    grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "type type pick"
-      "desc desc desc"
-      "qty price disc"
-      "vendor vendor cost";
-  }
+/* Refund page: four figure cards, two by two until there is room for a row of four. */
+.ven-kpis.rf-kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 
-  .inv-item__vendor--wide {
-    grid-column: 1 / -1;
+.rf-kpis .ven-kpi:nth-child(3) {
+  grid-column: auto;
+}
+
+@media (min-width: 1200px) {
+  .ven-kpis.rf-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-.inv-item__qty .form-control,
-.inv-item__price .form-control,
-.inv-item__disc .form-control,
-.inv-item__cost .form-control {
-  appearance: textfield;
-  -moz-appearance: textfield;
-  text-align: right;
-  font-family: var(--mf-font-mono);
-  font-variant-numeric: tabular-nums;
+/* The reject form sits under the approve button, its reason box above its own button. */
+.rf-reject-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-2);
 }
 
-.inv-item__qty .form-control::-webkit-inner-spin-button,
-.inv-item__price .form-control::-webkit-inner-spin-button,
-.inv-item__disc .form-control::-webkit-inner-spin-button,
-.inv-item__cost .form-control::-webkit-inner-spin-button {
-  appearance: none;
-  margin: 0;
-}
-
-.inv-item__toggle {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-self: flex-start;
-  gap: 0 var(--mf-space-2);
-  min-height: var(--mf-control-height);
-  padding: 0;
-  color: var(--mf-accent-ink);
-  font-size: var(--mf-text-sm);
-  font-weight: 600;
-  text-align: left;
-  background: none;
-  border: 0;
-}
-
-.inv-item__toggle[hidden] {
-  display: none;
-}
-
-.inv-item__toggle .bi {
-  transition: transform var(--mf-duration-fast) var(--mf-ease);
-}
-
-.inv-item__toggle[aria-expanded="false"] .bi {
-  transform: rotate(-90deg);
-}
-
-.inv-item__toggle-hint {
-  color: var(--mf-ink-2);
-  font-weight: 400;
-}
-
-.inv-item__details {
-  padding: var(--mf-space-3);
-  background: var(--mf-surface-alt);
-  border: 1px solid var(--mf-row-line);
-  border-radius: var(--mf-radius);
-}
-
-.inv-item__details[hidden],
-.inv-item [data-detail-for][hidden] {
-  display: none;
-}
-
-.inv-item__profit {
-  color: var(--mf-success);
-  font-weight: 600;
-}
-
-.inv-item__profit:empty {
-  display: none;
-}
-
-.inv-remove label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--mf-control-height);
-  height: var(--mf-control-height);
-  color: var(--mf-ink-2);
-  background: var(--mf-surface);
-  border: 1px solid var(--mf-border);
-  border-radius: var(--mf-radius);
-  cursor: pointer;
-}
-
-.inv-remove label:hover {
-  color: var(--mf-ink);
-  background: var(--mf-surface-alt);
-}
-
-.inv-remove input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.inv-remove input:focus-visible + label {
-  outline: 2px solid var(--mf-accent);
-  outline-offset: 2px;
-}
-
-.inv-remove input:checked + label {
-  color: var(--mf-danger);
-  border-color: var(--mf-danger-line);
-  background: var(--mf-danger-soft);
-}
-
-.inv-item--removed .inv-item__grid,
-.inv-item--removed .inv-item__details,
-.inv-item--removed .inv-item__toggle,
-.inv-item--removed .inv-item__amount {
-  opacity: 0.45;
-}
-
-.inv-item--removed .inv-item__amount {
-  text-decoration: line-through;
-}
-
-.inv-add {
-  width: 100%;
-  height: var(--mf-control-height);
+.rf-reject-form .mf-field {
+  margin-bottom: 0;
 }
 
 /* ---------- Action pages (refund, reissue, cancel, vendor cost) ---------- */

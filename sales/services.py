@@ -918,6 +918,31 @@ def refund_preview(
     return {**figures, "status_after": LineStatus.REFUNDED}
 
 
+def refund_figures(refund: LineRefund) -> dict[str, Any]:
+    """What a refund pays back: the approval snapshot, or today's estimate while it is requested.
+
+    A request's figures are only stored when it is approved, so until then they are worked out
+    from the line as it is now. If the line can no longer carry the request (its charge is more
+    than the line total, say), the stored figures are shown and nothing is estimated.
+    """
+    snapshot = {
+        "paid_for_line": refund.paid_for_line,
+        "customer_refund": refund.customer_refund_amount,
+        "estimate": False,
+    }
+    if refund.status != RefundStatus.REQUESTED:
+        return snapshot
+    try:
+        figures = _refund_figures(refund.line, refund.vendor_refund_amount, refund.refund_charge)
+    except DomainError:
+        return snapshot
+    return {
+        "paid_for_line": figures["paid_for_line"],
+        "customer_refund": figures["customer_refund"],
+        "estimate": True,
+    }
+
+
 @transaction.atomic
 def request_refund(
     lines: list[InvoiceLine], data: dict[str, Any], by_user: Any

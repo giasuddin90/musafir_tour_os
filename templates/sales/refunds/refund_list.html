@@ -1,92 +1,138 @@
 {% extends "base.html" %}
-{% load i18n money static %}
+{% load i18n money static core_tags %}
 {% block title %}{% translate "Refunds" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Figure cards, filter bar and directory rows as on the invoice and payment lists (vendors.css); invoice.css adds the refund columns. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Refunds" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=page_obj.paginator.count %}{{ n }} refund{% plural %}{{ n }} refunds{% endblocktranslate %}{% endblock %}
 {% block content %}
+{% url 'sales:refund-list' as list_url %}
 <div class="mf-stack">
-
-  <section class="mf-summary" aria-label="{% translate 'Queues' %}">
-    <a class="mf-stat mf-summary__item mf-summary__item--link{% if summary.requested %} mf-summary__item--due{% endif %}" href="?status=REQUESTED">
-      <span class="mf-stat__label">{% translate "Awaiting approval" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.requested }}</span>
-      <span class="mf-summary__note">{% if summary.requested %}{% translate "Approve or reject each one" %}{% else %}{% translate "Nothing waiting" %}{% endif %}</span>
+  {# Each card shows its queue; a second click on the card that is on shows every refund again. #}
+  <nav class="ven-kpis" aria-label="{% translate 'Refunds at a glance' %}">
+    <a class="ven-kpi {% if summary.requested %}ven-kpi--accent{% else %}ven-kpi--neutral{% endif %}" data-kpi="requested" href="{% if status == 'REQUESTED' %}{{ list_url }}{% else %}?status=REQUESTED{% endif %}"{% if status == 'REQUESTED' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Awaiting approval" %}</span>
+        <span class="ven-kpi__value">{{ summary.requested }}</span>
+        <span class="ven-kpi__note">{% if summary.requested %}{% translate "Approve or reject each one" %}{% else %}{% translate "Nothing waiting" %}{% endif %}</span>
+      </span>
     </a>
-    <a class="mf-stat mf-summary__item mf-summary__item--link" href="?status=TO_SETTLE">
-      <span class="mf-stat__label">{% translate "To settle with customers" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.to_settle_amount|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=summary.to_settle %}{{ n }} refund{% plural %}{{ n }} refunds{% endblocktranslate %}</span>
+    <a class="ven-kpi ven-kpi--info" data-kpi="settle" href="{% if status == 'TO_SETTLE' %}{{ list_url }}{% else %}?status=TO_SETTLE{% endif %}"{% if status == 'TO_SETTLE' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "To settle with customers" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ summary.to_settle_amount|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=summary.to_settle %}{{ n }} refund to pay out or keep as credit{% plural %}{{ n }} refunds to pay out or keep as credit{% endblocktranslate %}</span>
+      </span>
     </a>
-    <a class="mf-stat mf-summary__item mf-summary__item--link mf-summary__item--wide" href="?status=VENDOR_PENDING">
-      <span class="mf-stat__label">{% translate "Due from vendors" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.vendor_pending_amount|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=summary.vendor_pending %}{{ n }} refund{% plural %}{{ n }} refunds{% endblocktranslate %}</span>
+    <a class="ven-kpi ven-kpi--success" data-kpi="vendor" href="{% if status == 'VENDOR_PENDING' %}{{ list_url }}{% else %}?status=VENDOR_PENDING{% endif %}"{% if status == 'VENDOR_PENDING' %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-building"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Due from vendors" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ summary.vendor_pending_amount|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=summary.vendor_pending %}{{ n }} refund to come back{% plural %}{{ n }} refunds to come back{% endblocktranslate %}</span>
+      </span>
     </a>
-  </section>
-
-  <nav class="mf-tabs" aria-label="{% translate 'Refund queue' %}">
-    <div class="mf-seg">
-      <a class="mf-seg__item" href="?status=REQUESTED"{% if status == "REQUESTED" %} aria-current="page"{% endif %}>{% translate "Awaiting approval" %}{% if summary.requested %} <span class="inv-count">{{ summary.requested }}</span>{% endif %}</a>
-      <a class="mf-seg__item" href="?status=TO_SETTLE"{% if status == "TO_SETTLE" %} aria-current="page"{% endif %}>{% translate "To settle" %}{% if summary.to_settle %} <span class="inv-count">{{ summary.to_settle }}</span>{% endif %}</a>
-      <a class="mf-seg__item" href="?status=VENDOR_PENDING"{% if status == "VENDOR_PENDING" %} aria-current="page"{% endif %}>{% translate "Vendor pending" %}{% if summary.vendor_pending %} <span class="inv-count">{{ summary.vendor_pending }}</span>{% endif %}</a>
-      <a class="mf-seg__item" href="?status=APPROVED"{% if status == "APPROVED" %} aria-current="page"{% endif %}>{% translate "Approved" %}</a>
-      <a class="mf-seg__item" href="?status=REJECTED"{% if status == "REJECTED" %} aria-current="page"{% endif %}>{% translate "Rejected" %}</a>
-    </div>
   </nav>
 
-  {% if page_obj %}
-  <div class="table-responsive mf-table-wrap">
-    <table class="table mf-table align-middle mb-0 inv-list inv-list--refund">
-      <caption class="visually-hidden">{% translate "Refunds" %}</caption>
-      <thead><tr><th scope="col">{% translate "Invoice and service" %}</th><th scope="col">{% translate "Customer" %}</th><th scope="col" class="num">{% translate "Charge" %}</th><th scope="col" class="num">{% translate "To customer" %}</th><th scope="col">{% translate "Vendor side" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th></tr></thead>
-      <tbody>
-      {% for r in page_obj %}
-        <tr>
-          <td class="inv-list__no rf-list__what">
-            <a class="mf-id" href="{% url 'sales:invoice-detail' r.line.invoice_id %}">{{ r.line.invoice.number }}</a>
-            <span class="inv-list__name">{{ r.line.description }}</span>
-            <span class="inv-list__sub">{{ r.reason }} · {{ r.requested_by }}, {{ r.created_at|date:"d M Y" }}</span>
-            {% if r.status == "REJECTED" and r.rejected_reason %}<span class="inv-list__sub">{% translate "Rejected" %}: {{ r.rejected_reason }}</span>{% endif %}
-          </td>
-          <td class="inv-list__cust" data-label="{% translate 'Customer' %}"><span class="inv-list__name">{{ r.line.invoice.customer }}</span></td>
-          <td class="num rf-list__charge" data-label="{% translate 'Charge' %}">{{ r.refund_charge|bdt }}</td>
-          <td class="num rf-list__back" data-label="{% translate 'To customer' %}">{% if r.status == "APPROVED" %}{{ r.customer_refund_amount|bdt }}{% else %}<span class="inv-list__zero" title="{% translate 'Worked out when approved' %}">—</span>{% endif %}</td>
-          <td class="rf-list__vendor" data-label="{% translate 'Vendor side' %}">{% if r.line.vendor %}<span class="inv-list__name">{{ r.line.vendor }}</span><span class="inv-list__sub pay-ref">{{ r.vendor_refund_amount|bdt }}</span><span class="inv-list__sub">{{ r.get_vendor_refund_status_display }}</span>{% else %}<span class="inv-list__sub">{% translate "Direct service" %}</span>{% endif %}</td>
-          <td class="inv-list__status">{% include "includes/status_badge.html" with status=r.status %}{% if r.status == "APPROVED" %}<span class="inv-list__sub">{{ r.get_customer_settlement_display }}</span>{% endif %}</td>
-          <td class="rf-list__act">
-            {% if r.status == "REQUESTED" and perms.sales.approve_refund %}
-            <div class="rf-actions">
-              <form method="post" action="{% url 'sales:refund-approve' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Approve" %}</button></form>
-              <details class="mf-menu" data-module="menu">
-                <summary class="btn btn-sm btn-outline-secondary">{% translate "Reject" %}</summary>
-                <form class="mf-menu__list rf-reject" method="post" action="{% url 'sales:refund-reject' r.pk %}">
-                  {% csrf_token %}
-                  <label class="form-label" for="rr-{{ r.pk }}">{% translate "Reason (optional)" %}</label>
-                  <input class="form-control" id="rr-{{ r.pk }}" name="reason" maxlength="255">
-                  <button class="mf-menu__item mf-menu__item--danger" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Reject refund" %}</button>
-                </form>
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter refunds' %}">
+    <div class="mf-filter ven-panel__filters inv-filters">
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="f-q">{% translate "Search by invoice, customer, service or reason" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Invoice, customer, service or reason' %}">
+      </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="f-status">{% translate "Status" %}</label>
+        <select class="form-select" id="f-status" name="status"><option value="">{% translate "Any status" %}</option>{% for v, l in statuses %}<option value="{{ v }}"{% if status == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </div>
+      <div class="mf-field inv-filter__date">
+        <label class="visually-hidden" for="f-from">{% translate "Requested from" %}</label>
+        <input class="form-control" type="date" id="f-from" name="date_from" value="{{ request.GET.date_from }}" title="{% translate 'Requested from' %}" placeholder="{% translate 'Requested from' %}">
+      </div>
+      <div class="mf-field inv-filter__date">
+        <label class="visually-hidden" for="f-to">{% translate "Requested to" %}</label>
+        <input class="form-control" type="date" id="f-to" name="date_to" value="{{ request.GET.date_to }}" title="{% translate 'Requested to' %}" placeholder="{% translate 'Requested to' %}">
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
+    </div>
+  </form>
+
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="refunds-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-arrow-counterclockwise"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="refunds-h">{% translate "Service refunds" %}</h2>
+        <p class="ven-panel__sub">{% translate "Refunds requested on invoice services, what goes back to the customer and what the vendor returns" %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=page_obj.paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
+    {% if page_obj.object_list %}
+    <div class="table-responsive mf-table-wrap ven-directory-wrap">
+      <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links rf-directory">
+        <caption class="visually-hidden">{% translate "Refunds, newest first, with the invoice and service, customer, date requested, amount and status." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Invoice and service" %}</th>
+          <th scope="col">{% translate "Customer" %}</th>
+          <th scope="col">{% translate "Requested" %}</th>
+          <th scope="col" class="num">{% translate "To customer" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+        </tr></thead>
+        <tbody data-module="row-link">
+          {% for r in page_obj %}{% with inv=r.line.invoice %}{% url 'sales:refund-detail' r.pk as rf_url %}
+          <tr data-href="{{ rf_url }}"{% if r.status == "REJECTED" %} class="ven-row--inactive"{% endif %}>
+            <td class="ven-c-date"><div class="ven-who">
+              <span class="ven-who__icon" aria-hidden="true"><i class="bi bi-{{ r.line.service_type|service_icon }}"></i></span>
+              <span class="ven-entry">
+                <span class="ven-name"><a class="ven-entry__main ven-ref" href="{{ rf_url }}">{{ inv.number }}</a></span>
+                <span class="ven-entry__kind">{{ r.line.description }}</span>
+              </span>
+            </div></td>
+            <td class="ven-c-entry"><div class="ven-entry">
+              <span class="inv-dir__customer">{{ inv.customer }}</span>
+              <span class="ven-entry__kind">{{ r.line.vendor|default:_("Direct service") }}</span>
+            </div></td>
+            <td class="ven-c-sub"><span class="ven-cell-label">{% translate "Requested" %}</span><span class="ven-date">{{ r.created_at|date:"d M Y" }}</span></td>
+            <td class="num ven-amount ven-c-amount{% if r.status != 'APPROVED' %} ven-amount--muted{% endif %}"><span class="ven-cell-label">{% translate "To customer" %}</span>{% if r.status == "APPROVED" %}{{ r.customer_refund_amount|bdt }}{% else %}<span class="pay-dir__none" title="{% translate 'Worked out when approved' %}">—</span>{% endif %}
+              {% if r.refund_charge %}<span class="inv-dir__of">{% blocktranslate with c=r.refund_charge|bdt %}{{ c }} charge{% endblocktranslate %}</span>{% endif %}
+              {% if r.vendor_refund_status == "PENDING" %}<span class="pay-dir__credit">{% blocktranslate with a=r.vendor_refund_amount|bdt %}{{ a }} from vendor{% endblocktranslate %}</span>{% endif %}
+            </td>
+            <td class="ven-c-status ven-state">{% include "includes/status_badge.html" with status=r.status %}{% if r.status == "APPROVED" %}<span class="inv-dir__of">{{ r.get_customer_settlement_display }}</span>{% endif %}</td>
+            <td class="text-end ven-c-act">
+              <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=inv.number %}Actions for the refund on {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                <div class="mf-menu__list">
+                  <a class="mf-menu__item" href="{{ rf_url }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open refund" %}</a>
+                  {% if r.status == "REQUESTED" and perms.sales.approve_refund %}
+                  <form method="post" action="{% url 'sales:refund-approve' r.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"><button class="mf-menu__item" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Approve" %}</button></form>
+                  <a class="mf-menu__item" href="{{ rf_url }}#decide-h"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Reject with a reason" %}</a>
+                  {% endif %}
+                  {% if r.status == "APPROVED" and r.customer_settlement == "PENDING" and perms.sales.add_customerrefundpayout %}<a class="mf-menu__item" href="{% url 'sales:refund-payout' r.pk %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Settle with customer" %}</a>{% endif %}
+                  {% if r.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}<a class="mf-menu__item" href="{% url 'vendors:refund-settle' r.pk %}"><i class="bi bi-building-check" aria-hidden="true"></i> {% translate "Settle with vendor" %}</a>{% endif %}
+                  <a class="mf-menu__item" href="{% url 'sales:invoice-detail' inv.pk %}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Open invoice" %}</a>
+                  {% if perms.customers.view_customer %}<a class="mf-menu__item" href="{% url 'customers:detail' inv.customer_id %}"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Open customer" %}</a>{% endif %}
+                </div>
               </details>
-            </div>
-            {% else %}{% spaceless %}
-            <div class="rf-actions">
-              {% if r.status == "APPROVED" and r.customer_settlement == "PENDING" and perms.sales.add_customerrefundpayout %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'sales:refund-payout' r.pk %}">{% translate "Settle with customer" %}</a>{% endif %}
-              {% if r.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'vendors:refund-settle' r.pk %}">{% translate "Settle with vendor" %}</a>{% endif %}
-            </div>{% endspaceless %}
-            {% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% include "includes/pagination.html" %}
-  {% else %}
-  <div class="mf-table-wrap">
-    {% if status == "REQUESTED" %}{% include "includes/empty_state.html" with icon="check2-circle" text=_("No refunds are waiting for approval.") %}
-    {% elif status == "TO_SETTLE" %}{% include "includes/empty_state.html" with icon="check2-circle" text=_("Every approved refund has been paid out or kept as credit.") %}
-    {% elif status == "VENDOR_PENDING" %}{% include "includes/empty_state.html" with icon="check2-circle" text=_("No vendor refunds are outstanding.") %}
-    {% else %}{% include "includes/empty_state.html" with icon="arrow-counterclockwise" text=_("No refunds here yet. Refunds are requested from an invoice line.") %}{% endif %}
-  </div>
-  {% endif %}
+            </td>
+          </tr>
+          {% endwith %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer ven-foot ven-list-foot">
+      <span class="ven-meta">{% blocktranslate count n=page_obj.paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} refund{% plural %}Showing {{ a }}–{{ b }} of {{ n }} refunds{% endblocktranslate %}</span>
+      {% include "includes/pagination.html" %}
+    </div>
+    {% elif filtered %}
+    {% translate "No refunds match these filters. Change them or clear them all above." as empty_text %}
+    {% include "includes/empty_state.html" with icon="search" text=empty_text %}
+    {% else %}
+    {% translate "No refunds yet. Refunds are requested from a service on an invoice." as empty_text %}
+    {% include "includes/empty_state.html" with icon="arrow-counterclockwise" text=empty_text %}
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

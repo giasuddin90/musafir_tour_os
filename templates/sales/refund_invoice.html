@@ -1,21 +1,29 @@
 {% extends "base.html" %}
 {% load i18n money static core_tags %}
 {% block title %}{% translate "Refund invoice" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Form sections and the action bar as on the vendor form and the cancel page (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Refund every service" %}{% endblock %}
 {% block page_meta %}{{ invoice }}{% endblock %}
 {% block content %}
-<div class="mf-stack">
+<div class="ven-form">
   {% include "sales/includes/invoice_context.html" with invoice=invoice %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-  <form method="post" class="mf-stack">
+  <form method="post" class="ven-form inv-cancel">
     {% csrf_token %}
-    <section class="card mf-card inv-sec" aria-labelledby="rr-h"><div class="card-body">
-      <h2 class="h6" id="rr-h">{% translate "Reason" %}</h2>
-      <div class="mf-field"><label class="form-label" for="reason">{% translate "Why the customer is refunded" %} <span class="mf-required" aria-hidden="true">*</span></label><input class="form-control" id="reason" name="reason" required maxlength="255"></div>
-    </div></section>
-    <section class="card mf-card" aria-labelledby="rl-h">
-      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="rl-h">{% translate "Services" %}</h2>{% if lines %}<span class="inv-count">{{ lines|length }}</span>{% endif %}</div>
+    <section class="card mf-card ven-sec" aria-labelledby="sec-reason">
+      <div class="card-body">
+        <h2 class="ven-sec__title" id="sec-reason">{% translate "Why the customer is refunded" %}</h2>
+        <div class="mf-field"><label class="form-label" for="reason">{% translate "Reason" %} <span class="mf-required" aria-hidden="true">*</span></label><input class="form-control" id="reason" name="reason" required maxlength="255"></div>
+        <p class="ven-hint mb-0">{% translate "Each service gets its own refund request. A user with refund approval rights approves them before any money moves." %}</p>
+      </div>
+    </section>
+
+    <section class="card mf-card ven-sec" aria-labelledby="sec-lines">
+      <div class="card-body">
+        <h2 class="ven-sec__title" id="sec-lines">{% translate "Services" %}{% if lines %} <span class="inv-count">{{ lines|length }}</span>{% endif %}</h2>
+        <p class="ven-hint mb-0">{% translate "Enter the charge Musafir keeps and what each vendor will return. Leave 0 where there is none." %}</p>
+      </div>
       {% for row in lines %}
       <fieldset class="rf-line">
         <legend class="rf-line__head">
@@ -32,10 +40,10 @@
       <p class="inv-empty">{% translate "No services on this invoice can be refunded." %}</p>
       {% endfor %}
     </section>
-    <p class="inv-hint mb-0">{% translate "Each service gets its own refund request. A user with refund approval rights approves them before any money moves." %}</p>
-    <div class="mf-form-foot">
-      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' invoice.pk %}">{% translate "Back" %}</a>
-      {% if lines %}<button class="btn btn-primary" type="submit">{% translate "Request refund" %}</button>{% endif %}
+
+    <div class="ven-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' invoice.pk %}">{% translate "Cancel" %}</a>
+      {% if lines %}<button class="btn btn-primary" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {% translate "Request refunds" %}</button>{% endif %}
     </div>
   </form>
 </div>

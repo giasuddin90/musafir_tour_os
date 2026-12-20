@@ -49,6 +49,7 @@ urlpatterns = [
         name="line-refund",
     ),
     path("refunds/", views_refunds.RefundListView.as_view(), name="refund-list"),
+    path("refunds/<uuid:pk>/", views_refunds.RefundDetailView.as_view(), name="refund-detail"),
     path(
         "refunds/<uuid:pk>/approve/",
         views_refunds.ApproveRefundView.as_view(),

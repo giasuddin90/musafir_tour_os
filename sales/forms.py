@@ -299,7 +299,9 @@ class PayoutForm(BootstrapForm):
     paid_on = forms.DateField(label=_("Paid on"), widget=DateInput())
     method = forms.ChoiceField(label=_("Method"), choices=PaymentMethod.choices)
     paying_account = forms.ModelChoiceField(
-        label=_("Paid from"), queryset=MoneyAccount.objects.filter(is_active=True)
+        label=_("Paid from"),
+        queryset=MoneyAccount.objects.filter(is_active=True),
+        empty_label=_("Choose an account"),
     )
     reference = forms.CharField(label=_("Reference"), required=False)
 

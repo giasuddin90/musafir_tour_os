@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% load i18n money static core_tags %}
+{% block title %}{% blocktranslate with n=invoice.number %}Refund on {{ n }}{% endblocktranslate %}{% endblock %}
+{# Details, history and figure cards as on the invoice and receipt pages (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{% block page_title %}{% translate "Refund" %} <span class="inv-docno">{{ invoice.number }}</span>{% endblock %}
+{% block page_meta %}{{ refund.line.description }} · {{ customer }}{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' invoice.pk %}" aria-label="{% translate 'Open invoice' %}"><i class="bi bi-receipt" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Open invoice" %}</span></a>
+{% endblock %}
+{% block content %}
+<div class="mf-stack">
+
+  {# What is refunded, why and who decided, beside what happened to it. #}
+  <div class="ven-profile">
+    <section class="card mf-card ven-card" aria-labelledby="details-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="details-h">{% translate "Refund details" %}</h2>{% include "includes/status_badge.html" with status=refund.status %}</div>
+      <div class="card-body ven-details">
+        <dl class="ven-facts ven-facts--card ven-details__main">
+          <div class="ven-facts__full"><dt>{% translate "Service" %}</dt><dd><i class="bi bi-{{ refund.line.service_type|service_icon }} pay-method-icon" aria-hidden="true"></i> {{ refund.line.description }}<span class="inv-facts__sub"><a class="ven-facts__mono" href="{% url 'sales:invoice-detail' invoice.pk %}">{{ invoice.number }}</a><span>{% blocktranslate with d=invoice.issue_date|date:"d M Y" %}Issued {{ d }}{% endblocktranslate %}</span></span></dd></div>
+          <div class="ven-facts__full"><dt>{% translate "Customer" %}</dt><dd>{% if perms.customers.view_customer %}<a href="{% url 'customers:detail' customer.pk %}">{{ customer }}</a>{% if customer.primary_phone %}<span class="inv-facts__sub"><span class="ven-facts__mono">{{ customer.primary_phone }}</span></span>{% endif %}{% else %}{{ customer }}{% endif %}</dd></div>
+          <div class="ven-facts__full"><dt>{% translate "Reason" %}</dt><dd>{{ refund.reason }}</dd></div>
+          {% if refund.status == "REJECTED" %}<div class="ven-facts__full"><dt>{% translate "Why it was rejected" %}</dt><dd>{% if refund.rejected_reason %}{{ refund.rejected_reason }}{% else %}<span class="ven-missing">{% translate "No reason given" %}</span>{% endif %}</dd></div>{% endif %}
+        </dl>
+        <dl class="ven-facts ven-facts--card ven-details__side">
+          <div><dt>{% translate "Requested by" %}</dt><dd>{{ refund.requested_by }}</dd></div>
+          <div><dt>{% if refund.status == "REJECTED" %}{% translate "Rejected by" %}{% else %}{% translate "Approved by" %}{% endif %}</dt><dd>{% if refund.approved_by %}{{ refund.approved_by }}{% if refund.approved_at %}<span class="inv-facts__sub"><span class="ven-facts__mono">{{ refund.approved_at|date:"d M Y" }}</span></span>{% endif %}{% else %}<span class="ven-missing">{% translate "Not decided yet" %}</span>{% endif %}</dd></div>
+          <div><dt>{% translate "Customer side" %}</dt><dd>{% if refund.status == "APPROVED" %}{{ refund.get_customer_settlement_display }}{% else %}<span class="ven-missing">{% translate "After approval" %}</span>{% endif %}</dd></div>
+          <div><dt>{% translate "Vendor side" %}</dt><dd>{% if refund.line.vendor %}{{ refund.line.vendor }}<span class="inv-facts__sub"><span>{% if refund.status == "APPROVED" %}{{ refund.get_vendor_refund_status_display }}{% if refund.vendor_refund_settled_on %} · <span class="ven-facts__mono">{{ refund.vendor_refund_settled_on|date:"d M Y" }}</span>{% endif %}{% else %}{% translate "After approval" %}{% endif %}</span></span>{% else %}<span class="ven-missing">{% translate "Direct service" %}</span>{% endif %}</dd></div>
+        </dl>
+      </div>
+      <div class="card-footer ven-foot ven-meta"><i class="bi bi-calendar3" aria-hidden="true"></i> {% blocktranslate with a=refund.created_at|date:"d M Y, H:i" %}Requested {{ a }}{% endblocktranslate %}</div>
+    </section>
+
+    {# From 992px exactly as tall as the details card: a long history scrolls inside. #}
+    <section class="card mf-card ven-card inv-history" aria-labelledby="history-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="history-h">{% translate "History" %}</h2></div>
+      <div class="card-body inv-history__body" tabindex="0" role="region" aria-labelledby="history-h">{% include "includes/history_timeline.html" with entries=history %}</div>
+    </section>
+  </div>
+
+  {# Paid for the service, the charge Musafir keeps, what goes back and what the vendor returns. #}
+  <section class="ven-kpis rf-kpis" aria-label="{% translate 'Refund at a glance' %}">
+    <div class="ven-kpi ven-kpi--info" data-kpi="paid">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-coin"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Paid for this service" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ figures.paid_for_line|bdt }}</span>
+        <span class="ven-kpi__note">{% if figures.estimate %}{% translate "Estimate until approved" %}{% elif refund.status == "APPROVED" %}{% translate "When it was approved" %}{% else %}{% translate "Not worked out" %}{% endif %}</span>
+      </span>
+    </div>
+    <div class="ven-kpi ven-kpi--neutral" data-kpi="charge">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-percent"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Refund charge" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ refund.refund_charge|bdt }}</span>
+        <span class="ven-kpi__note">{% translate "Kept by Musafir" %}</span>
+      </span>
+    </div>
+    <div class="ven-kpi {% if refund.status == 'REJECTED' %}ven-kpi--neutral{% else %}ven-kpi--accent{% endif %}" data-kpi="back">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-arrow-counterclockwise"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Back to customer" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ figures.customer_refund|bdt }}</span>
+        <span class="ven-kpi__note">{% if figures.estimate %}{% translate "Estimate until approved" %}{% elif refund.status == "APPROVED" %}{{ refund.get_customer_settlement_display }}{% if paid_out %} · {% blocktranslate with a=paid_out|bdt %}{{ a }} paid out{% endblocktranslate %}{% endif %}{% else %}{% translate "Nothing goes back" %}{% endif %}</span>
+      </span>
+    </div>
+    <div class="ven-kpi ven-kpi--success" data-kpi="vendor">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-building"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Vendor returns" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ refund.vendor_refund_amount|bdt }}</span>
+        <span class="ven-kpi__note">{% if not refund.line.vendor %}{% translate "Direct service" %}{% elif refund.status == "APPROVED" %}{{ refund.get_vendor_refund_status_display }}{% else %}{{ refund.line.vendor }}{% endif %}</span>
+      </span>
+    </div>
+  </section>
+
+  <div class="inv-layout">
+    <div class="inv-layout__main">
+      <section class="card mf-card ven-card ven-panel" aria-labelledby="notes-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+          <div class="ven-panel__title">
+            <h2 class="mf-card__title" id="notes-h">{% translate "Refund notes" %}</h2>
+            <p class="ven-panel__sub">{% translate "Money paid back to the customer for this refund" %}</p>
+          </div>
+        </div>
+        {% if payouts %}
+        <ul class="mf-rows">
+          {% for row in payouts %}{% with p=row.payout %}
+          <li class="mf-row inv-pay">
+            <span class="mf-stat__icon" aria-hidden="true"><i class="bi bi-{{ row.icon }}"></i></span>
+            <span class="mf-row__main">
+              <a class="mf-id inv-pay__no stretched-link" href="{% url 'sales:refund-note-print' p.pk %}">{{ p.number }}</a>
+              <span class="mf-row__sub">{{ p.paid_on|date:"d M Y" }} · {{ p.get_method_display }} · {{ p.paying_account }}{% if p.reference %} · <span class="pay-ref">{{ p.reference }}</span>{% endif %}</span>
+            </span>
+            <span class="inv-pay__amount">{{ p.amount|bdt }}</span>
+          </li>
+          {% endwith %}{% endfor %}
+        </ul>
+        <div class="card-footer ven-foot pay-total"><span>{% translate "Paid out" %}</span><span class="pay-total__amount">{{ paid_out|bdt }}</span></div>
+        {% else %}
+        <p class="inv-empty">{% if refund.status == "APPROVED" and refund.customer_settlement == "KEPT_AS_CREDIT" %}{% translate "Nothing paid out: the money stays with the customer as credit." %}{% elif refund.status == "APPROVED" %}{% translate "Nothing paid out yet." %}{% else %}{% translate "Money is paid out only after the refund is approved." %}{% endif %}</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside class="inv-layout__side">
+      {% if can_decide %}
+      <section class="card mf-card" aria-labelledby="decide-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="decide-h">{% translate "Approve or reject" %}</h2></div>
+        <div class="card-body mf-stack">
+          <p class="inv-hint mb-0">{% translate "Approving moves what goes back to the customer into customer credit, and the vendor's part into vendor refunds to come back." %}</p>
+          <form method="post" action="{% url 'sales:refund-approve' refund.pk %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Approve refund" %}</button>
+          </form>
+          <form method="post" action="{% url 'sales:refund-reject' refund.pk %}" class="rf-reject-form">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+            {% include "includes/form_field.html" with field=reject_form.reason %}
+            <button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Reject refund" %}</button>
+          </form>
+        </div>
+      </section>
+      {% elif refund.status == "REQUESTED" %}
+      <p class="inv-hint">{% translate "Waiting for a user with refund approval rights." %}</p>
+      {% endif %}
+
+      {% if refund.status == "APPROVED" %}{% if refund.customer_settlement == "PENDING" and perms.sales.add_customerrefundpayout or refund.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}
+      <section class="card mf-card" aria-labelledby="settle-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="settle-h">{% translate "Settle" %}</h2></div>
+        <div class="card-body mf-stack">
+          {% if refund.customer_settlement == "PENDING" and perms.sales.add_customerrefundpayout %}
+          <p class="inv-hint mb-0">{% blocktranslate with a=refund.customer_refund_amount|bdt %}Pay {{ a }} back to the customer, or keep it as credit for a later invoice.{% endblocktranslate %}</p>
+          <a class="btn btn-soft-primary" href="{% url 'sales:refund-payout' refund.pk %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Settle with customer" %}</a>
+          {% endif %}
+          {% if refund.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}
+          <a class="btn btn-outline-secondary" href="{% url 'vendors:refund-settle' refund.pk %}"><i class="bi bi-building-check" aria-hidden="true"></i> {% translate "Settle with vendor" %}</a>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}{% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}
