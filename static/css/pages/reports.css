@@ -129,56 +129,52 @@
   color: var(--mf-ink-2);
 }
 
-/* Filters: stacked on a phone, the two dates side by side; one row from 768px. */
-.rp-filters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-bottom: 0;
+/* Filter card: the periods above the dates and selects, as on the expense report. */
+.rp-periods {
+  margin-bottom: var(--mf-space-3);
 }
 
-.rp-filters .mf-field {
-  grid-column: 1 / -1;
-  min-width: 0;
+.rp-filterbar .ven-panel__filters {
+  flex-wrap: wrap;
 }
 
-.rp-filters .rp-filters__date {
-  grid-column: auto;
+.rp-filter__date {
+  flex: 1 1 9rem;
+  margin: 0;
 }
 
-.rp-filters__actions {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: var(--mf-space-2);
-}
-
-.rp-filters__actions .btn-outline-secondary {
-  flex: 1 1 auto;
-}
-
-/* Summary strip: the first tile is the figure the report is about. */
-.rp-summary .mf-summary__value {
+/* Figure cards share the row with the report list, so the amounts stay a step down, may wrap, and
+   the icon tiles wait for 1400px. */
+.rp-panel .ven-kpi__value--money {
   font-size: var(--mf-text-lg);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.rp-summary .rp-focal {
-  grid-column: 1 / -1;
-  border-color: var(--mf-border-strong);
+@media (min-width: 1200px) {
+  .rp-panel .ven-kpi .ven-kpi__icon {
+    display: none;
+  }
+
+  .rp-panel .ven-kpi__value--money {
+    font-size: var(--mf-text-xl);
+  }
 }
 
-.rp-summary .rp-focal .mf-summary__value {
-  font-size: var(--mf-text-2xl);
+@media (min-width: 1400px) {
+  .rp-panel .ven-kpi .ven-kpi__icon {
+    display: inline-flex;
+  }
+}
+
+/* Figure cards: a word or a name in a figure slot wraps rather than being cut. */
+.ven-kpi__value.rp-kpi__text {
+  font-size: var(--mf-text-xl);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Bars: on a phone the name and value sit on one line with the bar underneath. */
-.rp-chart {
-  padding: var(--mf-space-4);
-}
-
-.rp-chart__title {
-  margin: 0 0 var(--mf-space-3);
-  font-size: var(--mf-text-md);
-  font-weight: 700;
-}
 
 .rp-chart .mf-bars__row {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -217,11 +213,6 @@
 .rp-link:focus-visible {
   color: var(--mf-accent-ink);
   text-decoration: underline;
-}
-
-.rp-empty {
-  align-items: center;
-  padding-bottom: var(--mf-space-5);
 }
 
 .rp-notes {
@@ -268,24 +259,9 @@
     flex: 1 1 0;
   }
 
-  .rp-filters {
-    display: flex;
-  }
-
-  .rp-filters .mf-field {
-    flex: 1 1 9rem;
-  }
-
-  .rp-filters .rp-filters__date {
-    flex: 0 1 10rem;
-  }
-
-  .rp-filters__actions .btn-outline-secondary {
-    flex: 0 0 auto;
-  }
-
-  .rp-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Two figures share the row rather than leaving a gap for a third. */
+  .ven-kpis.rp-kpis--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -294,15 +270,8 @@
     flex-basis: 18rem;
   }
 
-  /* One row: the focal tile twice as wide as the others. */
-  .rp-summary {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-  }
-
-  .rp-summary .rp-focal {
-    grid-column: span 2;
+  .rp-filter__date {
+    flex: 0 1 9.5rem;
   }
 }
 

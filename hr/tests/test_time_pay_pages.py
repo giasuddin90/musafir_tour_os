@@ -59,19 +59,19 @@ def test_payroll_list_pins_the_oldest_unpaid_run(
     october = services.prepare_payroll(date(2026, 10, 1), hr_officer)
     services.prepare_payroll(date(2026, 11, 1), hr_officer)
     client.force_login(hr_officer)
-    assert "October 2026 is a draft waiting for approval." in _html(
-        client, reverse("hr:payroll-list")
-    )
+    html = _html(client, reverse("hr:payroll-list"))
+    # The next step card names the oldest unpaid run and links to it.
+    assert "Draft waiting for approval" in html
+    assert f'data-kpi="next" href="{reverse("hr:payroll-detail", args=[october.pk])}"' in html
 
     services.approve_payroll(october, bank, hr_officer)
-    assert "October 2026 is approved and waiting to be marked paid." in _html(
-        client, reverse("hr:payroll-list")
-    )
+    html = _html(client, reverse("hr:payroll-list"))
+    assert "Approved, waiting to be marked paid" in html and "October 2026" in html
 
     services.mark_payroll_paid(october, hr_officer)
-    assert "November 2026 is a draft waiting for approval." in _html(
-        client, reverse("hr:payroll-list")
-    )
+    html = _html(client, reverse("hr:payroll-list"))
+    assert "Draft waiting for approval" in html and "November 2026" in html
+    assert "Last paid payroll" in html
 
 
 def test_payroll_list_empty_says_what_to_do(client, now, hr_officer):
@@ -121,7 +121,8 @@ def test_payroll_run_shows_totals_under_the_payslips(client, now, hr_officer, ma
     html = _html(client, reverse("hr:payroll-detail", args=[run.pk]))
     assert 'class="hr-slips__foot"' in html
     assert format_bdt(run.totals()["net"]) in html
-    assert 'class="hr-count">2<' in html
+    assert '<span class="ven-count">2</span>' in html
+    assert "ven-profile" in html and "ven-history" in html
 
 
 # --------------------------------------------------------------------------- attendance
@@ -147,7 +148,7 @@ def test_attendance_future_day_is_read_only_with_a_reason(client, now, hr_office
 def test_attendance_import_page_uses_form_sections(client, hr_officer):
     client.force_login(hr_officer)
     html = _html(client, reverse("hr:attendance-import"))
-    assert "mf-form-sec" in html and "Import attendance" in html
+    assert "ven-sec" in html and "ven-actions" in html and "Import attendance" in html
 
 
 # --------------------------------------------------------------------------- leave
@@ -167,15 +168,16 @@ def test_leave_tabs_count_each_status_for_the_search(
     client.force_login(hr_officer)
 
     html = _html(client, reverse("hr:leave-list"))
-    assert 'All <span class="mf-seg__count">3</span>' in html
-    assert 'Pending <span class="mf-seg__count">2</span>' in html
-    assert 'Declined <span class="mf-seg__count">1</span>' in html
-    assert "Note: Peak season" in html
+    assert ">Any status (3)</option>" in html
+    assert ">Pending (2)</option>" in html
+    assert ">Declined (1)</option>" in html
+    assert "Note: Peak season" in html and "Clear all" not in html
 
-    # The search narrows the counts; the status tab only narrows the rows.
+    # The search narrows the counts; the status only narrows the rows.
     html = _html(client, reverse("hr:leave-list") + "?q=Imran&status=DECLINED")
-    assert 'All <span class="mf-seg__count">2</span>' in html
-    assert 'Pending <span class="mf-seg__count">1</span>' in html
+    assert ">Any status (2)</option>" in html
+    assert ">Pending (1)</option>" in html
+    assert "Clear all" in html
     assert "Showing 1–1 of 1" in html
     assert "Tania Akter" not in html
 
@@ -206,7 +208,7 @@ def test_leave_form_groups_fields(client, now, hr_officer, make_employee, leave_
     make_employee()
     client.force_login(hr_officer)
     html = _html(client, reverse("hr:leave-new"))
-    assert html.count("mf-form-sec__title") == 2
+    assert html.count("ven-sec__title") == 2 and "ven-actions" in html
     assert 'name="employee"' in html and 'name="reason"' in html
 
 

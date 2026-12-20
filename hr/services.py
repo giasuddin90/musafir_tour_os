@@ -766,6 +766,14 @@ def payroll_runs_with_totals() -> Any:
     )
 
 
+def payroll_paid_in(year: int) -> Decimal:
+    """Net salaries of the paid payroll runs of `year` (the payroll list's year card)."""
+    total = Payslip.objects.filter(run__status=PayrollStatus.PAID, run__month__year=year).aggregate(
+        total=Sum("net")
+    )["total"]
+    return to_money(total)
+
+
 def unpaid_payroll() -> PayrollRun | None:
     """The oldest run that isn't paid yet: the payroll list pins it as the next step."""
     return PayrollRun.objects.exclude(status=PayrollStatus.PAID).order_by("month").first()

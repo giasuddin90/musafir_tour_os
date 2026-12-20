@@ -1,60 +1,62 @@
 {% extends "base.html" %}
-{% load i18n core_tags %}
+{% load i18n static core_tags %}
 {% block title %}{% if is_new %}{% translate "Add employee" %}{% else %}{% blocktranslate with n=employee %}Edit {{ n }}{% endblocktranslate %}{% endif %}{% endblock %}
-{% block page_title %}{% if is_new %}{% translate "Add employee" %}{% else %}{{ employee }}{% endif %}{% endblock %}
-{% block page_meta %}{% if not is_new %}{% translate "Edit details" %}{% endif %}{% endblock %}
+{# Same form sections and sticky actions as the vendor and expense forms (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{% block page_title %}{% if is_new %}{% translate "Add employee" %}{% else %}{% translate "Edit employee" %}{% endif %}{% endblock %}
+{% block page_meta %}{% if is_new %}{% translate "Employees" %}{% else %}{{ employee.full_name }} · <span class="mono">{{ employee.code }}</span>{% endif %}{% endblock %}
 {% block content %}
-<form method="post" class="mf-form-stack" novalidate>{% csrf_token %}
+<form method="post" class="ven-form" novalidate>{% csrf_token %}
   {% include "includes/form_errors.html" %}
   {% include "includes/form_error_summary.html" %}
 
-  <section class="card mf-card mf-form-sec" aria-labelledby="sec-who">
+  <section class="card mf-card ven-sec" aria-labelledby="sec-who">
     <div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-who">{% translate "Person" %}</h2>
-      <div class="mf-form-grid">
+      <h2 class="ven-sec__title" id="sec-who">{% translate "Person" %}</h2>
+      <div class="ven-grid">
         {% for name in "full_name code designation"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
       </div>
     </div>
   </section>
 
-  <section class="card mf-card mf-form-sec" aria-labelledby="sec-work">
+  <section class="card mf-card ven-sec" aria-labelledby="sec-work">
     <div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-work">{% translate "Work and schedule" %}</h2>
-      <div class="mf-form-grid">
+      <h2 class="ven-sec__title" id="sec-work">{% translate "Work and schedule" %}</h2>
+      <div class="ven-grid">
         {% for name in "reports_to joined_on status left_on"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
       </div>
-      <div class="mf-form-grid">
+      <div class="ven-grid">
         {% for name in "shift_start shift_end"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
       </div>
-      <p class="mf-form-sec__hint mb-0">{% translate "Late and early marks on the attendance sheet are worked out from this shift." %}</p>
+      <p class="ven-hint mb-0">{% translate "Late and early marks on the attendance sheet are worked out from this shift." %}</p>
     </div>
   </section>
 
-  <section class="card mf-card mf-form-sec" aria-labelledby="sec-contact">
+  <section class="card mf-card ven-sec" aria-labelledby="sec-contact">
     <div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-contact">{% translate "Contact and sign-in" %} <span class="mf-optional">{% translate "Optional" %}</span></h2>
-      <p class="mf-form-sec__hint">{% translate "Link a sign-in so they can check in, request leave and see their payslips in My HR." %}</p>
-      <div class="mf-form-grid">
+      <h2 class="ven-sec__title" id="sec-contact">{% translate "Contact and sign-in" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <p class="ven-hint mb-0">{% translate "Link a sign-in so they can check in, request leave and see their payslips in My HR." %}</p>
+      <div class="ven-grid">
         {% for name in "mobile email user"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
       </div>
     </div>
   </section>
 
   {% if "basic_salary" in form.fields %}
-  <section class="card mf-card mf-form-sec" aria-labelledby="sec-pay">
+  <section class="card mf-card ven-sec" aria-labelledby="sec-pay">
     <div class="card-body">
-      <h2 class="mf-form-sec__title" id="sec-pay">{% translate "Salary structure" %}</h2>
-      <p class="mf-form-sec__hint">{% translate "Only HR and management can see these figures. Payroll uses them the next time it is calculated." %}</p>
-      <div class="mf-form-grid">
+      <h2 class="ven-sec__title" id="sec-pay">{% translate "Salary structure" %}</h2>
+      <p class="ven-hint mb-0">{% translate "Only HR and management can see these figures. Payroll uses them the next time it is calculated." %}</p>
+      <div class="ven-grid">
         {% for name in "basic_salary allowances fixed_deduction commission_percent bank_account"|split %}{% with field=form|get_field:name %}{% if field is not None %}{% include "includes/form_field.html" %}{% endif %}{% endwith %}{% endfor %}
       </div>
     </div>
   </section>
   {% endif %}
 
-  <div class="mf-form-foot mf-form-foot--sticky">
+  <div class="ven-actions">
     <a class="btn btn-outline-secondary" href="{% if employee %}{% url 'hr:employee-detail' employee.pk %}{% else %}{% url 'hr:employee-list' %}{% endif %}">{% translate "Cancel" %}</a>
-    <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% if is_new %}{% translate "Add employee" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% if is_new %}{% translate "Add employee" %}{% else %}{% translate "Save employee" %}{% endif %}</button>
   </div>
 </form>
 {% endblock %}

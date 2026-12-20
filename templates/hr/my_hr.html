@@ -1,21 +1,22 @@
 {% extends "base.html" %}
 {% load i18n static money core_tags %}
 {% block title %}{% translate "My HR" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{# Check-in card, then requests and payslips beside leave and the request form, as on the vendor pages (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "My HR" %}{% endblock %}
-{% block page_meta %}{% if employee %}{{ employee.designation }}{% endif %}{% endblock %}
+{% block page_meta %}{% if employee %}{{ employee.full_name }} · {{ employee.designation }}{% endif %}{% endblock %}
 {% block content %}
 {% if not employee %}
-<div class="mf-table-wrap">
+<section class="card mf-card ven-card">
   {% include "includes/empty_state.html" with icon="person-vcard" text=_("Your sign-in is not linked to an employee profile yet. Ask HR to link it, then you can check in, request leave and see your payslips here.") %}
-</div>
+</section>
 {% else %}
-<div class="mf-split mf-split--top">
-  <div class="mf-split__main d-flex flex-column gap-3">
-    <section class="card mf-card mb-0" aria-labelledby="ck-h"><div class="card-body hr-today">
+<div class="mf-stack">
+  <section class="card mf-card ven-card" aria-labelledby="ck-h">
+    <div class="card-body hr-today">
       <div class="hr-today__info">
         <h2 id="ck-h" class="mf-card__title">{{ today|date:"l, j F" }}</h2>
-        <p class="hr-card-note mb-0">{% blocktranslate with s=employee.shift_start|time:"H:i" e=employee.shift_end|time:"H:i" %}Your shift: {{ s }}–{{ e }}{% endblocktranslate %}</p>
+        <p class="ven-hint mb-0">{% blocktranslate with s=employee.shift_start|time:"H:i" e=employee.shift_end|time:"H:i" %}Your shift: {{ s }}–{{ e }}{% endblocktranslate %}</p>
         {% if record %}<span class="mf-chip mf-chip--{{ tones|get_item:record.status }}">{{ record.get_status_display }}</span>{% endif %}
       </div>
       <dl class="hr-today__times">
@@ -26,63 +27,98 @@
         {% if not record or not record.check_in %}
           <button type="submit" name="action" value="in" class="btn btn-primary btn-lg"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> {% translate "Check in" %}</button>
         {% elif not record.check_out %}
-          <button type="submit" name="action" value="out" class="btn btn-dark btn-lg"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> {% translate "Check out" %}</button>
+          <button type="submit" name="action" value="out" class="btn btn-primary btn-lg"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> {% translate "Check out" %}</button>
         {% else %}
-          <p class="hr-today__done mb-0"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Done for today" %}</p>
+          <p class="hr-done mb-0"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Done for today" %}</p>
         {% endif %}
       </form>
-    </div></section>
+    </div>
+  </section>
 
-    {% if team_requests %}
-    <section class="card mf-card mb-0" aria-labelledby="tm-h"><div class="card-body">
-      <div class="mf-card__head p-0 border-0 mb-2">
-        <h2 id="tm-h" class="mf-card__title">{% translate "My team's requests" %}</h2>
-        <span class="hr-card-note">{% blocktranslate count n=team_requests|length %}{{ n }} waiting{% plural %}{{ n }} waiting{% endblocktranslate %}</span>
-      </div>
-      {% for l in team_requests %}{% include "hr/_leave_row.html" with leave=l show_name=True decide=True %}{% endfor %}
-    </div></section>
-    {% endif %}
+  <div class="ven-layout">
+    <div class="ven-layout__main">
+      {% if team_requests %}
+      <section class="card mf-card ven-card ven-panel" aria-labelledby="tm-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-people"></i></span>
+          <div class="ven-panel__title">
+            <h2 class="mf-card__title" id="tm-h">{% translate "My team's requests" %}</h2>
+            <p class="ven-panel__sub">{% translate "Waiting for your decision" %}</p>
+          </div>
+          <span class="ven-count">{{ team_requests|length }}</span>
+        </div>
+        <ul class="ven-list hr-leave-list">
+          {% for l in team_requests %}<li class="ven-list__item">{% include "hr/_leave_row.html" with leave=l show_name=True decide=True %}</li>{% endfor %}
+        </ul>
+      </section>
+      {% endif %}
 
-    <section class="card mf-card mb-0" aria-labelledby="rq-h"><div class="card-body">
-      <h2 id="rq-h" class="mf-card__title mb-2">{% translate "My leave requests" %}</h2>
-      {% for l in leaves %}{% include "hr/_leave_row.html" with leave=l cancel=True %}
-      {% empty %}<p class="text-body-secondary mb-0">{% translate "No leave requested yet. Use Request leave to ask for days off." %}</p>{% endfor %}
-    </div></section>
+      <section class="card mf-card ven-card ven-panel" id="requests" aria-labelledby="rq-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-calendar-minus"></i></span>
+          <div class="ven-panel__title">
+            <h2 class="mf-card__title" id="rq-h">{% translate "My leave requests" %}</h2>
+            <p class="ven-panel__sub">{% translate "Newest first; cancel one before it starts" %}</p>
+          </div>
+          <span class="ven-count">{{ leaves_page.paginator.count }}</span>
+        </div>
+        {% if leaves_page.object_list %}
+        <ul class="ven-list hr-leave-list">
+          {% for l in leaves_page %}<li class="ven-list__item">{% include "hr/_leave_row.html" with leave=l cancel=True %}</li>{% endfor %}
+        </ul>
+        {% if leaves_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=leaves_page param="leave_page" anchor="requests" %}</div>{% endif %}
+        {% else %}
+        <p class="ven-empty">{% translate "No leave requested yet. Use Request leave to ask for days off." %}</p>
+        {% endif %}
+      </section>
 
-    <section class="card mf-card mb-0" aria-labelledby="mp-h"><div class="card-body">
-      <h2 id="mp-h" class="mf-card__title mb-2">{% translate "My payslips" %}</h2>
-      {% if payslips %}
-      <ul class="hr-rows">
-        {% for p in payslips %}
-        <li class="hr-rows__item">
-          <span class="hr-rows__main"><a href="{% url 'hr:me-payslip' p.pk %}">{{ p.run.month|date:"F Y" }}</a></span>
-          <span class="hr-rows__end"><span class="hr-mono">{{ p.net|bdt }}</span><span class="hr-staff__sub">{% translate "Net pay" %}</span></span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}<p class="text-body-secondary mb-0">{% translate "Payslips appear here once a payroll is paid." %}</p>{% endif %}
-    </div></section>
-  </div>
+      <section class="card mf-card ven-card ven-panel" id="payslips" aria-labelledby="mp-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+          <div class="ven-panel__title">
+            <h2 class="mf-card__title" id="mp-h">{% translate "My payslips" %}</h2>
+            <p class="ven-panel__sub">{% translate "Paid months, newest first" %}</p>
+          </div>
+          <span class="ven-count">{{ slips_page.paginator.count }}</span>
+        </div>
+        {% if slips_page.object_list %}
+        <ul class="ven-list">
+          {% for p in slips_page %}
+          <li class="ven-list__item hr-row-link">
+            <span class="ven-list__main"><a class="ven-entry__main stretched-link hr-link" href="{% url 'hr:me-payslip' p.pk %}">{{ p.run.month|date:"F Y" }}</a><span class="ven-list__sub">{% translate "Net pay" %}</span></span>
+            <span class="ven-list__amount">{{ p.net|bdt }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if slips_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=slips_page param="slips_page" anchor="payslips" %}</div>{% endif %}
+        {% else %}
+        <p class="ven-empty">{% translate "Payslips appear here once a payroll is paid." %}</p>
+        {% endif %}
+      </section>
+    </div>
 
-  <div class="mf-split__side">
-    <section class="card mf-card" aria-labelledby="bl-h"><div class="card-body hr-side">
-      <h2 id="bl-h" class="mf-card__title">{% blocktranslate with y=today.year %}Leave in {{ y }}{% endblocktranslate %}</h2>
-      {% include "hr/_leave_balance.html" %}
-    </div></section>
-    <section class="card mf-card" aria-labelledby="nl-h"><div class="card-body hr-side">
-      <h2 id="nl-h" class="mf-card__title">{% translate "Request leave" %}</h2>
-      <form method="post" action="{% url 'hr:me-leave' %}" class="hr-more__form">{% csrf_token %}
-        {% include "includes/form_errors.html" %}
-        {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
-        <button type="submit" class="btn btn-outline-secondary">{% translate "Send request" %}</button>
-      </form>
-    </div></section>
-    {% if progress %}
-    <section class="card mf-card" aria-labelledby="mt-h"><div class="card-body hr-side">
-      <h2 id="mt-h" class="mf-card__title">{% translate "My sales target" %}</h2>
-      {% include "hr/_target.html" %}
-    </div></section>
-    {% endif %}
+    <div class="ven-layout__side">
+      <section class="card mf-card ven-card" aria-labelledby="bl-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="bl-h">{% blocktranslate with y=today.year %}Leave in {{ y }}{% endblocktranslate %}</h2></div>
+        <div class="card-body hr-side">{% include "hr/_leave_balance.html" %}</div>
+      </section>
+      <section class="card mf-card ven-card" aria-labelledby="nl-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="nl-h">{% translate "Request leave" %}</h2></div>
+        <div class="card-body">
+          <form method="post" action="{% url 'hr:me-leave' %}" class="hr-side">{% csrf_token %}
+            {% include "includes/form_errors.html" %}
+            {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
+            <button type="submit" class="btn btn-soft-primary w-100"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Send request" %}</button>
+          </form>
+        </div>
+      </section>
+      {% if progress %}
+      <section class="card mf-card ven-card" aria-labelledby="mt-h">
+        <div class="card-header mf-card__head"><h2 class="mf-card__title" id="mt-h">{% translate "My sales target" %}</h2></div>
+        <div class="card-body hr-side">{% include "hr/_target.html" %}</div>
+      </section>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% endif %}

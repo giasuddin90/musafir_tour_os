@@ -108,14 +108,14 @@ def test_employee_list_sign_in_filter_and_chips(client, now, hr_officer, make_us
 
     none = client.get(url, {"signin": "none", "q": "nad"})
     assert [e.full_name for e in none.context["page_obj"]] == ["Nadia Rahman"]
-    chips = dict(none.context["active_filters"])
-    assert chips["No sign-in"] == "?q=nad"
-    assert chips["“nad”"] == "?signin=none"
-    assert none.context["more_filters"] == 1
+    assert none.context["filtered"] is True and "Clear all" in none.content.decode()
+    # The no sign-in card is the filter in use; a second click clears it.
+    assert f'href="{url}" aria-current="true"' in none.content.decode()
 
     linked = client.get(url, {"signin": "linked"})
     assert [e.full_name for e in linked.context["page_obj"]] == ["Rafiq Ahmed"]
-    assert dict(linked.context["active_filters"]) == {"Sign-in linked": "?"}
+    assert linked.context["signin"] == "linked"
+    assert "Clear all" not in client.get(url).content.decode()
 
 
 def test_employee_list_flags_people_on_leave_and_without_sign_in(

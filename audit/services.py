@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.http import HttpRequest
+from django.utils.translation import gettext as _
 
-from audit.constants import MASKED_FIELDS
+from audit.constants import MASKED_FIELDS, AuditAction
 from audit.models import AuditEntry
 from core.context import client_ip, current_actor
 from core.logging import redact
@@ -95,3 +97,42 @@ def history_for(target: models.Model) -> models.QuerySet[AuditEntry]:
     return AuditEntry.objects.filter(
         content_type=content_type, object_id=str(target.pk)
     ).select_related("actor")
+
+
+def history_entries(
+    target: models.Model, hidden: Iterable[str] = (), limit: int = 30
+) -> list[dict[str, Any]]:
+    """Audit entries of one record shaped for `includes/history_timeline.html`, newest first.
+
+    An edit names the fields that changed (by their label), not the values, so the timeline never
+    shows more than the page itself does. Fields in `hidden` (e.g. salary for staff who may not see
+    it) are left out, and an edit that touched only hidden fields is left out too.
+    """
+    titles: dict[str, str] = {
+        AuditAction.CREATE: _("Added"),
+        AuditAction.UPDATE: _("Edited"),
+        AuditAction.DELETE: _("Deleted"),
+    }
+    labels = {
+        f.name: str(f.verbose_name).capitalize()
+        for f in type(target)._meta.get_fields()
+        if getattr(f, "concrete", False)
+    }
+    skip = set(hidden)
+    entries = []
+    for entry in history_for(target)[:limit]:
+        text = ""
+        if entry.action == AuditAction.UPDATE:
+            changed = [labels[n] for n in entry.changes or {} if n in labels and n not in skip]
+            if not changed:
+                continue
+            text = ", ".join(changed)
+        entries.append(
+            {
+                "at": entry.created_at,
+                "title": titles.get(entry.action, entry.get_action_display()),
+                "text": text,
+                "user": entry.actor or _("System"),
+            }
+        )
+    return entries

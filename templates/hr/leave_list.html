@@ -1,67 +1,122 @@
 {% extends "base.html" %}
 {% load i18n static core_tags %}
 {% block title %}{% translate "Leave" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{# Figure cards, filter bar and directory as on the vendor and expense lists (vendors.css); hr.css adds the phone card layout. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Leave requests" %}{% endblock %}
 {% block page_meta %}{% if pending_count %}{% blocktranslate count n=pending_count %}{{ n }} waiting for a decision{% plural %}{{ n }} waiting for a decision{% endblocktranslate %}{% else %}{% translate "Nothing waiting for a decision" %}{% endif %}{% endblock %}
-{% block page_actions %}{% if perms.hr.view_leavetype %}<a class="btn btn-outline-secondary" href="{% url 'hr:leavetype-list' %}">{% translate "Leave types" %}</a>{% endif %}{% if perms.hr.add_leaverequest %}<a class="btn btn-primary" href="{% url 'hr:leave-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Record leave" %}</a>{% endif %}{% endblock %}
+{% block page_actions %}{% if perms.hr.view_leavetype %}<a class="btn btn-outline-secondary" href="{% url 'hr:leavetype-list' %}"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Leave types" %}</a>{% endif %}{% if perms.hr.add_leaverequest %}<a class="btn btn-primary" href="{% url 'hr:leave-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Record leave" %}</a>{% endif %}{% endblock %}
 {% block content %}
+{% url 'hr:leave-list' as list_url %}
 <div class="mf-stack">
-  <div class="mf-toolbar">
-    {% with st=request.GET.status|default:"" %}
-    <nav class="mf-tabs" aria-label="{% translate 'Leave status' %}">
-      <div class="mf-seg">
-        {% for value, label, n in status_tabs %}<a class="mf-seg__item" href="{% if value %}{% querystring status=value page=None %}{% else %}{% querystring status=None page=None %}{% endif %}"{% if st == value %} aria-current="page"{% endif %}>{{ label }} <span class="mf-seg__count">{{ n }}</span></a>{% endfor %}
-      </div>
-    </nav>
-    <form class="mf-filter" method="get" role="search">
-      {% if st %}<input type="hidden" name="status" value="{{ st }}">{% endif %}
+  {# The first two cards filter the list by status; a second click shows every request again. #}
+  <nav class="ven-kpis" aria-label="{% translate 'Leave at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent" data-kpi="pending" href="{% if status == 'PENDING' %}{{ list_url }}{% else %}?status=PENDING{% endif %}"{% if status == "PENDING" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Waiting for a decision" %}</span>
+        <span class="ven-kpi__value">{{ pending_count }}</span>
+        <span class="ven-kpi__note">{% if pending_count %}{% translate "Approve or decline them below" %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "All decided" %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi ven-kpi--success" data-kpi="approved" href="{% if status == 'APPROVED' %}{{ list_url }}{% else %}?status=APPROVED{% endif %}"{% if status == "APPROVED" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar2-check"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Approved and coming up" %}</span>
+        <span class="ven-kpi__value">{{ upcoming_count }}</span>
+        <span class="ven-kpi__note">{% translate "Starting today or later" %}</span>
+      </span>
+    </a>
+    <div class="ven-kpi ven-kpi--info" data-kpi="today">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-minus"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "On leave today" %}</span>
+        <span class="ven-kpi__value">{{ on_leave_today }}</span>
+        <span class="ven-kpi__note">{% if on_leave_today %}{% translate "Approved leave" %}{% else %}{% translate "Nobody is on leave" %}{% endif %}</span>
+      </span>
+    </div>
+  </nav>
+
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter leave requests' %}">
+    <div class="mf-filter ven-panel__filters">
       <div class="mf-search mf-filter__search">
         <label class="visually-hidden" for="lv-q">{% translate "Employee name or ID" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
-        <input class="form-control" type="search" id="lv-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Employee name or ID' %}">
+        <input class="form-control" type="search" id="lv-q" name="q" value="{{ query }}" placeholder="{% translate 'Employee name or ID' %}">
       </div>
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-    </form>
-    {% endwith %}
-  </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="lv-s">{% translate "Status" %}</label>
+        <select class="form-select" id="lv-s" name="status">
+          {% for value, label, n in status_tabs %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{% if value %}{{ label }}{% else %}{% translate "Any status" %}{% endif %} ({{ n }})</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
+    </div>
+  </form>
 
-  {% if page_obj %}
-  <div class="mf-table-wrap">
-    <p class="hr-staff__range">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=paginator.count %}Showing {{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</p>
-    <div class="table-responsive">
-      <table class="table mf-table align-middle mb-0 mf-list-cards hr-leaves">
-        <caption class="visually-hidden">{% translate "Leave requests" %}</caption>
-        <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "Dates" %}</th><th scope="col">{% translate "Reason" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col"><span class="visually-hidden">{% translate "Decision" %}</span></th></tr></thead>
-        <tbody>
-        {% for l in page_obj %}
-          <tr>
-            <td class="hr-leaves__who"><a class="mf-cell__main hr-leaves__name" href="{% url 'hr:employee-detail' l.employee.pk %}">{{ l.employee }}</a><span class="hr-staff__sub">{{ l.leave_type }}{% if not l.leave_type.is_paid %} <span class="mf-chip">{% translate "Unpaid" %}</span>{% endif %}</span></td>
-            <td class="hr-leaves__dates" data-label="{% translate 'Dates' %}">{% include "hr/_leave_dates.html" with leave=l %}</td>
-            <td class="hr-leaves__reason" data-label="{% translate 'Reason' %}">{% if l.reason %}<span class="hr-leaves__text" title="{{ l.reason }}">{{ l.reason }}</span>{% else %}<span class="hr-nil">{% translate "No reason given" %}</span>{% endif %}{% if l.decision_note %}<span class="mf-cell__sub" title="{{ l.decision_note }}">{% blocktranslate with note=l.decision_note %}Note: {{ note }}{% endblocktranslate %}</span>{% endif %}</td>
-            <td class="hr-leaves__status"><span class="mf-chip mf-chip--{{ tones|get_item:l.status }}">{{ l.get_status_display }}</span>{% if l.decided_by %}<span class="mf-cell__sub">{% blocktranslate with who=l.decided_by d=l.decided_at|date:"j M" %}by {{ who }}, {{ d }}{% endblocktranslate %}</span>{% endif %}</td>
-            <td class="hr-leaves__act">{% if l.status == "PENDING" and can_decide and l.employee.user_id != request.user.pk %}
-              <form method="post" action="{% url 'hr:leave-decide' l.pk %}" class="hr-leave__actions hr-leaves__decide">{% csrf_token %}
-                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button type="submit" name="decision" value="decline" class="btn btn-outline-secondary btn-sm" aria-label="{% blocktranslate with who=l.employee %}Decline {{ who }}’s leave{% endblocktranslate %}">{% translate "Decline" %}</button>
-                <button type="submit" name="decision" value="approve" class="btn btn-outline-secondary btn-sm" aria-label="{% blocktranslate with who=l.employee %}Approve {{ who }}’s leave{% endblocktranslate %}"><i class="bi bi-check-lg" aria-hidden="true"></i> {% translate "Approve" %}</button>
-              </form>{% endif %}</td>
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="leave-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-calendar-minus"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="leave-h">{% if status == "PENDING" %}{% translate "Waiting for a decision" %}{% elif status %}{% blocktranslate with s=status_label %}{{ s }} requests{% endblocktranslate %}{% else %}{% translate "All leave requests" %}{% endif %}</h2>
+        <p class="ven-panel__sub">{% translate "Newest first, with the dates, reason and decision" %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
+    {% if page_obj.object_list %}
+    <div class="table-responsive mf-table-wrap ven-directory-wrap">
+      <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links hr-directory hr-leaves">
+        <caption class="visually-hidden">{% translate "Leave requests, newest first, with the employee, dates, reason and status." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Employee" %}</th>
+          <th scope="col">{% translate "Dates" %}</th>
+          <th scope="col" class="ven-col-wide">{% translate "Reason" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+        </tr></thead>
+        <tbody data-module="row-link">
+        {% for l in page_obj %}{% url 'hr:employee-detail' l.employee.pk as emp_url %}
+          <tr data-href="{{ emp_url }}"{% if l.status == "DECLINED" or l.status == "CANCELLED" %} class="ven-row--inactive"{% endif %}>
+            <td class="ven-c-date"><div class="ven-who">
+              <span class="ven-who__icon hr-initials" aria-hidden="true">{{ l.employee.full_name|initials }}</span>
+              <span class="ven-entry">
+                <span class="ven-name"><a class="ven-entry__main" href="{{ emp_url }}">{{ l.employee }}</a></span>
+                <span class="ven-entry__kind">{{ l.leave_type }}{% if not l.leave_type.is_paid %} · {% translate "Unpaid" %}{% endif %}</span>
+              </span>
+            </div></td>
+            <td class="ven-c-entry"><span class="ven-cell-label">{% translate "Dates" %}</span>{% include "hr/_leave_dates.html" with leave=l %}</td>
+            <td class="ven-c-sub ven-col-wide">{% if l.reason %}<span class="ven-clip hr-reason" title="{{ l.reason }}">{{ l.reason }}</span>{% else %}<span class="ven-missing">{% translate "No reason given" %}</span>{% endif %}{% if l.decision_note %}<span class="ven-meta ven-clip hr-reason" title="{{ l.decision_note }}">{% blocktranslate with note=l.decision_note %}Note: {{ note }}{% endblocktranslate %}</span>{% endif %}</td>
+            <td class="ven-c-status"><span class="mf-chip mf-chip--{{ tones|get_item:l.status }}">{{ l.get_status_display }}</span>{% if l.decided_by %}<span class="ven-meta hr-block">{% blocktranslate with who=l.decided_by d=l.decided_at|date:"j M" %}by {{ who }}, {{ d }}{% endblocktranslate %}</span>{% endif %}</td>
+            <td class="text-end ven-c-act">
+              <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=l.employee %}Actions for {{ n }}’s leave{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                <div class="mf-menu__list">
+                  <a class="mf-menu__item" href="{{ emp_url }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open employee" %}</a>
+                  {% if l.status == "PENDING" and can_decide and l.employee.user_id != request.user.pk %}
+                  <form method="post" action="{% url 'hr:leave-decide' l.pk %}">{% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" name="decision" value="approve" class="mf-menu__item"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Approve" %}</button>
+                    <button type="submit" name="decision" value="decline" class="mf-menu__item mf-menu__item--danger"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Decline" %}</button>
+                  </form>
+                  {% endif %}
+                </div>
+              </details>
+            </td>
           </tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
-  </div>
-  {% include "includes/pagination.html" %}
-  {% else %}
-  <div class="mf-table-wrap">
-    {% if request.GET.q or request.GET.status %}
-      {% include "includes/empty_state.html" with icon="search" text=_("No leave requests match. Try another name or tab.") %}
-      <p class="text-center mb-4"><a href="{% url 'hr:leave-list' %}">{% translate "Show all leave requests" %}</a></p>
+    <div class="card-footer ven-foot ven-list-foot">
+      <span class="ven-meta">{% blocktranslate count n=paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} request{% plural %}Showing {{ a }}–{{ b }} of {{ n }} requests{% endblocktranslate %}</span>
+      {% include "includes/pagination.html" %}
+    </div>
+    {% elif filtered %}
+    <div>{% include "includes/empty_state.html" with icon="search" text=_("No leave requests match. Change the filters or clear them all above.") %}</div>
     {% else %}
-      {% include "includes/empty_state.html" with icon="calendar-minus" text=_("No leave requests yet. Record one for an employee, or staff can ask from My HR.") %}
+    <div>{% include "includes/empty_state.html" with icon="calendar-minus" text=_("No leave requests yet. Record one for an employee, or staff can ask from My HR.") %}</div>
     {% endif %}
-  </div>
-  {% endif %}
+  </section>
 </div>
 {% endblock %}

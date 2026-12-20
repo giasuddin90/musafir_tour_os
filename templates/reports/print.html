@@ -19,7 +19,7 @@
 
   {% if tiles %}
   <dl class="rp-print-figures">
-    {% for label, value in tiles %}<div{% if forloop.first %} class="rp-print-figures__focal"{% endif %}><dt>{% translate label %}</dt><dd class="doc-num">{{ value }}</dd></div>{% endfor %}
+    {% for label, value, kind in tiles %}<div{% if forloop.first %} class="rp-print-figures__focal"{% endif %}><dt>{% translate label %}</dt><dd class="doc-num">{{ value }}</dd></div>{% endfor %}
   </dl>
   {% endif %}
 

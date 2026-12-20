@@ -1,130 +1,143 @@
 {% extends "base.html" %}
 {% load i18n static money core_tags %}
 {% block title %}{% translate "HR & Payroll" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{# Figure cards, then today's attendance beside leave requests and this month's payroll, as on the vendor pages (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "HR & Payroll" %}{% endblock %}
-{% block page_meta %}{% blocktranslate count n=headcount %}{{ n }} employee{% plural %}{{ n }} employees{% endblocktranslate %}{% endblock %}
+{% block page_meta %}{{ today|date:"l, j F Y" }} · {% blocktranslate count n=headcount %}{{ n }} employee{% plural %}{{ n }} employees{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% if perms.hr.view_attendancerecord %}<a class="btn btn-outline-secondary" href="{% url 'hr:attendance' %}"><i class="bi bi-calendar-check" aria-hidden="true"></i> {% translate "Attendance" %}</a>{% endif %}{% if perms.hr.add_employee %}<a class="btn btn-primary" href="{% url 'hr:employee-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add employee" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
-  <p class="mf-intro__lead mb-0">{{ today|date:"l, j F Y" }}. {% blocktranslate with month=month|date:"F" %}Attendance, leave and the {{ month }} payroll.{% endblocktranslate %}</p>
+  <nav class="ven-kpis ven-kpis--four" aria-label="{% translate 'HR at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent" href="{% url 'hr:employee-list' %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-people"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Employees" %}</span>
+        <span class="ven-kpi__value">{{ headcount }}</span>
+        <span class="ven-kpi__note">{% translate "On staff now" %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi {% if late %}ven-kpi--info{% else %}ven-kpi--success{% endif %}" href="{% url 'hr:attendance' %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Present today" %}</span>
+        <span class="ven-kpi__value">{{ present }}</span>
+        <span class="ven-kpi__note">{% if late %}{% blocktranslate count n=late %}{{ n }} came late{% plural %}{{ n }} came late{% endblocktranslate %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "Everyone on time" %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi {% if absent %}ven-kpi--danger{% else %}ven-kpi--neutral{% endif %}" href="{% url 'hr:attendance' %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-person-dash"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "On leave or absent" %}</span>
+        <span class="ven-kpi__value">{{ away }}</span>
+        <span class="ven-kpi__note">{% if absent %}{% blocktranslate count n=absent %}{{ n }} without notice{% plural %}{{ n }} without notice{% endblocktranslate %}{% else %}{% translate "All on approved leave" %}{% endif %}</span>
+      </span>
+    </a>
+    <a class="ven-kpi {% if pending_count %}ven-kpi--info{% else %}ven-kpi--success{% endif %}" href="{% url 'hr:leave-list' %}?status=PENDING">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-minus"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Leave requests" %}</span>
+        <span class="ven-kpi__value">{{ pending_count }}</span>
+        <span class="ven-kpi__note">{% if pending_count %}{% translate "Waiting for a decision" %}{% else %}<i class="bi bi-check2-circle" aria-hidden="true"></i> {% translate "All decided" %}{% endif %}</span>
+      </span>
+    </a>
+  </nav>
 
-  <div class="mf-kpis">
-    <a class="mf-kpi" href="{% url 'hr:employee-list' %}">
-      <span class="mf-kpi__label">{% translate "Employees" %}</span>
-      <span class="mf-kpi__value">{{ headcount }}</span>
-      <span class="mf-chip">{% translate "On staff now" %}</span>
-    </a>
-    <a class="mf-kpi" href="{% url 'hr:attendance' %}">
-      <span class="mf-kpi__label">{% translate "Present today" %}</span>
-      <span class="mf-kpi__value">{{ present }}</span>
-      {% if late %}<span class="mf-chip mf-chip--warning">{% blocktranslate count n=late %}{{ n }} came late{% plural %}{{ n }} came late{% endblocktranslate %}</span>{% else %}<span class="mf-chip mf-chip--success">{% translate "Everyone on time" %}</span>{% endif %}
-    </a>
-    <a class="mf-kpi" href="{% url 'hr:attendance' %}">
-      <span class="mf-kpi__label">{% translate "On leave or absent" %}</span>
-      <span class="mf-kpi__value">{{ away }}</span>
-      {% if absent %}<span class="mf-chip mf-chip--danger">{% blocktranslate count n=absent %}{{ n }} without notice{% plural %}{{ n }} without notice{% endblocktranslate %}</span>{% else %}<span class="mf-chip">{% translate "All on approved leave" %}</span>{% endif %}
-    </a>
-    <a class="mf-kpi" href="{% url 'hr:leave-list' %}?status=PENDING">
-      <span class="mf-kpi__label">{% translate "Leave requests" %}</span>
-      <span class="mf-kpi__value">{{ pending_count }}</span>
-      {% if pending_count %}<span class="mf-chip mf-chip--info">{% translate "Waiting for a decision" %}</span>{% else %}<span class="mf-chip mf-chip--success">{% translate "All decided" %}</span>{% endif %}
-    </a>
-  </div>
-
-  <div class="mf-split mf-split--top">
-    <section class="card mf-card mf-split__main" aria-labelledby="att-h">
-      <header class="card-header mf-card__head">
-        <h2 id="att-h" class="mf-card__title">{% translate "Attendance today" %}</h2>
-        <span class="hr-card-note">{% blocktranslate with t=earliest_shift|time:"H:i" %}Office starts {{ t }}{% endblocktranslate %}</span>
-      </header>
-      {% if board %}
-      <div class="table-responsive">
-        <table class="table mf-table align-middle mb-0 hr-board">
-          <caption class="visually-hidden">{% translate "Attendance today" %}</caption>
-          <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col" class="d-none d-sm-table-cell">{% translate "Role" %}</th><th scope="col">{% translate "In" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
-          <tbody>
-          {% for row in board %}
-            <tr>
-              <td>
-                <span class="hr-person">
-                  <span class="hr-person__avatar" aria-hidden="true">{{ row.employee.full_name|initials }}</span>
-                  <span class="hr-staff__text">
-                    <a class="hr-person__name hr-board__name stretched-link" href="{% url 'hr:employee-detail' row.employee.pk %}">{{ row.employee.full_name }}</a>
-                    <span class="hr-staff__sub d-sm-none">{{ row.employee.designation }}</span>
-                  </span>
+  <div class="ven-layout">
+    <section class="card mf-card ven-card ven-panel" id="today" aria-labelledby="att-h">
+      <div class="card-header mf-card__head ven-panel__head">
+        <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
+        <div class="ven-panel__title">
+          <h2 class="mf-card__title" id="att-h">{% translate "Attendance today" %}</h2>
+          <p class="ven-panel__sub">{% blocktranslate with t=earliest_shift|time:"H:i" %}Office starts {{ t }}{% endblocktranslate %}</p>
+        </div>
+        <span class="ven-count">{{ board|length }}</span>
+      </div>
+      {% if board_page.object_list %}
+      <div class="table-responsive mf-table-wrap ven-directory-wrap">
+        <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links hr-directory hr-board">
+          <caption class="visually-hidden">{% translate "Attendance today, by employee, with check-in time and status." %}</caption>
+          <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "In" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
+          <tbody data-module="row-link">
+          {% for row in board_page %}{% url 'hr:employee-detail' row.employee.pk as emp_url %}
+            <tr data-href="{{ emp_url }}">
+              <td class="ven-c-date"><div class="ven-who">
+                <span class="ven-who__icon hr-initials" aria-hidden="true">{{ row.employee.full_name|initials }}</span>
+                <span class="ven-entry">
+                  <span class="ven-name"><a class="ven-entry__main" href="{{ emp_url }}">{{ row.employee.full_name }}</a></span>
+                  <span class="ven-entry__kind">{{ row.employee.designation }}</span>
                 </span>
-              </td>
-              <td class="d-none d-sm-table-cell hr-board__role">{{ row.employee.designation }}</td>
-              <td class="hr-board__time">{% if row.record.check_in %}{{ row.record.check_in|time:"H:i" }}{% else %}<span class="visually-hidden">{% translate "Not checked in" %}</span><span aria-hidden="true">—</span>{% endif %}</td>
-              <td><span class="mf-chip mf-chip--{{ row.tone }}">{{ row.label }}</span></td>
+              </div></td>
+              <td class="ven-c-entry"><span class="ven-cell-label">{% translate "In" %}</span>{% if row.record.check_in %}<span class="ven-date">{{ row.record.check_in|time:"H:i" }}</span>{% else %}<span class="visually-hidden">{% translate "Not checked in" %}</span><span class="ven-missing" aria-hidden="true">—</span>{% endif %}</td>
+              <td class="ven-c-act"><span class="mf-chip mf-chip--{{ row.tone }}">{{ row.label }}</span></td>
             </tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
+      {% if board_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=board_page anchor="today" %}</div>{% endif %}
       {% else %}
-        {% include "includes/empty_state.html" with icon="people" text=_("No employees yet. Add the first one to start tracking attendance.") %}
+      <div>{% include "includes/empty_state.html" with icon="people" text=_("No employees yet. Add the first one to start tracking attendance.") %}</div>
       {% endif %}
     </section>
 
-    <div class="mf-split__side">
-      <section class="card mf-card" aria-labelledby="lv-h">
-        <div class="card-body">
-          <div class="mf-card__head p-0 border-0 mb-2">
-            <h2 id="lv-h" class="mf-card__title">{% translate "Leave requests" %}</h2>
-            {% if perms.hr.view_leaverequest %}<a class="mf-card__link hr-card-link" href="{% url 'hr:leave-list' %}">{% translate "All requests" %}</a>{% endif %}
-          </div>
-          {% for l in pending_leaves %}
-            {% include "hr/_leave_row.html" with leave=l show_name=True decide=can_decide %}
-          {% empty %}
-            {% if recent_decided %}<p class="hr-card-note mb-0">{% translate "Nothing waiting. Recently decided:" %}</p>{% endif %}
-            {% for l in recent_decided %}
-              {% include "hr/_leave_row.html" with leave=l show_name=True %}
-            {% empty %}
-              <p class="text-body-secondary mb-0 py-2">{% translate "No leave requests waiting." %}</p>
-            {% endfor %}
-          {% endfor %}
+    <div class="ven-layout__side">
+      <section class="card mf-card ven-card" aria-labelledby="lv-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <div class="ven-panel__title"><h2 class="mf-card__title" id="lv-h">{% translate "Leave requests" %}</h2></div>
+          {% if perms.hr.view_leaverequest %}<a class="ven-count hr-head-link" href="{% url 'hr:leave-list' %}">{% translate "All requests" %}</a>{% endif %}
         </div>
+        {% if pending_leaves %}
+        <ul class="ven-list hr-leave-list">
+          {% for l in pending_leaves %}<li class="ven-list__item">{% include "hr/_leave_row.html" with leave=l show_name=True decide=can_decide %}</li>{% endfor %}
+        </ul>
+        {% elif recent_decided %}
+        <p class="ven-empty">{% translate "Nothing waiting. Recently decided:" %}</p>
+        <ul class="ven-list hr-leave-list">
+          {% for l in recent_decided %}<li class="ven-list__item">{% include "hr/_leave_row.html" with leave=l show_name=True %}</li>{% endfor %}
+        </ul>
+        {% else %}
+        <p class="ven-empty">{% translate "No leave requests waiting." %}</p>
+        {% endif %}
       </section>
 
       {% if can_salary %}
-      <section class="card mf-card" aria-labelledby="pay-h">
-        <div class="card-body hr-pay">
-          <div class="mf-card__head p-0 border-0">
-            <h2 id="pay-h" class="mf-card__title">{% blocktranslate with m=month|date:"F" %}{{ m }} payroll{% endblocktranslate %}</h2>
-            {% if run %}<span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span>{% else %}<span class="mf-chip">{% translate "Not started" %}</span>{% endif %}
-          </div>
+      <section class="card mf-card ven-card hr-pay" aria-labelledby="pay-h">
+        <div class="card-header mf-card__head ven-panel__head">
+          <div class="ven-panel__title"><h2 class="mf-card__title" id="pay-h">{% blocktranslate with m=month|date:"F" %}{{ m }} payroll{% endblocktranslate %}</h2></div>
+          {% if run %}<span class="mf-chip mf-chip--{{ tones|get_item:run.status }}">{{ run.get_status_display }}</span>{% else %}<span class="mf-chip">{% translate "Not started" %}</span>{% endif %}
+        </div>
+        <div class="card-body hr-side">
           {% if run %}
             {% include "hr/_payroll_summary.html" %}
             {% if run.status == "DRAFT" and perms.hr.approve_payroll %}
-            <form method="post" action="{% url 'hr:payroll-approve' run.pk %}" class="hr-pay__form">{% csrf_token %}
+            <form method="post" action="{% url 'hr:payroll-approve' run.pk %}" class="hr-side">{% csrf_token %}
               <input type="hidden" name="next" value="{{ request.path }}">
               <div class="mf-field mb-0">
                 <label class="form-label" for="pay-from">{% translate "Pay from" %}</label>
                 <select class="form-select" id="pay-from" name="paid_from" required><option value="">{% translate "Choose account" %}</option>{% for a in accounts %}<option value="{{ a.pk }}">{{ a }}</option>{% endfor %}</select>
               </div>
-              <button type="submit" class="btn btn-dark hr-pay__cta">{% translate "Approve payroll" %}</button>
+              <button type="submit" class="btn btn-soft-primary w-100"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Approve payroll" %}</button>
             </form>
             {% elif run.status == "APPROVED" and perms.hr.approve_payroll %}
             <form method="post" action="{% url 'hr:payroll-paid' run.pk %}">{% csrf_token %}
               <input type="hidden" name="next" value="{{ request.path }}">
-              <button type="submit" class="btn btn-dark hr-pay__cta">{% translate "Mark paid & send payslips" %}</button>
+              <button type="submit" class="btn btn-soft-primary w-100"><i class="bi bi-send" aria-hidden="true"></i> {% translate "Mark paid & send payslips" %}</button>
             </form>
             {% elif run.status == "PAID" %}
-            <p class="hr-pay__cta hr-pay__done hr-pay__sent mb-0"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% blocktranslate count n=totals.n %}Payslip sent to {{ n }} employee{% plural %}Payslips sent to {{ n }} employees{% endblocktranslate %}</p>
+            <p class="hr-done mb-0"><i class="bi bi-check2-circle" aria-hidden="true"></i> {% blocktranslate count n=totals.n %}Payslip sent to {{ n }} employee{% plural %}Payslips sent to {{ n }} employees{% endblocktranslate %}</p>
             {% endif %}
-            <a class="hr-card-link" href="{% url 'hr:payroll-detail' run.pk %}">{% translate "Open payslips" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
           {% elif perms.hr.add_payrollrun %}
-            <p class="hr-pay__note mb-0">{% translate "Calculate this month's salaries from attendance, approved leave, advances and paid sales. You can recalculate until you approve." %}</p>
+            <p class="ven-hint mb-0">{% translate "Calculate this month's salaries from attendance, approved leave, advances and paid sales. You can recalculate until you approve." %}</p>
             <form method="post" action="{% url 'hr:payroll-prepare' %}">{% csrf_token %}
               <input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
-              <button type="submit" class="btn btn-dark hr-pay__cta">{% blocktranslate with m=month|date:"F" %}Run {{ m }} payroll{% endblocktranslate %}</button>
+              <button type="submit" class="btn btn-soft-primary w-100"><i class="bi bi-calculator" aria-hidden="true"></i> {% blocktranslate with m=month|date:"F" %}Run {{ m }} payroll{% endblocktranslate %}</button>
             </form>
           {% else %}
-            <p class="hr-pay__note mb-0">{% translate "This month's payroll has not been prepared yet." %}</p>
+            <p class="ven-hint mb-0">{% translate "This month's payroll has not been prepared yet." %}</p>
           {% endif %}
         </div>
+        {% if run %}<div class="card-footer ven-foot"><a class="hr-tap" href="{% url 'hr:payroll-detail' run.pk %}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> {% translate "Open payslips" %}</a></div>{% endif %}
       </section>
       {% endif %}
     </div>

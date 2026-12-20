@@ -1,121 +1,150 @@
 {% extends "base.html" %}
 {% load i18n static money core_tags %}
 {% block title %}{% translate "Employees" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{# Figure cards, filter bar and directory as on the vendor and expense lists (vendors.css); hr.css adds the phone card layout. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Employees" %}{% endblock %}
+{% block page_meta %}{% blocktranslate count n=summary.active %}{{ n }} on staff{% plural %}{{ n }} on staff{% endblocktranslate %}{% endblock %}
 {% block page_actions %}{% if perms.hr.add_employee %}<a class="btn btn-primary" href="{% url 'hr:employee-new' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add employee" %}</a>{% endif %}{% endblock %}
 {% block content %}
+{% url 'hr:employee-list' as list_url %}
 <div class="mf-stack">
-
-  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
-    <a class="mf-stat mf-summary__item mf-summary__item--link" href="{% url 'hr:employee-list' %}">
-      <span class="mf-stat__label">{% translate "Active" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.active }}</span>
-      <span class="mf-summary__note">{% translate "On staff now" %}</span>
+  <nav class="ven-kpis{% if can_salary %} ven-kpis--four{% endif %}" aria-label="{% translate 'Employees at a glance' %}">
+    <a class="ven-kpi ven-kpi--accent" data-kpi="active" href="{{ list_url }}"{% if status == "ACTIVE" and not filtered %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-person-vcard"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Active" %}</span>
+        <span class="ven-kpi__value">{{ summary.active }}</span>
+        <span class="ven-kpi__note">{% translate "On staff now" %}</span>
+      </span>
     </a>
-    {% if perms.hr.view_attendancerecord %}<a class="mf-stat mf-summary__item mf-summary__item--link" href="{% url 'hr:attendance' %}">{% else %}<div class="mf-stat mf-summary__item">{% endif %}
-      <span class="mf-stat__label">{% translate "On leave today" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.on_leave }}</span>
-      <span class="mf-summary__note">{% if summary.on_leave %}{% translate "Approved leave" %}{% else %}{% translate "Nobody is on leave" %}{% endif %}</span>
+    {% if perms.hr.view_attendancerecord %}<a class="ven-kpi ven-kpi--info" data-kpi="leave" href="{% url 'hr:attendance' %}">{% else %}<div class="ven-kpi ven-kpi--info" data-kpi="leave">{% endif %}
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-minus"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "On leave today" %}</span>
+        <span class="ven-kpi__value">{{ summary.on_leave }}</span>
+        <span class="ven-kpi__note">{% if summary.on_leave %}{% translate "Approved leave" %}{% else %}{% translate "Nobody is on leave" %}{% endif %}</span>
+      </span>
     {% if perms.hr.view_attendancerecord %}</a>{% else %}</div>{% endif %}
-    <a class="mf-stat mf-summary__item mf-summary__item--link{% if summary.no_signin %} mf-summary__item--due{% endif %}" href="?signin=none">
-      <span class="mf-stat__label">{% translate "No sign-in" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.no_signin }}</span>
-      <span class="mf-summary__note">{% if summary.no_signin %}{% translate "Can't check in or see payslips" %}{% else %}{% translate "Everyone can sign in" %}{% endif %}</span>
+    {# The no sign-in card filters the list; a second click shows everyone again. #}
+    <a class="ven-kpi {% if summary.no_signin %}ven-kpi--danger{% else %}ven-kpi--success{% endif %}" data-kpi="signin" href="{% if signin == 'none' %}{{ list_url }}{% else %}?signin=none{% endif %}"{% if signin == "none" %} aria-current="true"{% endif %}>
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-{% if summary.no_signin %}person-x{% else %}person-check{% endif %}"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "No sign-in" %}</span>
+        <span class="ven-kpi__value">{{ summary.no_signin }}</span>
+        <span class="ven-kpi__note">{% if summary.no_signin %}{% translate "Can't check in or see payslips" %}{% else %}{% translate "Everyone can sign in" %}{% endif %}</span>
+      </span>
     </a>
     {% if can_salary %}
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Monthly gross" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ summary.gross|bdt }}</span>
-      <span class="mf-summary__note">{% translate "Basic and allowances, active staff" %}</span>
+    <div class="ven-kpi ven-kpi--neutral" data-kpi="gross">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Monthly gross" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ summary.gross|bdt }}</span>
+        <span class="ven-kpi__note">{% translate "Basic and allowances, active staff" %}</span>
+      </span>
     </div>
     {% endif %}
-  </section>
+  </nav>
 
-  <div class="mf-toolbar">
-    <nav class="mf-tabs" aria-label="{% translate 'Employment status' %}">
-      <div class="mf-seg">
-        <a class="mf-seg__item" href="{% querystring status=None page=None %}"{% if status == "ACTIVE" %} aria-current="page"{% endif %}>{% translate "Active" %} <span class="mf-seg__count">{{ status_counts.active }}</span></a>
-        <a class="mf-seg__item" href="{% querystring status='LEFT' page=None %}"{% if status == "LEFT" %} aria-current="page"{% endif %}>{% translate "Left" %} <span class="mf-seg__count">{{ status_counts.left }}</span></a>
-        <a class="mf-seg__item" href="{% querystring status='' page=None %}"{% if not status %} aria-current="page"{% endif %}>{% translate "All" %} <span class="mf-seg__count">{{ status_counts.all }}</span></a>
-      </div>
-    </nav>
-
-    <form class="mf-filter" method="get" role="search">
-      {% if "status" in request.GET %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter employees' %}">
+    <div class="mf-filter ven-panel__filters">
       <div class="mf-search mf-filter__search">
         <label class="visually-hidden" for="em-q">{% translate "Name, ID, role or mobile" %}</label>
         <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
-        <input class="form-control" type="search" id="em-q" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Name, ID, role or mobile' %}">
+        <input class="form-control" type="search" id="em-q" name="q" value="{{ query }}" placeholder="{% translate 'Name, ID, role or mobile' %}">
       </div>
-      <details class="mf-filter__more" data-module="menu">
-        <summary class="btn btn-outline-secondary"><i class="bi bi-sliders" aria-hidden="true"></i> {% translate "Filters" %}{% if more_filters %} <span class="mf-filter__count">{{ more_filters }}</span>{% endif %}</summary>
-        <div class="mf-filter__panel">
-          <div class="mf-field"><label class="form-label" for="em-si">{% translate "Sign-in" %}</label><select class="form-select" id="em-si" name="signin"><option value="">{% translate "Any" %}</option><option value="linked"{% if request.GET.signin == "linked" %} selected{% endif %}>{% translate "Linked" %}</option><option value="none"{% if request.GET.signin == "none" %} selected{% endif %}>{% translate "Not linked" %}</option></select></div>
-          <div class="mf-filter__apply"><button class="btn btn-outline-secondary" type="submit">{% translate "Apply filters" %}</button></div>
-        </div>
-      </details>
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Search" %}</button>
-    </form>
-
-    {% if active_filters %}
-    <div class="mf-chips" aria-label="{% translate 'Filters in use' %}">
-      {% for label, url in active_filters %}<a class="mf-chips__item" href="{{ url }}">{{ label }} <i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden">{% translate "Remove filter" %}</span></a>{% endfor %}
-      <a class="mf-chips__clear" href="{% querystring q=None signin=None page=None %}">{% translate "Clear all" %}</a>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="em-si">{% translate "Sign-in" %}</label>
+        <select class="form-select" id="em-si" name="signin">
+          <option value="">{% translate "Any sign-in" %}</option>
+          <option value="linked"{% if signin == "linked" %} selected{% endif %}>{% translate "Sign-in linked" %}</option>
+          <option value="none"{% if signin == "none" %} selected{% endif %}>{% translate "No sign-in" %}</option>
+        </select>
+      </div>
+      <div class="mf-field ven-filter__status">
+        <label class="visually-hidden" for="em-s">{% translate "Status" %}</label>
+        <select class="form-select" id="em-s" name="status">
+          <option value="ACTIVE"{% if status == "ACTIVE" %} selected{% endif %}>{% blocktranslate with n=status_counts.active %}Active ({{ n }}){% endblocktranslate %}</option>
+          <option value="LEFT"{% if status == "LEFT" %} selected{% endif %}>{% blocktranslate with n=status_counts.left %}Left ({{ n }}){% endblocktranslate %}</option>
+          <option value=""{% if not status %} selected{% endif %}>{% blocktranslate with n=status_counts.all %}Any status ({{ n }}){% endblocktranslate %}</option>
+        </select>
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ list_url }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
     </div>
-    {% endif %}
-  </div>
+  </form>
 
-  {% if page_obj %}
-  <div class="mf-table-wrap">
-    <p class="hr-staff__range">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=paginator.count %}Showing {{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</p>
-    <div class="table-responsive">
-      <table class="table mf-table table-hover align-middle mb-0 hr-staff">
-        <caption class="visually-hidden">{% translate "Employees" %}</caption>
-        <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "ID" %}</th><th scope="col">{% translate "Reports to" %}</th><th scope="col">{% translate "Shift" %}</th>{% if can_salary %}<th scope="col" class="num">{% translate "Gross / month" %}</th>{% endif %}<th scope="col">{% translate "Status" %}</th></tr></thead>
-        <tbody>
-        {% for e in page_obj %}
-          <tr>
-            <td class="hr-staff__who">
-              <span class="hr-person">
-                <span class="hr-person__avatar{% if e.status == 'LEFT' %} hr-staff__avatar--left{% endif %}" aria-hidden="true">{{ e.full_name|initials }}</span>
-                <span class="hr-staff__text">
-                  <a class="hr-person__name stretched-link" href="{% url 'hr:employee-detail' e.pk %}" title="{{ e.full_name }}">{{ e.full_name }}</a>
-                  <span class="hr-staff__sub" title="{{ e.designation }}">{{ e.designation }}</span>
-                </span>
+  <section class="card mf-card ven-card ven-panel" id="employees" aria-labelledby="emp-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-people"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="emp-h">{% if status == "LEFT" %}{% translate "Former employees" %}{% elif status %}{% translate "Active employees" %}{% else %}{% translate "All employees" %}{% endif %}</h2>
+        <p class="ven-panel__sub">{% translate "Role, manager, shift and where they are today" %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=paginator.count %}{{ n }} result{% plural %}{{ n }} results{% endblocktranslate %}</span>
+    </div>
+    {% if page_obj.object_list %}
+    <div class="table-responsive mf-table-wrap ven-directory-wrap">
+      <table class="table mf-table table-hover align-middle mb-0 ven-stack ven-directory ven-directory--links hr-directory">
+        <caption class="visually-hidden">{% translate "Employees by name, with their ID, manager, shift, status and monthly gross." %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Employee" %}</th>
+          <th scope="col">{% translate "Reports to" %}</th>
+          <th scope="col" class="ven-col-wide">{% translate "Shift" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          {% if can_salary %}<th scope="col" class="num">{% translate "Gross / month" %}</th>{% endif %}
+          <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
+        </tr></thead>
+        <tbody data-module="row-link">
+          {% for e in page_obj %}{% url 'hr:employee-detail' e.pk as emp_url %}
+          <tr data-href="{{ emp_url }}"{% if e.status == "LEFT" %} class="ven-row--inactive"{% endif %}>
+            <td class="ven-c-date"><div class="ven-who">
+              <span class="ven-who__icon hr-initials" aria-hidden="true">{{ e.full_name|initials }}</span>
+              <span class="ven-entry">
+                <span class="ven-name"><a class="ven-entry__main" href="{{ emp_url }}">{{ e.full_name }}</a></span>
+                <span class="ven-entry__kind"><span class="ven-ref">{{ e.code }}</span> · {{ e.designation }}</span>
               </span>
-            </td>
-            <td class="hr-staff__id"><span class="mf-id">{{ e.code }}</span></td>
-            <td class="hr-staff__manager" data-label="{% translate 'Reports to' %}">{{ e.reports_to|default:"—" }}</td>
-            <td class="hr-staff__shift">{{ e.shift_start|time:"H:i" }}–{{ e.shift_end|time:"H:i" }}</td>
-            {% if can_salary %}<td class="num hr-staff__gross" data-label="{% translate 'Gross / month' %}">{{ e.gross_salary|bdt }}</td>{% endif %}
-            <td class="hr-staff__status">
-              <span class="hr-staff__chips">
-                {% if e.status == "LEFT" %}<span class="mf-chip">{% translate "Left" %}</span>
-                {% elif e.leave_today %}<span class="mf-chip mf-chip--info" title="{% blocktranslate with d=e.leave_today.end_date|date:'j M Y' %}On leave until {{ d }}{% endblocktranslate %}">{% translate "On leave" %}</span>
-                {% else %}<span class="mf-chip mf-chip--success">{% translate "Active" %}</span>{% endif %}
-                {% if not e.user and e.status != "LEFT" %}<span class="mf-chip">{% translate "No sign-in" %}</span>{% endif %}
-              </span>
-              {% if e.status == "LEFT" and e.left_on %}<span class="hr-staff__sub">{% blocktranslate with d=e.left_on|date:"j M Y" %}on {{ d }}{% endblocktranslate %}</span>
-              {% elif e.status != "LEFT" and e.leave_today %}<span class="hr-staff__sub">{% blocktranslate with d=e.leave_today.end_date|date:"j M" %}until {{ d }}{% endblocktranslate %}</span>{% endif %}
+            </div></td>
+            <td class="ven-c-entry"><span class="ven-cell-label">{% translate "Reports to" %}</span>{% if e.reports_to %}{{ e.reports_to }}{% else %}<span class="ven-missing">{% translate "Nobody" %}</span>{% endif %}</td>
+            <td class="ven-c-sub ven-col-wide"><span class="ven-cell-label">{% translate "Shift" %}</span><span class="ven-date">{{ e.shift_start|time:"H:i" }}–{{ e.shift_end|time:"H:i" }}</span></td>
+            <td class="ven-c-status"><span class="hr-chips">
+              {% if e.status == "LEFT" %}<span class="mf-chip">{% translate "Left" %}</span>
+              {% elif e.leave_today %}<span class="mf-chip mf-chip--info">{% translate "On leave" %}</span>
+              {% else %}<span class="mf-chip mf-chip--success">{% translate "Active" %}</span>{% endif %}
+              {% if not e.user and e.status != "LEFT" %}<span class="mf-chip">{% translate "No sign-in" %}</span>{% endif %}
+            </span>
+            {% if e.status == "LEFT" and e.left_on %}<span class="ven-meta hr-block">{% blocktranslate with d=e.left_on|date:"j M Y" %}on {{ d }}{% endblocktranslate %}</span>
+            {% elif e.status != "LEFT" and e.leave_today %}<span class="ven-meta hr-block">{% blocktranslate with d=e.leave_today.end_date|date:"j M" %}until {{ d }}{% endblocktranslate %}</span>{% endif %}</td>
+            {% if can_salary %}<td class="num ven-amount ven-c-amount"><span class="ven-cell-label">{% translate "Gross / month" %}</span>{{ e.gross_salary|bdt }}</td>{% endif %}
+            <td class="text-end ven-c-act">
+              <details class="mf-menu{% if forloop.revcounter <= 2 and not forloop.first %} mf-menu--up{% endif %}" data-module="menu">
+                <summary class="mf-icon-btn ven-row-edit" title="{% translate 'Actions' %}" aria-label="{% blocktranslate with n=e.full_name %}Actions for {{ n }}{% endblocktranslate %}"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></summary>
+                <div class="mf-menu__list">
+                  <a class="mf-menu__item" href="{{ emp_url }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open employee" %}</a>
+                  {% if perms.hr.change_employee %}<a class="mf-menu__item" href="{% url 'hr:employee-edit' e.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit employee" %}</a>{% endif %}
+                  {% if perms.hr.add_leaverequest and e.status != "LEFT" %}<a class="mf-menu__item" href="{% url 'hr:leave-new' %}?employee={{ e.pk }}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {% translate "Record leave" %}</a>{% endif %}
+                </div>
+              </details>
             </td>
           </tr>
-        {% endfor %}
+          {% endfor %}
         </tbody>
       </table>
     </div>
-  </div>
-  {% include "includes/pagination.html" %}
-  {% else %}
-  <div class="mf-table-wrap">
-    {% if active_filters %}
-      {% include "includes/empty_state.html" with icon="search" text=_("No employees match these filters. Remove one above, or clear them all.") %}
-    {% elif status == "LEFT" %}
-      {% include "includes/empty_state.html" with icon="person-vcard" text=_("Nobody has left. Former employees are listed here once their status is set to Left.") %}
+    <div class="card-footer ven-foot ven-list-foot">
+      <span class="ven-meta">{% blocktranslate count n=paginator.count with a=page_obj.start_index b=page_obj.end_index %}Showing {{ a }}–{{ b }} of {{ n }} employee{% plural %}Showing {{ a }}–{{ b }} of {{ n }} employees{% endblocktranslate %}</span>
+      {% include "includes/pagination.html" %}
+    </div>
+    {% elif status == "LEFT" and not searched %}
+    <div>{% include "includes/empty_state.html" with icon="person-vcard" text=_("Nobody has left. Former employees are listed here once their status is set to Left.") %}</div>
+    {% elif filtered %}
+    <div>{% include "includes/empty_state.html" with icon="search" text=_("No employees match these filters. Change them or clear them all above.") %}</div>
+    {% elif perms.hr.add_employee %}
+    <div>{% url 'hr:employee-new' as new_url %}{% translate "Add the first employee" as new_label %}{% include "includes/empty_state.html" with icon="person-vcard" text=_("No employees yet. Add the first one to track attendance, leave and payroll.") action_url=new_url action_label=new_label %}</div>
     {% else %}
-      {% include "includes/empty_state.html" with icon="person-vcard" text=_("No employees yet. Add the first one to track attendance, leave and payroll.") %}
+    <div>{% include "includes/empty_state.html" with icon="person-vcard" text=_("No employees yet. Add the first one to track attendance, leave and payroll.") %}</div>
     {% endif %}
-  </div>
-  {% endif %}
+  </section>
 </div>
 {% endblock %}

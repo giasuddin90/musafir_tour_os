@@ -1,48 +1,53 @@
 {% extends "base.html" %}
 {% load i18n static %}
 {% block title %}{% translate "Import attendance" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{# Same form sections and sticky actions as the vendor and expense forms (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Import attendance" %}{% endblock %}
 {% block page_meta %}{% translate "From a biometric device export" %}{% endblock %}
-{% block page_actions %}<a class="btn btn-outline-secondary" href="{% url 'hr:attendance' %}" aria-label="{% translate 'Back to attendance' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline"> {% translate "Attendance" %}</span></a>{% endblock %}
 {% block content %}
-<div class="hr-import">
-  <div class="mf-form-stack hr-import__main">
-    {% if result %}
-    <section class="card mf-card hr-import__result" aria-labelledby="imp-h" role="status"><div class="card-body">
-      <h2 id="imp-h" class="mf-card__title"><i class="bi bi-check-circle hr-import__ok" aria-hidden="true"></i> {% blocktranslate count n=result.saved %}{{ n }} day imported{% plural %}{{ n }} days imported{% endblocktranslate %}</h2>
+<div class="ven-form ven-form--narrow">
+  {% if result %}
+  <section class="card mf-card ven-sec hr-import__result" aria-labelledby="imp-h" role="status">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="imp-h"><i class="bi bi-check-circle hr-import__ok" aria-hidden="true"></i> {% blocktranslate count n=result.saved %}{{ n }} day imported{% plural %}{{ n }} days imported{% endblocktranslate %}</h2>
       {% if result.errors %}
-      <div class="mf-warning-box mt-3">
+      <div class="mf-warning-box">
         <p class="mb-1 fw-semibold">{% blocktranslate count n=result.errors|length %}{{ n }} row was skipped{% plural %}{{ n }} rows were skipped{% endblocktranslate %}</p>
         <ul class="mb-0 small">{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>
       </div>
       {% endif %}
-      <a class="btn btn-outline-secondary mt-3" href="{% url 'hr:attendance' %}">{% translate "Open attendance" %}</a>
-    </div></section>
-    {% endif %}
+      <div><a class="btn btn-soft" href="{% url 'hr:attendance' %}"><i class="bi bi-calendar-check" aria-hidden="true"></i> {% translate "Open attendance" %}</a></div>
+    </div>
+  </section>
+  {% endif %}
 
-    <form method="post" enctype="multipart/form-data" class="mf-form-stack">{% csrf_token %}
-      {% include "includes/form_errors.html" %}
-      {% include "includes/form_error_summary.html" %}
-      <section class="card mf-card mf-form-sec" aria-labelledby="sec-file"><div class="card-body">
-        <h2 class="mf-form-sec__title" id="sec-file">{% translate "Device export" %}</h2>
-        <p class="mf-form-sec__hint">{% translate "Importing a day again replaces what was recorded for it." %}</p>
+  <form method="post" enctype="multipart/form-data" class="ven-form ven-form--narrow hr-import__form">{% csrf_token %}
+    {% include "includes/form_errors.html" %}
+    {% include "includes/form_error_summary.html" %}
+    <section class="card mf-card ven-sec" aria-labelledby="sec-file">
+      <div class="card-body">
+        <h2 class="ven-sec__title" id="sec-file">{% translate "Device export" %}</h2>
+        <p class="ven-hint mb-0">{% translate "Importing a day again replaces what was recorded for it." %}</p>
         {% for field in form %}{% include "includes/form_field.html" %}{% endfor %}
-      </div></section>
-      <div class="mf-form-foot mf-form-foot--sticky">
-        <a class="btn btn-link" href="{% url 'hr:attendance' %}">{% translate "Cancel" %}</a>
-        <button type="submit" class="btn btn-primary"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Import attendance" %}</button>
       </div>
-    </form>
-  </div>
+    </section>
 
-  <aside class="mf-note hr-import__help" aria-labelledby="fmt-h">
-    <h2 id="fmt-h" class="mf-form-sec__title mb-2">{% translate "File format" %}</h2>
-    <p>{% translate "Export punches from the device as CSV, one row per punch. The employee ID must match the ID on the employee profile." %}</p>
-    <pre class="hr-import__sample">employee_id,date,time
+    <section class="card mf-card ven-sec" aria-labelledby="fmt-h">
+      <div class="card-body">
+        <h2 class="ven-sec__title" id="fmt-h">{% translate "File format" %}</h2>
+        <p class="ven-hint mb-0">{% translate "Export punches from the device as CSV, one row per punch. The employee ID must match the ID on the employee profile." %}</p>
+        <pre class="hr-import__sample">employee_id,date,time
 MT-003,2026-11-24,09:48
 MT-003,2026-11-24,18:20</pre>
-    <p class="mb-0">{% translate "The first punch of a day is the check-in and the last is the check-out." %}</p>
-  </aside>
+        <p class="ven-hint mb-0">{% translate "The first punch of a day is the check-in and the last is the check-out." %}</p>
+      </div>
+    </section>
+
+    <div class="ven-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'hr:attendance' %}">{% translate "Cancel" %}</a>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Import attendance" %}</button>
+    </div>
+  </form>
 </div>
 {% endblock %}

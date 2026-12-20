@@ -1,45 +1,55 @@
 {% extends "base.html" %}
 {% load i18n static core_tags %}
 {% block title %}{% translate "Attendance" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
+{# Day picker card, figure cards and the sheet as a panel, as on the vendor and expense lists (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/hr.css' %}">{% endblock %}
 {% block page_title %}{% translate "Attendance" %}{% endblock %}
 {% block page_meta %}{{ day|date:"l, j F Y" }}{% if day == today %} ({% translate "today" %}){% endif %}{% endblock %}
 {% block page_actions %}{% if perms.hr.add_attendancerecord %}<a class="btn btn-outline-secondary" href="{% url 'hr:attendance-import' %}"><i class="bi bi-fingerprint" aria-hidden="true"></i> {% translate "Import from device" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack">
-
-  <form class="hr-day" method="get" aria-label="{% translate 'Choose the day' %}">
-    <div class="hr-day__nav">
-      <a class="btn btn-outline-secondary hr-day__step" href="?date={{ prev_day|date:'Y-m-d' }}" aria-label="{% translate 'Previous day' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-      <div class="mf-field hr-day__field"><label class="form-label" for="at-d">{% translate "Date" %}</label><input class="form-control" type="date" id="at-d" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
-      {% if day < today %}<a class="btn btn-outline-secondary hr-day__step" href="?date={{ next_day|date:'Y-m-d' }}" aria-label="{% translate 'Next day' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
-    </div>
-    <div class="hr-day__go">
-      <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
-      {% if day != today %}<a class="btn btn-link" href="?">{% translate "Back to today" %}</a>{% endif %}
+  <form class="card mf-card ven-filterbar" method="get" aria-label="{% translate 'Choose the day' %}">
+    <div class="mf-filter ven-panel__filters hr-day">
+      <a class="btn btn-soft hr-day__step" href="?date={{ prev_day|date:'Y-m-d' }}" aria-label="{% translate 'Previous day' %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+      <div class="mf-field hr-day__field"><label class="visually-hidden" for="at-d">{% translate "Date" %}</label><input class="form-control" type="date" id="at-d" name="date" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+      {% if day < today %}<a class="btn btn-soft hr-day__step" href="?date={{ next_day|date:'Y-m-d' }}" aria-label="{% translate 'Next day' %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+      <button class="btn btn-soft" type="submit"><i class="bi bi-calendar3" aria-hidden="true"></i> {% translate "Show" %}</button>
+      {% if day != today %}<a class="btn btn-soft-primary" href="?"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {% translate "Back to today" %}</a>{% endif %}
     </div>
   </form>
 
-  <section class="mf-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Present" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ counts.present }}</span>
-      <span class="mf-summary__note">{% blocktranslate count n=counts.total %}of {{ n }} employee{% plural %}of {{ n }} employees{% endblocktranslate %}</span>
+  <section class="ven-kpis ven-kpis--four" aria-label="{% translate 'The day at a glance' %}">
+    <div class="ven-kpi ven-kpi--success">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Present" %}</span>
+        <span class="ven-kpi__value">{{ counts.present }}</span>
+        <span class="ven-kpi__note">{% blocktranslate count n=counts.total %}of {{ n }} employee{% plural %}of {{ n }} employees{% endblocktranslate %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Late" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ counts.late }}</span>
-      <span class="mf-summary__note">{% translate "After their shift start" %}</span>
+    <div class="ven-kpi {% if counts.late %}ven-kpi--accent{% else %}ven-kpi--neutral{% endif %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-alarm"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Late" %}</span>
+        <span class="ven-kpi__value">{{ counts.late }}</span>
+        <span class="ven-kpi__note">{% translate "After their shift start" %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "On leave" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ counts.leave }}</span>
-      <span class="mf-summary__note">{% translate "Approved leave" %}</span>
+    <div class="ven-kpi ven-kpi--info">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-calendar-minus"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "On leave" %}</span>
+        <span class="ven-kpi__value">{{ counts.leave }}</span>
+        <span class="ven-kpi__note">{% translate "Approved leave" %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item{% if counts.absent %} mf-summary__item--due{% endif %}">
-      <span class="mf-stat__label">{% translate "Absent" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ counts.absent }}</span>
-      <span class="mf-summary__note">{% if counts.absent %}{% translate "Unpaid unless leave is approved" %}{% else %}{% translate "Nobody absent" %}{% endif %}</span>
+    <div class="ven-kpi {% if counts.absent %}ven-kpi--danger{% else %}ven-kpi--neutral{% endif %}">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-person-x"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Absent" %}</span>
+        <span class="ven-kpi__value">{{ counts.absent }}</span>
+        <span class="ven-kpi__note">{% if counts.absent %}{% translate "Unpaid unless leave is approved" %}{% else %}{% translate "Nobody absent" %}{% endif %}</span>
+      </span>
     </div>
   </section>
 
@@ -47,25 +57,34 @@
   <p class="mf-note mb-0" role="status">{% translate "This day hasn't happened yet. Attendance can be marked from the day itself." %}</p>
   {% endif %}
 
-  <form method="post" class="hr-att-form">{% csrf_token %}
+  <form method="post" class="card mf-card ven-card ven-panel" id="sheet" aria-labelledby="sheet-h">{% csrf_token %}
     <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
-    {% if board %}
+    <input type="hidden" name="page" value="{{ board_page.number }}">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="sheet-h">{% translate "Attendance sheet" %}</h2>
+        <p class="ven-panel__sub">{% if can_edit %}{% translate "Type times or mark a status; only changed rows are saved" %}{% else %}{% translate "Check-in, check-out and status for each employee" %}{% endif %}</p>
+      </div>
+      <span class="ven-count">{% blocktranslate count n=counts.total %}{{ n }} employee{% plural %}{{ n }} employees{% endblocktranslate %}</span>
+    </div>
+    {% if board_page.object_list %}
     <div class="table-responsive mf-table-wrap"><table class="table mf-table align-middle mb-0 mf-list-cards hr-att{% if can_edit %} hr-att--edit{% endif %}">
       <caption class="visually-hidden">{% blocktranslate with d=day|date:"j M Y" %}Attendance on {{ d }}{% endblocktranslate %}</caption>
       <thead><tr><th scope="col">{% translate "Employee" %}</th><th scope="col">{% translate "Shift" %}</th><th scope="col">{% translate "In" %}</th><th scope="col">{% translate "Out" %}</th><th scope="col">{% translate "Status" %}</th>{% if can_edit %}<th scope="col">{% translate "Mark as" %}</th><th scope="col">{% translate "Note" %}</th>{% endif %}</tr></thead>
       <tbody>
-      {% for row in board %}{% with e=row.employee r=row.record %}
+      {% for row in board_page %}{% with e=row.employee r=row.record %}
         <tr>
-          <td class="hr-att__who"><span class="hr-person"><span class="hr-person__avatar" aria-hidden="true">{{ e.full_name|initials }}</span><span class="hr-staff__text"><a class="hr-person__name hr-att__name" href="{% url 'hr:employee-detail' e.pk %}">{{ e.full_name }}</a><span class="hr-staff__sub">{{ e.designation }}</span></span></span></td>
-          <td class="hr-att__shift mono" data-label="{% translate 'Shift' %}">{{ e.shift_start|time:"H:i" }}–{{ e.shift_end|time:"H:i" }}</td>
+          <td class="hr-att__who"><div class="ven-who"><span class="ven-who__icon hr-initials" aria-hidden="true">{{ e.full_name|initials }}</span><span class="ven-entry"><a class="ven-entry__main hr-att__name" href="{% url 'hr:employee-detail' e.pk %}">{{ e.full_name }}</a><span class="ven-entry__kind">{{ e.designation }}</span></span></div></td>
+          <td class="hr-att__shift" data-label="{% translate 'Shift' %}"><span class="ven-date">{{ e.shift_start|time:"H:i" }}–{{ e.shift_end|time:"H:i" }}</span></td>
           {% if can_edit %}
           <td class="hr-att__in" data-label="{% translate 'In' %}"><input class="form-control form-control-sm hr-time" type="time" name="in_{{ e.pk }}" value="{{ r.check_in|time:'H:i' }}" aria-label="{% blocktranslate %}Check-in for {{ e }}{% endblocktranslate %}"></td>
           <td class="hr-att__out" data-label="{% translate 'Out' %}"><input class="form-control form-control-sm hr-time" type="time" name="out_{{ e.pk }}" value="{{ r.check_out|time:'H:i' }}" aria-label="{% blocktranslate %}Check-out for {{ e }}{% endblocktranslate %}"></td>
           {% else %}
-          <td class="hr-att__in mono" data-label="{% translate 'In' %}">{{ r.check_in|time:"H:i"|default:"—" }}</td>
-          <td class="hr-att__out mono" data-label="{% translate 'Out' %}">{{ r.check_out|time:"H:i"|default:"—" }}</td>
+          <td class="hr-att__in" data-label="{% translate 'In' %}"><span class="ven-date">{{ r.check_in|time:"H:i"|default:"—" }}</span></td>
+          <td class="hr-att__out" data-label="{% translate 'Out' %}"><span class="ven-date">{{ r.check_out|time:"H:i"|default:"—" }}</span></td>
           {% endif %}
-          <td class="hr-att__status"><span class="hr-att__chips"><span class="mf-chip mf-chip--{{ row.tone }}">{{ row.label }}</span>{% if r.left_early %}<span class="mf-chip mf-chip--warning">{% translate "Left early" %}</span>{% endif %}{% if r.source == "BIOMETRIC" %}<i class="bi bi-fingerprint hr-att__src" role="img" aria-label="{% translate 'From device' %}" title="{% translate 'From device' %}"></i>{% elif r.source == "MOBILE" %}<i class="bi bi-phone hr-att__src" role="img" aria-label="{% translate 'Mobile check-in' %}" title="{% translate 'Mobile check-in' %}"></i>{% endif %}</span>{% if r.note and not can_edit %}<span class="mf-cell__sub" title="{{ r.note }}">{{ r.note }}</span>{% endif %}</td>
+          <td class="hr-att__status"><span class="hr-chips"><span class="mf-chip mf-chip--{{ row.tone }}">{{ row.label }}</span>{% if r.left_early %}<span class="mf-chip mf-chip--warning">{% translate "Left early" %}</span>{% endif %}{% if r.source == "BIOMETRIC" %}<i class="bi bi-fingerprint hr-att__src" role="img" aria-label="{% translate 'From device' %}" title="{% translate 'From device' %}"></i>{% elif r.source == "MOBILE" %}<i class="bi bi-phone hr-att__src" role="img" aria-label="{% translate 'Mobile check-in' %}" title="{% translate 'Mobile check-in' %}"></i>{% endif %}</span>{% if r.note and not can_edit %}<span class="ven-meta hr-block" title="{{ r.note }}">{{ r.note }}</span>{% endif %}</td>
           {% if can_edit %}
           <td class="hr-att__mark" data-label="{% translate 'Mark as' %}"><select class="form-select form-select-sm" name="status_{{ e.pk }}" aria-label="{% blocktranslate %}Mark {{ e }} as{% endblocktranslate %}">{% for value, label in row_statuses %}<option value="{{ value }}"{% if value and r.status == value and not r.check_in %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
           <td class="hr-att__note" data-label="{% translate 'Note' %}"><input class="form-control form-control-sm" name="note_{{ e.pk }}" value="{{ r.note }}" maxlength="200" aria-label="{% blocktranslate %}Note for {{ e }}{% endblocktranslate %}"></td>
@@ -74,14 +93,15 @@
       {% endwith %}{% endfor %}
       </tbody>
     </table></div>
-    {% if can_edit %}
-    <div class="hr-att__save">
-      <p class="hr-att__hint">{% translate "Late arrivals and early departures are worked out from each employee's shift. Only changed rows are saved." %}</p>
-      <button type="submit" class="btn btn-primary">{% translate "Save attendance" %}</button>
+    {% if can_edit or board_page.has_other_pages %}
+    <div class="card-footer ven-foot hr-att__foot">
+      {% if can_edit %}<p class="ven-meta mb-0">{% translate "Late arrivals and early departures are worked out from each employee's shift. Save this page before moving to the next one." %}</p>{% endif %}
+      {% include "includes/pagination.html" with page_obj=board_page anchor="sheet" %}
+      {% if can_edit %}<button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save attendance" %}</button>{% endif %}
     </div>
     {% endif %}
     {% else %}
-    <div class="mf-table-wrap">{% include "includes/empty_state.html" with icon="calendar-check" text=_("No active employees on this day. Pick another day.") %}</div>
+    <div>{% include "includes/empty_state.html" with icon="calendar-check" text=_("No active employees on this day. Pick another day.") %}</div>
     {% endif %}
   </form>
 </div>

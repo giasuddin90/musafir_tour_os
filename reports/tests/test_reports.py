@@ -153,3 +153,23 @@ def test_reports_hidden_by_permission(client, make_user):
     assert client.get(reverse("reports:report", args=["lead-channels"])).status_code == 200
     client.force_login(make_user(perms=[]))
     assert client.get(reverse("reports:index")).status_code == 404
+
+
+def test_report_page_in_expense_report_style_with_paged_rows(
+    client, now, manager, seller, customer, abc, monkeypatch
+):
+    make_invoice(customer, seller, [ticket_line(abc), visa_line()])
+    monkeypatch.setattr("reports.views.PAGE_SIZE", 1)
+    client.force_login(manager)
+    url = reverse("reports:report", args=["sales-by-service"])
+    resp = client.get(url)
+    body = resp.content.decode()
+    assert "ven-filterbar" in body and "ven-kpis" in body and "Clear all" not in body
+    # One row a page here; the total row still covers both services.
+    assert len(resp.context["rows_page"]) == 1 and "?page=2#rows" in body
+    assert resp.context["total"][2][0] == resp.context["tiles"][0][1]  # Sales: every row
+    assert resp.context["total"][2][0] in body
+    assert len(client.get(url, {"page": "2"}).context["rows_page"]) == 1
+    assert "Clear all" in client.get(url, {"service": "VISA"}).content.decode()
+    # Exports and print keep every row and drop the page.
+    assert "page=" not in client.get(url, {"page": "2"}).context["query"]

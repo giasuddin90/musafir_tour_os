@@ -12,6 +12,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,16 +21,17 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import ListView
 
+from audit.services import history_entries
 from core.constants import PAGE_SIZE
 from core.dates import month_bounds
 from core.exceptions import DomainError
-from core.filters import filter_chips
 from core.mixins import ModulePermissionRequiredMixin
 from core.views_generic import SettingsCreateView, SettingsListView, SettingsUpdateView
 from hr import services
 from hr.constants import STATUS_TONE, AttendanceStatus, EmploymentStatus, LeaveStatus, PayrollStatus
 from hr.forms import (
     ROW_STATUSES,
+    SALARY_FIELDS,
     AdvanceForm,
     BiometricImportForm,
     EmployeeDocumentForm,
@@ -90,6 +92,7 @@ class HROverviewView(ModulePermissionRequiredMixin, View):
         ctx.update(
             {
                 "can_salary": can_salary,
+                "board_page": Paginator(ctx["board"], PAGE_SIZE).get_page(request.GET.get("page")),
                 "totals": ctx["run"].totals() if ctx["run"] and can_salary else None,
                 "accounts": _money_accounts(),
                 "month_form": PayrollMonthForm(),
@@ -139,7 +142,7 @@ class EmployeeListView(ModulePermissionRequiredMixin, ListView):
         return qs.order_by("full_name")
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Tabs, filter chips, the summary strip, and each row's leave today."""
+        """Figure cards, the filter bar's values and counts, and each row's leave today."""
         ctx = super().get_context_data(**kwargs)
         today = timezone.localdate()
         page = ctx["page_obj"]
@@ -148,35 +151,29 @@ class EmployeeListView(ModulePermissionRequiredMixin, ListView):
         for row in rows:
             setattr(row, "leave_today", leaves.get(row.pk))
         page.object_list = rows
-        labels = _employee_filter_labels(self.request.GET)
+        g = self.request.GET
+        status = g.get("status", EmploymentStatus.ACTIVE)
+        query = (g.get("q") or "").strip()
+        signin = g.get("signin") if g.get("signin") in SIGNIN_FILTERS else ""
+        searched = bool(query or signin)
         ctx.update(
             {
-                "status": self.request.GET.get("status", EmploymentStatus.ACTIVE),
+                "status": status,
+                "query": query,
+                "signin": signin,
+                "searched": searched,
+                "filtered": searched or status != EmploymentStatus.ACTIVE,
                 "status_counts": self._filtered().aggregate(
                     active=Count("pk", filter=Q(status=EmploymentStatus.ACTIVE)),
                     left=Count("pk", filter=Q(status=EmploymentStatus.LEFT)),
                     all=Count("pk"),
                 ),
                 "summary": services.employee_summary(today),
-                "active_filters": filter_chips(self.request, labels),
-                "more_filters": sum(1 for _label, key in labels if key != "q"),
                 "can_salary": self.request.user.has_perm("hr.view_salary"),
                 "tones": STATUS_TONE,
             }
         )
         return ctx
-
-
-def _employee_filter_labels(params: Any) -> list[tuple[str, str]]:
-    """(label, query parameter) for each employee-list filter in use, shown as removable chips."""
-    labels: list[tuple[str, str]] = []
-    if params.get("signin") in SIGNIN_FILTERS:
-        labels.append(
-            (_("No sign-in") if params["signin"] == "none" else _("Sign-in linked"), "signin")
-        )
-    if (params.get("q") or "").strip():
-        labels.append((f"“{params['q'].strip()}”", "q"))
-    return labels
 
 
 class EmployeeCreateView(ModulePermissionRequiredMixin, View):
@@ -272,15 +269,21 @@ class EmployeeDetailView(ModulePermissionRequiredMixin, View):
                 employee=employee, date__gte=start, date__lte=end
             ).order_by("-date")
         )
+        balances = services.leave_balances(employee)
+        g = request.GET
         ctx: dict[str, Any] = {
             "employee": employee,
             "today": today,
-            "balances": services.leave_balances(employee),
-            "attendance": attendance,
+            "balances": balances,
+            "leave_taken": sum(b["taken"] for b in balances),
+            # Salary fields stay out of the history for staff who may not see salaries.
+            "history": history_entries(employee, hidden=() if can_salary else SALARY_FIELDS),
+            "attendance_total": len(attendance),
+            "attendance_page": Paginator(attendance, PAGE_SIZE).get_page(g.get("att_page")),
             "month_counts": _attendance_counts(attendance),
             "today_record": next((a for a in attendance if a.date == today), None),
             "today_leave": services.approved_leave_on(employee, today),
-            "leaves": employee.leave_requests.select_related("leave_type")[:10],
+            "leaves": employee.leave_requests.select_related("leave_type")[:5],
             "documents": employee.documents.all(),
             "reports": employee.direct_reports.filter(status=EmploymentStatus.ACTIVE),
             "doc_form": EmployeeDocumentForm(),
@@ -293,7 +296,9 @@ class EmployeeDetailView(ModulePermissionRequiredMixin, View):
                 {
                     "advances": employee.advances.all()[:10],
                     "advance_outstanding": services.advance_outstanding(employee),
-                    "payslips": employee.payslips.select_related("run")[:12],
+                    "payslips_page": Paginator(
+                        employee.payslips.select_related("run").order_by("-run__month"), PAGE_SIZE
+                    ).get_page(g.get("slips_page")),
                     "advance_form": AdvanceForm(initial={"given_on": today}),
                     "target_form": SalesTargetForm(initial={"month": today.replace(day=1)}),
                 }
@@ -402,7 +407,7 @@ class AttendanceView(ModulePermissionRequiredMixin, View):
 
     permission_required = "hr.view_attendancerecord"
 
-    def _context(self, request: HttpRequest, day: dt.date) -> dict[str, Any]:
+    def _context(self, request: HttpRequest, day: dt.date, page: Any) -> dict[str, Any]:
         board = services.attendance_board(day)
         return {
             "day": day,
@@ -410,6 +415,7 @@ class AttendanceView(ModulePermissionRequiredMixin, View):
             "prev_day": day - dt.timedelta(days=1),
             "next_day": day + dt.timedelta(days=1),
             "board": board,
+            "board_page": Paginator(board, PAGE_SIZE).get_page(page),
             "row_statuses": ROW_STATUSES,
             "can_edit": request.user.has_perm("hr.add_attendancerecord")
             and day <= timezone.localdate(),
@@ -428,7 +434,9 @@ class AttendanceView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest) -> HttpResponse:
         """Sheet for `?date=` (default today)."""
         day = _parse_day(request.GET.get("date"), timezone.localdate())
-        return render(request, "hr/attendance.html", self._context(request, day))
+        return render(
+            request, "hr/attendance.html", self._context(request, day, request.GET.get("page"))
+        )
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Save every row that has a time or a status."""
@@ -438,6 +446,11 @@ class AttendanceView(ModulePermissionRequiredMixin, View):
         saved, errors = 0, []
         for employee in services.active_employees(day):
             key = str(employee.pk)
+            # The sheet shows ten employees a page: rows not on the posted page are left alone.
+            if not any(
+                f"{field}_{key}" in request.POST for field in ("in", "out", "status", "note")
+            ):
+                continue
             check_in = request.POST.get(f"in_{key}")
             check_out = request.POST.get(f"out_{key}")
             status = request.POST.get(f"status_{key}", "")
@@ -473,7 +486,9 @@ class AttendanceView(ModulePermissionRequiredMixin, View):
             messages.success(request, _("Attendance saved for %(n)s employee(s).") % {"n": saved})
         elif not errors:
             messages.info(request, _("Nothing changed."))
-        return redirect(f"{request.path}?date={day.isoformat()}")
+        page = request.POST.get("page", "")
+        suffix = f"&page={page}" if page.isdigit() and page != "1" else ""
+        return redirect(f"{request.path}?date={day.isoformat()}{suffix}")
 
 
 class AttendanceImportView(ModulePermissionRequiredMixin, View):
@@ -534,13 +549,23 @@ class LeaveListView(ModulePermissionRequiredMixin, ListView):
         counts = dict(self._searched().order_by().values_list("status").annotate(n=Count("pk")))
         tabs = [("", _("All"), sum(counts.values()))]
         tabs += [(value, label, counts.get(value, 0)) for value, label in LeaveStatus.choices]
+        status = self.request.GET.get("status") or ""
+        query = (self.request.GET.get("q") or "").strip()
+        today = timezone.localdate()
         ctx.update(
             {
-                "statuses": LeaveStatus.choices,
+                "status": status,
+                "status_label": dict(LeaveStatus.choices).get(status, ""),
+                "query": query,
+                "filtered": bool(status or query),
                 "status_tabs": tabs,
                 "tones": STATUS_TONE,
                 "can_decide": self.request.user.has_perm("hr.approve_leave"),
                 "pending_count": LeaveRequest.objects.filter(status=LeaveStatus.PENDING).count(),
+                "upcoming_count": LeaveRequest.objects.filter(
+                    status=LeaveStatus.APPROVED, start_date__gte=today
+                ).count(),
+                "on_leave_today": services.employee_summary(today)["on_leave"],
             }
         )
         return ctx
@@ -613,18 +638,28 @@ class PayrollListView(ModulePermissionRequiredMixin, ListView):
 
     permission_required = ("hr.view_salary", "hr.view_payrollrun")
     template_name = "hr/payroll_list.html"
-    paginate_by = 12
+    paginate_by = PAGE_SIZE
 
     def get_queryset(self) -> Any:
         """Newest first, each run with its totals summed in the same query."""
         return services.payroll_runs_with_totals()
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """With the month form and the oldest run still waiting to be approved or paid."""
+        """With the month form, the oldest run still waiting, the last paid run and the year's pay."""
         ctx = super().get_context_data(**kwargs)
-        ctx["form"] = PayrollMonthForm()
-        ctx["tones"] = STATUS_TONE
-        ctx["unpaid_run"] = services.unpaid_payroll()
+        year = timezone.localdate().year
+        ctx.update(
+            {
+                "form": PayrollMonthForm(),
+                "tones": STATUS_TONE,
+                "unpaid_run": services.unpaid_payroll(),
+                "last_paid": services.payroll_runs_with_totals()
+                .filter(status=PayrollStatus.PAID)
+                .first(),
+                "year": year,
+                "year_paid": services.payroll_paid_in(year),
+            }
+        )
         return ctx
 
 
@@ -665,7 +700,11 @@ class PayrollDetailView(ModulePermissionRequiredMixin, View):
             {
                 "run": run,
                 "totals": run.totals(),
-                "payslips": run.payslips.select_related("employee"),
+                "history": history_entries(run),
+                # Ten payslips a page; the totals row stays the whole run.
+                "slips_page": Paginator(
+                    run.payslips.select_related("employee"), PAGE_SIZE
+                ).get_page(request.GET.get("page")),
                 "accounts": _money_accounts(),
                 "expenses": run.expenses.all(),
                 "tones": STATUS_TONE,
@@ -765,10 +804,15 @@ class MyHRView(LoginRequiredMixin, View):
                         employee=employee, date=today
                     ).first(),
                     "balances": services.leave_balances(employee),
-                    "leaves": employee.leave_requests.select_related("leave_type")[:10],
-                    "payslips": employee.payslips.select_related("run")
-                    .filter(run__status=PayrollStatus.PAID)
-                    .order_by("-run__month")[:12],
+                    "leaves_page": Paginator(
+                        employee.leave_requests.select_related("leave_type"), PAGE_SIZE
+                    ).get_page(request.GET.get("leave_page")),
+                    "slips_page": Paginator(
+                        employee.payslips.select_related("run")
+                        .filter(run__status=PayrollStatus.PAID)
+                        .order_by("-run__month"),
+                        PAGE_SIZE,
+                    ).get_page(request.GET.get("slips_page")),
                     "form": LeaveRequestForm(employee=employee),
                     "team_requests": LeaveRequest.objects.filter(
                         status=LeaveStatus.PENDING, employee__reports_to=employee

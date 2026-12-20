@@ -7,6 +7,7 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import Paginator
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -16,7 +17,7 @@ from django.views import View
 
 from audit.constants import AuditAction
 from audit.services import record
-from core.constants import ServiceType
+from core.constants import PAGE_SIZE, ServiceType
 from core.dates import month_bounds
 from reports.definitions import BY_KEY, Filters, Result, available, fmt
 from reports.xlsx import workbook
@@ -106,7 +107,8 @@ class ReportView(LoginRequiredMixin, View):
         ]
         query = request.GET.copy()
         query.pop("format", None)
-        ctx = {
+        query.pop("page", None)
+        ctx: dict[str, Any] = {
             "report": report,
             "reports": available(request.user),
             "result": result,
@@ -128,7 +130,7 @@ class ReportView(LoginRequiredMixin, View):
                 if result.total and result.rows
                 else None
             ),
-            "tiles": [(label, fmt(value, kind)) for label, value, kind in result.tiles],
+            "tiles": [(label, fmt(value, kind), kind) for label, value, kind in result.tiles],
             "bars": bars,
             "filters": filters,
             "period": period,
@@ -142,6 +144,9 @@ class ReportView(LoginRequiredMixin, View):
             "usable": [f for f in report.filters if f not in result.ignored],
             "generated": timezone.localtime(),
         }
+        # On screen the table shows ten rows a page; the total row and the print keep them all.
+        ctx["rows_page"] = Paginator(ctx["rows"], PAGE_SIZE).get_page(request.GET.get("page"))
+        ctx["filtered"] = any(request.GET.get(k) for k in ("start", "end", "service", "employee"))
         template = "reports/print.html" if self.print_mode else "reports/report.html"
         if self.print_mode:
             record(request.user, AuditAction.EXPORT, f"{report.key}.pdf")
