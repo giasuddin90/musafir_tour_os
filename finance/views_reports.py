@@ -160,6 +160,7 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
                 "end": end,
                 "presets": period_presets(timezone.localdate()),
                 "rows_query": urlencode(rows_query),
+                "filtered": bool(request.GET.get("start") or request.GET.get("end")),
                 **charts,
             },
         )

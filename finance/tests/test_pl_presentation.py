@@ -43,6 +43,48 @@ def test_net_change_is_the_difference_from_the_comparison() -> None:
     assert worse.net_change == D("-250")
 
 
+def test_service_expense_and_summary_lines() -> None:
+    from finance.models import ExpenseCategory
+
+    rent = ExpenseCategory(pk=1, name="Rent")
+    pl = ProfitAndLoss(
+        figures("1000", "800", "50"),
+        figures("500", "450", "0"),
+        [("AIR_TICKET", "Air ticket")],
+        [rent],
+    )
+    (air,) = pl.service_lines
+    assert (air.label, air.sales, air.costs, air.gross) == (
+        "Air ticket",
+        D("1000"),
+        D("800"),
+        D("200"),
+    )
+    assert air.margin == D("20.0") and air.previous_gross == D("50") and air.change == D("150")
+    (line,) = pl.expense_lines
+    assert line.category is rent and line.amount == D("50") and line.share == D("100.0")
+    assert line.previous == D("0") and line.change is None
+    keys = [s.key for s in pl.summary_lines]
+    assert keys == ["sales", "vendor_costs", "gross", "expenses", "net"]
+    sales, costs, gross, expenses, net = pl.summary_lines
+    assert sales.change == D("100.0") and not sales.result and sales.less is False
+    assert costs.less and expenses.less and costs.change == D("77.8")
+    assert gross.result and gross.change is None and gross.difference == D("150")
+    assert net.current == D("150") and net.difference == D("100")
+    assert pl.sales_change == D("100.0") and pl.expenses_change is None
+
+
+def test_expense_share_is_none_without_expenses() -> None:
+    from finance.models import ExpenseCategory
+
+    pl = ProfitAndLoss(
+        figures("1000", "800", "0"), figures("0", "0", "40"), [], [ExpenseCategory(pk=1)]
+    )
+    assert pl.expense_lines[0].share is None and pl.expense_lines[0].change == D("-100.0")
+    loss = ProfitAndLoss(figures("100", "80", "50"), figures("0", "0", "0"), [], [])
+    assert loss.summary_lines[-1].label == "Net loss"
+
+
 @pytest.mark.parametrize(
     ("today", "expected"),
     [
@@ -102,6 +144,9 @@ def test_pl_page_marks_the_preset_and_links_lines_with_the_period(
     months = response.context["net_chart"]
     assert months["labels"][-1] == "Nov 2026" and months["values"][-1] == "-6000.00"
     assert 'id="pl-months-data"' in html
+    # One filter card, the short statement, and the per-service and per-category tables.
+    assert 'class="card mf-card ven-filterbar"' in html and 'class="table mf-table fin-sum' in html
+    assert "No sales in this period" in html and 'id="pl-exp-h"' in html
     printed = client.get("/accounts/profit-loss/print/")
     assert b'data-module="chart"' not in printed.content
 

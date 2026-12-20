@@ -315,6 +315,204 @@
   }
 }
 
+/* ---------- Profit & loss page ----------
+   Figure cards, then the short statement beside the 12-month chart, then profit by service beside
+   the sales pie, then expenses by category. The printed statement keeps the classic table above. */
+.fin-pl-grid {
+  display: grid;
+  gap: var(--mf-space-5);
+}
+
+.fin-pl-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .fin-pl-grid:not(.fin-pl-grid--wide) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+/* The service table has six columns, so the pie joins it only on wide screens. */
+@media (min-width: 1400px) {
+  .fin-pl-grid--wide {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.fin-card-hint {
+  margin: 0;
+  padding: var(--mf-space-3) var(--mf-space-4) var(--mf-space-2);
+}
+
+/* Short statement: deductions indented with a minus, results ruled off, net on a muted band. */
+.fin-sum .num,
+.fin-svc .num {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-sm);
+}
+
+.fin-sum th[scope="row"],
+.fin-svc__name {
+  font-weight: 500;
+}
+
+.fin-sum__prev,
+.fin-svc__prev,
+.fin-svc__margin {
+  color: var(--mf-ink-2);
+}
+
+.fin-sum.mf-table > :not(caption) > .fin-sum__row--less > th {
+  padding-left: var(--mf-space-6);
+  color: var(--mf-ink-2);
+}
+
+.fin-sum__row--less td.num:not(:last-child)::before {
+  content: "− ";
+}
+
+.fin-sum__row--result > * {
+  border-top: 1px solid var(--mf-border-strong);
+}
+
+.fin-sum.mf-table .fin-sum__row--result > th,
+.fin-sum__row--result td.num {
+  font-weight: 700;
+}
+
+.fin-sum__row--net > * {
+  border-top: 2px solid var(--mf-ink);
+  background: var(--mf-surface-muted);
+}
+
+.fin-sum.mf-table .fin-sum__row--net > th,
+.fin-sum__row--net td.num:not(.fin-sum__prev) {
+  font-size: var(--mf-text-md);
+}
+
+.fin-sum__note {
+  max-width: none;
+  border-top: 1px solid var(--mf-border);
+}
+
+/* Phone: only the line and this period's amount; the figure cards above carry the comparison. */
+@media (max-width: 575.98px) {
+  .fin-sum .fin-sum__prev,
+  .fin-sum .fin-sum__change {
+    display: none;
+  }
+}
+
+/* Profit by service: amounts open the records behind them. */
+.fin-svc__gross {
+  font-weight: 600;
+}
+
+.fin-amount-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mf-control-height-sm);
+  color: inherit;
+  text-decoration: underline dotted var(--mf-border-strong);
+  text-underline-offset: 0.2em;
+}
+
+.fin-amount-link:hover,
+.fin-amount-link:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration-color: currentcolor;
+}
+
+.mf-table.fin-svc > :not(caption) > * > * {
+  padding-top: var(--mf-space-1);
+  padding-bottom: var(--mf-space-1);
+  vertical-align: middle;
+}
+
+/* Phone and small tablet: each service is a card, its name across the top and the four figures
+   two by two with their labels, so the table never scrolls sideways. */
+@media (max-width: 767.98px) {
+  .fin-svc thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .fin-svc,
+  .fin-svc tbody,
+  .fin-svc tfoot {
+    display: block;
+  }
+
+  .fin-svc tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mf-space-2) var(--mf-space-3);
+    padding: var(--mf-space-3) var(--mf-space-4);
+    border-bottom: 1px solid var(--mf-row-line);
+  }
+
+  .fin-svc tfoot tr {
+    border-bottom: 0;
+    background: var(--mf-surface-alt);
+  }
+
+  /* `.mf-card` beats the shared first/last-cell inset written for real table rows. */
+  .mf-card .mf-table.fin-svc > :not(caption) > tr > * {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .fin-svc th[scope="row"] {
+    grid-column: 1 / -1;
+  }
+
+  .mf-table.fin-svc > :not(caption) > tr > .fin-svc__prev {
+    display: none;
+  }
+
+  .mf-table.fin-svc > :not(caption) > tr > td.num {
+    text-align: left;
+  }
+
+  .fin-svc td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--mf-ink-3);
+    font-family: var(--mf-font);
+    font-size: var(--mf-text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .fin-amount-link {
+    min-height: var(--mf-control-height);
+  }
+}
+
+/* Expenses by category: the whole row opens that category's expenses. */
+.fin-cats__row {
+  position: relative;
+}
+
+.fin-cats__name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.fin-cats__name a:hover,
+.fin-cats__name a:focus-visible {
+  color: var(--mf-accent-ink);
+  text-decoration: underline;
+}
+
 /* ---------- Drill-down rows: phone cards (record + amount, then date + kind) ---------- */
 .fin-rows__record a {
   overflow-wrap: anywhere;
@@ -611,7 +809,9 @@
 
 /* Taller than the shared default, so the pie keeps its size with the legend under it. */
 .fin-chart-grid .mf-chart__wrap--pie .mf-chart__canvas,
-.fin-chart-grid .mf-chart__wrap--columns .mf-chart__canvas {
+.fin-chart-grid .mf-chart__wrap--columns .mf-chart__canvas,
+.fin-pl-grid .mf-chart__wrap--pie .mf-chart__canvas,
+.fin-pl-grid .mf-chart__wrap--columns .mf-chart__canvas {
   height: 22rem;
 }
 

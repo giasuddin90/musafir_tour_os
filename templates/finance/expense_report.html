@@ -37,35 +37,7 @@
     {% endwith %}
   </section>
 
-  {# Ready-made periods are links (work without JavaScript); the fields below pick any range. #}
-  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter the expense report' %}">
-    {% if request.GET.owner %}<input type="hidden" name="owner" value="{{ request.GET.owner }}">{% endif %}
-    <nav class="mf-tabs fin-periods" aria-label="{% translate 'Period' %}">
-      <div class="mf-seg">
-        {% for p in presets %}<a class="mf-seg__item" href="{% querystring start=p.start end=p.end page=None %}"{% if p.start == report.start and p.end == report.end %} aria-current="page"{% endif %}>{{ p.label }}</a>{% endfor %}
-      </div>
-    </nav>
-    <div class="mf-filter ven-panel__filters inv-filters">
-      <div class="mf-field inv-filter__date">
-        <label class="visually-hidden" for="f-from">{% translate "Spent from" %}</label>
-        <input class="form-control" type="date" id="f-from" name="start" value="{{ report.start|date:'Y-m-d' }}" title="{% translate 'Spent from' %}">
-      </div>
-      <div class="mf-field inv-filter__date">
-        <label class="visually-hidden" for="f-to">{% translate "Spent to" %}</label>
-        <input class="form-control" type="date" id="f-to" name="end" value="{{ report.end|date:'Y-m-d' }}" title="{% translate 'Spent to' %}">
-      </div>
-      <div class="mf-field ven-filter__type">
-        <label class="visually-hidden" for="f-category">{% translate "Category" %}</label>
-        <select class="form-select" id="f-category" name="category"><option value="">{% translate "Any category" %}</option>{% for c in categories %}<option value="{{ c.pk }}"{% if request.GET.category == c.pk|stringformat:"s" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
-      </div>
-      <div class="mf-field ven-filter__type">
-        <label class="visually-hidden" for="f-account">{% translate "Paid from" %}</label>
-        <select class="form-select" id="f-account" name="account"><option value="">{% translate "Any account" %}</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if request.GET.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
-      </div>
-      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
-      {% if filtered %}<a class="btn btn-soft-primary" href="{{ request.path }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
-    </div>
-  </form>
+  {% translate "Filter the expense report" as filter_label %}{% translate "Spent from" as from_label %}{% translate "Spent to" as to_label %}{% include "finance/_report_filterbar.html" with start=report.start end=report.end label=filter_label from_label=from_label to_label=to_label %}
 
   {% include "finance/_expense_report_body.html" %}
   {% include "includes/pagination.html" %}

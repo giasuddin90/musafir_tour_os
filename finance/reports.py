@@ -202,6 +202,68 @@ class PeriodFigures:
 
 
 @dataclass
+class ServiceLine:
+    """One service on the P&L page: what it sold, what it cost and what it earned."""
+
+    key: str
+    label: str
+    sales: Decimal
+    costs: Decimal
+    previous_gross: Decimal
+
+    @property
+    def gross(self) -> Decimal:
+        """Sales − vendor costs."""
+        return self.sales - self.costs
+
+    @property
+    def margin(self) -> Decimal | None:
+        """Gross profit as a percentage of sales; None without sales."""
+        return _share(self.gross, self.sales)
+
+    @property
+    def change(self) -> Decimal:
+        """Gross profit minus the comparison period's: a difference, as for the net result."""
+        return self.gross - self.previous_gross
+
+
+@dataclass
+class ExpenseLine:
+    """One expense category on the P&L page, with its share of all expenses."""
+
+    category: ExpenseCategory
+    amount: Decimal
+    share: Decimal | None
+    previous: Decimal
+    change: Decimal | None
+
+
+@dataclass
+class SummaryLine:
+    """One step of the short statement: sales, less costs, gross, less expenses, net.
+
+    `less` lines are taken away; `result` lines (gross, net) can go below zero, so their change is
+    the difference in taka rather than a percentage."""
+
+    key: str
+    label: str
+    current: Decimal
+    previous: Decimal
+    less: bool = False
+    result: bool = False
+
+    @property
+    def change(self) -> Decimal | None:
+        """Percentage change for a sales or cost line; None for results or with no base."""
+        return None if self.result else _change(self.current, self.previous)
+
+    @property
+    def difference(self) -> Decimal:
+        """Current minus previous (signed)."""
+        return self.current - self.previous
+
+
+@dataclass
 class ProfitAndLoss:
     """FR-057 result."""
 
@@ -220,6 +282,66 @@ class ProfitAndLoss:
         """Net profit minus the comparison period's (signed): a difference, not a percentage,
         because a percentage of a loss or of zero misleads."""
         return self.current.net_profit - self.comparison.net_profit
+
+    @property
+    def sales_change(self) -> Decimal | None:
+        """Sales against the comparison period, in percent."""
+        return _change(self.current.total_sales, self.comparison.total_sales)
+
+    @property
+    def expenses_change(self) -> Decimal | None:
+        """Expenses against the comparison period, in percent."""
+        return _change(self.current.total_expenses, self.comparison.total_expenses)
+
+    @property
+    def service_lines(self) -> list[ServiceLine]:
+        """Sales, vendor costs and gross profit side by side, one line per service."""
+        c, p = self.current, self.comparison
+        return [
+            ServiceLine(
+                st,
+                str(label),
+                c.sales.get(st, ZERO),
+                c.vendor_costs.get(st, ZERO),
+                p.sales.get(st, ZERO) - p.vendor_costs.get(st, ZERO),
+            )
+            for st, label in self.service_rows
+        ]
+
+    @property
+    def expense_lines(self) -> list[ExpenseLine]:
+        """Each expense category with its share of the period's expenses and its change."""
+        c, p = self.current, self.comparison
+        lines = []
+        for cat in self.category_rows:
+            amount = c.expenses.get(cat.pk, ZERO)
+            previous = p.expenses.get(cat.pk, ZERO)
+            share = _share(amount, c.total_expenses)
+            lines.append(ExpenseLine(cat, amount, share, previous, _change(amount, previous)))
+        return lines
+
+    @property
+    def summary_lines(self) -> list[SummaryLine]:
+        """The statement in five steps, for the page's short statement."""
+        c, p = self.current, self.comparison
+        net = _("Net loss") if self.is_loss else _("Net profit")
+        return [
+            SummaryLine("sales", str(_("Sales")), c.total_sales, p.total_sales),
+            SummaryLine(
+                "vendor_costs",
+                str(_("Vendor costs")),
+                c.total_vendor_costs,
+                p.total_vendor_costs,
+                less=True,
+            ),
+            SummaryLine(
+                "gross", str(_("Gross profit")), c.gross_profit, p.gross_profit, result=True
+            ),
+            SummaryLine(
+                "expenses", str(_("Expenses")), c.total_expenses, p.total_expenses, less=True
+            ),
+            SummaryLine("net", str(net), c.net_profit, p.net_profit, result=True),
+        ]
 
 
 def _period(start: dt.date, end: dt.date) -> PeriodFigures:

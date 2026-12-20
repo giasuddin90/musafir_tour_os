@@ -1,61 +1,135 @@
 {% extends "base.html" %}
 {% load i18n static money %}
 {% block title %}{% translate "Profit & loss" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
+{# Figure cards and filter card as on the expense report (vendors.css, invoice.css); finance.css keeps the report tables. The printed statement (print/profit_loss.html) keeps the classic single table. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}"><link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
 {% block page_title %}{% translate "Profit & loss" %}{% endblock %}
 {% block page_meta %}<span class="mono">{{ pl.current.start|date:"j M Y" }} – {{ pl.current.end|date:"j M Y" }}</span>{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&amp;format=csv"><i class="bi bi-download" aria-hidden="true"></i> {% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:profit-loss-print' %}?{{ request.GET.urlencode }}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>{% endblock %}
 {% block content %}
 {% with c=pl.current p=pl.comparison %}
+{% url 'finance:profit-loss-rows' as rows_url %}
 <div class="mf-stack">
-  <div class="mf-toolbar">{% include "includes/period_form.html" %}</div>
+  {% translate "Filter the profit & loss" as filter_label %}{% include "finance/_report_filterbar.html" with label=filter_label %}
 
   {% if c.cost_missing %}
   <div class="mf-warning-box" role="alert">
     <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
     {% blocktranslate count n=c.cost_missing %}Profit is overstated until {{ n }} vendor cost is entered.{% plural %}Profit is overstated until {{ n }} vendor costs are entered.{% endblocktranslate %}
-    <a class="fin-alert-link" href="{% url 'finance:profit-loss-rows' %}?figure=cost_missing&amp;{{ rows_query }}">{% translate "Show the lines" %}</a>
+    <a class="fin-alert-link" href="{{ rows_url }}?figure=cost_missing&amp;{{ rows_query }}">{% translate "Show the lines" %}</a>
   </div>
   {% endif %}
 
-  <section class="mf-summary fin-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item mf-summary__item--wide fin-net{% if pl.is_loss %} fin-net--loss{% endif %}">
-      <span class="mf-stat__label">{% if pl.is_loss %}{% translate "Net loss" %}{% else %}{% translate "Net profit" %}{% endif %}</span>
-      <span class="mf-stat__value mf-summary__value fin-net__value">{{ c.net_profit|cut:"-"|bdt }}</span>
-      <span class="mf-summary__note">
-        {% if pl.net_change > 0 %}{% blocktranslate with d=pl.net_change|bdt %}{{ d }} better than the comparison{% endblocktranslate %}{% elif pl.net_change < 0 %}{% blocktranslate with d=pl.net_change|cut:"-"|bdt %}{{ d }} worse than the comparison{% endblocktranslate %}{% else %}{% translate "Same as the comparison" %}{% endif %}{% if c.net_margin is not None %}<span class="fin-net__margin">{% blocktranslate with m=c.net_margin %}Net margin {{ m }}%{% endblocktranslate %}</span>{% endif %}
+  <section class="ven-kpis ven-kpis--four" aria-label="{% translate 'Results at a glance' %}">
+    <div class="ven-kpi {% if pl.is_loss %}ven-kpi--danger{% else %}ven-kpi--accent{% endif %}" data-kpi="net">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi {% if pl.is_loss %}bi-graph-down-arrow{% else %}bi-graph-up-arrow{% endif %}"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% if pl.is_loss %}{% translate "Net loss" %}{% else %}{% translate "Net profit" %}{% endif %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ c.net_profit|cut:"-"|bdt }}</span>
+        <span class="ven-kpi__note">{% if c.net_margin is not None %}{% blocktranslate with m=c.net_margin %}Margin {{ m }}%{% endblocktranslate %} {% endif %}{% include "finance/_difference_chip.html" with value=pl.net_change %}</span>
       </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Sales" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ c.total_sales|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate with v=p.total_sales|bdt %}Comparison {{ v }}{% endblocktranslate %}</span>
+    <div class="ven-kpi ven-kpi--info" data-kpi="sales">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Sales" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ c.total_sales|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate with v=p.total_sales|bdt %}Previous {{ v }}{% endblocktranslate %} {% include "includes/change_chip.html" with value=pl.sales_change rise_good=True %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Vendor costs" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ c.total_vendor_costs|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate with v=p.total_vendor_costs|bdt %}Comparison {{ v }}{% endblocktranslate %}</span>
+    <div class="ven-kpi ven-kpi--neutral" data-kpi="gross">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-briefcase"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Gross profit" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ c.gross_profit|bdt }}</span>
+        <span class="ven-kpi__note">{% if c.gross_margin is not None %}{% blocktranslate with m=c.gross_margin v=c.total_vendor_costs|bdt %}Margin {{ m }}% after {{ v }} vendor costs{% endblocktranslate %}{% else %}{% translate "No sales in this period" %}{% endif %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Gross profit" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ c.gross_profit|bdt }}</span>
-      <span class="mf-summary__note">{% if c.gross_margin is not None %}{% blocktranslate with m=c.gross_margin %}Margin {{ m }}%{% endblocktranslate %}{% else %}{% translate "No sales in this period" %}{% endif %}</span>
-    </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Expenses" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ c.total_expenses|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate with v=p.total_expenses|bdt %}Comparison {{ v }}{% endblocktranslate %}</span>
+    <div class="ven-kpi ven-kpi--neutral" data-kpi="expenses">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Expenses" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ c.total_expenses|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate with v=p.total_expenses|bdt %}Previous {{ v }}{% endblocktranslate %} {% include "includes/change_chip.html" with value=pl.expenses_change %}</span>
+      </span>
     </div>
   </section>
 
-  <div class="fin-chart-grid">
-    {% translate "Sales by service" as pie_title %}{% translate "Share of sales in the period, by service. Point at a slice for its amount." as pie_caption %}{% translate "No sales in this period. Pick another period." as no_pie %}
-    {% include "finance/_chart_card.html" with title=pie_title heading_id="pl-pie-h" data=sales_chart rows=sales_rows data_id="pl-sales-data" caption=pie_caption empty=no_pie %}
+  <div class="fin-pl-grid">
+    <section class="card mf-card" aria-labelledby="pl-sum-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="pl-sum-h">{% translate "Statement" %}</h2></div>
+      <div class="table-responsive">
+        <table class="table mf-table fin-sum mb-0">
+          <caption class="visually-hidden">{% blocktranslate with s=c.start|date:"j M Y" e=c.end|date:"j M Y" %}Profit and loss, {{ s }} to {{ e }}{% endblocktranslate %}</caption>
+          <thead><tr><th scope="col">{% translate "Line" %}</th><th scope="col" class="num">{% translate "This period" %}</th><th scope="col" class="num fin-sum__prev">{% translate "Previous" %}<span class="fin-statement__dates">{{ p.start|date:"j M y" }} – {{ p.end|date:"j M y" }}</span></th><th scope="col" class="num fin-sum__change">{% translate "Change" %}</th></tr></thead>
+          <tbody>
+          {% for line in pl.summary_lines %}
+            <tr class="fin-sum__row{% if line.less %} fin-sum__row--less{% endif %}{% if line.result %} fin-sum__row--result{% endif %}{% if forloop.last %} fin-sum__row--net{% endif %}">
+              <th scope="row">{% if line.less %}<span class="visually-hidden">{% translate "Less" %} </span>{% endif %}{{ line.label }}</th>
+              <td class="num">{% if line.result %}{% include "includes/money.html" with amount=line.current %}{% else %}{{ line.current|bdt }}{% endif %}</td>
+              <td class="num fin-sum__prev">{{ line.previous|bdt }}</td>
+              <td class="num fin-sum__change">{% if line.result %}{% include "finance/_difference_chip.html" with value=line.difference %}{% elif line.key == "sales" %}{% include "includes/change_chip.html" with value=line.change rise_good=True %}{% else %}{% include "includes/change_chip.html" with value=line.change %}{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="card-footer fin-note fin-sum__note">{% blocktranslate with v=c.vat_note|bdt %}VAT collected in this period: {{ v }}. Shown as a note; it is not income.{% endblocktranslate %}</p>
+    </section>
     {% translate "Net profit, last 12 months" as months_title %}{% translate "Net profit per month up to the end of the period, the last month in orange; a loss goes below the line. Point at a column for its amount." as months_caption %}
     {% include "finance/_chart_card.html" with title=months_title heading_id="pl-months-h" data=net_chart rows=net_rows data_id="pl-months-data" caption=months_caption %}
   </div>
 
-  {% include "finance/_pl_body.html" %}
+  <div class="fin-pl-grid fin-pl-grid--wide">
+    <section class="card mf-card" aria-labelledby="pl-svc-h">
+      <div class="card-header mf-card__head"><h2 class="mf-card__title" id="pl-svc-h">{% translate "Profit by service" %}</h2></div>
+      {% if pl.service_lines %}
+      <p class="mf-hint fin-card-hint">{% translate "Select an amount to see the invoices and costs behind it." %}</p>
+      <div class="table-responsive">
+        <table class="table mf-table fin-svc mb-0">
+          <thead><tr><th scope="col">{% translate "Service" %}</th><th scope="col" class="num">{% translate "Sales" %}</th><th scope="col" class="num">{% translate "Vendor costs" %}</th><th scope="col" class="num">{% translate "Gross profit" %}</th><th scope="col" class="num fin-svc__margin">{% translate "Margin" %}</th><th scope="col" class="num fin-svc__prev">{% translate "Previous" %}</th></tr></thead>
+          <tbody>
+          {% for line in pl.service_lines %}
+            <tr>
+              <th scope="row" class="fin-svc__name">{{ line.label }}</th>
+              <td class="num" data-label="{% translate 'Sales' %}"><a class="fin-amount-link" href="{{ rows_url }}?figure=sales&amp;key={{ line.key }}&amp;{{ rows_query }}" aria-label="{% blocktranslate with s=line.label %}Sales, {{ s }}{% endblocktranslate %}">{{ line.sales|bdt }}</a></td>
+              <td class="num" data-label="{% translate 'Vendor costs' %}"><a class="fin-amount-link" href="{{ rows_url }}?figure=vendor_costs&amp;key={{ line.key }}&amp;{{ rows_query }}" aria-label="{% blocktranslate with s=line.label %}Vendor costs, {{ s }}{% endblocktranslate %}">{{ line.costs|bdt }}</a></td>
+              <td class="num fin-svc__gross" data-label="{% translate 'Gross profit' %}">{% include "includes/money.html" with amount=line.gross %}</td>
+              <td class="num fin-svc__margin" data-label="{% translate 'Margin' %}">{% if line.margin is not None %}{{ line.margin }}%{% else %}—{% endif %}</td>
+              <td class="num fin-svc__prev" data-label="{% translate 'Previous' %}">{{ line.previous_gross|bdt }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          <tfoot><tr><th scope="row">{% translate "Total" %}</th><td class="num" data-label="{% translate 'Sales' %}">{{ c.total_sales|bdt }}</td><td class="num" data-label="{% translate 'Vendor costs' %}">{{ c.total_vendor_costs|bdt }}</td><td class="num fin-svc__gross" data-label="{% translate 'Gross profit' %}">{% include "includes/money.html" with amount=c.gross_profit %}</td><td class="num fin-svc__margin" data-label="{% translate 'Margin' %}">{% if c.gross_margin is not None %}{{ c.gross_margin }}%{% else %}—{% endif %}</td><td class="num fin-svc__prev" data-label="{% translate 'Previous' %}">{{ p.gross_profit|bdt }}</td></tr></tfoot>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body">{% translate "No sales in this period. Pick another period." as no_sales %}{% include "includes/empty_state.html" with icon="briefcase" text=no_sales %}</div>
+      {% endif %}
+    </section>
+    {% translate "Sales by service" as pie_title %}{% translate "Share of sales in the period, by service. Point at a slice for its amount." as pie_caption %}{% translate "No sales in this period. Pick another period." as no_pie %}
+    {% include "finance/_chart_card.html" with title=pie_title heading_id="pl-pie-h" data=sales_chart rows=sales_rows data_id="pl-sales-data" caption=pie_caption empty=no_pie %}
+  </div>
+
+  <section class="card mf-card" aria-labelledby="pl-exp-h">
+    <div class="card-header mf-card__head"><h2 class="mf-card__title" id="pl-exp-h">{% translate "Expenses by category" %}</h2></div>
+    {% if pl.expense_lines %}
+    <p class="mf-hint fin-card-hint">{% translate "Select a category to see its expenses." %}</p>
+    <div class="table-responsive">
+      <table class="table mf-table fin-cats align-middle mb-0">
+        <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num fin-cats__share">{% translate "Share" %}</th><th scope="col" class="num fin-cats__prev">{% translate "Previous" %}</th><th scope="col" class="num">{% translate "Change" %}</th></tr></thead>
+        <tbody>
+        {% for line in pl.expense_lines %}
+          <tr class="fin-cats__row"><th scope="row" class="fin-cats__name"><a class="stretched-link" href="{{ rows_url }}?figure=expenses&amp;key={{ line.category.pk }}&amp;{{ rows_query }}">{{ line.category.name }}</a></th><td class="num mono">{{ line.amount|bdt }}</td><td class="num mono fin-cats__share">{% if line.share is not None %}{{ line.share }}%{% else %}—{% endif %}</td><td class="num mono fin-cats__prev">{{ line.previous|bdt }}</td><td class="num">{% include "includes/change_chip.html" with value=line.change %}</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr><th scope="row">{% translate "Total" %}</th><td class="num mono">{{ c.total_expenses|bdt }}</td><td class="num mono fin-cats__share">{% if c.total_expenses %}100%{% else %}—{% endif %}</td><td class="num mono fin-cats__prev">{{ p.total_expenses|bdt }}</td><td class="num">{% include "includes/change_chip.html" with value=pl.expenses_change %}</td></tr></tfoot>
+      </table>
+    </div>
+    {% else %}
+    <div class="card-body">{% translate "No expenses in this period." as no_exp %}{% include "includes/empty_state.html" with icon="wallet2" text=no_exp %}</div>
+    {% endif %}
+  </section>
 </div>
 {% endwith %}
 {% endblock %}
