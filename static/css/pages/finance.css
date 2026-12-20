@@ -363,8 +363,13 @@
   color: var(--mf-ink-2);
 }
 
-.fin-sum.mf-table > :not(caption) > .fin-sum__row--less > th {
-  padding-left: var(--mf-space-6);
+/* Every cell on one middle line, so the net row's larger amount doesn't push its neighbours up. */
+.fin-sum > tbody > tr > * {
+  vertical-align: middle;
+}
+
+/* Deductions say "Less …" in words and carry a minus; the label stays flush with the others. */
+.fin-sum__row--less > th {
   color: var(--mf-ink-2);
 }
 
@@ -391,8 +396,10 @@
   font-size: var(--mf-text-md);
 }
 
+/* The note sits at the card's foot when the card is stretched to the chart beside it. */
 .fin-sum__note {
   max-width: none;
+  margin-top: auto;
   border-top: 1px solid var(--mf-border);
 }
 
@@ -808,11 +815,33 @@
 }
 
 /* Taller than the shared default, so the pie keeps its size with the legend under it. */
+/* Cards side by side share one height (the grid stretches them); a chart grows to fill its card,
+   so the two cards end on one line without a blank band. Below the minimum it keeps its size:
+   the pie with its legend underneath needs the taller one. */
+.fin-chart-grid > .card > .card-body,
+.fin-pl-grid > .card > .card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.fin-chart-grid .mf-chart__wrap:not([hidden]),
+.fin-pl-grid .mf-chart__wrap:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.fin-chart-grid .mf-chart__wrap .mf-chart__canvas,
+.fin-pl-grid .mf-chart__wrap .mf-chart__canvas {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 16rem;
+}
+
 .fin-chart-grid .mf-chart__wrap--pie .mf-chart__canvas,
-.fin-chart-grid .mf-chart__wrap--columns .mf-chart__canvas,
-.fin-pl-grid .mf-chart__wrap--pie .mf-chart__canvas,
-.fin-pl-grid .mf-chart__wrap--columns .mf-chart__canvas {
-  height: 22rem;
+.fin-pl-grid .mf-chart__wrap--pie .mf-chart__canvas {
+  min-height: 22rem;
 }
 
 @media (min-width: 992px) {

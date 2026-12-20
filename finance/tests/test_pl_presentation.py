@@ -69,6 +69,7 @@ def test_service_expense_and_summary_lines() -> None:
     sales, costs, gross, expenses, net = pl.summary_lines
     assert sales.change == D("100.0") and not sales.result and sales.less is False
     assert costs.less and expenses.less and costs.change == D("77.8")
+    assert (costs.label, expenses.label) == ("Less vendor costs", "Less expenses")
     assert gross.result and gross.change is None and gross.difference == D("150")
     assert net.current == D("150") and net.difference == D("100")
     assert pl.sales_change == D("100.0") and pl.expenses_change is None
@@ -143,6 +144,7 @@ def test_pl_page_marks_the_preset_and_links_lines_with_the_period(
     assert response.context["sales_chart"]["labels"] == []
     months = response.context["net_chart"]
     assert months["labels"][-1] == "Nov 2026" and months["values"][-1] == "-6000.00"
+    assert months["marked"] == [False] * 11 + [True]  # this month is the period
     assert 'id="pl-months-data"' in html
     # One filter card, the short statement, and the per-service and per-category tables.
     assert 'class="card mf-card ven-filterbar"' in html and 'class="table mf-table fin-sum' in html

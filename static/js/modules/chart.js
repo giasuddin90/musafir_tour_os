@@ -1,7 +1,7 @@
 // Charts (CRM reports, vendor dues, expense report), drawn with the vendored Chart.js from the
 // `json_script` data the server wrote (includes/chart.html): stacked horizontal bars
 // (crm.reports.chart_data), a pie of shares, counts or taka (core.charts.pie_data) or upright
-// columns per period, latest in orange (core.charts.column_data). The canvas has no text to read, so
+// columns per period, the marked ones in orange (core.charts.column_data). The canvas has no text to read, so
 // the figures stay as text: a list kept for screen readers only once the chart shows
 // (`.mf-chart__list`), or the tables beside it. Colours and fonts come from the --mf-* tokens.
 import "../../vendor/chartjs-4.6.3/chart.umd.min.js";
@@ -196,10 +196,8 @@ function shortTaka(value) {
 }
 
 function drawColumns(root, canvas, data, look) {
-  const last = data.labels.length - 1;
-  const colours = data.labels.map((_, i) =>
-    token(i === last ? "--mf-accent" : "--mf-chart-ocean"),
-  );
+  // Marked columns (the months of the report's period) are orange, the rest ocean.
+  const colours = data.marked.map((marked) => token(marked ? "--mf-accent" : "--mf-chart-ocean"));
   root.classList.add("mf-chart__wrap--columns");
   return new window.Chart(canvas, {
     type: "bar",

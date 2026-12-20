@@ -75,6 +75,8 @@ def test_reports_print_and_csv(client, accountant, cats, bank):
     # Pie by category and the 12-month columns, drawn by the chart module from json_script.
     assert screen.context["category_chart"]["labels"] == ["Office rent"]
     assert len(screen.context["months_chart"]["labels"]) == 12
+    year = client.get("/accounts/expense-report/", {"start": "2026-01-01", "end": "2026-12-31"})
+    assert year.context["months_chart"]["marked"] == [True] * 12
     assert b'id="exp-cat-data"' in screen.content and b'id="exp-months-data"' in screen.content
     printed = client.get("/accounts/expense-report/print/")
     assert printed.status_code == 200 and b'data-module="chart"' not in printed.content

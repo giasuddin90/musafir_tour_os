@@ -36,6 +36,9 @@ def test_column_data_keeps_order_and_zero_months():
     assert data["values"] == ["0.00", "1500.50"]
     assert data["texts"] == ["৳0.00", "৳1,500.50"]
     assert column_data([("A", 3)])["values"] == [3] and column_data([("A", 3)])["texts"] == ["3"]
+    # Without marks the latest column stands out; marks pick the columns of the chosen period.
+    assert data["marked"] == [False, True]
+    assert column_data([("A", 1), ("B", 2)], marked=[True, True])["marked"] == [True, True]
 
 
 def test_chart_rows_write_each_figure_with_its_share():

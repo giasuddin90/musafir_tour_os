@@ -329,7 +329,7 @@ class ProfitAndLoss:
             SummaryLine("sales", str(_("Sales")), c.total_sales, p.total_sales),
             SummaryLine(
                 "vendor_costs",
-                str(_("Vendor costs")),
+                str(_("Less vendor costs")),
                 c.total_vendor_costs,
                 p.total_vendor_costs,
                 less=True,
@@ -338,7 +338,7 @@ class ProfitAndLoss:
                 "gross", str(_("Gross profit")), c.gross_profit, p.gross_profit, result=True
             ),
             SummaryLine(
-                "expenses", str(_("Expenses")), c.total_expenses, p.total_expenses, less=True
+                "expenses", str(_("Less expenses")), c.total_expenses, p.total_expenses, less=True
             ),
             SummaryLine("net", str(net), c.net_profit, p.net_profit, result=True),
         ]

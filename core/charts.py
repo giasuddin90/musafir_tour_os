@@ -55,11 +55,14 @@ def pie_data(items: list[tuple[str, Any]], money: bool = False) -> dict[str, Any
     }
 
 
-def column_data(items: list[tuple[str, Any]], money: bool = False) -> dict[str, Any]:
+def column_data(
+    items: list[tuple[str, Any]], money: bool = False, marked: list[bool] | None = None
+) -> dict[str, Any]:
     """(label, figure) pairs as upright columns for the chart script, in the given order.
 
-    Meant for a run of periods (months), so empty ones stay in as gaps. The last column is the
-    latest period and is drawn in the accent colour. Amounts with `money` go as decimal strings.
+    Meant for a run of periods (months), so empty ones stay in as gaps. `marked` columns are drawn
+    in the accent colour (a report marks the months of the period it shows); by default only the
+    last, the latest period. Amounts with `money` go as decimal strings.
     """
     if money:
         values: list[Any] = [str(to_money(n)) for _label, n in items]
@@ -67,11 +70,14 @@ def column_data(items: list[tuple[str, Any]], money: bool = False) -> dict[str, 
     else:
         values = [n for _label, n in items]
         texts = [str(n) for n in values]
+    if marked is None:
+        marked = [i == len(items) - 1 for i in range(len(items))]
     return {
         "kind": "columns",
         "labels": [label for label, _n in items],
         "values": values,
         "texts": texts,
+        "marked": marked,
     }
 
 

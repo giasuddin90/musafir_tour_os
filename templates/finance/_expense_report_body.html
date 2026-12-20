@@ -3,7 +3,7 @@
 <div class="fin-chart-grid">
   {% translate "Where the money went" as pie_title %}{% translate "Share of spending in the period, by category. Point at a slice for its amount." as pie_caption %}{% translate "No expenses in this period. Pick another period or clear the filters." as no_pie %}
   {% include "finance/_chart_card.html" with title=pie_title heading_id="exp-pie-h" data=category_chart rows=category_rows data_id="exp-cat-data" caption=pie_caption empty=no_pie %}
-  {% translate "Last 12 months" as months_title %}{% translate "Spending per month up to the end of the period, the last month in orange. Point at a column for its amount." as months_caption %}
+  {% translate "Last 12 months" as months_title %}{% translate "Spending per month; the months of the chosen period are orange. Point at a column for its amount." as months_caption %}
   {% include "finance/_chart_card.html" with title=months_title heading_id="exp-months-h" data=months_chart rows=months_rows data_id="exp-months-data" caption=months_caption %}
 </div>
 {% endif %}

@@ -65,7 +65,7 @@
           <tbody>
           {% for line in pl.summary_lines %}
             <tr class="fin-sum__row{% if line.less %} fin-sum__row--less{% endif %}{% if line.result %} fin-sum__row--result{% endif %}{% if forloop.last %} fin-sum__row--net{% endif %}">
-              <th scope="row">{% if line.less %}<span class="visually-hidden">{% translate "Less" %} </span>{% endif %}{{ line.label }}</th>
+              <th scope="row">{{ line.label }}</th>
               <td class="num">{% if line.result %}{% include "includes/money.html" with amount=line.current %}{% else %}{{ line.current|bdt }}{% endif %}</td>
               <td class="num fin-sum__prev">{{ line.previous|bdt }}</td>
               <td class="num fin-sum__change">{% if line.result %}{% include "finance/_difference_chip.html" with value=line.difference %}{% elif line.key == "sales" %}{% include "includes/change_chip.html" with value=line.change rise_good=True %}{% else %}{% include "includes/change_chip.html" with value=line.change %}{% endif %}</td>
@@ -76,7 +76,7 @@
       </div>
       <p class="card-footer fin-note fin-sum__note">{% blocktranslate with v=c.vat_note|bdt %}VAT collected in this period: {{ v }}. Shown as a note; it is not income.{% endblocktranslate %}</p>
     </section>
-    {% translate "Net profit, last 12 months" as months_title %}{% translate "Net profit per month up to the end of the period, the last month in orange; a loss goes below the line. Point at a column for its amount." as months_caption %}
+    {% translate "Net profit, last 12 months" as months_title %}{% translate "Net profit per month; the months of the chosen period are orange. A loss goes below the line. Point at a column for its amount." as months_caption %}
     {% include "finance/_chart_card.html" with title=months_title heading_id="pl-months-h" data=net_chart rows=net_rows data_id="pl-months-data" caption=months_caption %}
   </div>
 
@@ -87,7 +87,7 @@
       <p class="mf-hint fin-card-hint">{% translate "Select an amount to see the invoices and costs behind it." %}</p>
       <div class="table-responsive">
         <table class="table mf-table fin-svc mb-0">
-          <thead><tr><th scope="col">{% translate "Service" %}</th><th scope="col" class="num">{% translate "Sales" %}</th><th scope="col" class="num">{% translate "Vendor costs" %}</th><th scope="col" class="num">{% translate "Gross profit" %}</th><th scope="col" class="num fin-svc__margin">{% translate "Margin" %}</th><th scope="col" class="num fin-svc__prev">{% translate "Previous" %}</th></tr></thead>
+          <thead><tr><th scope="col">{% translate "Service" %}</th><th scope="col" class="num">{% translate "Sales" %}</th><th scope="col" class="num">{% translate "Vendor costs" %}</th><th scope="col" class="num">{% translate "Gross profit" %}</th><th scope="col" class="num fin-svc__margin">{% translate "Margin" %}</th><th scope="col" class="num fin-svc__prev">{% translate "Previous" %}<span class="fin-statement__dates">{{ p.start|date:"j M y" }} – {{ p.end|date:"j M y" }}</span></th></tr></thead>
           <tbody>
           {% for line in pl.service_lines %}
             <tr>
@@ -117,7 +117,7 @@
     <p class="mf-hint fin-card-hint">{% translate "Select a category to see its expenses." %}</p>
     <div class="table-responsive">
       <table class="table mf-table fin-cats align-middle mb-0">
-        <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num fin-cats__share">{% translate "Share" %}</th><th scope="col" class="num fin-cats__prev">{% translate "Previous" %}</th><th scope="col" class="num">{% translate "Change" %}</th></tr></thead>
+        <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col" class="num fin-cats__share">{% translate "Share" %}</th><th scope="col" class="num fin-cats__prev">{% translate "Previous" %}<span class="fin-statement__dates">{{ p.start|date:"j M y" }} – {{ p.end|date:"j M y" }}</span></th><th scope="col" class="num">{% translate "Change" %}</th></tr></thead>
         <tbody>
         {% for line in pl.expense_lines %}
           <tr class="fin-cats__row"><th scope="row" class="fin-cats__name"><a class="stretched-link" href="{{ rows_url }}?figure=expenses&amp;key={{ line.category.pk }}&amp;{{ rows_query }}">{{ line.category.name }}</a></th><td class="num mono">{{ line.amount|bdt }}</td><td class="num mono fin-cats__share">{% if line.share is not None %}{{ line.share }}%{% else %}—{% endif %}</td><td class="num mono fin-cats__prev">{{ line.previous|bdt }}</td><td class="num">{% include "includes/change_chip.html" with value=line.change %}</td></tr>

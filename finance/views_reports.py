@@ -16,7 +16,7 @@ from django.views import View
 from audit.constants import AuditAction
 from audit.services import record
 from core.charts import chart_rows, column_data, pie_data
-from core.dates import month_bounds, period_presets
+from core.dates import add_months, month_bounds, period_presets
 from core.exceptions import DomainError
 from core.money import ZERO
 from core.mixins import ModulePermissionRequiredMixin
@@ -38,6 +38,18 @@ def csv_response(report: Any, filename: str, user: Any) -> StreamingHttpResponse
     response = StreamingHttpResponse(reports.to_csv(report), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+def month_columns(
+    months: list[tuple[dt.date, Any]], start: dt.date, end: dt.date
+) -> dict[str, Any]:
+    """Monthly taka figures as columns, the months that overlap the report's period marked, so
+    the chart points at the figures the tables beside it add up."""
+    return column_data(
+        [(date_format(m, "M Y"), t) for m, t in months],
+        money=True,
+        marked=[m <= end and add_months(m, 1) > start for m, _t in months],
+    )
 
 
 def chart_context(**charts: dict[str, Any]) -> dict[str, Any]:
@@ -92,9 +104,7 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
                 category=pie_data(
                     [(str(r.category), r.total) for r in report.categories], money=True
                 ),
-                months=column_data(
-                    [(date_format(m, "M Y"), t) for m, t in report.months], money=True
-                ),
+                months=month_columns(report.months, start, end),
             )
         )
         return render(
@@ -143,10 +153,7 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
                     ],
                     money=True,
                 ),
-                net=column_data(
-                    [(date_format(m, "M Y"), t) for m, t in reports.monthly_net_profit(end)],
-                    money=True,
-                ),
+                net=month_columns(reports.monthly_net_profit(end), start, end),
             )
         )
         # The drill-down links share the period; built once, not per row.
