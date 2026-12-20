@@ -51,22 +51,37 @@ def scoped_line(request: HttpRequest, pk: Any, line_id: int) -> InvoiceLine:
 
 
 class InvoiceListView(ModulePermissionRequiredMixin, ListView):
-    """Invoices with filters and search by number, customer, PNR or ticket number."""
+    """Invoices with figure cards, a filter bar and search by number, customer, PNR or ticket."""
 
     permission_required = "sales.view_invoice"
     template_name = "sales/invoice_list.html"
     paginate_by = PAGE_SIZE
+    # Status filter values beyond the stored statuses; old links send ?outstanding=1 / ?overdue=1.
+    MONEY_STATUSES = ("outstanding", "overdue")
+
+    def _status(self) -> str:
+        """The status filter in use: a money status, an invoice status or ""."""
+        g = self.request.GET
+        status = g.get("status", "")
+        if status in self.MONEY_STATUSES or status in InvoiceStatus.values:
+            return status
+        if g.get("overdue"):
+            return "overdue"
+        if g.get("outstanding"):
+            return "outstanding"
+        return ""
 
     def get_queryset(self) -> Any:
         """Scoped, annotated, filtered."""
         g = self.request.GET
         qs = self._base()
-        if g.get("outstanding"):
+        status = self._status()
+        if status == "outstanding":
             qs = qs.filter(state=InvoiceState.CONFIRMED, balance_due__gt=0)
-        if g.get("status"):
-            qs = qs.filter(status=g["status"])
-        if g.get("overdue"):
+        elif status == "overdue":
             qs = qs.filter(is_overdue=True)
+        elif status:
+            qs = qs.filter(status=status)
         if g.get("service"):
             qs = qs.filter(lines__service_type=g["service"]).distinct()
         if g.get("owner"):
@@ -96,7 +111,7 @@ class InvoiceListView(ModulePermissionRequiredMixin, ListView):
         )
 
     def _active_filters(self) -> list[tuple[str, str]]:
-        """(label, link without that filter) for each filter in use, shown as removable chips."""
+        """(label, link without that filter) for each filter in use."""
         return [(label, self._without(key)) for label, key in self._filter_labels()]
 
     def _without(self, key: str) -> str:
@@ -112,18 +127,18 @@ class InvoiceListView(ModulePermissionRequiredMixin, ListView):
         labels: list[tuple[str, str]] = []
         if g.get("q"):
             labels.append((f"“{g['q'].strip()}”", "q"))
-        if g.get("outstanding"):
-            labels.append((_("Outstanding"), "outstanding"))
-        if g.get("overdue"):
-            labels.append((_("Overdue"), "overdue"))
-        if g.get("status"):
-            labels.append(
-                (str(dict(InvoiceStatus.choices).get(g["status"], g["status"])), "status")
-            )
+        status = self._status()
+        if status:
+            names = {"outstanding": _("Outstanding"), "overdue": _("Overdue")}
+            names.update({k: str(v) for k, v in InvoiceStatus.choices})
+            key = "status" if g.get("status") == status else status
+            labels.append((str(names[status]), key))
         if g.get("service"):
             labels.append(
                 (str(dict(ServiceType.choices).get(g["service"], g["service"])), "service")
             )
+        if g.get("owner"):
+            labels.append((_("One sales person"), "owner"))
         if g.get("date_from"):
             labels.append((_("From %(d)s") % {"d": g["date_from"]}, "date_from"))
         if g.get("date_to"):
@@ -133,26 +148,55 @@ class InvoiceListView(ModulePermissionRequiredMixin, ListView):
         return labels
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Filter choices, active filters and the summary strip."""
+        """Filter choices, figure cards and one row per invoice with its services."""
         ctx = super().get_context_data(**kwargs)
         today = timezone.localdate()
-        active = self._active_filters()
+        month_start = today.replace(day=1)
+        g = self.request.GET
+        page = list(ctx["page_obj"].object_list)
+        services_by_invoice = line_services([inv.pk for inv in page])
         ctx.update(
             {
-                "statuses": InvoiceStatus.choices,
+                "statuses": [(v, label) for v, label in InvoiceStatus.choices],
                 "services": ServiceType.choices,
+                "status": self._status(),
                 "today": today,
-                "month_start": today.replace(day=1),
+                "month_start": month_start,
+                "month_on": g.get("date_from") == month_start.isoformat()
+                and g.get("date_to") == today.isoformat(),
                 "summary": invoice_summary(self._base(), today),
-                "active_filters": active,
-                "more_filters": sum(
-                    1
-                    for _label, key in self._filter_labels()
-                    if key in ("service", "date_from", "date_to", "cost_missing")
-                ),
+                "active_filters": self._active_filters(),
+                "rows": [
+                    {"invoice": inv, **services_by_invoice.get(inv.pk, EMPTY_SERVICES)}
+                    for inv in page
+                ],
             }
         )
         return ctx
+
+
+EMPTY_SERVICES: dict[str, Any] = {"service_type": "", "service_label": "", "service_count": 0}
+
+
+def line_services(invoice_ids: list[Any]) -> dict[Any, dict[str, Any]]:
+    """For each invoice: its first line's service type and label, and how many lines it has.
+
+    One query for the whole page, so the list's query count does not grow with its rows.
+    """
+    labels = dict(ServiceType.choices)
+    found: dict[Any, dict[str, Any]] = {}
+    rows = InvoiceLine.objects.filter(invoice_id__in=invoice_ids).order_by("invoice_id", "pk")
+    for invoice_id, service_type in rows.values_list("invoice_id", "service_type"):
+        entry = found.setdefault(
+            invoice_id,
+            {
+                "service_type": service_type,
+                "service_label": labels.get(service_type, service_type),
+                "service_count": 0,
+            },
+        )
+        entry["service_count"] += 1
+    return found
 
 
 class InvoiceFormView(ModulePermissionRequiredMixin, View):

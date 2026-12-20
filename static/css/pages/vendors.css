@@ -313,6 +313,16 @@
   --ven-kpi-ink: var(--mf-danger);
 }
 
+/* Four money cards (invoice list): two by two on a phone and tablet, no card spans a row, and
+   the amounts are a step smaller so they fit half a phone screen. */
+.ven-kpis--four .ven-kpi:nth-child(3) {
+  grid-column: auto;
+}
+
+.ven-kpis--four .ven-kpi__value--money {
+  font-size: var(--mf-text-md);
+}
+
 /* A plain white card (inactive count): its icon tile needs a muted fill to show. */
 .ven-kpi--neutral {
   --ven-kpi-ink: var(--mf-ink-2);
@@ -1176,6 +1186,10 @@ a.ven-entry__main {
     grid-column: auto;
   }
 
+  .ven-kpis--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .ven-kpi {
     padding: var(--mf-space-5);
   }
@@ -1245,6 +1259,19 @@ a.ven-entry__main {
     font-size: var(--mf-text-2xl);
   }
 
+  /* Four across; their amounts stay a step down and the icons wait for 1400px. */
+  .ven-kpis--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ven-kpis--four .ven-kpi .ven-kpi__icon {
+    display: none;
+  }
+
+  .ven-kpis--four .ven-kpi__value--money {
+    font-size: var(--mf-text-xl);
+  }
+
   /* One filter row on a desktop: search takes the room left by the selects. */
   .ven-panel__filters {
     flex-wrap: nowrap;
@@ -1270,5 +1297,11 @@ a.ven-entry__main {
 
   .ven-dues-layout__side {
     order: 0;
+  }
+}
+
+@media (min-width: 1400px) {
+  .ven-kpis--four .ven-kpi .ven-kpi__icon {
+    display: inline-flex;
   }
 }

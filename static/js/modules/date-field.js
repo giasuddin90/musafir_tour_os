@@ -170,7 +170,8 @@ export function init(input) {
   const describedBy = input.getAttribute("aria-describedby") || "";
   if (describedBy) text.setAttribute("aria-describedby", describedBy);
   input.classList.forEach((name) => name !== "form-control" && text.classList.add(name));
-  ["aria-invalid", "title"].forEach((attr) => {
+  // A placeholder on the original input (a date filter: "Issued from") replaces dd/mm/yyyy.
+  ["aria-invalid", "title", "placeholder"].forEach((attr) => {
     if (input.hasAttribute(attr)) text.setAttribute(attr, input.getAttribute(attr));
   });
   text.required = input.required;

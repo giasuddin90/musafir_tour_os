@@ -1413,3 +1413,86 @@
   color: var(--mf-ink-2);
   font-size: var(--mf-text-base);
 }
+
+/* ---------- Invoice list ----------
+   Figure cards, filter bar and directory rows come from vendors.css; this adds the invoice
+   columns. On a phone a row is a card: number and menu, customer and status, due date and
+   balance. Issued and total come back as columns where there is room for them. */
+.ven-panel__filters.inv-filters {
+  flex-wrap: wrap;
+}
+
+.inv-filter__date {
+  flex: 1 1 9rem;
+  margin: 0;
+}
+
+.inv-filter__check {
+  display: flex;
+  align-items: center;
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+  margin: 0;
+}
+
+.mf-card .mf-table.ven-directory.inv-directory > tbody > tr {
+  grid-template-areas:
+    "date act"
+    "entry status"
+    "sub amount";
+}
+
+.inv-dir__customer {
+  color: var(--mf-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.inv-dir__late {
+  display: block;
+  color: var(--mf-danger);
+  font-size: var(--mf-text-xs);
+  font-weight: 600;
+}
+
+.inv-c-due .ven-date {
+  vertical-align: baseline;
+}
+
+.inv-dir__of {
+  display: block;
+  color: var(--mf-ink-2);
+  font-size: var(--mf-text-xs);
+  font-weight: 400;
+}
+
+/* The issue date gets its own column only on a wide screen; the list is already newest first. */
+@media (max-width: 1399.98px) {
+  .mf-card .mf-table.inv-directory .inv-c-issued {
+    display: none;
+  }
+}
+
+/* Between phone cards and a wide screen the phone number gives its room to the money columns. */
+@media (min-width: 576px) and (max-width: 1199.98px) {
+  .inv-dir__phone {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .inv-dir__late {
+    display: inline;
+    margin-left: var(--mf-space-2);
+  }
+}
+
+@media (min-width: 1200px) {
+  .inv-filters .mf-filter__search {
+    flex: 1 1 18rem;
+  }
+
+  .inv-filter__date {
+    flex: 0 1 9.5rem;
+  }
+}
