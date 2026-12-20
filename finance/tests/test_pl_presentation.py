@@ -97,6 +97,13 @@ def test_pl_page_marks_the_preset_and_links_lines_with_the_period(
     assert 'aria-current="page">This month' in html
     assert f"figure=expenses&amp;key={cats['Office rent'].pk}&amp;start=2026-11-01" in html
     assert "Net profit" in html or "Net loss" in html
+    # Charts: sales by service (none yet) and net profit per month, the rent a loss in November.
+    assert response.context["sales_chart"]["labels"] == []
+    months = response.context["net_chart"]
+    assert months["labels"][-1] == "Nov 2026" and months["values"][-1] == "-6000.00"
+    assert 'id="pl-months-data"' in html
+    printed = client.get("/accounts/profit-loss/print/")
+    assert b'data-module="chart"' not in printed.content
 
 
 @pytest.mark.django_db

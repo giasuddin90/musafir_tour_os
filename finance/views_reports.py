@@ -9,13 +9,16 @@ from urllib.parse import urlencode
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.dateparse import parse_date
 from django.views import View
 
 from audit.constants import AuditAction
 from audit.services import record
+from core.charts import chart_rows, column_data, pie_data
 from core.dates import month_bounds, period_presets
 from core.exceptions import DomainError
+from core.money import ZERO
 from core.mixins import ModulePermissionRequiredMixin
 from finance import reports
 from finance.models import ExpenseCategory, MoneyAccount
@@ -35,6 +38,15 @@ def csv_response(report: Any, filename: str, user: Any) -> StreamingHttpResponse
     response = StreamingHttpResponse(reports.to_csv(report), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+def chart_context(**charts: dict[str, Any]) -> dict[str, Any]:
+    """Each chart's data as `<name>_chart` and its text rows as `<name>_rows`."""
+    context: dict[str, Any] = {}
+    for name, data in charts.items():
+        context[f"{name}_chart"] = data
+        context[f"{name}_rows"] = chart_rows(data)
+    return context
 
 
 class ExpenseReportView(ModulePermissionRequiredMixin, View):
@@ -72,6 +84,19 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
             else "finance/expense_report.html"
         )
         months_max = max([m[1] for m in report.months] + [1])
+        # Chart data only for the screen page: the print view keeps the tables and bars as text.
+        charts = (
+            {}
+            if self.print_mode
+            else chart_context(
+                category=pie_data(
+                    [(str(r.category), r.total) for r in report.categories], money=True
+                ),
+                months=column_data(
+                    [(date_format(m, "M Y"), t) for m, t in report.months], money=True
+                ),
+            )
+        )
         return render(
             request,
             template,
@@ -83,6 +108,7 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
                 "months_max": months_max,
                 "presets": period_presets(timezone.localdate()),
                 "filtered": any(g.get(k) for k in ("start", "end", "category", "account", "owner")),
+                **charts,
             },
         )
 
@@ -105,6 +131,24 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
         template = (
             "finance/print/profit_loss.html" if self.print_mode else "finance/profit_loss.html"
         )
+        charts = (
+            {}
+            if self.print_mode
+            else chart_context(
+                sales=pie_data(
+                    # Refunds can leave a service below zero; a pie has no negative slice.
+                    [
+                        (str(label), max(pl.current.sales.get(st, ZERO), ZERO))
+                        for st, label in pl.service_rows
+                    ],
+                    money=True,
+                ),
+                net=column_data(
+                    [(date_format(m, "M Y"), t) for m, t in reports.monthly_net_profit(end)],
+                    money=True,
+                ),
+            )
+        )
         # The drill-down links share the period; built once, not per row.
         rows_query = {"start": start.isoformat(), "end": end.isoformat()}
         return render(
@@ -116,6 +160,7 @@ class ProfitLossView(ModulePermissionRequiredMixin, View):
                 "end": end,
                 "presets": period_presets(timezone.localdate()),
                 "rows_query": urlencode(rows_query),
+                **charts,
             },
         )
 

@@ -70,8 +70,14 @@ def test_reports_print_and_csv(client, accountant, cats, bank):
         {"category": cats["Office rent"], "amount": "6000", "paid_from": bank}, None, accountant
     )
     client.force_login(accountant)
-    assert client.get("/accounts/expense-report/").status_code == 200
-    assert client.get("/accounts/expense-report/print/").status_code == 200
+    screen = client.get("/accounts/expense-report/")
+    assert screen.status_code == 200
+    # Pie by category and the 12-month columns, drawn by the chart module from json_script.
+    assert screen.context["category_chart"]["labels"] == ["Office rent"]
+    assert len(screen.context["months_chart"]["labels"]) == 12
+    assert b'id="exp-cat-data"' in screen.content and b'id="exp-months-data"' in screen.content
+    printed = client.get("/accounts/expense-report/print/")
+    assert printed.status_code == 200 and b'data-module="chart"' not in printed.content
     csv_response = client.get("/accounts/expense-report/?format=csv")
     body = b"".join(csv_response.streaming_content).decode("utf-8")
     assert body.startswith("﻿") and "Office rent" in body and "Period" in body.splitlines()[1]

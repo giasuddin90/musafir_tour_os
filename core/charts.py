@@ -53,3 +53,33 @@ def pie_data(items: list[tuple[str, Any]], money: bool = False) -> dict[str, Any
         "total": str(to_money(total)) if money else total,
         "rest": rest,
     }
+
+
+def column_data(items: list[tuple[str, Any]], money: bool = False) -> dict[str, Any]:
+    """(label, figure) pairs as upright columns for the chart script, in the given order.
+
+    Meant for a run of periods (months), so empty ones stay in as gaps. The last column is the
+    latest period and is drawn in the accent colour. Amounts with `money` go as decimal strings.
+    """
+    if money:
+        values: list[Any] = [str(to_money(n)) for _label, n in items]
+        texts = [format_bdt(n) for _label, n in items]
+    else:
+        values = [n for _label, n in items]
+        texts = [str(n) for n in values]
+    return {
+        "kind": "columns",
+        "labels": [label for label, _n in items],
+        "values": values,
+        "texts": texts,
+    }
+
+
+def chart_rows(data: dict[str, Any]) -> list[tuple[str, str]]:
+    """A chart's figures as (label, text) rows, for the list kept beside it for screen readers
+    and pages without JavaScript; pie rows add their share."""
+    shares = data.get("shares")
+    return [
+        (label, f"{text} ({shares[i]}%)" if shares else text)
+        for i, (label, text) in enumerate(zip(data["labels"], data["texts"], strict=True))
+    ]

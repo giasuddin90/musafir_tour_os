@@ -2,7 +2,7 @@
 
 from decimal import Decimal as D
 
-from core.charts import pie_data, rate
+from core.charts import chart_rows, column_data, pie_data, rate
 
 
 def test_rate_rounds_to_one_decimal_and_needs_a_base():
@@ -26,3 +26,19 @@ def test_money_pie_writes_amounts_as_text_and_taka():
     assert data["values"] == ["150000.00", "50000.50"]
     assert data["texts"] == ["৳1,50,000.00", "৳50,000.50"]
     assert data["shares"] == ["75.0", "25.0"] and data["total"] == "200000.50"
+
+
+def test_column_data_keeps_order_and_zero_months():
+    data = column_data([("Oct 2026", D("0")), ("Nov 2026", D("1500.5"))], money=True)
+
+    assert data["kind"] == "columns"
+    assert data["labels"] == ["Oct 2026", "Nov 2026"]
+    assert data["values"] == ["0.00", "1500.50"]
+    assert data["texts"] == ["৳0.00", "৳1,500.50"]
+    assert column_data([("A", 3)])["values"] == [3] and column_data([("A", 3)])["texts"] == ["3"]
+
+
+def test_chart_rows_write_each_figure_with_its_share():
+    pie = pie_data([("Air", D("300")), ("Hotel", D("100"))], money=True)
+    assert chart_rows(pie) == [("Air", "৳300.00 (75.0%)"), ("Hotel", "৳100.00 (25.0%)")]
+    assert chart_rows(column_data([("Nov 2026", 4)])) == [("Nov 2026", "4")]

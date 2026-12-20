@@ -1,5 +1,13 @@
-{% load i18n money %}{# Expense report: by category, last 12 months, the expenses. Screen and print share it. #}
-<div class="fin-report-grid">
+{% load i18n money %}{# Expense report: by category, last 12 months, the expenses. Screen and print share it. On screen two charts lead (a pie by category, columns by month, drawn by the chart module); print keeps the month bars beside the table, as text. #}
+{% if not print_mode %}
+<div class="fin-chart-grid">
+  {% translate "Where the money went" as pie_title %}{% translate "Share of spending in the period, by category. Point at a slice for its amount." as pie_caption %}{% translate "No expenses in this period. Pick another period or clear the filters." as no_pie %}
+  {% include "finance/_chart_card.html" with title=pie_title heading_id="exp-pie-h" data=category_chart rows=category_rows data_id="exp-cat-data" caption=pie_caption empty=no_pie %}
+  {% translate "Last 12 months" as months_title %}{% translate "Spending per month up to the end of the period, the last month in orange. Point at a column for its amount." as months_caption %}
+  {% include "finance/_chart_card.html" with title=months_title heading_id="exp-months-h" data=months_chart rows=months_rows data_id="exp-months-data" caption=months_caption %}
+</div>
+{% endif %}
+<div class="fin-report-grid{% if not print_mode %} fin-report-grid--single{% endif %}">
   <section class="fin-report-grid__main" aria-labelledby="exp-cat-h">
     <h2 class="h6 mb-2" id="exp-cat-h">{% translate "By category" %}</h2>
     <div class="table-responsive mf-table-wrap">
@@ -19,7 +27,7 @@
     </div>
   </section>
 
-  <section class="fin-report-grid__side" aria-labelledby="exp-months-h">
+  {% if print_mode %}<section class="fin-report-grid__side" aria-labelledby="exp-months-h">
     <h2 class="h6 mb-2" id="exp-months-h">{% translate "Last 12 months" %}</h2>
     <ol class="fin-months mf-table-wrap">
       {% for m, t in report.months %}
@@ -30,7 +38,7 @@
       </li>
       {% endfor %}
     </ol>
-  </section>
+  </section>{% endif %}
 </div>
 
 <section aria-labelledby="exp-rows-h">

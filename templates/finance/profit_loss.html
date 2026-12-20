@@ -48,6 +48,13 @@
     </div>
   </section>
 
+  <div class="fin-chart-grid">
+    {% translate "Sales by service" as pie_title %}{% translate "Share of sales in the period, by service. Point at a slice for its amount." as pie_caption %}{% translate "No sales in this period. Pick another period." as no_pie %}
+    {% include "finance/_chart_card.html" with title=pie_title heading_id="pl-pie-h" data=sales_chart rows=sales_rows data_id="pl-sales-data" caption=pie_caption empty=no_pie %}
+    {% translate "Net profit, last 12 months" as months_title %}{% translate "Net profit per month up to the end of the period, the last month in orange; a loss goes below the line. Point at a column for its amount." as months_caption %}
+    {% include "finance/_chart_card.html" with title=months_title heading_id="pl-months-h" data=net_chart rows=net_rows data_id="pl-months-data" caption=months_caption %}
+  </div>
+
   {% include "finance/_pl_body.html" %}
 </div>
 {% endwith %}

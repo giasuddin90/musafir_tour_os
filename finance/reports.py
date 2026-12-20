@@ -246,6 +246,16 @@ def company_net_profit(start: dt.date, end: dt.date) -> Decimal:
     return _period(start, end).net_profit
 
 
+def monthly_net_profit(end: dt.date) -> list[tuple[dt.date, Decimal]]:
+    """Net profit of each of the 12 calendar months up to `end`'s month, oldest first.
+
+    Each month is worked out exactly as the P&L works out a period, so the chart and the
+    statement never disagree; that costs one P&L pass per month, a fixed number of queries."""
+    first = add_months(end.replace(day=1), -11)
+    months = [add_months(first, i) for i in range(12)]
+    return [(m, company_net_profit(m, add_months(m, 1) - dt.timedelta(days=1))) for m in months]
+
+
 def profit_and_loss(start: dt.date, end: dt.date, user: Any) -> ProfitAndLoss:
     """Sales and vendor costs by service type, gross profit, expenses by category, net profit (R23)."""
     if not user.has_perm("finance.view_profit_loss"):

@@ -599,13 +599,35 @@
   margin: 0;
 }
 
+/* Expense report charts: pie by category and columns by month, side by side from lg. */
+.fin-chart-grid {
+  display: grid;
+  gap: var(--mf-space-5);
+}
+
+.fin-chart-grid > * {
+  min-width: 0;
+}
+
+/* Taller than the shared default, so the pie keeps its size with the legend under it. */
+.fin-chart-grid .mf-chart__wrap--pie .mf-chart__canvas,
+.fin-chart-grid .mf-chart__wrap--columns .mf-chart__canvas {
+  height: 22rem;
+}
+
+@media (min-width: 992px) {
+  .fin-chart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 1200px) {
   .fin-report-grid--single {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.fin-pie-list__row {
+.fin-chart-list__row {
   display: flex;
   justify-content: space-between;
   gap: var(--mf-space-3);
@@ -613,7 +635,7 @@
   padding: var(--mf-space-1) 0;
 }
 
-.fin-pie-list__row .mono {
+.fin-chart-list__row .mono {
   flex-shrink: 0;
   font-size: var(--mf-text-sm);
 }

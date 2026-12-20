@@ -2093,6 +2093,10 @@ textarea.form-control {
   height: 24rem;
 }
 
+.mf-chart__wrap--columns .mf-chart__canvas {
+  height: 16rem;
+}
+
 .mf-chart__caption {
   margin-bottom: var(--mf-space-2);
 }

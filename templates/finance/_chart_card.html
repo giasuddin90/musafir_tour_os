@@ -1,0 +1,14 @@
+{% load i18n %}{# A report chart in a card (expense report, profit & loss): `title`, `heading_id`, `data` and `data_id` for includes/chart.html, `caption`, and `rows` (core.charts.chart_rows), the same figures as text, kept for screen readers and pages without JavaScript once the chart shows. `empty` is shown when there is nothing to draw. #}
+<section class="card mf-card" aria-labelledby="{{ heading_id }}">
+  <div class="card-header mf-card__head"><h2 class="mf-card__title" id="{{ heading_id }}">{{ title }}</h2></div>
+  <div class="card-body">
+    {% if data.labels %}
+    {% include "includes/chart.html" %}
+    <ul class="list-unstyled mb-0 fin-chart-list mf-chart__list">{% for label, text in rows %}
+      <li class="fin-chart-list__row"><span class="text-truncate">{{ label }}</span><span class="mono">{{ text }}</span></li>{% endfor %}
+    </ul>
+    {% else %}
+    {% include "includes/empty_state.html" with icon="pie-chart" text=empty %}
+    {% endif %}
+  </div>
+</section>

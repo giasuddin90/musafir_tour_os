@@ -1,6 +1,7 @@
-// Charts (CRM reports, vendor dues), drawn with the vendored Chart.js from the `json_script`
-// data the server wrote (includes/chart.html): stacked horizontal bars (crm.reports.chart_data)
-// or a pie of shares, counts or taka (core.charts.pie_data). The canvas has no text to read, so
+// Charts (CRM reports, vendor dues, expense report), drawn with the vendored Chart.js from the
+// `json_script` data the server wrote (includes/chart.html): stacked horizontal bars
+// (crm.reports.chart_data), a pie of shares, counts or taka (core.charts.pie_data) or upright
+// columns per period, latest in orange (core.charts.column_data). The canvas has no text to read, so
 // the figures stay as text: a list kept for screen readers only once the chart shows
 // (`.mf-chart__list`), or the tables beside it. Colours and fonts come from the --mf-* tokens.
 import "../../vendor/chartjs-4.6.3/chart.umd.min.js";
@@ -179,6 +180,73 @@ function drawPie(root, canvas, data, look) {
   });
 }
 
+// Axis figures in the South-Asian short form (৳1.5L, ৳2Cr); the tooltip has the exact amount.
+function shortTaka(value) {
+  const steps = [
+    [1e7, "Cr"],
+    [1e5, "L"],
+    [1e3, "K"],
+  ];
+  const sign = value < 0 ? "-" : "";
+  const amount = Math.abs(value);
+  for (const [size, unit] of steps) {
+    if (amount >= size) return `${sign}৳${Number((amount / size).toFixed(1))}${unit}`;
+  }
+  return `${sign}৳${amount}`;
+}
+
+function drawColumns(root, canvas, data, look) {
+  const last = data.labels.length - 1;
+  const colours = data.labels.map((_, i) =>
+    token(i === last ? "--mf-accent" : "--mf-chart-ocean"),
+  );
+  root.classList.add("mf-chart__wrap--columns");
+  return new window.Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: data.labels,
+      datasets: [
+        {
+          data: data.values.map(Number),
+          backgroundColor: colours,
+          borderRadius: 4,
+          maxBarThickness: 36,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      scales: {
+        x: {
+          border: { display: false },
+          grid: { display: false },
+          ticks: { color: look.ink2, maxRotation: 0, font: { family: look.mono, size: look.size } },
+        },
+        y: {
+          beginAtZero: true,
+          border: { display: false },
+          grid: { color: look.line },
+          ticks: {
+            color: look.ink2,
+            maxTicksLimit: 5,
+            font: { family: look.mono, size: look.size },
+            callback: (value) => shortTaka(value),
+          },
+        },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...look.tooltip,
+          callbacks: { label: (item) => ` ${data.texts[item.dataIndex]}` },
+        },
+      },
+    },
+  });
+}
+
 export function init(root) {
   const source = document.getElementById(root.dataset.source);
   const canvas = root.querySelector("canvas");
@@ -210,6 +278,12 @@ export function init(root) {
     root.hidden = false;
     list?.classList.add("visually-hidden");
     drawPie(root, canvas, data, { gap, font, mono, size, tooltip, ink: token("--mf-ink") });
+    return;
+  }
+  if (data.kind === "columns") {
+    root.hidden = false;
+    list?.classList.add("visually-hidden");
+    drawColumns(root, canvas, data, { font, mono, size, tooltip, ink2, line });
     return;
   }
   const showRates = data.series.some((s) => s.key === "won");
