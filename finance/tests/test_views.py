@@ -134,3 +134,48 @@ def test_settings_categories(client, make_user, cats):
         ).status_code
         == 302
     )
+
+
+def test_expense_report_filter_bar(client, accountant, cats, bank):
+    """Vendor-style filter bar: presets, visible fields, Clear all only when filtered."""
+    client.force_login(accountant)
+    resp = client.get("/accounts/expense-report/")
+    body = resp.content.decode()
+    assert resp.context["filtered"] is False
+    assert "ven-filterbar" in body and "ven-kpis" in body and "Clear all" not in body
+    assert 'aria-current="page"' in body  # "This month" preset is the default period
+
+    pk = cats["Office rent"].pk
+    resp = client.get("/accounts/expense-report/", {"category": pk})
+    body = resp.content.decode()
+    assert resp.context["filtered"] is True
+    assert f'<option value="{pk}" selected>' in body
+    assert 'class="btn btn-soft-primary" href="/accounts/expense-report/"' in body
+
+
+def test_expense_detail_and_edit_in_service_page_style(client, accountant, cats, bank):
+    """Detail: facts card beside history, Edit as the one action. Edit: two-step delete."""
+    from finance.services import delete_expense, record_expense
+
+    e = record_expense(
+        {"category": cats["Office rent"], "amount": "6000", "paid_from": bank}, None, accountant
+    )
+    client.force_login(accountant)
+    body = client.get(f"/accounts/expenses/{e.pk}/").content.decode()
+    assert "ven-profile" in body and "ven-history" in body
+    assert "ven-kpi" not in body  # every detail lives in the details card
+    assert "ven-details exp-details" in body and "{#" not in body
+    assert '<span class="exp-val exp-val--danger">No receipt attached</span>' in body
+    assert "Not linked to a booking" in body
+    assert f'href="/accounts/expenses/{e.pk}/edit/"' in body
+    assert "/delete/" not in body  # delete lives on the edit page now
+
+    body = client.get(f"/accounts/expenses/{e.pk}/edit/").content.decode()
+    assert "ven-sec" in body and "ven-delete__confirm" in body
+    assert f'action="/accounts/expenses/{e.pk}/delete/"' in body
+    assert "Add another after saving" not in body
+    assert "Add another after saving" in client.get("/accounts/expenses/new/").content.decode()
+
+    delete_expense(e, accountant)
+    body = client.get(f"/accounts/expenses/{e.pk}/").content.decode()
+    assert "Restore expense" in body and f"/accounts/expenses/{e.pk}/edit/" not in body

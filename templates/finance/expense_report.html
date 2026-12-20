@@ -1,33 +1,71 @@
 {% extends "base.html" %}
 {% load i18n static money %}
 {% block title %}{% translate "Expense report" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
+{# Figure cards and filter bar as on the vendor and invoice lists (vendors.css, invoice.css); finance.css keeps the report tables. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}"><link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
 {% block page_title %}{% translate "Expense report" %}{% endblock %}
 {% block page_meta %}<span class="mono">{{ report.start|date:"j M Y" }} – {{ report.end|date:"j M Y" }}</span>{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&amp;format=csv"><i class="bi bi-download" aria-hidden="true"></i> {% translate "Download CSV" %}</a><a class="btn btn-outline-secondary" href="{% url 'finance:expense-report-print' %}?{{ request.GET.urlencode }}"><i class="bi bi-printer" aria-hidden="true"></i> {% translate "Print" %}</a>{% endblock %}
 {% block content %}
 <div class="mf-stack">
-  <div class="mf-toolbar">{% include "includes/period_form.html" with start=report.start end=report.end extra_filters="finance/_expense_filters.html" %}</div>
-
-  <section class="mf-summary fin-exp-summary" aria-label="{% translate 'Summary' %}">
-    <div class="mf-stat mf-summary__item mf-summary__item--wide fin-net">
-      <span class="mf-stat__label">{% translate "Spent" %}</span>
-      <span class="mf-stat__value mf-summary__value fin-net__value">{{ report.total|bdt }}</span>
-      <span class="mf-summary__note">{% blocktranslate with v=report.previous_total|bdt %}Previous period {{ v }}{% endblocktranslate %} {% include "includes/change_chip.html" with value=report.change %}</span>
+  <section class="ven-kpis" aria-label="{% translate 'Spending at a glance' %}">
+    <div class="ven-kpi ven-kpi--accent" data-kpi="spent">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Spent" %}</span>
+        <span class="ven-kpi__value ven-kpi__value--money">{{ report.total|bdt }}</span>
+        <span class="ven-kpi__note">{% blocktranslate with v=report.previous_total|bdt %}Previous period {{ v }}{% endblocktranslate %} {% include "includes/change_chip.html" with value=report.change %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Expenses" %}</span>
-      <span class="mf-stat__value mf-summary__value">{{ page_obj.paginator.count }}</span>
-      <span class="mf-summary__note">{% translate "Recorded in the period" %}</span>
+    <div class="ven-kpi ven-kpi--info" data-kpi="count">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Expenses" %}</span>
+        <span class="ven-kpi__value">{{ page_obj.paginator.count }}</span>
+        <span class="ven-kpi__note">{% translate "Recorded in the period" %}</span>
+      </span>
     </div>
-    <div class="mf-stat mf-summary__item">
-      <span class="mf-stat__label">{% translate "Largest category" %}</span>
-      {% with top=report.largest %}
-      <span class="mf-stat__value mf-summary__value fin-text-value" title="{{ top.category|default:'' }}">{% if top %}{{ top.category }}{% else %}—{% endif %}</span>
-      <span class="mf-summary__note">{% if top %}{% blocktranslate with v=top.total|bdt s=top.share %}{{ v }}, {{ s }}% of spending{% endblocktranslate %}{% else %}{% translate "Nothing spent yet" %}{% endif %}</span>
-      {% endwith %}
+    {% with top=report.largest %}
+    <div class="ven-kpi ven-kpi--neutral" data-kpi="largest">
+      <span class="ven-kpi__icon" aria-hidden="true"><i class="bi bi-pie-chart"></i></span>
+      <span class="ven-kpi__body">
+        <span class="ven-kpi__label">{% translate "Largest category" %}</span>
+        <span class="ven-kpi__value fin-text-value" title="{{ top.category|default:'' }}">{% if top %}{{ top.category }}{% else %}—{% endif %}</span>
+        <span class="ven-kpi__note">{% if top %}{% blocktranslate with v=top.total|bdt s=top.share %}{{ v }}, {{ s }}% of spending{% endblocktranslate %}{% else %}{% translate "Nothing spent yet" %}{% endif %}</span>
+      </span>
     </div>
+    {% endwith %}
   </section>
+
+  {# Ready-made periods are links (work without JavaScript); the fields below pick any range. #}
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Filter the expense report' %}">
+    {% if request.GET.owner %}<input type="hidden" name="owner" value="{{ request.GET.owner }}">{% endif %}
+    <nav class="mf-tabs fin-periods" aria-label="{% translate 'Period' %}">
+      <div class="mf-seg">
+        {% for p in presets %}<a class="mf-seg__item" href="{% querystring start=p.start end=p.end page=None %}"{% if p.start == report.start and p.end == report.end %} aria-current="page"{% endif %}>{{ p.label }}</a>{% endfor %}
+      </div>
+    </nav>
+    <div class="mf-filter ven-panel__filters inv-filters">
+      <div class="mf-field inv-filter__date">
+        <label class="visually-hidden" for="f-from">{% translate "Spent from" %}</label>
+        <input class="form-control" type="date" id="f-from" name="start" value="{{ report.start|date:'Y-m-d' }}" title="{% translate 'Spent from' %}">
+      </div>
+      <div class="mf-field inv-filter__date">
+        <label class="visually-hidden" for="f-to">{% translate "Spent to" %}</label>
+        <input class="form-control" type="date" id="f-to" name="end" value="{{ report.end|date:'Y-m-d' }}" title="{% translate 'Spent to' %}">
+      </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="f-category">{% translate "Category" %}</label>
+        <select class="form-select" id="f-category" name="category"><option value="">{% translate "Any category" %}</option>{% for c in categories %}<option value="{{ c.pk }}"{% if request.GET.category == c.pk|stringformat:"s" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+      </div>
+      <div class="mf-field ven-filter__type">
+        <label class="visually-hidden" for="f-account">{% translate "Paid from" %}</label>
+        <select class="form-select" id="f-account" name="account"><option value="">{% translate "Any account" %}</option>{% for a in accounts %}<option value="{{ a.pk }}"{% if request.GET.account == a.pk|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> {% translate "Filter" %}</button>
+      {% if filtered %}<a class="btn btn-soft-primary" href="{{ request.path }}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear all" %}</a>{% endif %}
+    </div>
+  </form>
 
   {% include "finance/_expense_report_body.html" %}
   {% include "includes/pagination.html" %}

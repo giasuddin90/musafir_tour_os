@@ -1,49 +1,77 @@
 {% extends "base.html" %}
-{% load i18n money static %}
-{% block title %}{% if is_new %}{% translate "New expense" %}{% else %}{{ expense.number }}{% endif %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
-{% block page_title %}{% if is_new %}{% translate "New expense" %}{% else %}{% blocktranslate with n=expense.number %}Edit {{ n }}{% endblocktranslate %}{% endif %}{% endblock %}
-{% block page_meta %}{% if is_new %}{% translate "Expense" %}{% endif %}{% endblock %}
+{% load i18n static %}
+{% block title %}{% if is_new %}{% translate "New expense" %}{% else %}{% blocktranslate with n=expense.number %}Edit {{ n }}{% endblocktranslate %}{% endif %}{% endblock %}
+{# Same form sections as the service and vendor forms (vendors.css); finance.css keeps the booking search results. #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/finance.css' %}">{% endblock %}
+{% block page_title %}{% if is_new %}{% translate "New expense" %}{% else %}{% translate "Edit expense" %}{% endif %}{% endblock %}
+{% block page_meta %}{% if is_new %}{% translate "Expenses" %}{% else %}<span class="mono">{{ expense.number }}</span>{% endif %}{% endblock %}
 {% block content %}
-<form method="post" enctype="multipart/form-data" class="mf-stack exp-form" data-module="expense"
+<form method="post" enctype="multipart/form-data" class="ven-form ven-form--narrow" data-module="expense"
       data-duplicate-url="{% url 'finance:api-expense-duplicate' %}" data-line-url="{% url 'finance:api-line-search' %}">
-  {% csrf_token %}{% include "includes/form_errors.html" %}
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_error_summary.html" %}
 
   <div class="mf-warning-box exp-form__dup" data-duplicate-result{% if not duplicates %} hidden{% endif %}>
     <p class="exp-form__dup-text" data-duplicate-text aria-live="polite">{% if duplicates %}{% translate "This looks like an expense already saved:" %} {% for d in duplicates %}<a class="mf-id" href="{% url 'finance:expense-detail' d.pk %}">{{ d.number }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
     {% include "includes/form_field.html" with field=form.confirm_duplicate %}
   </div>
 
-  <section class="card mf-card exp-form__sec" aria-labelledby="exp-h-main"><div class="card-body">
-    <h2 class="h6" id="exp-h-main">{% translate "Expense" %}</h2>
-    <div class="exp-form__grid">
-      {% include "includes/form_field.html" with field=form.spent_on %}
-      {% include "includes/form_field.html" with field=form.amount %}
-      {% include "includes/form_field.html" with field=form.category %}
-      {% include "includes/form_field.html" with field=form.paid_from %}
+  <section class="card mf-card ven-sec" aria-labelledby="sec-expense">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-expense">{% translate "Expense" %}</h2>
+      <div class="ven-grid">
+        {% include "includes/form_field.html" with field=form.spent_on %}
+        {% include "includes/form_field.html" with field=form.amount %}
+        {% include "includes/form_field.html" with field=form.category %}
+        {% include "includes/form_field.html" with field=form.paid_from %}
+      </div>
     </div>
-  </div></section>
+  </section>
 
-  <section class="card mf-card exp-form__sec" aria-labelledby="exp-h-details"><div class="card-body">
-    <h2 class="h6" id="exp-h-details">{% translate "Details" %} <span class="exp-form__optional">{% translate "optional" %}</span></h2>
-    {% include "includes/form_field.html" with field=form.payee %}
-    {% include "includes/form_field.html" with field=form.note %}
-  </div></section>
+  <section class="card mf-card ven-sec" aria-labelledby="sec-details">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-details">{% translate "Details" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      {% include "includes/form_field.html" with field=form.payee %}
+      {% include "includes/form_field.html" with field=form.note %}
+    </div>
+  </section>
 
-  <section class="card mf-card exp-form__sec" aria-labelledby="exp-h-links"><div class="card-body">
-    <h2 class="h6" id="exp-h-links">{% translate "Receipt and booking" %} <span class="exp-form__optional">{% translate "optional" %}</span></h2>
-    {% if expense.receipt %}<p class="exp-form__current"><i class="bi bi-paperclip" aria-hidden="true"></i> <a href="{% url 'finance:expense-receipt' expense.pk %}">{% translate "Current receipt" %}</a></p>{% endif %}
-    {% include "includes/form_field.html" with field=form.receipt %}
-    {{ form.invoice_line }}
-    {% if line %}<p class="exp-form__current"><i class="bi bi-link-45deg" aria-hidden="true"></i> {% translate "Linked to" %} <a href="{% url 'sales:invoice-detail' line.invoice_id %}"><span class="mf-id">{{ line.invoice }}</span></a> <span class="exp-form__muted">{{ line.description }}</span></p>{% endif %}
-    {% include "includes/form_field.html" with field=form.line_query %}
-    <ul class="exp-form__results" data-line-results aria-live="polite"></ul>
-  </div></section>
+  <section class="card mf-card ven-sec" aria-labelledby="sec-links">
+    <div class="card-body">
+      <h2 class="ven-sec__title" id="sec-links">{% translate "Receipt and booking" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+      <p class="ven-hint mb-0">{% translate "Attach a photo or PDF of the receipt. Link a booking when the cost belongs to one invoice line, so it shows on that invoice." %}</p>
+      {% if expense.receipt %}<p class="exp-form__current"><i class="bi bi-paperclip" aria-hidden="true"></i> <a href="{% url 'finance:expense-receipt' expense.pk %}">{% translate "Current receipt" %}</a></p>{% endif %}
+      {% include "includes/form_field.html" with field=form.receipt %}
+      {{ form.invoice_line }}
+      {% if line %}<p class="exp-form__current"><i class="bi bi-link-45deg" aria-hidden="true"></i> {% translate "Linked to" %} <a href="{% url 'sales:invoice-detail' line.invoice_id %}"><span class="mf-id">{{ line.invoice }}</span></a> <span class="exp-form__muted">{{ line.description }}</span></p>{% endif %}
+      {% include "includes/form_field.html" with field=form.line_query %}
+      <ul class="exp-form__results" data-line-results aria-live="polite"></ul>
+    </div>
+  </section>
 
-  <div class="mf-form-foot">
-    {% if is_new %}<div class="form-check exp-form__another"><input class="form-check-input" type="checkbox" id="exp-another" name="add_another" value="1"{% if request.POST.add_another %} checked{% endif %}><label class="form-check-label" for="exp-another">{% translate "Add another after saving" %}</label></div>{% endif %}
+  {% if is_new %}<div class="form-check exp-form__another"><input class="form-check-input" type="checkbox" id="exp-another" name="add_another" value="1"{% if request.POST.add_another %} checked{% endif %}><label class="form-check-label" for="exp-another">{% translate "Add another after saving" %}</label></div>{% endif %}
+
+  <div class="ven-actions">
     <a class="btn btn-outline-secondary" href="{% if is_new %}{% url 'finance:expense-list' %}{% else %}{% url 'finance:expense-detail' expense.pk %}{% endif %}">{% translate "Cancel" %}</a>
     <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Save expense" %}</button>
   </div>
 </form>
+
+{% if not is_new and perms.finance.delete_expense %}
+<section class="card mf-card ven-sec ven-delete ven-delete--narrow" aria-labelledby="sec-delete">
+  <div class="card-body">
+    <h2 class="ven-sec__title" id="sec-delete">{% translate "Delete expense" %}</h2>
+    <p class="ven-hint mb-0">{% translate "For an expense recorded by mistake. It leaves the totals and the profit and loss, and can be restored from the Deleted list." %}</p>
+    <details class="ven-delete__confirm">
+      <summary class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete expense" %}</summary>
+      <form class="ven-delete__ask" method="post" action="{% url 'finance:expense-delete' expense.pk %}">
+        {% csrf_token %}
+        <p>{% blocktranslate with n=expense.number %}Delete {{ n }}? It is left out of totals until it is restored. The history keeps a record of it.{% endblocktranslate %}</p>
+        <button class="btn btn-danger" type="submit">{% translate "Yes, delete it" %}</button>
+      </form>
+    </details>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

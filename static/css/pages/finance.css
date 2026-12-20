@@ -239,33 +239,33 @@
 
 /* ---------- Expense report ---------- */
 /* Phone: "Spent" full width, then two tiles. Desktop: one row, "Spent" twice as wide. */
-.fin-exp-summary .mf-summary__value {
-  font-size: var(--mf-text-lg);
-}
-
-.fin-exp-summary .fin-net__value {
-  font-size: var(--mf-text-2xl);
-}
-
-.fin-exp-summary .mf-chip {
+/* Expense report figure cards (vendors.css): the change chip beside the previous total. */
+.ven-kpi__note .mf-chip {
   margin-left: var(--mf-space-1);
 }
 
 /* A category name in a figure slot: body font, wraps rather than being cut. */
 .fin-summary .fin-text-value,
-.fin-exp-summary .fin-text-value {
+.ven-kpi .fin-text-value {
   font-family: var(--mf-font);
   letter-spacing: -0.01em;
   white-space: normal;
 }
 
-@media (min-width: 768px) {
-  .fin-exp-summary {
-    grid-template-columns: 2fr repeat(2, minmax(0, 1fr));
+/* Expense report: the ready-made periods sit above the filter fields in the same card. */
+.fin-periods {
+  margin-bottom: var(--mf-space-3);
+}
+
+/* Phone: the four periods as a 2 × 2 grid (as in includes/period_form), so none hides off the edge. */
+@media (max-width: 575.98px) {
+  .fin-periods .mf-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fin-exp-summary .mf-summary__item--wide {
-    grid-column: auto;
+  .fin-periods .mf-seg__item {
+    justify-content: center;
   }
 }
 
@@ -418,9 +418,8 @@
   }
 }
 
-/* ---------- Expense list ----------
-   Summary strip, toolbar and phone cards come from components.css (mf-summary, mf-filter,
-   mf-chips, mf-list-cards); only the card layout of this table lives here. */
+/* ---------- Expense table (expense report and its print) ----------
+   Phone cards come from components.css (mf-list-cards); only this table's card layout lives here. */
 .exp-list .mf-id {
   font-size: var(--mf-text-base);
 }
@@ -450,95 +449,81 @@
   .exp-list__from { grid-area: from; }
 }
 
-/* ---------- Expense detail ---------- */
-.exp-docno {
-  font-family: var(--mf-font-mono);
+/* ---------- Expense list directory ----------
+   Rows come from vendors.css (ven-directory), as on the payment list. On a phone a row is a card:
+   number with the menu, category and amount, date and account. */
+.mf-card .mf-table.ven-directory.exp-directory > tbody > tr {
+  grid-template-areas:
+    "date act"
+    "entry amount"
+    "sub status";
+}
+
+.exp-dir__category {
   font-weight: 600;
-  letter-spacing: -0.02em;
 }
 
-.exp-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-3);
+.exp-dir__account {
+  color: var(--mf-ink-2);
+  white-space: nowrap;
 }
 
-/* The amount is the one strong figure; the fact groups below it are quieter. */
-.exp-sheet__amount {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mf-space-1);
-  padding-bottom: var(--mf-space-4);
-  border-bottom: 1px solid var(--mf-row-line);
+/* No receipt yet: orange text so the gap is easy to spot (6.4:1 on white). */
+.exp-dir__missing {
+  color: var(--mf-orange-ink);
+  font-weight: 500;
 }
 
-.exp-sheet__figure {
-  font-family: var(--mf-font-mono);
-  font-size: var(--mf-text-3xl);
+/* ---------- Expense page: details card ----------
+   The invoice page's fact columns (vendors.css ven-facts), with values coloured by kind. Only
+   text-safe inks (4.5:1 or more on white); the label still says what each value is. */
+.exp-details dt .bi {
+  margin-right: var(--mf-space-1);
+  font-size: var(--mf-text-xs);
+}
+
+.exp-val {
   font-weight: 600;
+}
+
+.ven-facts a.exp-val:hover {
+  text-decoration: underline;
+}
+
+.exp-val--accent,
+.ven-facts a.exp-val--accent {
+  color: var(--mf-orange-ink);
+}
+
+.exp-val--info {
+  color: var(--mf-info);
+}
+
+.exp-val--success,
+.ven-facts a.exp-val--success {
+  color: var(--mf-success);
+}
+
+.exp-val--danger {
+  color: var(--mf-danger);
+}
+
+.exp-val--money {
+  font-family: var(--mf-font-mono);
+  font-size: var(--mf-text-xl);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: var(--mf-leading-tight);
-  overflow-wrap: anywhere;
 }
 
-.exp-sheet__sub {
+/* Booking line description under the invoice number (as inv-facts__sub on the invoice page). */
+.exp-details .inv-facts__sub {
   display: block;
   color: var(--mf-ink-2);
   font-size: var(--mf-text-sm);
   font-weight: 400;
 }
 
-.exp-sheet .mf-label {
-  margin-top: var(--mf-space-2);
-}
-
-.exp-sheet__note {
-  max-width: 75ch;
-}
-
-.exp-sheet__file {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mf-space-1);
-  min-height: var(--mf-control-height-sm);
-}
-
-.exp-sheet__missing {
-  color: var(--mf-ink-2);
-  font-weight: 400;
-}
-
-/* ---------- Expense form ---------- */
-.exp-form {
-  max-width: 48rem;
-  margin-inline: auto;
-}
-
-.exp-form__sec .card-body > .h6 {
-  margin-bottom: var(--mf-space-3);
-}
-
-.exp-form__sec .mf-field:last-child {
-  margin-bottom: 0;
-}
-
-.exp-form__optional {
-  color: var(--mf-ink-2);
-  font-size: var(--mf-text-xs);
-  font-weight: 400;
-}
-
-.exp-form__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--mf-space-3) var(--mf-space-4);
-}
-
-.exp-form__grid .mf-field {
-  margin-bottom: 0;
-}
-
+/* ---------- Expense form (sections from vendors.css) ---------- */
 .exp-form__dup-text {
   margin-bottom: var(--mf-space-2);
 }
@@ -611,11 +596,24 @@
   align-items: center;
   gap: var(--mf-space-2);
   min-height: var(--mf-control-height);
-  margin: 0 auto 0 0;
+  margin: 0;
 }
 
-@media (min-width: 768px) {
-  .exp-form__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (min-width: 1200px) {
+  .fin-report-grid--single {
+    grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.fin-pie-list__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mf-space-3);
+  min-width: 0;
+  padding: var(--mf-space-1) 0;
+}
+
+.fin-pie-list__row .mono {
+  flex-shrink: 0;
+  font-size: var(--mf-text-sm);
 }

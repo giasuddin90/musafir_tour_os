@@ -82,6 +82,7 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
                 "accounts": MoneyAccount.objects.all(),
                 "months_max": months_max,
                 "presets": period_presets(timezone.localdate()),
+                "filtered": any(g.get(k) for k in ("start", "end", "category", "account", "owner")),
             },
         )
 

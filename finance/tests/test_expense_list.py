@@ -1,4 +1,4 @@
-"""Expense list: summary strip, receipt filter, tabs and filter chips."""
+"""Expense list: figure cards, receipt filter, deleted view and the filter bar."""
 
 import datetime as dt
 from decimal import Decimal as D
@@ -55,7 +55,7 @@ def test_summary_is_zero_with_no_expenses(accountant):
     assert s["missing_receipt_total"] == D("0.00") and s["filtered_total"] == D("0.00")
 
 
-def test_receipt_missing_filter_and_chips(client, accountant, cats, bank):
+def test_receipt_missing_filter_and_filter_bar(client, accountant, cats, bank):
     _expense(accountant, cats, bank, "1000", receipt=True, payee="Rahim Properties")
     bare = _expense(accountant, cats, bank, "300", payee="Karim Stationery")
     client.force_login(accountant)
@@ -63,13 +63,30 @@ def test_receipt_missing_filter_and_chips(client, accountant, cats, bank):
     resp = client.get(LIST, {"receipt": "missing", "category": cats["Office rent"].pk})
     assert resp.status_code == 200
     assert [e.pk for e in resp.context["page_obj"]] == [bare.pk]
-    labels = dict(resp.context["active_filters"])
-    assert "Without receipt" in labels and "Office rent" in labels
-    assert labels["Office rent"] == "?receipt=missing"
-    assert labels["Without receipt"] == f"?category={cats['Office rent'].pk}"
-    assert resp.context["more_filters"] == 2
+    assert resp.context["filtered"] is True
     body = resp.content.decode()
-    assert "mf-chips__item" in body and "Clear all" in body
+    # Vendor-style filter bar: visible fields, one tinted Clear all, no chips.
+    assert "ven-filterbar" in body and "mf-chips" not in body
+    assert 'id="f-receipt" name="receipt" value="missing" checked' in body
+    assert f'<option value="{cats["Office rent"].pk}" selected>' in body
+    assert 'class="btn btn-soft-primary" href="/accounts/expenses/"' in body
+    # The "Without receipt" card is on, so a second click clears it.
+    assert 'data-kpi="receipt" href="/accounts/expenses/" aria-current="true"' in body
+
+
+def test_no_clear_all_without_filters_and_month_card(client, accountant, cats, bank):
+    _expense(accountant, cats, bank, "100")
+    client.force_login(accountant)
+    resp = client.get(LIST)
+    assert resp.context["filtered"] is False and resp.context["month_on"] is False
+    assert "Clear all" not in resp.content.decode()
+
+    today = timezone.localdate()
+    resp = client.get(LIST, {"start": today.replace(day=1).isoformat(), "end": today.isoformat()})
+    assert resp.context["month_on"] is True
+    assert 'data-kpi="month" href="/accounts/expenses/" aria-current="true"' in (
+        resp.content.decode()
+    )
 
 
 def test_tabs_show_counts_and_deleted_tab(client, accountant, cats, bank):
@@ -84,7 +101,9 @@ def test_tabs_show_counts_and_deleted_tab(client, accountant, cats, bank):
 
     deleted = client.get(LIST, {"deleted": "1"})
     assert [e.pk for e in deleted.context["page_obj"]] == [gone.pk]
-    assert 'aria-current="page"' in deleted.content.decode()
+    body = deleted.content.decode()
+    assert 'data-kpi="deleted" href="/accounts/expenses/" aria-current="true"' in body
+    assert '<option value="1" selected>' in body
 
 
 def test_empty_states(client, accountant, cats, bank):
@@ -108,3 +127,18 @@ def test_detail_history_lists_only_edit_changes(client, accountant, cats, bank):
     edit, create = history[0], history[-1]
     assert "Payee: Old payee → New payee" in edit["text"]
     assert create["text"] == ""
+
+
+def test_rows_in_directory_style(client, accountant, cats, bank):
+    with_receipt = _expense(accountant, cats, bank, "1000", receipt=True, payee="Rahim Properties")
+    bare = _expense(accountant, cats, bank, "300")
+    client.force_login(accountant)
+    body = client.get(LIST).content.decode()
+    assert "ven-directory--links exp-directory" in body and 'data-module="row-link"' in body
+    assert f'<tr data-href="{LIST}{bare.pk}/">' in body
+    assert "Receipt attached" in body and "No receipt" in body and "Rahim Properties" in body
+    # Row menu: open, edit, and the receipt only where one is attached.
+    assert f"{LIST}{with_receipt.pk}/receipt/" in body
+    assert f"{LIST}{bare.pk}/receipt/" not in body
+    assert f"{LIST}{bare.pk}/edit/" in body
+    assert "Showing 1–2 of 2 expenses" in body

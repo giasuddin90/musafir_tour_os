@@ -17,7 +17,6 @@ from audit.constants import AuditAction
 from audit.services import history_for
 from core.constants import PAGE_SIZE
 from core.exceptions import DomainError
-from core.filters import filter_chips
 from core.mixins import ModulePermissionRequiredMixin
 from finance import services
 from finance.forms import ExpenseForm
@@ -61,13 +60,13 @@ def expense_history(expense: Expense) -> list[dict[str, Any]]:
 
 
 class ExpenseListView(ModulePermissionRequiredMixin, ListView):
-    """Active/deleted tabs, search, filters (as removable chips) and the summary strip."""
+    """Figure cards that filter, the filter bar (as on the vendor list) and the expense rows."""
 
     permission_required = "finance.view_expense"
     template_name = "finance/expense_list.html"
     paginate_by = PAGE_SIZE
-    # Filters behind the "Filters" toggle; search and the deleted tab sit outside it.
-    PANEL_FILTERS = ("start", "end", "category", "account", "receipt")
+    # Every query parameter the filter bar sets; any of them in use shows "Clear all".
+    FILTER_KEYS = ("q", "start", "end", "category", "account", "receipt", "deleted", "owner")
 
     def get_queryset(self) -> Any:
         """Scoped and filtered."""
@@ -92,39 +91,22 @@ class ExpenseListView(ModulePermissionRequiredMixin, ListView):
             qs = qs.filter(Q(number__icontains=q) | Q(payee__icontains=q) | Q(note__icontains=q))
         return qs.order_by("-spent_on", "-created_at")
 
-    def _filter_labels(self, categories: Any, accounts: Any) -> list[tuple[str, str]]:
-        """(label, query parameter) for each filter in use, for the chips row."""
-        g = self.request.GET
-        labels: list[tuple[str, str]] = []
-        if g.get("q"):
-            labels.append((f"“{g['q'].strip()}”", "q"))
-        if g.get("start"):
-            labels.append((_("From %(d)s") % {"d": g["start"]}, "start"))
-        if g.get("end"):
-            labels.append((_("To %(d)s") % {"d": g["end"]}, "end"))
-        for key, choices in (("category", categories), ("account", accounts)):
-            if g.get(key):
-                match = next((str(c) for c in choices if str(c.pk) == g[key]), g[key])
-                labels.append((match, key))
-        if g.get("receipt") == "missing":
-            labels.append((_("Without receipt"), "receipt"))
-        return labels
-
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Summary strip, tab counts, filter choices and chips."""
+        """Figure cards, filter choices and which card is on."""
         ctx = super().get_context_data(**kwargs)
-        categories = list(ExpenseCategory.objects.all())
-        accounts = list(MoneyAccount.objects.all())
-        labels = self._filter_labels(categories, accounts)
+        g = self.request.GET
         today = timezone.localdate()
+        summary = services.expense_summary(self.request.user, self.object_list, today)
         ctx.update(
             {
-                "summary": services.expense_summary(self.request.user, self.object_list, today),
+                "summary": summary,
                 "today": today,
-                "categories": categories,
-                "accounts": accounts,
-                "active_filters": filter_chips(self.request, labels),
-                "more_filters": sum(1 for _label, key in labels if key in self.PANEL_FILTERS),
+                "categories": ExpenseCategory.objects.all(),
+                "accounts": MoneyAccount.objects.all(),
+                "filtered": any((g.get(k) or "").strip() for k in self.FILTER_KEYS),
+                # The month card is on when the list shows exactly this month so far.
+                "month_on": g.get("start") == summary["month_start"].isoformat()
+                and g.get("end") == today.isoformat(),
             }
         )
         return ctx
