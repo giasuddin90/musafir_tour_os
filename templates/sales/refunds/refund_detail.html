@@ -135,7 +135,7 @@
           <a class="btn btn-soft-primary" href="{% url 'sales:refund-payout' refund.pk %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Settle with customer" %}</a>
           {% endif %}
           {% if refund.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}
-          <a class="btn btn-outline-secondary" href="{% url 'vendors:refund-settle' refund.pk %}"><i class="bi bi-building-check" aria-hidden="true"></i> {% translate "Settle with vendor" %}</a>
+          <a class="btn btn-outline-secondary" href="{% url 'vendors:refund-settle' refund.pk %}?next={{ request.path|urlencode }}"><i class="bi bi-building-check" aria-hidden="true"></i> {% translate "Settle with vendor" %}</a>
           {% endif %}
         </div>
       </section>

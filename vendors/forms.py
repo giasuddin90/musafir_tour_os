@@ -109,12 +109,11 @@ class SettleRefundForm(BootstrapForm):
         choices=[("RECEIVED", _("Received as money")), ("ADJUSTED", _("Adjusted against balance"))],
     )
     settled_on = forms.DateField(label=_("Date"), widget=DateInput())
-    method = forms.ChoiceField(
-        label=_("Method (if received)"), choices=PaymentMethod.choices, required=False
-    )
+    method = forms.ChoiceField(label=_("Method"), choices=PaymentMethod.choices, required=False)
     account = forms.ModelChoiceField(
         label=_("Received into"),
         queryset=MoneyAccount.objects.filter(is_active=True),
         required=False,
+        empty_label=_("Choose an account"),
     )
     reference = forms.CharField(label=_("Reference"), required=False)

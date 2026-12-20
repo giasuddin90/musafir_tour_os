@@ -1,43 +1,83 @@
 {% extends "base.html" %}
-{% load i18n money static %}
+{% load i18n money static core_tags %}
 {% block title %}{% translate "Settle vendor refund" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}">{% endblock %}
+{# Section titles, method buttons and the action bar as on the customer pay-out form (invoice.css for the two columns). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Settle vendor refund" %}{% endblock %}
 {% block page_meta %}{{ refund.line.vendor }}{% endblock %}
 {% block content %}
-<form method="post" class="ven-form ven-form--narrow">
+<form method="post" class="inv-layout vs-form">
   {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
-  <dl class="ven-facts">
-    <div><dt>{% translate "Vendor" %}</dt><dd>{% if perms.sales.view_cost_price %}<a href="{% url 'vendors:detail' refund.line.vendor.pk %}">{{ refund.line.vendor }}</a>{% else %}{{ refund.line.vendor }}{% endif %}</dd></div>
-    <div><dt>{% translate "Invoice" %}</dt><dd><a class="mf-id" href="{% url 'sales:invoice-detail' refund.line.invoice_id %}">{{ refund.line.invoice }}</a></dd></div>
-    <div><dt>{% translate "Refund due" %}</dt><dd class="ven-facts__mono ven-facts__strong">{{ refund.vendor_refund_amount|bdt }}</dd></div>
-    <div class="ven-facts__full"><dt>{% translate "Service" %}</dt><dd>{{ refund.line.description }}</dd></div>
-  </dl>
+  <div class="inv-layout__main">
+    {% include "includes/form_errors.html" %}
 
-  {% include "includes/form_errors.html" %}
-  {% include "includes/form_error_summary.html" %}
+    {# Who owes the money back and how much. #}
+    <section class="card mf-card inv-sec" aria-labelledby="sec-from"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-from">{% translate "From the vendor" %}</h2>
+      <dl class="inv-bill__facts">
+        <div><dt>{% translate "Vendor" %}</dt><dd>{% if perms.sales.view_cost_price %}<a class="inv-head__customer" href="{% url 'vendors:detail' refund.line.vendor.pk %}">{{ refund.line.vendor }}</a>{% else %}{{ refund.line.vendor }}{% endif %}</dd></div>
+        <div><dt>{% translate "Refund due" %}</dt><dd class="inv-bill__owes mono">{{ refund.vendor_refund_amount|bdt }}</dd></div>
+        <div><dt>{% translate "Approved" %}</dt><dd class="mono">{{ refund.approved_at|date:"d M Y" }}</dd></div>
+      </dl>
+    </div></section>
 
-  <section class="card mf-card ven-sec" aria-labelledby="sec-how">
-    <div class="card-body">
-      <h2 class="ven-sec__title" id="sec-how">{% translate "How the vendor settled it" %}</h2>
-      <div class="ven-grid">
-        {% include "includes/form_field.html" with field=form.mode %}
+    <section class="card mf-card inv-sec" aria-labelledby="sec-how"><div class="card-body">
+      <h2 class="ven-sec__title" id="sec-how">{% translate "Settlement" %}</h2>
+      <fieldset class="mf-field{% if form.mode.errors %} mf-field--error{% endif %}">
+        <legend class="form-label">{% translate "How the vendor settled it" %} <span class="mf-required" aria-hidden="true">*</span></legend>
+        <div class="inv-methods vs-modes">
+          {% for value, label in form.mode.field.choices %}
+          <input type="radio" class="btn-check" name="mode" id="vs-mode-{{ value }}" value="{{ value }}"{% if form.mode.value == value %} checked{% endif %}>
+          <label class="inv-method" for="vs-mode-{{ value }}"><i class="bi bi-{% if value == 'RECEIVED' %}cash-coin{% else %}arrow-left-right{% endif %}" aria-hidden="true"></i> {{ label }}</label>
+          {% endfor %}
+        </div>
+        {% for e in form.mode.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+      </fieldset>
+      <div class="inv-grid">
         {% include "includes/form_field.html" with field=form.settled_on %}
       </div>
-      <p class="ven-hint mb-0">{% translate "Received as money: fill in the method and the account it came into. Adjusted against balance: leave them empty." %}</p>
-      <div class="ven-grid">
-        {% include "includes/form_field.html" with field=form.method %}
-        {% include "includes/form_field.html" with field=form.account %}
-      </div>
-      <div class="ven-grid ven-grid--narrow">
-        {% include "includes/form_field.html" with field=form.reference %}
-      </div>
-    </div>
-  </section>
+      <p class="ven-hint vs-adjusted-hint mb-0">{% translate "Adjusted against balance: the amount comes off what Musafir owes this vendor. No money moves, so nothing else is needed." %}</p>
 
-  <div class="ven-actions">
-    <a class="btn btn-outline-secondary" href="{% url 'vendors:dues' %}">{% translate "Cancel" %}</a>
+      {# Only for money received; hidden while "Adjusted against balance" is picked. #}
+      <div class="vs-received">
+        <fieldset class="mf-field{% if form.method.errors %} mf-field--error{% endif %}">
+          <legend class="form-label">{% translate "Method" %}</legend>
+          <div class="inv-methods pay-methods">
+            {% for value, label in form.method.field.choices %}
+            <input type="radio" class="btn-check" name="method" id="vs-{{ value }}" value="{{ value }}"{% if form.method.value == value %} checked{% endif %}>
+            <label class="inv-method" for="vs-{{ value }}">{{ label }}</label>
+            {% endfor %}
+          </div>
+          {% for e in form.method.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </fieldset>
+        <div class="inv-grid">
+          {% include "includes/form_field.html" with field=form.account %}
+          {% include "includes/form_field.html" with field=form.reference %}
+        </div>
+        <p class="ven-hint mb-0">{% translate "Received as money: pick the account it came into and add the transaction ID if there is one." %}</p>
+      </div>
+    </div></section>
+  </div>
+
+  <aside class="inv-layout__side">
+    <section class="card mf-card inv-sec" aria-labelledby="rf-h"><div class="card-body">
+      <h2 class="ven-sec__title" id="rf-h">{% translate "Refund" %}</h2>
+      <p class="mb-1">{% if perms.sales.view_linerefund %}<a class="mf-id" href="{% url 'sales:refund-detail' refund.pk %}">{{ refund.line.invoice.number }}</a>{% else %}<a class="mf-id" href="{% url 'sales:invoice-detail' refund.line.invoice_id %}">{{ refund.line.invoice.number }}</a>{% endif %}</p>
+      <p class="mb-0"><i class="bi bi-{{ refund.line.service_type|service_icon }} pay-method-icon" aria-hidden="true"></i> {{ refund.line.description }}</p>
+      <p class="ven-hint">{{ refund.line.invoice.customer }} · {{ refund.reason }}</p>
+      <dl class="inv-sum">
+        <div class="inv-sum__row"><dt>{% translate "Refund charge kept" %}</dt><dd>{{ refund.refund_charge|bdt }}</dd></div>
+        <div class="inv-sum__row"><dt>{% translate "Back to customer" %}</dt><dd>{{ refund.customer_refund_amount|bdt }}</dd></div>
+        <div class="inv-sum__row inv-sum__total"><dt>{% translate "Vendor returns" %}</dt><dd>{{ refund.vendor_refund_amount|bdt }}</dd></div>
+      </dl>
+    </div></section>
+  </aside>
+
+  {# The one place to save: on a phone it stays at the bottom of the screen. #}
+  <div class="ven-actions inv-actions">
+    <a class="btn btn-outline-secondary" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
     <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Settle refund" %}</button>
   </div>
 </form>

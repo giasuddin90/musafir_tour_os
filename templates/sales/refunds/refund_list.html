@@ -111,7 +111,7 @@
                   <a class="mf-menu__item" href="{{ rf_url }}#decide-h"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Reject with a reason" %}</a>
                   {% endif %}
                   {% if r.status == "APPROVED" and r.customer_settlement == "PENDING" and perms.sales.add_customerrefundpayout %}<a class="mf-menu__item" href="{% url 'sales:refund-payout' r.pk %}"><i class="bi bi-cash-coin" aria-hidden="true"></i> {% translate "Settle with customer" %}</a>{% endif %}
-                  {% if r.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}<a class="mf-menu__item" href="{% url 'vendors:refund-settle' r.pk %}"><i class="bi bi-building-check" aria-hidden="true"></i> {% translate "Settle with vendor" %}</a>{% endif %}
+                  {% if r.vendor_refund_status == "PENDING" and perms.vendors.settle_vendor_refund %}<a class="mf-menu__item" href="{% url 'vendors:refund-settle' r.pk %}?next={{ here|urlencode }}"><i class="bi bi-building-check" aria-hidden="true"></i> {% translate "Settle with vendor" %}</a>{% endif %}
                   <a class="mf-menu__item" href="{% url 'sales:invoice-detail' inv.pk %}"><i class="bi bi-receipt" aria-hidden="true"></i> {% translate "Open invoice" %}</a>
                   {% if perms.customers.view_customer %}<a class="mf-menu__item" href="{% url 'customers:detail' inv.customer_id %}"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Open customer" %}</a>{% endif %}
                 </div>

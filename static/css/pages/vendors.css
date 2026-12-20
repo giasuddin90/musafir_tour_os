@@ -1324,3 +1324,28 @@ a.ven-entry__main {
     display: inline-flex;
   }
 }
+
+/* ---------- Settle vendor refund ----------
+   Two tiles for how it was settled. The money fields only matter when it came back as money, so
+   they step aside while "Adjusted against balance" is picked (without CSS :has they all show). */
+.vs-modes {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.vs-modes .inv-method {
+  gap: var(--mf-space-2);
+  min-height: var(--mf-control-height);
+}
+
+.vs-received {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mf-space-3);
+  padding-top: var(--mf-space-3);
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.vs-form:has(#vs-mode-ADJUSTED:checked) .vs-received,
+.vs-form:not(:has(#vs-mode-ADJUSTED:checked)) .vs-adjusted-hint {
+  display: none;
+}

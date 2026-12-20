@@ -7,6 +7,7 @@ from typing import Any
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views import View
@@ -14,6 +15,7 @@ from django.views import View
 from core.constants import PAGE_SIZE, ServiceType
 from core.charts import pie_data
 from core.exceptions import DomainError
+from core.http import redirect_to_next, safe_next_url
 from core.mixins import ModulePermissionRequiredMixin
 from vendors import services
 from vendors.constants import VENDOR_TYPE_ICONS, VendorType
@@ -288,7 +290,7 @@ class VendorPaymentView(ModulePermissionRequiredMixin, View):
 
 
 class SettleRefundView(ModulePermissionRequiredMixin, View):
-    """Mark a vendor refund received or adjusted."""
+    """Mark a vendor refund received or adjusted; back to `next` (refund pages), else the dues."""
 
     permission_required = "vendors.settle_vendor_refund"
 
@@ -297,17 +299,28 @@ class SettleRefundView(ModulePermissionRequiredMixin, View):
 
         return get_object_or_404(pending_vendor_refunds(), pk=pk)
 
-    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
-        """Form."""
-        refund = self._refund(pk)
+    def _render(self, request: HttpRequest, refund: Any, form: SettleRefundForm) -> HttpResponse:
+        back = safe_next_url(request)
         return render(
             request,
             "vendors/refund_settle.html",
             {
                 "refund": refund,
-                "form": SettleRefundForm(initial={"settled_on": timezone.localdate()}),
+                "form": form,
+                "next": back,
+                "cancel_url": back or reverse("vendors:dues"),
             },
         )
+
+    def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        """Form: received as money by bank transfer, dated today."""
+        refund = self._refund(pk)
+        initial = {
+            "mode": "RECEIVED",
+            "method": "BANK_TRANSFER",
+            "settled_on": timezone.localdate(),
+        }
+        return self._render(request, refund, SettleRefundForm(initial=initial))
 
     def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Settle."""
@@ -322,8 +335,8 @@ class SettleRefundView(ModulePermissionRequiredMixin, View):
                 form.add_error(None, err.message)
             else:
                 messages.success(request, _("Vendor refund settled."))
-                return redirect("vendors:dues")
-        return render(request, "vendors/refund_settle.html", {"refund": refund, "form": form})
+                return redirect_to_next(request, "vendors:dues")
+        return self._render(request, refund, form)
 
 
 class DuesView(ModulePermissionRequiredMixin, View):
