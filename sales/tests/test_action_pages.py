@@ -84,3 +84,25 @@ def test_payment_rows_are_whole_row_links(client, seller, customer, cash):
     for url in (f"/invoices/{inv.pk}/", f"/payments/{payment.pk}/"):
         html = client.get(url).content.decode()
         assert 'class="mf-id inv-pay__no stretched-link"' in html
+
+
+def test_bill_to_picker_uses_filter_bar_and_panel(client, seller, customer):
+    client.force_login(seller)
+    html = client.get("/invoices/new/").content.decode()
+    assert "ven-filterbar" in html and "ven-panel__head" in html
+    assert "Recent customers" in html and "btn-soft-primary" not in html
+    searched = client.get("/invoices/new/", {"q": customer.name[:4]}).content.decode()
+    assert 'class="btn btn-soft-primary" href="/invoices/new/"' in searched
+    assert f"?customer={customer.pk}" in searched
+
+
+def test_cancel_page_uses_form_sections_and_action_bar(client, seller, customer, abc):
+    inv = make_invoice(customer, seller, [ticket_line(abc)])
+    line = inv.lines.get()
+    client.force_login(seller)
+    html = client.get(f"/invoices/{inv.pk}/cancel/").content.decode()
+    assert 'id="sec-reason"' in html and 'id="sec-charges"' in html
+    assert f'name="charge_{line.pk}"' in html
+    bar = html.split('class="ven-actions', 1)[1].split("</div>", 1)[0]
+    assert f'href="/invoices/{inv.pk}/"' in bar and "Keep invoice" in bar
+    assert "btn btn-danger" in bar

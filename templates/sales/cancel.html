@@ -1,42 +1,43 @@
 {% extends "base.html" %}
 {% load i18n money static %}
 {% block title %}{% translate "Cancel invoice" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Form sections and the action bar as on the vendor form (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "Cancel invoice" %}{% endblock %}
 {% block page_meta %}{{ invoice }}{% endblock %}
 {% block content %}
-<div class="mf-stack">
+<div class="ven-form">
   {% include "sales/includes/invoice_context.html" with invoice=invoice %}
   <div class="mf-warning-box" role="note">{% translate "Cancelling cannot be undone. Only invoices with nothing paid can be cancelled. Vendor costs are reversed, except any cancellation charge you enter below." %}</div>
-  <form method="post" class="mf-stack">
+  <form method="post" class="ven-form inv-cancel">
     {% csrf_token %}
-    <div class="inv-layout">
-      <div class="inv-layout__main">
-        <section class="card mf-card inv-sec" aria-labelledby="cx-h"><div class="card-body">
-          <h2 class="h6" id="cx-h">{% translate "Why it is cancelled" %}</h2>
-          {% include "includes/form_fields.html" %}
-        </div></section>
+    <section class="card mf-card ven-sec" aria-labelledby="sec-reason">
+      <div class="card-body">
+        <h2 class="ven-sec__title" id="sec-reason">{% translate "Why it is cancelled" %}</h2>
+        {% include "includes/form_fields.html" %}
       </div>
-      {% if vendor_lines %}
-      <aside class="inv-layout__side">
-        <section class="card mf-card" aria-labelledby="vch-h">
-          <div class="card-header mf-card__head"><h2 class="mf-card__title" id="vch-h">{% translate "Vendor cancellation charges" %}</h2></div>
-          <ul class="mf-rows">
-            {% for line in vendor_lines %}
-            <li class="mf-row pay-alloc">
-              <label class="mf-row__main" for="charge-{{ line.pk }}"><span class="mf-row__name">{{ line.description }}</span><span class="mf-row__sub">{{ line.vendor }}</span></label>
-              <input class="form-control pay-alloc__input" type="number" step="0.01" min="0" inputmode="decimal" id="charge-{{ line.pk }}" name="charge_{{ line.pk }}" placeholder="0.00">
-            </li>
-            {% endfor %}
-          </ul>
-          <p class="inv-hint card-body mb-0">{% translate "Any charge stays owed to the vendor." %}</p>
-        </section>
-      </aside>
-      {% endif %}
-    </div>
-    <div class="mf-form-foot">
+    </section>
+
+    {% if vendor_lines %}
+    <section class="card mf-card ven-sec" aria-labelledby="sec-charges">
+      <div class="card-body">
+        <h2 class="ven-sec__title" id="sec-charges">{% translate "Vendor cancellation charges" %} <span class="ven-optional">{% translate "optional" %}</span></h2>
+        <p class="ven-hint mb-0">{% translate "Only what a vendor still charges for cancelling. Any charge stays owed to that vendor; leave it empty if there is none." %}</p>
+        <ul class="list-unstyled mb-0 inv-charges">
+          {% for line in vendor_lines %}
+          <li class="inv-charges__row">
+            <label class="inv-charges__label" for="charge-{{ line.pk }}"><span class="inv-charges__name">{{ line.description }}</span><span class="ven-hint">{{ line.vendor }}</span></label>
+            <input class="form-control inv-charges__input" type="number" step="0.01" min="0" inputmode="decimal" id="charge-{{ line.pk }}" name="charge_{{ line.pk }}" placeholder="0.00">
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+
+    <div class="ven-actions">
       <a class="btn btn-outline-secondary" href="{% url 'sales:invoice-detail' invoice.pk %}">{% translate "Keep invoice" %}</a>
-      <button class="btn btn-danger" type="submit">{% translate "Cancel invoice" %}</button>
+      <button class="btn btn-danger" type="submit"><i class="bi bi-x-circle" aria-hidden="true"></i> {% translate "Cancel invoice" %}</button>
     </div>
   </form>
 </div>

@@ -1,23 +1,34 @@
 {% extends "base.html" %}
 {% load i18n static core_tags %}
 {% block title %}{% translate "New invoice" %}{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
+{# Filter bar and panel head as on the vendor list (vendors.css). #}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/pages/vendors.css' %}"><link rel="stylesheet" href="{% static 'css/pages/invoice.css' %}">{% endblock %}
 {% block page_title %}{% translate "New invoice" %}{% endblock %}
 {% block page_meta %}{% translate "Bill to" %}{% endblock %}
 {% block page_actions %}{% if perms.customers.add_customer %}<a class="btn btn-outline-secondary" href="{% url 'customers:new' %}"><i class="bi bi-person-plus" aria-hidden="true"></i> {% translate "Add new customer" %}</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="mf-stack inv-pick">
-  <form method="get" role="search" class="mf-filter">
-    <div class="mf-search mf-filter__search">
-      <label class="visually-hidden" for="bill-q">{% translate "Customer name, phone, email or passport" %}</label>
-      <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
-      <input class="form-control" type="search" id="bill-q" name="q" value="{{ q }}" placeholder="{% translate 'Customer name, phone, email or passport' %}" autofocus>
+  <form class="card mf-card ven-filterbar" method="get" role="search" aria-label="{% translate 'Find a customer' %}">
+    <div class="mf-filter ven-panel__filters">
+      <div class="mf-search mf-filter__search">
+        <label class="visually-hidden" for="bill-q">{% translate "Customer name, phone, email or passport" %}</label>
+        <i class="bi bi-search mf-search__icon" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="bill-q" name="q" value="{{ q }}" placeholder="{% translate 'Customer name, phone, email or passport' %}" autofocus>
+      </div>
+      <button class="btn btn-soft" type="submit"><i class="bi bi-search" aria-hidden="true"></i> {% translate "Find" %}</button>
+      {% if q %}<a class="btn btn-soft-primary" href="{% url 'sales:invoice-new' %}"><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Clear" %}</a>{% endif %}
     </div>
-    <button class="btn btn-outline-secondary" type="submit">{% translate "Find" %}</button>
   </form>
 
-  <section class="card mf-card" aria-labelledby="pick-h">
-    <div class="card-header mf-card__head"><h2 class="mf-card__title" id="pick-h">{% if q %}{% blocktranslate %}Customers matching “{{ q }}”{% endblocktranslate %}{% else %}{% translate "Recent customers" %}{% endif %}</h2></div>
+  <section class="card mf-card ven-card ven-panel" aria-labelledby="pick-h">
+    <div class="card-header mf-card__head ven-panel__head">
+      <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+      <div class="ven-panel__title">
+        <h2 class="mf-card__title" id="pick-h">{% if q %}{% blocktranslate %}Customers matching “{{ q }}”{% endblocktranslate %}{% else %}{% translate "Recent customers" %}{% endif %}</h2>
+        <p class="ven-panel__sub">{% if q %}{% translate "Pick the customer this invoice is for" %}{% else %}{% translate "Recently active first. Search to find anyone else." %}{% endif %}</p>
+      </div>
+      {% if customers %}<span class="ven-count">{% blocktranslate count n=customers|length %}{{ n }} customer{% plural %}{{ n }} customers{% endblocktranslate %}</span>{% endif %}
+    </div>
     {% if customers %}
     <ul class="mf-rows">
       {% for c in customers %}

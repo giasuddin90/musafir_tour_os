@@ -1544,3 +1544,43 @@
     flex: 0 1 9.5rem;
   }
 }
+
+/* ---------- Cancel invoice ----------
+   One column like the vendor form; the nested form is the column itself, so no second width. */
+.ven-form > .inv-cancel {
+  max-width: none;
+  margin: 0;
+}
+
+.inv-charges {
+  display: flex;
+  flex-direction: column;
+}
+
+.inv-charges__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mf-space-2) var(--mf-space-4);
+  padding: var(--mf-space-3) 0;
+  border-top: 1px solid var(--mf-row-line);
+}
+
+.inv-charges__label {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inv-charges__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.inv-charges__input {
+  flex: 0 1 10rem;
+  font-family: var(--mf-font-mono);
+  text-align: right;
+}
