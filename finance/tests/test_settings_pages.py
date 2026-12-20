@@ -2,6 +2,7 @@
 
 import pytest
 
+from core.constants import PAGE_SIZE
 from finance.models import MoneyAccount
 from finance.tests.factories import MoneyAccountFactory
 
@@ -79,7 +80,8 @@ def test_category_list_counts_expenses_but_not_deleted_ones(
     response = client.get("/settings/expense-categories/")
     assert "finance/settings/_category_rows.html" in [t.name for t in response.templates]
     rows = response.context["rows"]
-    assert [row["obj"].name for row in rows] == list(cats)  # by order, despite the GROUP BY
+    # By order, despite the GROUP BY; the list pages at PAGE_SIZE.
+    assert [row["obj"].name for row in rows] == list(cats)[:PAGE_SIZE]
     counts = {row["obj"].name: row["obj"].expense_count for row in rows}
     assert counts["Office rent"] == 2
     assert counts["Utilities"] == 0

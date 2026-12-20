@@ -43,6 +43,17 @@ def active_if(context: Any, prefix: str, css: str = "active") -> str:
     return css if request is not None and request.path.startswith(prefix) else ""
 
 
+@register.simple_tag(takes_context=True)
+def page_query(context: Any, param: str, number: Any) -> str:
+    """The current query string with `param` set to `number` (`?show=x&dues_page=2`).
+
+    Lets one page carry more than one paginated list, each with its own page parameter.
+    """
+    params = context["request"].GET.copy()
+    params[param] = number
+    return "?" + params.urlencode()
+
+
 @register.simple_tag
 def icon(name: str, label: str = "") -> str:
     """A Bootstrap icon; decorative unless a label is given."""

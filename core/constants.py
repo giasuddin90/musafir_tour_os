@@ -94,4 +94,4 @@ DOC_PREFIX: dict[str, str] = {
     DocType.SERVICE_CASE: "CASE",
 }
 
-PAGE_SIZE = 25
+PAGE_SIZE = 10

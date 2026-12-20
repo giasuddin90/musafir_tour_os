@@ -213,19 +213,30 @@ class VendorDetailView(ModulePermissionRequiredMixin, View):
         """Vendor page."""
         from sales.services import pending_vendor_refunds, vendor_invoice_count, vendor_services
 
+        from django.core.paginator import Paginator
+
         vendor = get_object_or_404(Vendor, pk=pk)
         today = timezone.localdate()
+        g = request.GET
         vendor_dues = services.dues(vendor)
+        # Dues and refunds page on their own (`dues_page`, `refunds_page`), so the ledger's
+        # `page` is untouched and neither card grows past ten rows.
+        dues_page = Paginator(vendor_dues, PAGE_SIZE).get_page(g.get("dues_page"))
+        refunds_page = Paginator(pending_vendor_refunds(vendor), PAGE_SIZE).get_page(
+            g.get("refunds_page")
+        )
         context = {
             "vendor": vendor,
             "today": today,
             "services": vendor_services([vendor.pk]).get(vendor.pk, []),
             "invoice_count": vendor_invoice_count(vendor),
             "balance": services.vendor_balance(vendor),
-            "dues": vendor_dues,
+            "dues": dues_page.object_list,
+            "dues_page": dues_page,
             "summary": services.dues_summary(vendor_dues, today),
-            "pending": pending_vendor_refunds(vendor),
-            "page_obj": services.vendor_ledger(vendor, request.GET.get("page")),
+            "pending": refunds_page.object_list,
+            "refunds_page": refunds_page,
+            "page_obj": services.vendor_ledger(vendor, g.get("page"), PAGE_SIZE),
         }
         return render(request, "vendors/vendor_detail.html", context)
 
@@ -344,7 +355,7 @@ class DuesView(ModulePermissionRequiredMixin, View):
 
     The summary cards filter the page (`?show=upcoming|overdue|soon|refunds`; `unpaid` is every
     cost, from the costs' "View all" link); a second click on the active card clears it. Both
-    lists are always on the page: the one the filter picks is shown in full and paginated, the
+    lists are always on the page: the one the filter picks is shown in full, ten a page, the
     other stays as a short preview with its own "View all" link.
     """
 
@@ -368,6 +379,13 @@ class DuesView(ModulePermissionRequiredMixin, View):
         rows = services.filter_dues(overview.rows, show if costs_open else "", today)
         per_page = PAGE_SIZE if costs_open else self.PREVIEW_SIZE
         page = Paginator(rows, per_page).get_page(request.GET.get("page") if costs_open else 1)
+        # Refunds open: paged like the costs (only one list is open, so both use `page`).
+        refunds = pending_vendor_refunds()
+        refunds_page = (
+            Paginator(refunds, PAGE_SIZE).get_page(request.GET.get("page"))
+            if refunds_open
+            else None
+        )
         owed_pie = pie_data(services.owed_by_vendor(rows), money=True)
         return render(
             request,
@@ -384,9 +402,10 @@ class DuesView(ModulePermissionRequiredMixin, View):
                 "owed_rows": list(
                     zip(owed_pie["labels"], owed_pie["texts"], owed_pie["shares"], strict=True)
                 ),
-                "pending": pending_vendor_refunds()[
-                    : None if refunds_open else self.PREVIEW_REFUNDS
-                ],
+                "pending": (
+                    refunds_page.object_list if refunds_page else refunds[: self.PREVIEW_REFUNDS]
+                ),
+                "refunds_page": refunds_page,
                 "today": today,
             },
         )

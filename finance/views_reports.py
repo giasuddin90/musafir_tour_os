@@ -16,6 +16,7 @@ from django.views import View
 from audit.constants import AuditAction
 from audit.services import record
 from core.charts import chart_rows, column_data, pie_data
+from core.constants import PAGE_SIZE
 from core.dates import add_months, month_bounds, period_presets
 from core.exceptions import DomainError
 from core.money import ZERO
@@ -87,6 +88,7 @@ class ExpenseReportView(ModulePermissionRequiredMixin, View):
             ),
             owner=g.get("owner") or None,
             page=g.get("page"),
+            per_page=50 if self.print_mode else PAGE_SIZE,
         )
         if g.get("format") == "csv":
             return csv_response(report, f"expense-report-{start}-{end}.csv", request.user)
@@ -194,7 +196,7 @@ class ProfitLossRowsView(ModulePermissionRequiredMixin, View):
         except DomainError as err:
             raise Http404 from err
         total = sum((r.amount for r in rows), 0)
-        page = Paginator(rows, 50).get_page(request.GET.get("page"))
+        page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
         figure, key = request.GET.get("figure", ""), request.GET.get("key", "")
         figure_label, key_label = reports.figure_title(figure, key)
         back_query = {"start": start.isoformat(), "end": end.isoformat()}

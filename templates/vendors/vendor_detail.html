@@ -82,28 +82,28 @@
     </a>
   </section>
 
-  {# Dues and refunds side by side from 1200px, same height; a long one is cut behind "See more". #}
+  {# Dues and refunds side by side from 1200px, ten rows a page each. #}
   <div class="ven-pair">
-    <section class="card mf-card mf-clamp" data-module="show-more" aria-labelledby="dues-h">
+    <section class="card mf-card" id="dues" aria-labelledby="dues-h">
       <div class="card-header mf-card__head">
         <h2 class="mf-card__title" id="dues-h">{% translate "Unpaid dues" %}</h2>
         {% if dues %}<span class="ven-count">{{ summary.count }} · {{ summary.unpaid_total|bdt }}</span>{% endif %}
       </div>
-      <div class="mf-clamp__body" id="dues-list">{% include "vendors/_dues_table.html" %}</div>
-      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="dues-list" aria-expanded="false" data-less-label="{% translate 'See less' %}"><span>{% translate "See more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+      {% include "vendors/_dues_table.html" %}
+      {% if dues_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=dues_page param="dues_page" anchor="dues" %}</div>{% endif %}
     </section>
 
-    <section class="card mf-card mf-clamp" data-module="show-more" aria-labelledby="refunds-h">
+    <section class="card mf-card" id="refunds" aria-labelledby="refunds-h">
       <div class="card-header mf-card__head">
         <h2 class="mf-card__title" id="refunds-h">{% translate "Refunds to come back" %}</h2>
-        {% if pending %}<span class="ven-count">{{ pending|length }} · {{ balance.pending_refunds|bdt }}</span>{% endif %}
+        {% if pending %}<span class="ven-count">{{ refunds_page.paginator.count }} · {{ balance.pending_refunds|bdt }}</span>{% endif %}
       </div>
-      <div class="mf-clamp__body" id="refunds-list">{% include "vendors/_pending.html" %}</div>
-      <div class="mf-clamp__foot" hidden><button class="btn btn-soft btn-sm w-100" type="button" aria-controls="refunds-list" aria-expanded="false" data-less-label="{% translate 'See less' %}"><span>{% translate "See more" %}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+      {% include "vendors/_pending.html" %}
+      {% if refunds_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=refunds_page param="refunds_page" anchor="refunds" %}</div>{% endif %}
     </section>
   </div>
 
-  <section class="card mf-card ven-ledger-card" aria-labelledby="ledger-h">
+  <section class="card mf-card ven-ledger-card" id="ledger" aria-labelledby="ledger-h">
     <div class="card-header mf-card__head">
       <h2 class="mf-card__title" id="ledger-h">{% translate "Ledger" %}</h2>
       {% if page_obj.paginator.count %}<span class="ven-count">{% blocktranslate with a=page_obj.start_index b=page_obj.end_index n=page_obj.paginator.count %}{{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>{% endif %}
@@ -134,7 +134,7 @@
         </tbody>
       </table>
     </div>
-    {% if page_obj.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" %}</div>{% endif %}
+    {% if page_obj.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with anchor="ledger" %}</div>{% endif %}
     {% else %}
     {% translate "No bills or payments with this vendor yet. Vendor costs appear here when an invoice that uses this vendor is confirmed." as empty_text %}
     {% include "includes/empty_state.html" with icon="journal-text" text=empty_text %}

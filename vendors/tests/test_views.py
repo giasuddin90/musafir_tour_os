@@ -290,7 +290,9 @@ def test_dues_default_view_shows_first_ten_and_links_to_all(
         make_invoice(customer, seller, [ticket_line(abc)])
     first = client.get("/vendors/dues/")
     assert len(first.context["dues"]) == 10 and "View all 11 unpaid costs" in first.content.decode()
-    assert len(client.get("/vendors/dues/?show=unpaid").context["dues"]) == 11
+    unpaid = client.get("/vendors/dues/?show=unpaid")
+    assert len(unpaid.context["dues"]) == 10 and unpaid.context["page_obj"].has_next()
+    assert len(client.get("/vendors/dues/?show=unpaid&page=2").context["dues"]) == 1
     refunds = client.get("/vendors/dues/?show=refunds")
     assert (
         len(refunds.context["dues"]) == 10
@@ -406,13 +408,17 @@ def test_list_rows_link_to_the_vendor_and_carry_a_row_menu(client, make_user, ab
     assert page.context["dues"] is None and "Inactive vendors" in html
 
 
-def test_detail_clamps_long_cards_and_pages_the_ledger_by_ten(
-    client, make_user, seller, customer, abc
-):
+def test_detail_pages_dues_and_ledger_by_ten(client, make_user, seller, customer, abc):
     client.force_login(make_user(perms=MANAGER, levels={Module.VENDORS: DataLevel.COMPANY}))
     for _ in range(11):
         make_invoice(customer, seller, [ticket_line(abc)])
     response = client.get(f"/vendors/{abc.pk}/")
     page = response.content.decode()
     assert len(response.context["page_obj"]) == 10 and response.context["page_obj"].has_next()
-    assert page.count('data-module="show-more"') == 3 and "See more" in page
+    assert len(response.context["dues"]) == 10 and response.context["dues_page"].has_next()
+    # Dues and ledger page apart: each link keeps its own parameter and lands on its card.
+    assert "?dues_page=2#dues" in page and "?page=2#ledger" in page
+    assert 'data-module="show-more"' not in page.split('id="dues-h"')[1]
+    second = client.get(f"/vendors/{abc.pk}/?dues_page=2&page=2")
+    assert len(second.context["dues"]) == 1 and len(second.context["page_obj"]) >= 1
+    assert second.context["summary"].count == 11

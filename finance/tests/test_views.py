@@ -91,6 +91,23 @@ def test_reports_print_and_csv(client, accountant, cats, bank):
     assert rows.status_code == 200 and b"6,000.00" in rows.content
 
 
+def test_report_rows_page_by_ten_on_screen(client, accountant, cats, bank):
+    from finance.services import record_expense
+
+    for _ in range(11):
+        record_expense(
+            {"category": cats["Office rent"], "amount": "100", "paid_from": bank}, None, accountant
+        )
+    client.force_login(accountant)
+    screen = client.get("/accounts/expense-report/")
+    assert len(screen.context["page_obj"]) == 10 and screen.context["page_obj"].has_next()
+    assert b"?page=2" in screen.content
+    # The print view keeps fifty a page, so one sheet holds more.
+    assert len(client.get("/accounts/expense-report/print/").context["page_obj"]) == 11
+    rows = client.get(f"/accounts/profit-loss/rows/?figure=expenses&key={cats['Office rent'].pk}")
+    assert len(rows.context["page_obj"]) == 10 and rows.context["page_obj"].has_next()
+
+
 def test_invoice_line_search_json(client, accountant, seller, customer):
     from sales.tests.factories import make_invoice, visa_line
 

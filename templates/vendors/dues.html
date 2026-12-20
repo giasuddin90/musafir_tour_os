@@ -44,7 +44,8 @@
       </div>
     </div>
     {% include "vendors/_pending.html" with show_vendor=True %}
-    {% if not refunds_open and overview.pending_count > pending|length %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=refunds">{% blocktranslate count n=overview.pending_count %}View all {{ n }} refund{% plural %}View all {{ n }} refunds{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>{% endif %}
+    {% if not refunds_open and overview.pending_count > pending|length %}<div class="card-footer ven-foot ven-foot--link"><a class="btn btn-soft btn-sm w-100" href="?show=refunds">{% blocktranslate count n=overview.pending_count %}View all {{ n }} refund{% plural %}View all {{ n }} refunds{% endblocktranslate %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+    {% elif refunds_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=refunds_page %}</div>{% endif %}
   </section>
   </div>
   </div>

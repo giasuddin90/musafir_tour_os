@@ -87,10 +87,14 @@
 }
 
 /* A clamped card keeps its "See more" button at the bottom when the card is stretched. */
-.ven-pair .mf-clamp__foot,
 .ven-profile .mf-clamp__foot {
   margin-top: auto;
   padding-top: var(--mf-space-3);
+}
+
+/* Side by side the shorter card stretches: its pagination stays at the bottom. */
+.ven-pair .card-footer {
+  margin-top: auto;
 }
 
 .ven-pair .mf-card {

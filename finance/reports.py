@@ -97,8 +97,12 @@ def expense_report(
     account: Any = None,
     owner: Any = None,
     page: Any = 1,
+    per_page: int = 50,
 ) -> ExpenseReport:
-    """Totals per category with share and change, last-12-month totals and the rows (scoped)."""
+    """Totals per category with share and change, last-12-month totals and the rows (scoped).
+
+    `per_page` rows a page: the screen shows ten, the print view keeps fifty.
+    """
     filters = {"category": category, "account": account, "owner": owner}
     cstart, cend = comparison_range(start, end)
     current = {
@@ -145,7 +149,7 @@ def expense_report(
         prev_total,
         rows,
         months,
-        Paginator(rows_qs, 50).get_page(page),
+        Paginator(rows_qs, per_page).get_page(page),
         {k: v for k, v in filters.items() if v},
     )
 
