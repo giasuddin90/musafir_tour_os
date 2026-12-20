@@ -68,7 +68,7 @@
   </section>
 
   <div class="ven-layout">
-    <section class="card mf-card ven-card ven-panel" aria-labelledby="sc-h">
+    <section class="card mf-card ven-card ven-panel" id="schedule" aria-labelledby="sc-h">
       <div class="card-header mf-card__head ven-panel__head">
         <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-calendar3"></i></span>
         <div class="ven-panel__title">
@@ -80,7 +80,7 @@
       <div class="table-responsive mf-table-wrap"><table class="table mf-table mf-list-cards ivs-schedule align-middle mb-0">
         <caption class="visually-hidden">{% translate "Instalments in order, with the principal, interest, amount and when each was settled." %}</caption>
         <thead><tr><th scope="col">{% translate "Due" %}</th><th scope="col" class="num">{% translate "Principal" %}</th><th scope="col" class="num">{% translate "Interest" %}</th><th scope="col" class="num">{% translate "Amount" %}</th><th scope="col">{% if loan.direction == "TAKEN" %}{% translate "Paid on" %}{% else %}{% translate "Received on" %}{% endif %}</th></tr></thead>
-        <tbody>{% for i in schedule %}<tr class="{% if i.is_paid %}inv-schedule-row--paid{% elif next and i.pk == next.pk %}inv-schedule-row--due{% endif %}">
+        <tbody>{% for i in schedule_page %}<tr class="{% if i.is_paid %}inv-schedule-row--paid{% elif next and i.pk == next.pk %}inv-schedule-row--due{% endif %}">
           <td class="ivs-schedule__no"><span class="mf-cell__main">#{{ i.number }}</span><span class="mf-cell__sub ivs-mono">{{ i.due_date|date:"d M Y" }}</span></td>
           <td class="num ivs-schedule__p" data-label="{% translate 'Principal' %}">{{ i.principal_part|bdt }}</td>
           <td class="num ivs-schedule__i" data-label="{% translate 'Interest' %}">{{ i.interest_part|bdt }}</td>
@@ -88,6 +88,7 @@
           <td class="ivs-schedule__state">{% if i.is_paid %}<span class="mf-cell__main ivs-paid"><i class="bi bi-check2" aria-hidden="true"></i> {{ i.paid_on|date:"d M Y" }}</span>{% if i.interest_expense %}<a class="ivs-link ivs-mono" href="{% url 'finance:expense-detail' i.interest_expense.pk %}">{{ i.interest_expense.number }}</a>{% endif %}{% elif i.due_date < today %}{% include "includes/status_badge.html" with status="OVERDUE" label=_("Overdue") %}{% elif next and i.pk == next.pk %}<span class="ivs-next-tag">{% translate "Next" %}</span>{% else %}<span class="ven-missing">{% translate "Upcoming" %}</span>{% endif %}</td>
         </tr>{% endfor %}</tbody>
       </table></div>
+      {% if schedule_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=schedule_page anchor="schedule" %}</div>{% endif %}
     </section>
 
     {% if next and perms.investments.change_loaninstalment %}

@@ -146,12 +146,19 @@ class InvestorDetailView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render."""
         investor = get_object_or_404(Investor.objects.select_related("user"), pk=pk)
+        overview = services.investor_overview(investor)
+        g = request.GET
         return render(
             request,
             "investments/investor_detail.html",
             {
                 "investor": investor,
-                "overview": services.investor_overview(investor),
+                "overview": overview,
+                # Investments and profit shares page on their own, ten rows each.
+                "investments_page": Paginator(overview.investments, PAGE_SIZE).get_page(
+                    g.get("inv_page")
+                ),
+                "shares_page": Paginator(overview.shares, PAGE_SIZE).get_page(g.get("shares_page")),
                 "history": _history(investor),
                 "form": InvestmentForm(),
                 "add_open": request.GET.get("add") == "1",
@@ -256,7 +263,9 @@ class DistributionDetailView(ModulePermissionRequiredMixin, View):
             {
                 "run": run,
                 "history": _history(run),
-                "rows": run.distributions.select_related("investor", "investment"),
+                "rows_page": Paginator(
+                    run.distributions.select_related("investor", "investment"), PAGE_SIZE
+                ).get_page(request.GET.get("page")),
                 "total": run.total(),
                 "paid_form": PaidForm(),
                 "tones": RUN_TONE,
@@ -416,8 +425,14 @@ class LoanDetailView(ModulePermissionRequiredMixin, View):
     def get(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Render."""
         loan = get_object_or_404(Loan.objects.select_related("account", "created_by"), pk=pk)
-        schedule = loan.schedule.select_related("paid_account", "interest_expense")
+        schedule = list(loan.schedule.select_related("paid_account", "interest_expense"))
         nxt = services.next_due(loan)
+        # Ten instalments a page; with no page asked for, open the page that holds the next due.
+        page_no = request.GET.get("page")
+        if page_no is None and nxt is not None:
+            index = next((n for n, i in enumerate(schedule) if i.pk == nxt.pk), 0)
+            page_no = str(index // PAGE_SIZE + 1)
+        schedule_page = Paginator(schedule, PAGE_SIZE).get_page(page_no)
         return render(
             request,
             "investments/loan_detail.html",
@@ -425,6 +440,7 @@ class LoanDetailView(ModulePermissionRequiredMixin, View):
                 "loan": loan,
                 "history": _history(loan),
                 "schedule": schedule,
+                "schedule_page": schedule_page,
                 "outstanding": services.outstanding(loan),
                 "next": nxt,
                 "overdue": bool(nxt and nxt.due_date < timezone.localdate()),

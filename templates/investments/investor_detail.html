@@ -73,7 +73,7 @@
   </section>
 
   <div class="ven-layout">
-    <section class="card mf-card ven-card ven-panel" aria-labelledby="iv-h">
+    <section class="card mf-card ven-card ven-panel" id="investments" aria-labelledby="iv-h">
       <div class="card-header mf-card__head ven-panel__head">
         <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-safe"></i></span>
         <div class="ven-panel__title">
@@ -95,7 +95,7 @@
             <th scope="col"><span class="visually-hidden">{% translate "Actions" %}</span></th>
           </tr></thead>
           <tbody>
-            {% for i in overview.investments %}
+            {% for i in investments_page %}
             <tr{% if i.status == "WITHDRAWN" %} class="ven-row--inactive ivs-row--off"{% endif %}>
               <td class="ven-c-date"><span class="ven-entry">
                 <span class="ven-entry__main ven-ref">{{ i.number }}</span>
@@ -119,6 +119,7 @@
           </tbody>
         </table>
       </div>
+      {% if investments_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=investments_page param="inv_page" anchor="investments" %}</div>{% endif %}
       {% else %}
       <p class="ven-empty">{% translate "No investments yet. Record the first one below." %}</p>
       {% endif %}
@@ -140,7 +141,7 @@
       {% endif %}
     </section>
 
-    <section class="card mf-card ven-card ven-panel" aria-labelledby="ps-h">
+    <section class="card mf-card ven-card ven-panel" id="shares" aria-labelledby="ps-h">
       <div class="card-header mf-card__head ven-panel__head">
         <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-pie-chart"></i></span>
         <div class="ven-panel__title">
@@ -150,7 +151,7 @@
       </div>
       {% if overview.shares %}
       <ul class="ven-list">
-        {% for run, amount in overview.shares %}
+        {% for run, amount in shares_page %}
         <li class="ven-list__item ivs-share">
           <span class="ven-list__main">
             {% if run.status == "DRAFT" %}<a class="ven-entry__main stretched-link" href="{% url 'investments:distribution-detail' run.pk %}">{{ run.label }}</a>{% else %}<a class="ven-entry__main stretched-link" href="{% url 'investments:statement' investor.pk run.pk %}">{{ run.label }}</a>{% endif %}
@@ -163,6 +164,7 @@
         </li>
         {% endfor %}
       </ul>
+      {% if shares_page.has_other_pages %}<div class="ven-foot">{% include "includes/pagination.html" with page_obj=shares_page param="shares_page" anchor="shares" %}</div>{% endif %}
       {% else %}
       <p class="ven-empty">{% translate "No profit shares yet. They appear here once a distribution is calculated." %}</p>
       {% endif %}

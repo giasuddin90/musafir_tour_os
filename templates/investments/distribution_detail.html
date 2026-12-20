@@ -41,20 +41,20 @@
   </div>
 
   <div class="ven-layout">
-    <section class="card mf-card ven-card ven-panel" aria-labelledby="sh-h">
+    <section class="card mf-card ven-card ven-panel" id="shares" aria-labelledby="sh-h">
       <div class="card-header mf-card__head ven-panel__head">
         <span class="ven-panel__icon" aria-hidden="true"><i class="bi bi-people"></i></span>
         <div class="ven-panel__title">
           <h2 class="mf-card__title" id="sh-h">{% translate "Shares" %}</h2>
           <p class="ven-panel__sub">{% translate "Open a share for the investor's statement" %}</p>
         </div>
-        <span class="ven-count">{% blocktranslate count n=rows|length %}{{ n }} investment{% plural %}{{ n }} investments{% endblocktranslate %}</span>
+        <span class="ven-count">{% blocktranslate count n=rows_page.paginator.count %}{{ n }} investment{% plural %}{{ n }} investments{% endblocktranslate %}</span>
       </div>
-      {% if rows %}
+      {% if rows_page %}
       <div class="table-responsive mf-table-wrap"><table class="table mf-table mf-list-cards ivs-dist align-middle mb-0">
         <caption class="visually-hidden">{% translate "Each investment's share of the period's profit, with the days invested and the amount." %}</caption>
         <thead><tr><th scope="col">{% translate "Investor" %}</th><th scope="col" class="num">{% translate "Share" %}</th><th scope="col" class="num">{% translate "Days invested" %}</th><th scope="col" class="num">{% translate "Amount" %}</th></tr></thead>
-        <tbody>{% for d in rows %}<tr>
+        <tbody>{% for d in rows_page %}<tr>
           <td class="ivs-dist__who"><a class="mf-cell__main stretched-link" href="{% url 'investments:statement' d.investor.pk run.pk %}">{{ d.investor }}</a><span class="mf-cell__sub"><span class="ivs-mono">{{ d.investment.number }}</span>, {{ d.investment.amount|bdt }}</span></td>
           <td class="num ivs-dist__share" data-label="{% translate 'Share' %}">{{ d.share_percent|floatformat:"-2" }}%</td>
           <td class="num ivs-dist__days" data-label="{% translate 'Days invested' %}">{{ d.days_invested }} / {{ d.period_days }}</td>
@@ -62,6 +62,7 @@
         </tr>{% endfor %}</tbody>
         <tfoot><tr class="ivs-dist__total"><th scope="row" colspan="3">{% translate "Total to investors" %}</th><td class="num">{{ total|bdt }}</td></tr></tfoot>
       </table></div>
+      {% if rows_page.has_other_pages %}<div class="card-footer ven-foot">{% include "includes/pagination.html" with page_obj=rows_page anchor="shares" %}</div>{% endif %}
       {% else %}
       <p class="ven-empty">{% translate "No investment was active in this period, so there is nothing to share." %}</p>
       {% endif %}
