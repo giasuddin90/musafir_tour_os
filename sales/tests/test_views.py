@@ -310,3 +310,15 @@ def test_invoice_screen_follows_prototype_layout(client, seller, customer):
         assert heading in page
     assert 'type="radio" class="btn-check" name="pay_method"' in page
     assert 'value="CASH" checked' in page
+
+
+def test_missing_visa_details_show_beside_the_fields(client, seller, customer):
+    """No raw field names: each missing detail says what to enter, next to its box."""
+    client.force_login(seller)
+    response = post_invoice(
+        client, customer, "draft", {"lines-1-country": "", "lines-1-visa_type": ""}
+    )
+    html = response.content.decode()
+    assert response.status_code == 200 and not Invoice.objects.exists()
+    assert "Enter the country." in html and "Enter the visa type." in html
+    assert "visa_type:" not in html and "required for this service" not in html

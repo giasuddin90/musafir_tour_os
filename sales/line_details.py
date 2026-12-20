@@ -102,7 +102,7 @@ def validate_details(
             value = value.isoformat()
         if value in (None, ""):
             if name in REQUIRED.get(service_type, []):
-                errors[name] = str(_("This field is required for this service."))
+                errors[name] = _required_message(name)
             continue
         details[name] = value
     if service_type == ServiceType.HOTEL and details.get("check_in") and details.get("check_out"):
@@ -113,6 +113,45 @@ def validate_details(
         pnr = str(raw.get("pnr") or "").strip().upper()
         ticket = str(raw.get("ticket_no") or "").strip().upper()
     return details, pnr, ticket, errors
+
+
+def _lowercase(label: Any) -> str:
+    """ "Visa type" → "visa type", for a label used inside a sentence."""
+    text = str(label)
+    return text[:1].lower() + text[1:]
+
+
+def _required_message(name: str) -> str:
+    """What to do about one missing detail, shown beside its box: "Enter the country."."""
+    return str(_("Enter the %(field)s.") % {"field": _lowercase(LABELS[name])})
+
+
+def describe_errors(position: int | None, errors: dict[str, str]) -> str:
+    """One sentence for a line's detail errors: "Item 1: enter the country and visa type.".
+
+    Missing details are named together; any other problem (check-out before check-in) follows
+    as its own sentence. `position` is the line's index, or None for a single line.
+    """
+    missing = [
+        _lowercase(LABELS[name])
+        for name, message in errors.items()
+        if message == _required_message(name)
+    ]
+    others = [message for name, message in errors.items() if message != _required_message(name)]
+    sentences = []
+    if missing:
+        names = (
+            missing[0]
+            if len(missing) == 1
+            else _("%(first)s and %(last)s")
+            % {"first": ", ".join(missing[:-1]), "last": missing[-1]}
+        )
+        sentences.append(str(_("enter the %(names)s.") % {"names": names}))
+    sentences.extend(others)
+    text = " ".join(sentences)
+    if position is None:
+        return text[:1].upper() + text[1:]
+    return str(_("Item %(n)s: %(text)s") % {"n": position + 1, "text": text})
 
 
 def detail_rows(line: Any) -> list[tuple[str, str]]:

@@ -186,7 +186,7 @@ def price_invoice(customer: Any, lines: list[dict[str, Any]], by_user: Any) -> P
 
 
 def _write_lines(invoice: Invoice, lines: list[dict[str, Any]], by_user: Any) -> None:
-    from sales.line_details import validate_details
+    from sales.line_details import describe_errors, validate_details
 
     cost_ok = can_see_cost(by_user)
     old = {line.pk: line for line in invoice.lines.all()}
@@ -205,7 +205,7 @@ def _write_lines(invoice: Invoice, lines: list[dict[str, Any]], by_user: Any) ->
         if errors:
             raise DomainError(
                 "VALIDATION_ERROR",
-                f"Line {position + 1}: " + "; ".join(f"{k}: {v}" for k, v in errors.items()),
+                describe_errors(position, errors),
             )
         previous = old.get(int(raw["id"])) if raw.get("id") else None
         vendor = raw.get("vendor")
@@ -752,7 +752,7 @@ def customer_credit(customer: Any) -> Decimal:
 @transaction.atomic
 def reissue_line(line: InvoiceLine, data: dict[str, Any], by_user: Any) -> LineReissue:
     """Record a reissue: vendor cost to the vendor ledger, charge (+VAT) to the invoice (R16)."""
-    from sales.line_details import validate_details
+    from sales.line_details import describe_errors, validate_details
 
     line = (
         InvoiceLine.objects.select_for_update(of=("self",))
@@ -788,7 +788,7 @@ def reissue_line(line: InvoiceLine, data: dict[str, Any], by_user: Any) -> LineR
     raw_new.setdefault("ticket_no", line.ticket_no)
     details, pnr, ticket, errors = validate_details(line.service_type, raw_new)
     if errors:
-        raise DomainError("VALIDATION_ERROR", "; ".join(f"{k}: {v}" for k, v in errors.items()))
+        raise DomainError("VALIDATION_ERROR", describe_errors(None, errors))
     new_date = as_date(data.get("new_travel_date")) or line.travel_date
     vat = (
         percent_of(charge, invoice.vat_rate_snapshot)

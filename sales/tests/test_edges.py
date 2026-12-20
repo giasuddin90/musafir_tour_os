@@ -577,3 +577,32 @@ def test_lead_sales_by_owner_sums_confirmed_invoices_per_lead_owner(seller, cust
 
     own_only = make_user(perms=["sales.view_invoice"], levels={Module.SALES: DataLevel.OWN})
     assert s.lead_sales_by_owner(Lead.objects.all(), own_only) == {}
+
+
+def test_missing_details_message_reads_like_a_sentence(seller, customer):
+    from sales.line_details import describe_errors, validate_details
+
+    assert describe_errors(0, validate_details("VISA", {})[3]) == (
+        "Item 1: enter the country and visa type."
+    )
+    hotel = validate_details("HOTEL", {"check_in": "2026-05-02", "check_out": "2026-05-01"})[3]
+    assert describe_errors(2, hotel) == "Item 3: enter the hotel. Check-out must be after check-in."
+    missing = {"customer": customer, "lines": [{**visa_line(), "details_raw": {}}]}
+    with pytest.raises(DomainError) as err:
+        s.save_draft(missing, seller)
+    assert err.value.message == "Item 1: enter the country and visa type."
+
+
+def test_single_line_message_has_no_item_number():
+    from sales.line_details import describe_errors, validate_details
+
+    assert describe_errors(None, validate_details("TOUR", {})[3]) == "Enter the package."
+
+
+def test_only_wrong_dates_give_just_that_sentence():
+    from sales.line_details import describe_errors, validate_details
+
+    raw = {"hotel": "Hilton", "check_in": "2026-05-02", "check_out": "2026-05-01"}
+    assert describe_errors(0, validate_details("HOTEL", raw)[3]) == (
+        "Item 1: Check-out must be after check-in."
+    )

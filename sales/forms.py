@@ -108,10 +108,21 @@ class LineForm(LineDetailsForm):
         """Fill blanks from the picked service; the discount cannot exceed the price."""
         data = super().clean() or {}
         self._fill_from_service(data)
+        self._check_details(data)
         if data.get("unit_price") is not None and data.get("quantity"):
             if (data.get("discount") or 0) > data["unit_price"] * data["quantity"]:
                 self.add_error("discount", _("The discount is more than the price."))
         return data
+
+    def _check_details(self, data: dict[str, Any]) -> None:
+        """Put each missing or wrong detail (country, hotel…) beside its own box."""
+        from sales.line_details import validate_details
+
+        if not data.get("service_type"):
+            return
+        for name, message in validate_details(data["service_type"], data)[3].items():
+            if name in self.fields and name not in self.errors:
+                self.add_error(name, message)
 
     def _fill_from_service(self, data: dict[str, Any]) -> None:
         """A blank price means "use the service's defaults": its price and its vendor.
